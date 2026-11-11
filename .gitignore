@@ -1,0 +1,7 @@
+# Original and extracted firmware images
+FPUPDATE.DAT
+*.bin
+*.elf
+*.fw
+*.img
+
