@@ -1,0 +1,57 @@
+# fpdiff 1.0.0  (read-only)
+pair firmware/original/1.01/FPUPDATE.DAT  ->  firmware/original/1.20/FPUPDATE.DAT
+  sizes A/B                 162,254,474 / 163,727,242  (0x9ABCE8A / 0x9C2478A)  delta +1,472,768
+  min length                162,254,474 (0x9ABCE8A)
+  common_prefix             17 (0x11)
+  common_suffix_eof         0 (0x0)  [right-aligned at EOF]
+  common_suffix_content     4,214 (0x1076)  [right-aligned at field-0x10 content end 0x9ABCE8A / 0x9C2428A]
+  blocks of 4096 B           39613  (same 32856, diff 6757; 9444 of the same-blocks are constant fill)
+  differing bytes [0,min)   26,157,348 (16.12% of min length)
+  identical bytes [0,min)   136,097,126 (83.88%), of which 38,682,624 are constant-fill blocks; non-fill identical 97,414,502 (60.04%)
+  length-only tail          A 0 B 1,472,768 (byte offsets [0x9ABCE8A,0x9ABCE8A) / [0x9ABCE8A,0x9C2478A))
+
+  region aggregate for A (blocks attributed by A's own map; compared at the same absolute offsets)
+region                   start      end        blocks  same   diff  %diff 
+-----------------------  ---------  ---------  ------  -----  ----  ------
+header                   0x0        0x200      1       0      1     100.0%
+loader                   0x200      0xA2C00    163     163    0     0.0%  
+HDR1                     0xA2C00    0xA3C00    1       1      0     0.0%  
+HDR2                     0xA3C00    0xA3D20    1       1      0     0.0%  
+volumeA                  0xA3D20    0x78A3D20  30720   30027  693   2.3%  
+volumeB                  0x78A3D20  0x82A3D20  2560    2560   0     0.0%  
+firstburn                0x82A3D20  0x82A3D4C  1       0      1     100.0%
+payload(post-firstburn)  0x82A3D4C  0x9ABBF20  6169    109    6060  98.2% 
+HDR3                     0x9ABBF20  0x9ABC790  1       0      1     100.0%
+DRAMPAR3V                0x9ABC790  0x9ABCE8A  1       0      1     100.0%
+
+  region aggregate for B (blocks attributed by B's own map; compared at the same absolute offsets)
+region                   start      end        blocks  same   diff  %diff 
+-----------------------  ---------  ---------  ------  -----  ----  ------
+header                   0x0        0x200      1       0      1     100.0%
+loader                   0x200      0xA2C00    163     163    0     0.0%  
+HDR1                     0xA2C00    0xA3C00    1       1      0     0.0%  
+HDR2                     0xA3C00    0xA3D20    1       1      0     0.0%  
+volumeA                  0xA3D20    0x78A3D20  30720   30027  693   2.3%  
+volumeB                  0x78A3D20  0x82A3D20  2560    2560   0     0.0%  
+firstburn                0x82A3D20  0x82A3D4C  1       0      1     100.0%
+payload(post-firstburn)  0x82A3D4C  0x9C23320  6170    109    6061  98.2% 
+HDR3                     0x9C23320  0x9C23B90  0       -      -     -     
+DRAMPAR3V                0x9C23B90  0x9C2428A  0       -      -     -     
+trailer                  0x9C2428A  0x9C2478A  0       -      -     -     
+
+  changed runs at 4096 B granularity: 11
+start      end        len        len dec     region in A              region in B            
+---------  ---------  ---------  ----------  -----------------------  -----------------------
+0x8523000  0x9ABCE8A  0x1599E8A  22,650,506  payload(post-firstburn)  payload(post-firstburn)
+0x63B7000  0x6644000  0x28D000   2,674,688   volumeA                  volumeA                
+0x82C3000  0x84D6000  0x213000   2,174,976   payload(post-firstburn)  payload(post-firstburn)
+0x6652000  0x665C000  0xA000     40,960      volumeA                  volumeA                
+0x63A3000  0x63AC000  0x9000     36,864      volumeA                  volumeA                
+0x63AD000  0x63B6000  0x9000     36,864      volumeA                  volumeA                
+0x6399000  0x63A1000  0x8000     32,768      volumeA                  volumeA                
+0x140000   0x143000   0x3000     12,288      volumeA                  volumeA                
+0xBC000    0xBE000    0x2000     8,192       volumeA                  volumeA                
+0x0        0x1000     0x1000     4,096       header                   header                 
+0x82A3000  0x82A4000  0x1000     4,096       volumeB                  volumeB                
+
+  coarse: 124/154 full 1 MiB blocks identical at same offset (98 of them non-fill) 

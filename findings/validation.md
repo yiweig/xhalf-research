@@ -1672,3 +1672,642 @@ that were least convenient for T-008 (its own withdrawn RAM correction and its r
 the sensor). The weakest link in the whole chain is not any marking — it is that no page carries a
 regulatory identifier, so every statement here is about "the photographed unit", and the step to
 "the X half" is the one no photo in this exhibit can make.
+
+---
+---
+
+# T-011 addendum — independent re-verification of D1–D4 (filesystem map + 1.30→2.00 diff)
+
+**Validator:** independent-validator (subagent), task **T-011** (follow-up to T-003 / T-009 / T-010)
+**Date:** 2026-11-11
+**Subjects:** `research/firmware-format/fat-parse.md` (T-007) and `research/version-diff/changed-ranges.md`
+(T-004), claims D1–D4 as restated in the T-011 brief, plus the `0x78A51E` typo item.
+**Stance:** attempt to **break** the claims. T-007's and T-004's text were treated as hypotheses, not
+as evidence. Nothing below is taken on the author's authority; every number was measured here.
+**Status of this document:** validation only. Nothing here overrides `findings/confirmed.md`; the
+coordinator promotes. T-003 (§§0–11), T-009 (A.0–A.9) and T-010 (B.0–B.9) are untouched — this is an append.
+
+**REA applicability (explicit, per my updated agent definition).** The REA-verification section
+**does not apply** to this task and I did not use REA. D1–D4 are claims about FAT16 on-disk structures
+and about byte-level differences between two firmware images. There is no REA-derived function,
+address, cross-reference, instruction sequence or pseudocode being re-checked: `FPUPDATE.DAT` is a
+container whose filesystem metadata is parsed with ordinary struct reads, and `AGENTS.md` forbids
+importing the container (or any un-identified component) into a disassembler. The applicable
+independence rules here are: my own parser, a different algorithmic route per claim, second-tool
+cross-checks, and negative/positive controls that could have produced FAIL. All were used.
+No firmware bytes were executed, disassembled, or extracted.
+
+---
+
+## 0. Inputs, tooling, and what "independent" means here
+
+### 0.1 Input integrity — `PASS`, hard stop not triggered
+
+Re-hashed before any analysis and again after all work (`shasum -a 256` + `stat`); sizes and digests
+are exactly those in the brief:
+
+```
+$ shasum -a 256 firmware/original/*/FPUPDATE.DAT
+a0276f25a4542e785a4fd5319b42fe6808b0209e4bdcde5d119f5b90b2e0777d  firmware/original/1.01/FPUPDATE.DAT   162254474 B
+a130ceae2c8cc4f8ac0734ab5761076d45a5aa0bf4be3406ebb49ac3aefaf2c9  firmware/original/1.20/FPUPDATE.DAT   163727242 B
+72d20d9c1c5a2a18d7e5c1ace7916460cebbfe082b4c46551ffd574ec029040b  firmware/original/1.30/FPUPDATE.DAT   163630698 B
+3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68  firmware/original/2.00/FPUPDATE.DAT   165795434 B
+```
+
+mtimes unchanged (`Nov 11 09:30:15 2026`); `firmware/extracted/` still empty. The verifier re-checks
+all four hashes at start and exits 1 on any mismatch — it did not, so no claim below is measured
+against a substituted image.
+
+### 0.2 Tooling versions (verbatim)
+
+```
+python3 -VV
+Python 3.14.6 (v3.14.6:c63aec69bd5, Jun 10 2026, 08:07:54) [Clang 21.0.0 (clang-2100.1.1.101)]
+shasum -v      -> 6.02   (Perl Digest::SHA; separate SHA-256 implementation from hashlib/OpenSSL)
+dd, cmp, grep  -> BSD/macOS (grep: BSD grep, GNU compatible 2.6.0-FreeBSD)
+xxd            -> xxd 2025-08-24 by Juergen Weigert et al.
+sw_vers -productVersion -> 26.6.2 ;  uname -m -> arm64
+```
+
+### 0.3 Independence — how my method differs from the originals
+
+I read both source scripts to understand what they *claim* to compute, then re-implemented the checks
+without importing/execing/shelling out to either (`tests/t011-fs-diff-verify.py` does not reference
+`fat_parse.py` or `fpdiff.py` in any form).
+
+| Aspect | T-007 `fat_parse.py` | this verifier |
+|---|---|---|
+| Image access | `open()` + `seek()/read()` | `mmap(ACCESS_READ)` + `bytes` slices |
+| BPB decode | `struct.unpack_from` into named attributes | explicit `(name, offset, width)` table + `int.from_bytes` |
+| FAT decode | `struct.unpack_from("<H", …)` per entry | `array('H').frombytes` + host-endian swap |
+| Directory walk | recursive, **no visited set** | recursive with global visited-directory-cluster set, cross-link detection, `.`/`..` parent checks |
+| Chain check | `len(chain) >= need` (slack reported) | exact `len == ceil(size/cluster)` **and** terminator `EOC` |
+| Completeness | not checked | allocated-cluster set vs tree-reachable set — a positive test that the tree is the whole volume |
+| FAT2 alternative | argued narratively | measured: every file re-walked against FAT2; count of chains that close in EOC |
+| D4(a) | `fpdiff shift`: whole-4 KiB-block equality, denominator = domain length | three measures: (1) my own re-implementation of that formula, (2) sampled byte coverage over a delta grid, (3) 64-byte exact-run coverage with low-entropy exclusion |
+| D4(b) | 4096-only block lookup | block index at **4096 and 512** bytes (different granularity, so the 4096-multiple artefact is observable from outside) |
+| D4(c) | string key = first 64 bytes of a run, duplicates dropped | string key = SHA-256 of the **whole** maximal run ≥64 B |
+
+Non-Python cross-checks were run for the load-bearing hashes and for the 33.5 MB run (`dd | shasum`,
+`grep -a -b -o`, `xxd`). Determinism: two consecutive full runs produced byte-identical output,
+SHA-256 `ca175bb307c6630b262339e013740f42937277122294ebe5b587548d721f8483` (108 s each).
+
+### 0.4 Machine summary of the run (exit code **1**, caused only by the two D4(a) claim failures)
+
+```
+  CTRL: PASS
+  D1: PASS
+  D2: PASS
+  D3: PASS,FINDING
+  D4a: PASS,FAIL
+  D4b: PASS
+  D4c: PASS
+  D5: FINDING
+  FAIL=2 INCONCLUSIVE=0 FINDING=2 PASS=80
+```
+
+Reproduce:
+
+```sh
+cd /Users/yiweigao/Code/scratch/xhalf-research
+python3 tests/t011-fs-diff-verify.py ; echo "exit=$?"
+```
+
+---
+
+## 1. Verdict table
+
+| Claim | Verdict | Independent method | Observed vs claimed | Caveat / what would change it |
+|---|---|---|---|---|
+| **D1** — BPB-only geometry; one live root entry `RO_RES`/`USER_RES` (attr `0x10`, cluster 2); root hashes fixed across versions | **PASS (4/4 files, both volumes)** | mmap BPB decode from an offset table; independent arithmetic; `dd\|shasum` for every region hash; `grep -abo` for the padded 8.3 names | geometry and all four hashes exact; 1 live entry each in 8/8 volume instances; 13 non-zero bytes per root; terminator at entry 1 | None material. Mapping stays **name-level** (drive-letter mount not proven), as T-007 itself scoped it |
+| **D2** — FAT1 chains close exactly for the full tree (2,294 / 2,294 / 2,302 / 2,457); FAT2 is a pristine template with fixed hashes | **PASS (exact)** | own recursive walker + visited set + allocated-vs-reachable completeness + FAT2 re-walk | **2,294 / 2,294 / 2,302 / 2,457** exactly (A 2,293/2,293/2,299/2,454 + B 1/1/3/3); 0 slack, 0 non-EOC, 0 loops/bad/range, 0 cross-links, 0 bad `.`/`..`, 0 LFN errors; FAT2 hashes exact and `>entry 1` all zero | The "FAT1 authoritative" reading is not merely plausible — **FAT2 is measurably impossible**: 0/N chains close in EOC and FAT2[root cluster 2] = `0x0000` |
+| **D3** — HDR3 is not a complete index: `UIBTGPS.BIN`/`UIBTRES.BIN` absent from B; `IQ\BOOTLSC.BIN` absent in 2.00 only; `LOG_DSC0/FMT0` exactly in 1.30/2.00 | **PASS (claim)** with a **FINDING** against the claimed search method | full tree (now proven complete by D2) + byte search in three encodings incl. the 8.3 storage form | all six name/version relations reproduce exactly; 0 hits for the two absent names in any encoding; positive controls found where present | T-007's full-name ASCII/UTF-16 search **cannot** detect 8.3-only names (demonstrated: `UIDATA.BIN` present, 0 full-name hits). The conclusion survives on the tree leg, and on my corrected 8.3-form search |
+| **D4(a)** — "no single constant shift aligns most content; best +0x7000 = 37.90 % of non-fill bytes (49.26 % in volume A)" | **FAIL as worded** | (1) own re-implementation of fpdiff's formula; (2) sampled byte coverage over a 0x1000 delta grid; (3) 64-byte exact-run coverage, with window/low-entropy sensitivity sweeps | (1) reproduces **37.91 % / 49.27 %** — but numerator = bytes in *wholly identical non-constant 4 KiB blocks*, denominator = *domain length*, not non-fill bytes. Under the stated definition: **55.54 % / 69.05 %** (byte level) and **50.98 % / 65.47 %** (content level) | The argmax (+0x7000) and the piecewise structure are real; the percentage **label** and the derived 50 %-threshold conclusion are not. Would flip to PASS only if "of non-fill bytes" is replaced by "of domain bytes" *and* the conclusion is weakened to "no single delta explains everything" |
+| **D4(b)** — 70.5 % of 1.30's unique non-fill 4 KiB blocks found in 2.00, 99.2 % moved; 33.5 MB run at exactly +0x7000 | **PASS** | own hash index at 4096 **and** 512; direct byte compare of the run; `dd\|shasum` on both slices + shifted controls | **70.55 %** found, **99.16 %** moved; volume A 88.64 % (claim 88.6 %), moved 99.97 %; at 512 B: 76.79 % / 97.31 %; run **0 unequal of 33,497,088**, equal SHA-256 `a8ad21b6…` | None. The 512 B result is *higher*, so the documented 4096-multiple undercount cannot be hiding a failure |
+| **D4(c)** — payload retains ~0 % of 4 KiB blocks but ~96 % of distinct strings | **PASS** | own payload boundary (header slot `0x10`), block index, whole-run string keys | **5,905** unique blocks, **2 found, 5,903 absent** (claimed 5,903/5,905, exact); strings **98.35 %** shared (5,176/5,263) vs claimed 96.3 % (2,842/2,950) | String figure differs because my key is the whole run, not its first 64 B; direction and magnitude agree, so the two-instrument picture holds |
+| **Typo item** — `fat-parse.md` §3.2 prints volume-B signature at `0x78A51E` | **CONFIRMED TYPO** | direct bytes at both offsets | `0x78A51E` = `47 e1`; `0x78A3F1E` (= `0x78A3D20+0x1FE`) = `55 aa` | `fat_parse.py` itself prints only the relative `+0x1FE`; the wrong absolute number is prose inherited from `container-map.md` §5.3 |
+
+---
+
+## 2. D1 — BPB-derived geometry and the root directories (**PASS**)
+
+**Restated testably.** *Using only the 512 bytes at `0xA3D20` and `0x78A3D20`, and no other
+configuration, volume A derives to a self-consistent FAT16 of 61,311 clusters with root
+`[0xDFF20,0xE3F20)`; volume B to 10,183 clusters with root `[0x78ADF20,0x78B1F20)`. Each root holds
+exactly one live entry (`RO_RES` / `USER_RES`, attr `0x10`, first cluster 2, size 0), a terminator at
+entry 1 and 511 zero entries, identically in all four files; the two root regions hash to
+`d986cfd2…` (A) and `16d7c624…` (B) in all four.*
+
+**Expected if true:** the derived ranges land exactly on the validated container boundaries; root
+region hashes stable across versions; one live entry per root. **Contradictory:** any BPB field
+inconsistent, a root hash differing in any file, a second live entry, or a cluster outside
+`2..max`.
+
+**Observed (verbatim from the run):**
+
+```
+A: bps=512 spc=4 root=[0xDFF20,0xE3F20) data_start=0xE3F20 vol=[0xA3D20,0x78A3D20) clusters=61311 remainder=3 sector(s)
+B: bps=512 spc=2 root=[0x78ADF20,0x78B1F20) data_start=0x78B1F20 vol=[0x78A3D20,0x82A3D20) clusters=10183 remainder=1 sector(s)
+```
+
+`dd | shasum` over the four regions, all four images (non-Python tool, separate SHA-256 core):
+
+```
+A root [0xDFF20,0xE3F20)   : d986cfd2810aec53a00abe256e4da91dc8cd08e4fb6f6091a0eb489dfec74cb5  (4/4 files)
+B root [0x78ADF20,0x78B1F20): 16d7c624d85333a2160ceb836551dd3bfbe0c247b669ae25dac9a790201a3453  (4/4 files)
+A BPB  [0xA3D20,0xA3F20)   : fc0917e3dd2a0010615ca104768141f35d364a35390025eb027485ba80dc07d9  (4/4 files)
+B BPB  [0x78A3D20,0x78A3F20): e94d2277b0d6fb66dac538e1aa7a77e24184f5cae243b08ad4f097624a2083e2  (4/4 files)
+```
+
+Root entry bytes (`xxd`, 1.01 — metadata only):
+
+```
+000dff20: 524f 5f52 4553 2020 2020 2010 0000 0000  RO_RES     .....
+000dff30: 0000 0000 0000 0000 0000 0200 0000 0000  ................
+078adf20: 5553 4552 5f52 4553 2020 2010 0000 0000  USER_RES   .....
+078adf30: 0000 0000 0000 0000 0000 0200 0000 0000  ................
+```
+
+That is 11 name bytes + attr `0x10` + cluster low byte `0x02` = **13 non-zero bytes per root**,
+exactly as claimed; terminator at entry 1; 511 zero entries.
+
+**Independent mapping evidence (not the parser's own output):**
+
+```
+$ LC_ALL=C grep -a -b -o -- "RO_RES     " firmware/original/1.01/FPUPDATE.DAT
+917280:RO_RES         # 917280 = 0xDFF20  (volume A root entry 0)
+$ LC_ALL=C grep -a -b -o -- "USER_RES   " firmware/original/1.01/FPUPDATE.DAT
+126541600:USER_RES    # 126541600 = 0x78ADF20 (volume B root entry 0)
+```
+
+So the two HDR3 drive roots land on the two FAT roots by *byte position*, not by inference.
+
+**Negative controls:** parsing a BPB at `0xA3D21`, `0xA3F20` (FAT1 start), `0x78A3D21` and `0x78A3F20`
+is rejected by my validator with concrete field failures (e.g. `A+1: jump 000049, bytes/sector 1026,
+fats 0, boot sig aaf8`; `B+512: bytes/sector 63480… sectors/FAT 0`). The root hash of
+`[0xDFF21, 0xE3F21)` is `5528221f…`, i.e. the hash pins the exact boundaries.
+
+**Caveat carried forward.** "A: → volume A / B: → volume B" is settled **at the path-name level**.
+How the camera assigns drive letters at runtime is still not established by these bytes (T-007 said
+the same in §8; I agree, and no additional evidence exists here).
+
+---
+
+## 3. D2 — chain closure, FAT2 template, and the "which FAT is authoritative" challenge (**PASS**)
+
+**Restated testably.** *Walking the complete tree from the roots, every file entry with `size>0` has a
+FAT1 chain whose length equals `ceil(size/cluster)` exactly, ending in EOC (no loops, no free links, no
+bad/out-of-range marks); the totals are 2,294 / 2,294 / 2,302 / 2,457; FAT2 contains only entries 0/1
+and has the same SHA-256 in all four files per volume (`031cac00…` A, `a48e8b45…` B).*
+
+**Expected if true:** exact equality for every entry, zero defects, the claimed counts and hashes.
+**Contradictory:** a single short/long chain, a non-EOC terminator, any out-of-range cluster, or a
+different count.
+
+**Observed** (per volume; totals across A+B):
+
+| Version | A files | B files | **total** | claimed | A dirs | B dirs | dirs total (claim 81/81/81/87) | slack | non-EOC | loops/bad/range | cross-links | bad `.`/`..` | LFN errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1.01 | 2,293 | 1 | **2,294** | 2,294 | 79 | 2 | **81** | 0 | 0 | 0 | 0 | 0 | 0 |
+| 1.20 | 2,293 | 1 | **2,294** | 2,294 | 79 | 2 | **81** | 0 | 0 | 0 | 0 | 0 | 0 |
+| 1.30 | 2,299 | 3 | **2,302** | 2,302 | 79 | 2 | **81** | 0 | 0 | 0 | 0 | 0 | 0 |
+| 2.00 | 2,454 | 3 | **2,457** | 2,457 | 85 | 2 | **87** | 0 | 0 | 0 | 0 | 0 | 0 |
+
+These counts were produced three independent ways here: (i) the walker's file list; (ii) an exact
+chain-length test that also requires the terminator to be EOC; (iii) the completeness test, which
+closes the set (next paragraph). They are **not** averaged with T-007's numbers — they are separate
+measurements that happen to agree to the unit.
+
+**Completeness (a check T-007 did not run, and the strongest one here).** Every allocated FAT1 entry
+must be reachable from the tree; otherwise an unseen directory could exist and D3's absence claims
+would weaken:
+
+```
+1.01  allocated=51,951  tree_reachable=51,951  orphan=0
+1.20  allocated=51,933  tree_reachable=51,933  orphan=0
+1.30  allocated=51,940  tree_reachable=51,940  orphan=0
+2.00  allocated=57,188  tree_reachable=57,188  orphan=0
+volume B: 5/5, 5/5, 7/7, 7/7
+```
+
+Cross-check against T-007 §4.2's own accounting: 49,579 used + 2,372 EOC = 51,951 (1.01 A);
+49,561+2,372 = 51,933; 49,562+2,378 = 51,940; 54,649+2,539 = 57,188; volume B 2+3 = 5 and 2+5 = 7.
+My allocated-set sizes equal their used+EOC sums in all eight volume instances — a second,
+differently-constructed agreement.
+
+**FAT2 as template** — observed hashes are one value per volume across all four files, and the only
+non-zero entries are 0/1:
+
+```
+FAT2 A (all 4): 031cac000f3f2e56b5d195df9297bb4113b1d823788d09a6ea59226d5c53f2b9
+FAT2 B (all 4): a48e8b45307fa032ba2faa469017807ece68e19e9bed3102a758e5549a6fa046
+first 16 bytes: f8 ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00   (FAT[0]=0xFFF8, FAT[1]=0xFFFF, rest 0)
+non-zero entries after index 1: 0 in all eight volume instances
+```
+
+**Challenging the FAT1-authoritative interpretation (the brief asked for this explicitly).**
+Two alternatives were tested, not argued:
+
+1. **Could the tree be consistent with FAT2?** No. Re-walking every file against FAT2:
+   `files where FAT2 chain length == need AND ends in EOC: 0/2,293` (1.01 A), `0/2,299`, `0/2,454`,
+   `0/1`, `0/3`; total chains ending in EOC under FAT2: **0 in all eight instances**. In addition
+   `FAT2[2] = 0x0000`, i.e. FAT2 marks free the very cluster the root directory entry points at.
+   This is a *measurement of impossibility*, stronger than T-007's narrative "would contradict".
+2. **Could the tree be consistent with neither?** No: FAT1 satisfies 2,294–2,457 independent
+   `length == ceil(size/cluster)` equalities with zero slack, all 51,951–57,188 allocated clusters are
+   exactly the tree's clusters, every directory chain ends in EOC and every `..` resolves to its real
+   parent. A single wrong table cannot produce thousands of independent exact equalities; the reported
+   FAT1 hashes also differ per version in exactly the way a re-packed volume requires
+   (A: `034d3828…`, `d2444d59…`, `e6dbdc9f…`, `d03de2b1…`; B: `2ac91eb5…` = `2ac91eb5…`, then
+   `acf7c145…` = `acf7c145…`, matching T-007's version split).
+
+**Caveat.** This establishes static consistency only. Whether a camera FAT driver tolerates the stale
+FAT2 mirror is a runtime question, unchanged by anything here.
+
+---
+
+## 4. D3 — HDR3 is not a complete on-disk index (**PASS**, one methodological FINDING)
+
+**Restated testably.** *`UIBTGPS.BIN` and `UIBTRES.BIN` do not exist anywhere in volume B's tree in any
+of the four images; `IQ\BOOTLSC.BIN` exists in 1.01/1.20/1.30 but not 2.00; `LOG_DSC0.BIN` and
+`LOG_FMT0.BIN` exist in volume B exactly in 1.30 and 2.00. Absence must be shown by a method that can
+find a present name.*
+
+**Tree leg (the load-bearing one, now backed by D2's completeness proof):**
+
+```
+tree UIBTGPS.BIN    1.01:A=-/B=-  1.20:A=-/B=-  1.30:A=-/B=-  2.00:A=-/B=-
+tree UIBTRES.BIN    1.01:A=-/B=-  1.20:A=-/B=-  1.30:A=-/B=-  2.00:A=-/B=-
+tree BOOTLSC.BIN    1.01:A=Y/B=-  1.20:A=Y/B=-  1.30:A=Y/B=-  2.00:A=-/B=-
+tree LOG_DSC0.BIN   1.01:A=-/B=-  1.20:A=-/B=-  1.30:A=-/B=Y  2.00:A=-/B=Y
+tree LOG_FMT0.BIN   1.01:A=-/B=-  1.20:A=-/B=-  1.30:A=-/B=Y  2.00:A=-/B=Y
+tree UIDATA.BIN     1.01:A=-/B=Y  1.20:A=-/B=Y  1.30:A=-/B=Y  2.00:A=-/B=Y
+tree COLD.BIN       1.01:A=Y/B=-  1.20:A=Y/B=-  1.30:A=Y/B=-  2.00:A=Y/B=-
+```
+
+**Byte-search leg, with the positive controls the brief demanded.** Three encodings per name, per
+volume, per file: full 8.3 name as ASCII (`UIBTGPS.BIN`), the *actual 8.3 directory storage form*
+(`UIBTGPS BIN`, space-padded 11 bytes), and UTF-16LE (LFN form).
+
+| Probe (1.01 unless stated) | Result |
+|---|---|
+| `UIBTGPS.BIN` / `UIBTRES.BIN`, any encoding, volume B, all 4 files | **0 hits** (and 0 in volume A) |
+| `UIBTGPS.BIN` ASCII, elsewhere in the file | **1 hit at `0x98487AA`** (post-`firstburn` payload region, outside both volumes) → the needle code *does* find this exact string where it exists |
+| `UIDATA.BIN` ASCII, elsewhere in the file | **1 hit at `0x9792555`** (payload region, outside both volumes; `COLD.BIN` likewise at `0x97926DE`) |
+| `UIDATA  BIN` (8.3 form) in volume B, 1.01 | **1 hit** at `0x78B1F60` (data start `0x78B1F20` + `0x40` = entry index 2 of `USER_RES`) — positive control |
+| `COLD    BIN` (8.3 form) in volume A, 1.01 | **1 hit** at `0xE4A20` — positive control |
+| `BOOTLSC BIN` in volume A | 1 hit in 1.01/1.20/1.30, **0 in 2.00** — corroborates the tree |
+| `LOG_DSC0BIN` / `LOG_FMT0BIN` in volume B | 0 in 1.01/1.20, **1 each in 1.30 and 2.00** — corroborates the tree |
+
+**FINDING T11-D1 (methodological defect in the source, conclusion unaffected).** The exact method
+T-007 §7 describes — ASCII + UTF-16LE search for `UIBTGPS.BIN`/`UIBTRES.BIN` — **cannot detect a name
+that is stored only in 8.3 form**, because such a name is stored as `UIBTGPS BIN` with no dot and no
+LFN record. Proof that the method is blind here:
+
+```
+'UIDATA.BIN' (a file that IS present in volume B) -> 0 ASCII full-name hits in volume B
+```
+
+So "0 hits" for `UIBTGPS.BIN` as stated in T-007 was **not** evidence of absence; it would have been
+0 even if the file existed. The *claim* survives because (a) the tree parse covers every allocated
+cluster (D2 completeness: 0 orphans), and (b) with the correct 8.3 storage form the search returns
+1 hit for the positive controls and 0 for the two absent names. T-007's conclusion is right; one of
+its two stated proofs was unsound as described. This is the kind of silent false-negative the brief
+asked me to look for, and it is recorded rather than repaired in their document.
+
+---
+
+## 5. D4(a) — "no single constant shift aligns most content" (**FAIL as worded**)
+
+This is the one substantive claim that does **not** survive. Three different, independently
+implemented measurements were made; all three agree on the *ranking* (+0x7000 is the best delta) and
+disagree with the claim's *percentage and its conclusion*.
+
+**Restated testably.** Two sub-assertions:
+- **(a1, number)** "the best delta +0x7000 covers **37.90 % of non-fill bytes** overall and **49.26 %
+  within volume A**".
+- **(a2, conclusion)** "no single constant shift aligns most content", tested by T-004's own H7-a
+  criterion: "any single constant delta aligns **≥ 50 % of non-fill bytes**" → reported FAIL.
+
+**Expected if true:** under the stated denominator (non-fill bytes), the maximum over deltas should be
+37.90 % / 49.26 % and strictly below 50 %. **Contradictory:** any delta covering ≥50 % of non-fill
+bytes, or the same formula producing a materially different number.
+
+### 5.1 Measurement 1 — re-implementation of fpdiff's formula: the numbers reproduce, the label does not
+
+I re-implemented `fpdiff.py`'s `shift` arithmetic from its source definition: a 4 KiB block counts only
+if the **whole block** is byte-identical at the delta; from identical blocks, bytes of *constant-byte*
+blocks are subtracted; the denominator is the **whole domain length**.
+
+```
+domain volumeA [0xA3D20,0x78A3D20) length 125,829,120
+  +0x7000 : 49.27 %  (identical block bytes 78,381,056; constant-block bytes 16,396,288)   [claim 49.26 %]
+  +0x6000 :  8.64 %    +0x969000 : 7.46 %    +0xa40000 : 1.07 %    +0x0 : 0.45 %
+domain whole [0x200,0x9C0CE6A) length 163,630,186
+  +0x7000 : 37.91 %  (identical block bytes 90,861,568; constant-block bytes 28,844,032)    [claim 37.90 %]
+  +0x6000 :  6.64 %    +0x969000 : 5.63 %    +0xa40000 : 0.80 %    +0x0 : 0.76 %
+```
+
+So **37.90 % / 49.26 % are exactly reproducible** — to 0.01 pp — and the claim's argmax and runner-up
+(+0x6000 = 6.64 %) are correct. But the doc calls them "of non-fill bytes", and they are not:
+
+* the **denominator** is the entire domain (163,630,186 / 125,829,120 bytes), including fill;
+* the **numerator** requires a *whole 4 KiB block* to be identical and then subtracts constant-byte
+  blocks, so it is a block-quantized "domain coverage", not a byte population.
+
+(The doc's third number in the same row, `+0x969000 = 5.29 %`, I measure as **5.63 %** — a small
+discrepancy in a secondary value, likely a different delta set or domain; it does not affect anything.)
+
+### 5.2 Measurement 2 — sampled byte coverage under the *stated* definition
+
+Sampling every 64th/512th byte (volume A / whole file), counting a position only if the 1.30 byte is
+not `0x00`/`0xFF` and equals the 2.00 byte at `p+delta`, scanning a 0x1000 delta grid from 0 to
+`+0x2800000` plus the named deltas:
+
+```
+volume A:  best +0x7000 = 69.05 %   (+0x7001 18.38 %, +0x6000 17.48 %, +0x969000 12.13 %)
+whole   :  best +0x7000 = 55.54 %   (+0x7001 14.89 %, +0x6000 13.93 %, +0x969000 10.38 %)
+```
+
+Negative control: the deliberately wrong delta `+0x1000` scores 8.64 % / 6.87 %, far below the best —
+the ~7–9 % floor is low-entropy byte repetition (constant-byte runs), not alignment, and is noted so
+nobody reads it as signal.
+
+### 5.3 Measurement 3 — content-level coverage (64-byte exact runs)
+
+The fairest test of "aligns most **content**": a byte counts only if it lies inside a maximal run of
+**≥64 consecutive equal bytes** at that delta, and low-entropy bytes (inside a run of ≥64 identical
+bytes in 1.30) are excluded from the denominator. This is a stricter measure than 5.2 and a
+shift-exact measure than 5.1:
+
+```
+volume A content bytes 78,823,912:
+  +0x7000 65.47 %   +0x6000 10.06 %   +0x969000 9.88 %   +0xa40000 1.67 %
+  +0x0 0.69 %   +0x1000 0.62 %   +0x7001 0.00 %   +0x20fc80 0.00 %
+whole content bytes 101,236,795:
+  +0x7000 50.98 %   +0x6000 7.83 %   +0x969000 8.35 %   +0xa40000 1.42 %
+```
+
+Sensitivity to my own parameters (recorded so the number is not a grid artefact):
+
+| parameter sweep | volume A, +0x7000 | whole file, +0x7000 |
+|---|---|---|
+| run length 32 / 64 / 128 / 256 / 1024 | 65.21 / 65.47 / 65.69 / 66.26 / 67.06 % | 50.65 / 50.98 / 51.33 / 52.00 / 53.04 % |
+| low-entropy threshold 16 / 32 / 64 / 256 | 64.81 / 65.21 / 65.47 / 66.40 % | 50.20 / 50.65 / 50.98 / 52.11 % |
+
+The result is stable: **+0x7000 aligns 50.2–53.0 % of whole-file content bytes and 64.8–67.1 % of
+volume A's content bytes.**
+
+Positive control: inside the claimed 33.5 MB run, the same content measure gives **100.000 %** at
++0x7000, so the measure is capable of reporting near-complete alignment when alignment exists.
+
+### 5.4 Verdict and exact discrepancy
+
+* **(a1) FAIL as worded.** "37.90 % of non-fill bytes (49.26 % in volume A)" is a mislabel. The same
+  quantity is (i) reproducible as **37.91 % / 49.27 % of the domain** under a whole-4 KiB-block test,
+  and (ii) **55.54 % / 69.05 %** if the denominator really is non-fill bytes (byte level), or
+  **50.98 % / 65.47 %** at content level. The number is a property of the *estimator*, not of the two
+  images alone.
+* **(a2) FAIL, by T-004's own stated threshold.** H7-a says "≥50 % of non-fill bytes" ⇒ the measured
+  55.54 % / 69.05 % **meets** the criterion. Both alternative measures also put the best delta at or
+  above 50 % (50.98 % whole file, 65.47 % volume A). Therefore "no single constant shift aligns most
+  content" is contradicted as stated — marginally at file level, clearly inside volume A.
+* **What remains true and important:** +0x7000 does not explain *everything* (51 % of file content),
+  other content sits at other deltas (+0x6000 ≈ 8–10 %, +0x969000 ≈ 8–10 %), and the payload is not
+  explained by any delta. T-004's own §4.4 table is consistent with mine — its `+0x7000` delta group
+  is 14,653 blocks ≈ 60 MB inside a 120 MiB volume, i.e. ~50 % of volume A by itself. The `+0x7000`
+  shift is **dominant in volume A, not absent**.
+* **What would flip D4(a) to PASS:** rewriting it as "no single delta explains all content; the best
+  delta +0x7000 aligns ~51 % of file content bytes (65 % within volume A) and ~38 % of the domain
+  under a block-quantized test; at least five delta regimes exist". That statement is supported by
+  all three measures. The "most content is *not* aligned" claim is not.
+
+---
+
+## 6. D4(b) — preservation and movement of 1.30 content in 2.00 (**PASS**)
+
+**Restated.** *(i) 70.5 % of 1.30's unique non-fill 4 KiB blocks occur in 2.00, 99.2 % of the matched
+blocks at a different offset; (ii) there is a contiguous 33.5 MB run at exactly `+0x7000`, A
+`[0x2B6000,0x22A8000)` → B `[0x2BD000,0x22AF000)`.*
+
+**Observed — block accounting (own hash index; duplicated block hashes excluded).**
+
+| Granularity / domain | unique A blocks | found in B | moved | in place | claim |
+|---|---|---|---|---|---|
+| 4096 B, whole file | 28,829 | 20,338 (**70.55 %**) | 20,168 (**99.16 %** of found) | 170 | 70.5 % / 99.2 % |
+| 4096 B, volume A | 22,758 | 20,173 (**88.64 %**) | 20,167 (99.97 %) | 6 | 88.6 % |
+| 512 B, whole file | 221,024 | 169,725 (76.79 %) | 168,348 (99.19 %) | 1,377 | — |
+| 512 B, volume A | 172,852 | 168,208 (97.31 %) | 168,122 (99.95 %) | 86 | — |
+
+The 8× finer grid *raises* retention (70.55 → 76.79 %), so the documented 4096-multiple undercount can
+only have made T-004's figure conservative. "Moved, not in place" is stable at 99.2 % on both grids.
+
+**Observed — the 33.5 MB run (direct byte comparison, both directions).**
+
+```
+run claim : A[0x2B6000,0x22A8000) -> B[0x2BD000,0x22AF000), len 33,497,088 = 0x1FF2000, delta 0x7000
+unequal bytes: 0 of 33,497,088
+dd | shasum 1.30 @0x2B6000 len 0x1FF2000 : a8ad21b6c2473da0888acf9aa2691aa5dc71c0e2025463b58fd3d1f1c410839e
+dd | shasum 2.00 @0x2BD000 len 0x1FF2000 : a8ad21b6c2473da0888acf9aa2691aa5dc71c0e2025463b58fd3d1f1c410839e
+controls (same length, shifted starts): 0x2BC000 -> 593c756f… ; 0x2BE000 -> 30ea306d… ; 1.30 0x2B6001 -> 0a0dff34…
+```
+
+Boundary observation (not a verdict): the byte immediately before both run starts is `0x00` in both
+files, and the first byte after both run ends is `0xf6` in both. The claimed bounds are therefore
+4 KiB-grid extents, not proven maximal extents; this does not affect the claim, since equality holds
+across all 33,497,088 bytes at the stated bounds.
+
+**Verdict: PASS.** The claim is a byte fact, reproduced by a different block algorithm, a direct
+comparison, and a separate hashing toolchain, with controls that fail as required.
+
+---
+
+## 7. D4(c) — payload rebuilt at block level, strings largely shared (**PASS**, keying caveat)
+
+**Restated.** *In the post-`firstburn` payload (1.30 `[0x82A3D20,0x9C0C96A)`, 2.00
+`[0x82A3D20,0x9E1D16A)`, end = header slot `0x10`), only 2 of 5,905 unique non-fill 4 KiB blocks are
+found in 2.00 (5,903 absent), while 2,842 of 2,950 distinct printable strings (96.3 %) are preserved.*
+
+**Observed:**
+
+```
+payload A [0x82A3D20,0x9C0C96A) len 26,643,530 ; B [0x82A3D20,0x9E1D16A) len 28,808,266
+unique non-fill 4 KiB blocks = 5,905 ; found in 2.00 = 2 ; absent = 5,903 ; in place 2, moved 0
+=> exactly the claimed 5,903 / 5,905
+distinct printable runs >=64 B : A 5,263 ; B 5,248 ; shared 5,176 = 98.35 %
+```
+
+My string count is larger than T-004's because the key is the SHA-256 of the **whole** maximal run
+rather than of its first 64 bytes, and duplicate keys are not dropped. The share (98.35 % vs 96.3 %)
+moves in the same direction and magnitude, so the two-instrument picture — blocks gone, string table
+largely intact — is reproduced. **Mechanism remains UNPROVEN**, as T-004 itself says; nothing here
+supports "compiled", "re-serialised" or "encrypted" as an explanation.
+
+---
+
+## 8. The `0x78A51E` item — **typo confirmed**
+
+```
+$ xxd -s $((0x78A3D20+0x1E0)) -l 0x40 firmware/original/1.01/FPUPDATE.DAT
+078a3f10: 0000 0000 0000 0000 0000 0000 0000 55aa  ..............U.
+$ xxd -s $((0x78A51E-0x10)) -l 0x30 firmware/original/1.01/FPUPDATE.DAT
+0078a50e: e58d 40dc bf36 2bd5 be06 7c5f d77e 1add
+0078a51e: 47e1 ff00 39a3 b795 4868 cff1 0a00 e257
+```
+
+* `0x78A3D20 + 0x1FE = 0x78A3F1E` holds **`55 aa`** — the boot signature, in all four files.
+* `0x78A51E` holds **`47 e1`** (high-entropy bytes) — wrong by exactly `0x600`.
+
+`fat-parse.md` §3.2's `55 AA at 0x78A51E` is therefore a **typo**, inherited verbatim from
+`container-map.md` §5.3 (T-003 already found and flagged that instance). The parser
+`scripts/firmware-format/fat_parse.py` itself prints only the *relative* field `+0x1FE`
+(`("boot signature", "+0x1FE", …)`), so the wrong absolute number is prose-only and no code depends on
+it. `findings/confirmed.md` item 2 already carries the corrected `0x78A3F1E`.
+
+---
+
+## 9. Defects / actionable items (nothing applied by me)
+
+| # | Where | Issue | Suggested handling |
+|---|---|---|---|
+| **T11-D1** | `fat-parse.md` §7 (2nd absence check) | "whole-volume ASCII + UTF-16LE search, 0 hits" cannot detect an 8.3-only name; `UIDATA.BIN` is present yet yields 0 full-name ASCII hits in volume B | Keep the tree parse as the primary evidence; if a byte search is cited, cite the 8.3 storage form (`UIBTGPS BIN`) and the `UIDATA  BIN`/`COLD    BIN` positive controls |
+| **T11-D2** | `fat-parse.md` §3.2 | `55 AA at 0x78A51E`; actual `0x78A3F1E` | Correct the absolute offset (see §8) |
+| **T11-D3** | `changed-ranges.md` §5.2 / §4.6 / §5.3 | "37.90 % of non-fill bytes (49.26 % in volume A)" is a block-quantized **domain** fraction; under the stated denominator the values are 55.54 % / 69.05 % (bytes) or 50.98 % / 65.47 % (content) | Restate with the estimator named; see wording in §10 |
+| **T11-D4** | `changed-ranges.md` §5.2 row H7-a | Verdict "FAIL — no near-uniform shift" uses a ≥50 %-of-non-fill-bytes criterion that the measurement **meets** (55.54 % / 69.05 %) | Mark H7-a INCONCLUSIVE or PASS-marginal; keep the piecewise conclusion on the multi-delta evidence instead |
+
+None of T11-D1..D4 changes the *structural* conclusions (D1/D2/D3, block retention, payload rebuild);
+T11-D3/D4 change how strongly the "no dominant shift" sentence may be worded.
+
+---
+
+## 10. Recommended promotion wording (for the coordinator; nothing here is applied)
+
+**Promote D1 as validated (filesystem map).**
+> Both volumes parse from their BPBs alone in all four images: volume A `[0xA3D20,0x78A3D20)` = FAT16,
+> 512 B/sector, 4 sectors/cluster, 240 sectors/FAT, 512 root entries, 245,760 sectors, 61,311 clusters,
+> data start `0xE3F20`; volume B `[0x78A3D20,0x82A3D20)` = FAT16, 2 sectors/cluster, 40 sectors/FAT,
+> 20,480 sectors, 10,183 clusters, data start `0x78B1F20`. Root A `[0xDFF20,0xE3F20)` holds exactly one
+> live entry `RO_RES` (attr `0x10`, cluster 2, size 0) and root B `[0x78ADF20,0x78B1F20)` exactly one
+> `USER_RES` (same), in all four files; root-region SHA-256 `d986cfd2…cb5` (A) and `16d7c624…453` (B)
+> identical in all four. Validated independently by T-011 (`tests/t011-fs-diff-verify.py`; mmap parser,
+> `dd|shasum` cross-check on every region hash, BPB-offset negative controls). Scope: the A:/B: mapping
+> is established at the **path-name** level; runtime drive-letter assignment is not shown.
+
+**Promote D2 with the completeness sentence added.**
+> FAT1 is the authoritative allocation in all four images: every file entry with `size>0` has a chain
+> whose length equals `ceil(size/cluster)` exactly and ends in EOC (2,294 / 2,294 / 2,302 / 2,457
+> entries; zero slack; no loops, bad clusters or out-of-range links; 81 / 81 / 81 / 87 directories),
+> and every allocated cluster is reachable from the tree (51,951 / 51,933 / 51,940 / 57,188 in volume A;
+> 5 / 5 / 7 / 7 in volume B — zero orphans). FAT2 is a pristine template (only entries 0/1 set;
+> SHA-256 `031cac00…2b9` A / `a48e8b45…046` B, identical in all four). A tree consistent with FAT2 is
+> **impossible**: zero chains close in EOC under FAT2 and FAT2 marks the root entry's cluster 2 free.
+
+**Promote D3, but cite the tree and the 8.3-form search, not the full-name search.**
+> HDR3 is not a complete on-disk index. `B:\USER_RES\UIBTGPS.BIN` and `UIBTRES.BIN` exist nowhere in
+> volume B in any of the four images (complete-tree parse with zero unreachable allocated clusters;
+> zero hits in ASCII full-name, ASCII 8.3-storage and UTF-16LE searches). `A:\RO_RES\IQ\BOOTLSC.BIN`
+> exists in 1.01/1.20/1.30 and is absent in 2.00; `LOG_DSC0.BIN`/`LOG_FMT0.BIN` exist in volume B only
+> in 1.30/2.00. Note for later users: an ASCII search for `NAME.EXT` cannot see an 8.3-only entry —
+> search the space-padded 11-byte form.
+
+**Promote D4(b) as validated; promote D4(c) with the keying caveat.**
+> 1.30→2.00: 70.55 % of 1.30's unique non-fill 4 KiB blocks are found in 2.00 and 99.16 % of those at a
+> different offset (76.79 %/99.19 % at 512 B granularity); volume A alone 88.64 %/99.97 %. A contiguous
+> 33,497,088-byte run is byte-identical at exactly `+0x7000` (A `[0x2B6000,0x22A8000)` →
+> B `[0x2BD000,0x22AF000)`; 0 unequal bytes, equal SHA-256 `a8ad21b6…839e`; ±1/±0x1000 controls differ).
+> The post-`firstburn` payload retains 2 of 5,905 unique 4 KiB blocks (5,903 absent) while 98.35 % of
+> its distinct printable runs ≥64 B recur in 2.00 (T-004's first-64-byte keying gives 96.3 %); the
+> mechanism remains UNPROVEN.
+
+**Do NOT promote D4(a) as written. Replace with:**
+> Best single delta is `+0x7000` under every measure. Its coverage is estimator-dependent:
+> **37.9 % of the whole domain** (49.3 % of volume A) under a whole-4 KiB-block test — this is the
+> figure T-004's tool prints, and it excludes constant-byte blocks from the numerator while dividing by
+> the full domain — but **55.5 % of non-fill bytes** (69.1 % in volume A) at byte level and **51.0 % of
+> content bytes** (65.5 % in volume A) at 64-byte-run level. At least five delta regimes exist
+> (`+0x6000`, `+0x7000`, `+0x969000`, a `+0xA0xxxx–+0xA4xxxx` family, `-0x5A000`), so a single constant
+> shift does **not** explain the whole image; but it does align **more than half** of file-level content
+> bytes and about **two thirds** of volume A's, so "no single shift aligns most content" must not be
+> promoted. H7 remains a bad two-way choice, but for the reason that the *dominant* horn (near-uniform
+> shift within volume A) is substantially present, not absent.
+
+---
+
+## 11. Self-audit — bugs found in my own verifier (kept, per `AGENTS.md`)
+
+All four were found and fixed **before** any verdict above was recorded; each is listed with the wrong
+output it would have produced.
+
+1. **`.`/`..` check compared against the wrong cluster.** My first walker compared a directory's `..`
+   entry with the directory's *own* first cluster, producing 79–85 false "dot_errors" per volume and
+   eight spurious D2 FAILs. Root cause: the recursion passed the child's cluster where the containing
+   directory's cluster was needed. Fixed by carrying both `dir_cluster` and `parent_cluster`.
+   *Lesson: an over-strict/wrong check manufactures a FAIL that looks like a finding; the byte facts
+   (exact chains, zero slack) were right all along.*
+2. **Nondeterministic block hashing.** The first `block_index` used Python's built-in `hash(bytes)`,
+   which is salted per process (`PYTHONHASHSEED`) — the run would not have been reproducible. Replaced
+   with `blake2b(digest_size=8)`.
+3. **Window coverage silently truncated at the tail.** `window_cov` compared an 8 MiB tail chunk
+   against a shorter B slice, so the last chunk XORed misaligned bytes and the in-run positive control
+   read **76.0 %** instead of 100 %. Fixed by bounding the domain to `min(len(a), len(b)-delta)`;
+   after the fix the control reads `100.000 %`.
+4. **A delta-range guard disabled every non-zero delta.** `if d + len(areg) > len(breg): continue`
+   skipped all positive deltas whenever the two regions had equal length, so the first report showed
+   "window delta +0x0" as the best (0.69 %) and made the claim look strongly supported. Removed after
+   the boundary fix in (3). *This is exactly the failure mode the brief warned about: a parser that
+   agrees with itself. The corrected measurement is what produces the D4(a) FAIL.*
+
+---
+
+## 12. Files, reproduction, and limits
+
+| Path | Role |
+|---|---|
+| `tests/t011-fs-diff-verify.py` | independent verifier for D1–D4 + typo item (Python stdlib only; mmap read-only; exit 1 on input-hash mismatch or a failed claim check; deterministic, output SHA-256 `ca175bb307c6630b262339e013740f42937277122294ebe5b587548d721f8483` over two runs) |
+| `findings/validation.md` | this addendum (T-003/T-009/T-010 untouched) |
+
+Reproduce:
+
+```sh
+cd /Users/yiweigao/Code/scratch/xhalf-research
+python3 tests/t011-fs-diff-verify.py ; echo "exit=$?"          # ~110 s, exit 1 = the two D4(a) FAILs
+
+# non-Python cross-checks (streamed; no files written)
+for v in 1.01 1.20 1.30 2.00; do
+  dd if=firmware/original/$v/FPUPDATE.DAT bs=1 skip=$((0xDFF20))  count=$((0x4000)) 2>/dev/null | shasum -a 256
+  dd if=firmware/original/$v/FPUPDATE.DAT bs=1 skip=$((0x78ADF20)) count=$((0x4000)) 2>/dev/null | shasum -a 256
+  dd if=firmware/original/$v/FPUPDATE.DAT bs=1 skip=$((0xC1F20)) count=$((0x1E000)) 2>/dev/null | shasum -a 256
+  dd if=firmware/original/$v/FPUPDATE.DAT bs=1 skip=$((0x78A8F20)) count=$((0x5000)) 2>/dev/null | shasum -a 256
+done
+LC_ALL=C grep -a -b -o -- "RO_RES     " firmware/original/1.01/FPUPDATE.DAT
+LC_ALL=C grep -a -b -o -- "USER_RES   " firmware/original/1.01/FPUPDATE.DAT
+```
+
+**Limits, stated rather than hidden.**
+* D1/D2/D3 are static structural facts; they say nothing about whether the camera mounts these volumes
+  or would accept this image.
+* D2's completeness test proves *no allocated cluster is unreachable*, which is what makes D3's absence
+  claims sound for the bytes as they stand. It says nothing about history: a deleted entry (`0xE5`) is
+  skipped by my parser and not counted, so "no name was ever written there and removed" is **not**
+  claimed (and is not what D3 asserts).
+* D4(a)'s delta grid is 0x1000-spaced plus named non-multiples; a delta at an unmeasured residue class
+  could in principle score higher. Its coverage cannot exceed the content-level union, and the named
+  candidates already account for the major regimes, but an exhaustive (non-grid) search is not claimed.
+* D4(b)/(c) use my own uniqueness/keying rules (duplicate hashes excluded; whole-run string keys), so
+  the percentages are not numerically identical to T-004's by construction — only the classifications
+  are compared.
+* No firmware bytes were extracted, copied to disk, executed, or imported into a disassembler.
+
+---
+
+## 13. Bottom line for the coordinator
+
+| Claim | Verdict | One-line reason |
+|---|---|---|
+| **D1** | **PASS** | BPB-only geometry and both one-entry roots reproduce in 4/4 files; four region hashes exact with a second toolchain |
+| **D2** | **PASS** | Counts 2,294/2,294/2,302/2,457 exact, zero slack/defects, zero unreachable allocated clusters; FAT2 provably cannot be the live table |
+| **D3** | **PASS** (claim) / **FINDING** (method) | All six name/version relations reproduce; the described byte-search cannot see 8.3-only names — use the 8.3 form |
+| **D4(a)** | **FAIL as worded** | 37.90 %/49.26 % reproduce only as a block-quantized *domain* fraction; under "non-fill bytes" the best delta covers 55.5 %/69.1 % (51.0 %/65.5 % content-level), meeting T-004's own ≥50 % threshold |
+| **D4(b)** | **PASS** | 70.55 %/99.16 % (+88.64 % in volume A), robust at 512 B; 33.5 MB run byte-identical at +0x7000 (0 unequal; equal SHA-256) |
+| **D4(c)** | **PASS** | 5,903/5,905 payload blocks absent (exact); 98.35 % of distinct runs shared (claim 96.3 %, different keying) |
+| **`0x78A51E`** | **CONFIRMED TYPO** | `0x78A51E` = `47 e1`; `0x78A3F1E` = `55 aa`; off by `0x600`; prose-only, `fat_parse.py` prints `+0x1FE` |
