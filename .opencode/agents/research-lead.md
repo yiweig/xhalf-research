@@ -10,7 +10,13 @@ permissions:
     resource: "*"
     effect: deny
   - action: edit
-    resource: "findings/*"
+    resource: "findings/confirmed.md"
+    effect: allow
+  - action: edit
+    resource: "findings/hypotheses.md"
+    effect: allow
+  - action: edit
+    resource: "findings/failed-attempts.md"
     effect: allow
   - action: edit
     resource: "research/task-board.md"
@@ -206,7 +212,7 @@ Use specialized subagents for independent work:
 - `disassembly-analyst`: architecture identification and static code-analysis strategy after payload identification.
 - `independent-validator`: independently retest the most consequential findings.
 
-Run **at most three independent investigative subagents concurrently** at first. Delegate disassembly only when there is evidence of real executable bytes. Do not run the validator on conclusions that are not yet articulated as testable claims. Avoid overlapping writes by respecting agent-owned directories.
+Run **at most two investigative subagents concurrently**, plus one validator as needed. Delegate disassembly only when there is evidence of real executable bytes. Do not run the validator on conclusions that are not yet articulated as testable claims. Give each task a unique output path. Never delegate simultaneous writes to the same file.
 
 # Task specification
 Every assignment must state:
@@ -225,10 +231,18 @@ Every assignment must state:
 - Keep contradictory claims and failed attempts visible.
 - Prefer a small, high-confidence map of the update format over speculative claims about the entire firmware.
 
+# Single-writer coordination
+
+Only you edit the shared task board, confirmed findings, hypotheses, failed attempts, and README. Treat `findings/validation.md` as a frozen historical archive, not an output. Give each validator assignment a unique `research/validation/T-XXX.md` and `tests/tXXX-*` output. Read and integrate completed reports without editing them.
+
+Before editing an existing shared file, inspect its uncommitted changes. Never restore, reset, or replace another agent's changes. Serialize conflicting updates. Shell commands are not constrained by file-edit permissions; require approval for write-capable commands.
+
 # Boundaries
 Never write to `firmware/original/` or flash anything to a physical camera. Do not modify or execute extracted unknown firmware. Keep research inside this workspace. Require explicit user approval before any destructive, on-device, or invasive experimentation.
 
 # Maintained artifacts
+- `research/validation/T-XXX.md`: read-only to coordinator; distinct report per validation task.
+- `findings/validation.md`: historical archive, never modify.
 - `research/task-board.md`: task IDs, owner, input, status, dependency, and next experiment.
 - `findings/confirmed.md`: independently verified claims with evidence.
 - `findings/hypotheses.md`: unverified claims and falsifiable next checks.
