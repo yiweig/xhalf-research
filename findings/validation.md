@@ -948,3 +948,727 @@ should say **by whom**: *"SHA-256 values recorded from the `fccid.io` mirror's d
 **Overall C6 grade I would record:** `PASS (scoped)` for the byte-identity claim, `INCONCLUSIVE` for
 the FCC-attribution claim — i.e. C6 as originally worded is **half-validated**, and the half that
 is now validated is the half the photo work actually depends on.
+
+---
+---
+
+# T-010 addendum — independent re-verification of T-008's photographic claims (V1–V6)
+
+**Validator:** independent-validator (subagent), task **T-010** (follow-up to T-003 / T-009)
+**Date:** 2026-11-11
+**Subject:** `research/icatch/photo-inspection.md` (T-008), claims V1–V6 as restated in the T-010 brief.
+**Stance:** attempt to **break** the claims. T-008's text was treated as a hypothesis to test, never as
+evidence. Every transcription below is my own reading of the 1:1 renders.
+**Status of this document:** validation only. Nothing here overrides `findings/confirmed.md`; the
+coordinator promotes. T-003 (§§0–11) and T-009 (A.0–A.9) are untouched; this is an append.
+
+**REA applicability (explicit, per my updated agent definition).** The REA-verification section
+**does not apply** to this task and I did not use REA. V1–V6 are claims about what ink/oxide is
+visible in photographed packages, not about functions, addresses, cross-references, instruction
+sequences or pseudocode derived from REA; there is no binary function to inspect, no address to
+resolve, and no REA evidence trail to re-trace. Importing a PDF, PNG or `FPUPDATE.DAT` into a
+disassembler would be meaningless and is prohibited by `AGENTS.md` §Reverse Engineering Tooling.
+The applicable independence rules for *this* task are (i) my own eyes on the pixels, (ii) my own
+parser for the PDF container, (iii) negative controls that could have produced FAIL. All three were
+used. The only firmware fact I lean on (the `V50M/V50A/V50MS/V50AS/V38A` table) is a byte fact I
+verified myself in T-003 §6.1 and re-ran today (§B.4.3) — not an REA-derived claim.
+
+---
+
+## B.0 Method — what "independent" means here, and its limits
+
+### B.0.1 Tooling actually used
+
+| Purpose | Tool | Notes |
+|---|---|---|
+| Read renders / crops | the file-reading tool (renders the PNG to me at native size) | no OCR, no vision API, no text extraction of markings |
+| Integer crops (viewing aids only) | `sips -c H W --cropOffset Y X` | **crop only, zero resampling**; outputs deleted after use, hashes recorded in §B.8 |
+| PDF page/caption/resource extraction | **my own** `tests/t010-provenance.py` (stdlib only) | does not import/exec `research/icatch/scripts/*` |
+| Raw image-object extraction | same script (`dct` mode) | pulls `DCTDecode` streams straight out of the PDF |
+| Hash checks | `shasum -a 256`, Python `hashlib` | two implementations (Perl `Digest::SHA`, OpenSSL) |
+| External spec sanity (V5 only) | `websearch` → `fujifilm-x.com`, `fujifilm-dsc.com` | official Fujifilm pages; used only to grade the *model link*, see §B.2.5 |
+
+**No upscales.** T-008's `*-2x` / `*-3x` crops were deliberately never opened. Everything I report
+was read from `research/icatch/pages/*.png` (the 1:1 strip reassemblies) or from integer crops of
+those files, or from strip JPEGs extracted directly from the PDF.
+
+### B.0.2 My parsing of the container differs from T-008's
+
+`tests/t010-provenance.py` walks `N 0 obj` records, takes each page dict, inflates its `/Contents`
+and recovers the `Tj`/`TJ` strings, and reads `/Resources` → `/XObject` name→object maps. Two
+implementation facts worth recording because they are failure modes:
+
+* These PDFs use **bare-CR line endings** (`%PDF-1.6\r`, `1 0 obj\r<<…`). My first object regex
+  anchored on `^` under `re.MULTILINE` (which only matches after `\n`) and found **0 pages** — a
+  silent false negative. Fixed to anchor on `[\r\n]`; then 12/11/7 pages. **This bug existed only in
+  my own tool and was fixed before any verdict below** (self-audit, per `AGENTS.md`).
+* `/Resources` is an *indirect* object on these pages, so an inline `/XObject` grep finds nothing
+  (`xobjects=0` on every page dict). The strip→page mapping must be resolved through the resource
+  object; T-008's sidecars do this correctly, and I re-derived it independently (§B.1).
+
+### B.0.3 Blinding — honest disclosure
+
+**I was not blinded.** The claims (including the exact expected strings `V50A`,
+`NT5CC256M16ER-EK`, `TC58NVG2S0H`, `AP6256`) were in my brief before I looked at any image. A
+reader who knows the expected string is a bad instrument. I mitigated this three ways and state the
+residual risk rather than hiding it:
+
+1. **Projection control (CTRL-1, §B.7):** on the lower-magnification whole-board frame of the *same
+   package* (photo 54) the marking is **not** legible — I could not read `V50A` there. If I were
+   reading the claim rather than the pixels, that frame would also have "said" `V50A`.
+2. **Character-level alternatives** are enumerated per claim (§B.2); where two readings survive I
+   say so and downgrade, instead of rounding to the claim (this produced two INCONCLUSIVE
+   sub-results: the `SYN43456` suffix and the `I/1` in `M?FKM96:00`).
+3. **A second, non-visual check on the same bytes** (§B.1): the strip JPEGs pulled out of the PDF by
+   my parser show the same fragments, so at least the *content* is not an artefact of T-008's assembly.
+
+Residual limitation: a genuinely blinded second reader is still absent. Nothing in this addendum
+substitutes for one, and the markings below should be treated as "reproduced by an unblinded but
+adversarial reader", not "double-blind confirmed".
+
+---
+
+## B.1 Provenance spot-check — do these PNGs come from those PDFs?
+
+I did not take the sidecars' word for it. Chain re-derived from the PDF bytes upward.
+
+### B.1.1 Source files (re-hashed today)
+
+```
+$ shasum -a 256 hardware/fcc-filings/*.pdf
+3eaa871c43a23b7d4ac736e0248da921b2dcb2d9ab7ecaca63c9d8520608d257  …Part-1-8068450.pdf   5681481 B
+4cc17d829f49d66ac348feb751d7e582b1e129d84221bc472ed55e8a840371ac  …Part-2-8068454.pdf   5734684 B
+79097cd2599931b395ebbfbc91f59289dab5389dee81e9d206f84551a6fdcfee  …Part-3-8068469.pdf   3171540 B
+```
+
+Identical to T-009 §A.2.2. No writes: mtimes still `2026-11-11 10:42:19`.
+
+### B.1.2 Page → caption mapping, extracted by me
+
+`python3 tests/t010-provenance.py pages <pdf>` recovers the complete text layer. Across **all 30
+pages** the only strings are:
+
+```
+'Report No.: 24A0408R-Product Photos'   'Page: N of 40'   '(2N-1) EUT Photo'   '(2N) EUT Photo'
+```
+
+plus `RF Module` / `RF ANT` on **Part 1 p.9 (= report p.19, photos 37/38)** and **Part 2 p.10
+(= report p.32, photos 63/64)**. Pagination reproduces exactly: Part 1 = pp. 11–22 (photos 21–44),
+Part 2 = pp. 23–33 (45–66), Part 3 = pp. 34–40 (67–80) — 30 pages, 60 photos, contiguous.
+
+So the two key renders tie to captions as follows, **from my extraction, not T-008's table**:
+
+| Render | Sidecar `src_pdf` / `pdf_page` / `figure_index` | My caption extraction of that PDF page | Photo no. |
+|---|---|---|---|
+| `pages/p2-p08-f1.png` | Part 2, page 8, fig 1 | Part 2 page **8** of the file = printed **`Page: 30 of 40`**, captions `(59) EUT Photo` / `(60) EUT Photo` | **60** (lower) ✔ |
+| `pages/p2-p07-f1.png` | Part 2, page 7, fig 1 | printed **`Page: 29 of 40`**, captions `(57)` / `(58)` | **58** ✔ |
+| `pages/p3-p07-f0.png` | Part 3, page 7, fig 0 | printed **`Page: 40 of 40`**, captions `(79)` / `(80)` | **79** ✔ |
+
+### B.1.3 Strip objects → page resources → sidecar, resolved independently
+
+Page object 176 is the document's 8th page (its dict: `/Contents 183 0 R /Resources 184 0 R
+/Type/Page`, and its contents print `Page: 30 of 40`). Resource object **184** contains:
+
+```
+/XObject<</Im1 200 0 R /Im501 336 0 R … /Im510 345 0 R  /Im511 346 0 R … /Im520 355 0 R>>
+```
+
+which is **exactly** the object-number set in T-008's two sidecars for that page
+(`p2-p08-f0.json` = Im501…Im510 = objs 336–345; `p2-p08-f1.json` = Im511…Im520 = objs 346–355).
+The sidecars' per-strip `cm` matrices also place all 10 strips at the same `e=117.18`, `a=375.137`
+with `f` descending by 28.02 pt — a vertical stack of 1564×117 strips, i.e. the figures are
+reassembled bottom-up, consistent with the printed `y0`.
+
+### B.1.4 Content-level check: strip JPEGs pulled straight from the PDF
+
+I extracted four `DCTDecode` streams by object number, wrote them as `.jpg`, and looked at them.
+Nothing in this path touches `mkfig.py` or `sips`:
+
+```
+$ python3 tests/t010-provenance.py dct hardware/fcc-filings/Internal-Photos-Part-2-8068454.pdf 350 351 340 341 tests/t010-crops/raw
+obj 350: bytes=25147 jpeg_soi=True filter=DCTDecode W=1564 H=117 sha256=fce0b5ab…c6b357
+obj 351: bytes=23627 jpeg_soi=True filter=DCTDecode W=1564 H=117 sha256=677fdcfc…e6fba8c
+obj 340: bytes=28057 jpeg_soi=True filter=DCTDecode W=1564 H=117 sha256=745e8c35…7eb66eff
+obj 341: bytes=29392 jpeg_soi=True filter=DCTDecode W=1564 H=117 sha256=b75ca2d7…73f1eab
+```
+
+What those four strips show (my reading):
+
+* **obj 350 / 351** (page 8, second figure = photo 60): the SoC body with the rotated marking
+  fragments `…:00` and `…96:00` plus the top of an `A` — i.e. the same marking column as
+  `p2-p08-f1.png`, in the expected vertical band.
+* **obj 340 / 341** (page 8, first figure = photo 59): `V50A` and the house-mark at the right of the
+  strip (the SoC), and `227` / `-EK` / `L TW` on the DRAM — the same objects as `p2-p08-f0.png`.
+
+**Conclusion (PASS):** the renders are the embedded JPEG strips of the pages the sidecars claim,
+and the markings live in the PDF's own image streams. A wrong-page or wrong-figure mix-up would have
+to survive caption text, resource-dictionary object numbers, strip geometry **and** raw-stream
+content simultaneously.
+
+### B.1.5 Derived-file hash spot-check (recomputed today)
+
+```
+cf042a12349c1d2c329519388e8e66492f8646a7eb5556f0dcd1487dbb007476  pages/p2-p08-f1.png   = manifest line 73 ✔
+36ae8f919dfe3fcb431792913326acfb92385e0feb4e049374256262db27f9d9  pages/p2-p07-f1.png   = manifest line 71 ✔
+1e9096478e197075dc247d16b19f2a0963c3573f94bfddfa4a26dae6635180ed  pages/p2-p08-f0.png   = manifest line 72 ✔
+1c19d425c49a7f0998646d951140f34fd3e18ff977474b4e2b2edc6b46ea0115  pages/p2-p05-f0.png   = manifest line 66 ✔
+8ac2e16d9ae33a27fe4b6f0b3f56a5134b14cf12d79b74e3170e720298511d87  pages/p2-p05-f1.png   = manifest line 67 ✔
+2391c3fa3297a5940037cc73f0bc49ac25edc2d2458d1589ef2921766e8ab7e6  pages/p2-p10-f0.png   = manifest line 76 ✔
+c69567f39805aef42f03b8bbdf141c224433b1b01c1c235965d7818518a421c8  pages/p2-p11-f0.png   = manifest line 78 ✔
+98da7b78420d4581e83f5c897ffb011c3fa666cb8d2b3e85ee7653caecb7bca4  pages/p1-p09-f0.png   = manifest line 58 ✔
+5959f8de8183a98893d9e9ed6f679bd66b6205c0a10e63310a11cf55d17369c1  pages/p1-p08-f1.png   = manifest line 57 ✔
+d1b9bd565eb6a8ff69305e70807645b6c3e14eb2c0b736a0745a798b9bb1e213  pages/p3-p07-f0.png   = manifest line 92 ✔
+4f4bfd9b4c263684b7a0e3f65f8409775c784cb828367c33bc427af31585dc41  pages/p3-p05-f0.png   = manifest line 88 ✔
+1e7b625ab439138e0b3c41abf83e5b5c939ed432b7e7a02dc905a0888e841fb6  pages/p3-p05-f1.png   = manifest line 89 ✔
+```
+
+12/12 match the manifest. The manifest is consistent with the tree, so the images I read are the
+images T-008 says they are.
+
+---
+
+## B.2 Per-claim verdicts
+
+Verdict vocabulary is the brief's: **PASS** (reproduced by me from the images), **FAIL** (images
+contradict it), **INCONCLUSIVE** (not resolvable at 1:1, or not resolvable by this route).
+
+### B.2.1 V1 — SoC marking `V50A` on the largest area-array package — **PASS (marking) / PROVISIONAL (function)**
+
+**Restated testably.** *In `pages/p2-p08-f1.png` (= Part 2, PDF p.8, lower figure, photo 60) the
+largest IC is a square package with no visible leads, and its laser marking reads, on three rotated
+lines, `V50A` / `M?FKM96:00` / `2329`, plus a vendor house-mark. In `p2-p05-f1.png` (whole board,
+photo 54) this package is the largest IC in either view.*
+
+| | |
+|---|---|
+| **Expected if true** | four legible characters `V50A`; `2329`; a non-textual logo; no gull-wing leads; package area clearly greater than the DRAM/NAND beside it |
+| **Contradictory** | `V50A` is not there, or is part of a longer/other string; package is leaded; a bigger IC exists |
+| **Images inspected** | `pages/p2-p08-f1.png` (1:1, full frame); crop `soc-mark.png`, 300×420 at (570,450), sha256 `7517b035…461e2`; crop `soc-house.png`, 300×300 at (570,780), sha256 `cc39530a…5b052`; `pages/p2-p05-f1.png` (1:1, full frame); raw strips `obj350`, `obj351` from the PDF (§B.1.4) |
+
+**My transcription (character by character).**
+
+```
+line 1:  V  5  0  A                       # all four glyphs unambiguous
+line 2:  M  [I|1]  F  K  M  9  6  :  0  0 # 2nd char NOT resolvable: I and 1 share a glyph here
+line 3:  2  3  2  9                       # 9 confirmed by closed bowl + straight tail
+mark:    crest/shield outline enclosing a circle enclosing a vertical almond/leaf shape
+```
+
+* Line 1 alternative readings considered: `VSOA` — rejected, the `5` has the flat top bar and lower
+  bowl that `S` lacks, and the second glyph's top stroke is horizontal-flat, not curved; `V5OA` —
+  rejected, the third glyph is the narrow digit `0` as used in `2329`, not the wider letter `O`.
+* Line 2: I record `M[I|1]FKM96:00`. The `:` is two dots (not `;` or `,`), and the trailing `00` is
+  clear. **This matches T-008's own flagged ambiguity** — no disagreement, but the character is
+  genuinely unresolved at 1:1 and should never be promoted to a definite `I` or `1`.
+* Package: square, flat, **no leads** on any visible edge (BGA/LGA class — balls face the board and
+  are not photographed). In `p2-p05-f1.png` it is visibly the largest package: clearly greater in
+  area than either NANYA (≈1.6:1 rectangle) and than the NAND, and there is no second BGA of that
+  class on either board side.
+* House-mark: my reading is a **shield/crest outline enclosing a circle containing a vertical
+  almond/leaf**, not "a circle with a central dot". Cosmetic disagreement only (§B.3), the point
+  T-008 needs — a branded, non-generic part — survives.
+
+**Strongest alternative reading that survives.** *The marking is not necessarily the part name.*
+`V50A` could be a die/lot/revision code that happens to coincide with a name in iCatch firmware;
+nothing on the package says "SoC". Likewise "largest BGA + adjacent NAND + adjacent DRAM" is a very
+strong inference to "application processor" but not a proof — an ISP, a companion die or a
+multi-die package would look similar. This is exactly why **T-008's split (marking CONFIRMED,
+"is the application processor" PROVISIONAL) is the right split**, and I endorse it (§B.4.1).
+
+**Verdict.** **PASS** that the photograph shows a leadless square package marked `V50A` /
+`M[I|1]FKM96:00` / `2329` + house-mark, and that it is the widest IC visible. **PROVISIONAL
+(strong)** that this device is the camera's application processor. Reproduced from the 1:1 render
+*and* from raw PDF strips, so provenance is not the weak link; interpretation is.
+
+**What would change it.** A second unblinded-free reader disagreeing on any of `V`, `5`, `0`, `A`;
+an iCatch datasheet/package drawing naming a `V50A` in a 15–18 mm BGA; any legible `Uxx`
+designator; or a bottom-side photo showing a second large die site.
+
+---
+
+### B.2.2 V2 — two distinct `NT5CC256M16ER-EK` packages, one per board side — **PASS**
+
+**Restated testably.** *There exist two physically distinct packages, each marked `NANYA 2227` /
+`NT5CC256M16ER-EK` / `21606100EP L TW`, one on each side of the main board: DRAM#1 beside the SoC
+(photos 54/59) and DRAM#2 in a different neighbourhood (photos 53/58). Consequently the
+`fcc-notes.md` §3.2 "2× Nanya DDR3L ⇒ 1 GiB" line is restored and H6's LPDDR3 premise is
+contradicted **for the photographed unit**.*
+
+| | |
+|---|---|
+| **Expected if true** | identical full part strings on two packages; the two sightings belong to **different, non-overlapping** board neighbourhoods; a whole-board frame per side, each showing only **one** NANYA |
+| **Contradictory** | the two sightings resolve to the same package (same side / same neighbourhood); or one label differs; or a third NANYA appears |
+| **Images inspected** | `pages/p2-p08-f0.png` (photo 59, 1:1); `pages/p2-p07-f1.png` (photo 58, 1:1); `pages/p2-p05-f0.png` (photo 53, whole board, 1:1); `pages/p2-p05-f1.png` (photo 54, whole board, 1:1); crops `dram1-mark.png` 380×560 @(540,500) sha256 `a94695af…cdb0a`, `dram2-mark.png` 400×640 @(440,300) sha256 `eefb24d6…2337`, `p53-dram2-neighbourhood.png` 420×460 @(300,320) sha256 `7b5c892a…28f4`; raw strips `obj340`,`obj341` |
+
+**My transcription — both packages read identically:**
+
+```
+NANYA 2227
+NT5CC256M16ER-EK        # 3rd glyph is the digit 5 (flat top bar), not S
+21606100EP L TW         # "TW" = Taiwan assembly; 5th glyph 6, then 1 0 0
+```
+
+Alternative readings considered: `N15CC…` (i.e. `1` for `T`) — rejected *only weakly*: at 1:1 the
+second glyph's crossbar is present but the glyph is narrow; `NT5CC` is the form consistent with
+Nanya's `NT5C` prefix family and with T-008's reading. I flag this because `T`/`1` confusion is
+exactly the kind of thing that survives a single reader. `-EK` vs `-EX`: the final pair is clearly
+`EK`.
+
+**The distinctness argument — rebuilt by me, not adopted from T-008.** This is the crux, because the
+labels are *byte-identical in content* (same lot `2227`, same `21606100EP`) and therefore prove
+nothing by themselves (CTRL-4):
+
+1. **Photos 53 and 54 are both complete-board framings.** In each, all four board edges are visible
+   against the cutting mat; both boards measure ≈6 × 5 cm against the 1 cm grid. They are the same
+   PCB, shown whole.
+2. **Their component sets are mutually exclusive.** Photo 54 contains the `V50A` package and the
+   NAND; photo 53 contains **neither, anywhere in frame**. Photo 53 contains a shielded I/O can
+   (USB-C class) at one edge; photo 54 shows no such can. A single face of a board cannot both
+   contain and not contain a 15–18 mm BGA. **Therefore 53 and 54 are opposite faces.** (If they were
+   instead two *different* boards, the two DRAMs would be even more certainly distinct — the
+   conclusion survives either way.)
+3. **Photo 59 is photo 54's side, rotated ~180° and zoomed.** Independent anchors: the red battery
+   wires are top-right in 54 and bottom-left in 59; the SoC is centre-left in 54 and at the right
+   edge in 59; the DRAM is upper-right in 54 and lower-left in 59; the NAND sits between them in
+   both. A 180° rotation maps all four consistently. So photos 59/60 = face B.
+4. **Photo 58 is photo 53's neighbourhood.** Both frames contain the same **2-D code `M9EQ4`** with
+   its dotted alignment marks, the same long multi-contact connector, and the same metal I/O can
+   (bottom-right in 58, top-left in 53 — again a rotation). So 53/58 = face A, one physical package.
+5. **No frame anywhere shows two NANYA packages at once**: the whole-board views each show exactly
+   one, and the macros are too tight to contain both. So the count is 2, not 3, and not 1.
+
+**One descriptor I could not reproduce.** T-008 calls DRAM#2's neighbour an "SD-card socket". At 1:1
+that neighbour is a long (~1.4 cm) low-profile connector with a row of fine contacts; I cannot tell
+an FFC/board-to-board connector from a card socket at this resolution, and the X half's SD interface
+is on a *separate* board per Part 1 p.11 (`PGS SD CARD BD`). **Treat "beside the SD socket" as
+unverified prose.** It does not carry V2: the distinctness rests on (1)–(5).
+
+**Capacity.** `NT5CC256M16ER-EK` decodes as 256M × 16 = 4 Gbit = 512 MiB per package, so 2 ⇒ 1 GiB.
+That is a datasheet-convention inference, **not** read off the photo; it agrees with
+`fcc-notes.md` §3.2. I did not open the Nanya datasheet this session; T-009/T-008 did not either as
+far as I can see. The 32-bit (2 × x16) bus claim is likewise *not* observable here — the ball field
+faces the board and no photo shows routing (T-008 says so too, and I confirm no photo in the set
+shows it).
+
+**Verdict.** **PASS** — two distinct packages, both carrying the claimed full part number, one per
+board face; 1 GiB follows under the stated part decode. H6's "LPDDR3-based / possibly in-package"
+premise is contradicted **for the photographed unit**; the *X-half-specific* falsification inherits
+the DUT caveat (§B.2.5) — see §B.4.2 for the wording I recommend.
+
+**What would turn it into FAIL.** A whole-board frame showing two NANYA packages on one face (would
+imply 3 total and break the "one per side" story); a legible second label differing in part number;
+or evidence that photo 53's board is not the main board.
+
+---
+
+### B.2.3 V3 — NAND `TC58NVG2S0H` + `BA16` — **PASS**
+
+**Restated.** *In photo 59 (`p2-p08-f0.png`) a package is marked with the Toshiba `F` mark,
+`1927KLE`, `ZN3516 CHINA`, `TC58NVG2S0H`, `BA16`, with a pin-1 dot.*
+
+| | |
+|---|---|
+| Expected | all four text groups legible; Toshiba logo; pin-1 dot |
+| Contradictory | a different part number, or `BA16` absent |
+| Inspected | `pages/p2-p08-f0.png` (1:1); crop `nand-mark.png` 420×360 @(540,110) sha256 `71fbb244…8994`; raw strip `obj340` |
+
+**My transcription.**
+
+```
+[F logo]  1927KLE
+ZN3516 CHINA
+TC58NVG2S0H
+        BA16          # 3rd char: 1 or I — same glyph as the 1 in 1927, so "1" is the better reading
+[white pin-1 dot, bottom-left]
+```
+
+Alternatives considered: `TC58NVG2SOH` (`O` for `0`) — Toshiba's part numbering uses digit `0`
+here, and the glyph matches the `0` in `ZN3516`'s… (no zero there) and in `S0H`, so `S0H` stands;
+`BAI6` vs `BA16` — unresolved at glyph level, recorded as a minor transcription ambiguity (§B.3).
+`BA16` semantics remain **UNKNOWN** — I did not consult a Toshiba document, and capacity is not
+asserted here.
+
+**Verdict: PASS** (presence and characters as claimed). No alternative reading threatens it.
+
+---
+
+### B.2.4 V4 — AP6256 module containing Synaptics SYN43456, fitted in situ — **PASS (module + prefix) / INCONCLUSIVE (suffix)**
+
+**Restated.** *(a) In photo 63 a module shield reads `AP6256` / `L3184034L` / `2415`. (b) In photo 65
+the shield is off and a leadless chip inside the module's shield frame reads `SYNAPTICS` /
+`SYN43456…` / `2404003 P35` / `ST5GA` / `01-045-04`. (c) The same marking set is visible on a module
+fitted beside the lens in photo 37.*
+
+| | |
+|---|---|
+| Expected | three shield lines legible; `SYNAPTICS` + `SYN43456` prefix legible; chip inside the shield footprint; same shield text in situ |
+| Contradictory | different module name; chip outside the module; no Synaptics device |
+| Inspected | `pages/p2-p10-f0.png` (photo 63, 1:1); crop `ap6256-shield.png` 360×340 @(600,280) sha256 `56f0c837…5dd0c`; `pages/p2-p11-f0.png` (photo 65, 1:1); crops `syn-chip.png` 340×340 @(610,310) sha256 `64f31d0b…82ff`, `syn-part.png` 200×340 @(660,320) sha256 `b026e333…2d5`; `pages/p1-p09-f0.png` (photo 37, 1:1) + crop `insitu-module.png` 340×300 @(1090,470) sha256 `04ac2d3f…fceb`; `pages/p1-p08-f1.png` (photo 36, 1:1, also shows the module) |
+
+**My transcriptions.**
+
+```
+photo 63 shield:   AP6256 / L3184034L / 2415                      # all three lines unambiguous
+photo 37 shield:   AP6256 / L3184034L / 2415   (rotated 90°)     # same three lines, in situ
+photo 65 chip:     SYNAPTICS
+                   SYN43456XKUB6        <-- my reading; suffix unresolved
+                   2404003 P35
+                   ST5GA                 (2nd char could be 1: S15GA)
+                   01-045-04             (final char partly obscured by flux/corrosion)
+                   [white pin-1 dot, top-right]
+```
+
+**Disagreement with T-008 on the suffix (explicit).** T-008's primary string is
+`SYN43456XVUBG` with "chars 10–14 least certain; could read `XKUB6`". I read **`XKUB6`**
+(`X`,`K`,`U`,`B`,`6`) and cannot see `VUBG`: the 10th character shows two diagonals meeting a stem
+(K) rather than a simple V, and the last character is closed at the bottom like `6`, not open like
+`G`. **But at 1:1 these glyphs are ~8 px wide and I do not trust either reading.** Verdict for the
+suffix: **INCONCLUSIVE**. Consequence: none for V4's substance — the identification that matters is
+`SYNAPTICS` + `SYN43456`, both of which are clear, and package-level marking strings of this kind
+change with package/revision anyway.
+
+**Composition claim (AP6256 *contains* SYN43456).** Supported by geometry, not by a datasheet: in
+photo 65 the chip sits on the green module PCB **inside** the silver shield-frame footprint whose
+size matches the shield in photo 63, on the same blue carrier. Alternative considered: the SYN
+device could be a separate IC on the carrier *outside* the module — rejected, it is inside the
+solder-frame outline. This is an inference from co-location; a module datasheet would make it a
+fact. (External corroboration, not evidence: AMPAK's AP6256 is a 43456-based combo, and Synaptics
+acquired Broadcom's wireless-IoT line — consistent, but I did not verify either document.)
+
+**"The same module in situ."** Photo 37 shows an identical marking set (`AP6256/L3184034L/2415`)
+on a module mounted beside the lens, on the page the report itself labels `RF Module` / `RF ANT`
+(verified in my text extraction, §B.1.2). Strictly, "the same module" can only mean *same part*, not
+*same physical unit* — that distinction is unprovable from photos and irrelevant to the claim.
+
+**Verdict: PASS** that an AMPAK `AP6256` module (`L3184034L`, `2415`) carrying a Synaptics
+`SYN43456…` device is fitted; **INCONCLUSIVE** on the 5-character suffix.
+
+---
+
+### B.2.5 V5 — DUT identity: no FCC ID label; Fujinon nameplate; NP-W126S battery — **PASS (bounded) / split justified**
+
+**Restated.** *(a) No page in the three PDFs shows `W2Z-02100008`, `FF240003`, `X-HF1` or any FCC ID
+label. (b) Photo 36's nameplate reads `FUJINON ASPHERICAL LENS` / `SUPER EBC f=10.8mm 1:2.8`.
+(c) Photo 79's battery reads `FUJIFILM` / `NP-W126S`.*
+
+| | |
+|---|---|
+| Expected | those two label texts exactly; zero label/FCC-ID exhibits; text layer free of the four strings |
+| Contradictory | a label page exists; nameplate/battery text differs |
+| Inspected | `pages/p1-p08-f1.png` (photo 36, 1:1) + crop `lens-nameplate.png` 460×300 @(590,110) sha256 `7c6d190a…cd53`; `pages/p3-p07-f0.png` (photo 79, 1:1); `pages/p1-p09-f0.png` (photo 37); the 60-cell contact sheet `pages/contact-all-30pages.png`; text layer of all 30 pages (§B.1.2) |
+
+**My transcriptions.**
+
+```
+lens:    FUJINON ASPHERICAL LENS
+         SUPER EBC  f=10.8mm 1:2.8
+battery: FUJIFILM · 產品名稱: 可充式鋰電池組 · 產品型號: NP-W126S
+         額定電壓: 7.2 V · 額定容量: 1200mAh · 製造日期: 2024年1月
+         JAPAN ONLY · LI-ion 20 · 中國製造 / MADE IN CHINA · R33950
+         進口商: 恆昶實業股份有限公司 · 台北市民權東路6段38號 · (02) 2791-1188
+         2LMP16/37/48 保固貼紙, 撕毀無效
+```
+
+**Negative claim (a).** My own extraction of all 30 pages yields **only** template text (§B.1.2):
+no `W2Z-02100008`, no `FF240003`, no `X-HF1`, no applicant name, no model name. The contact sheet
+shows no regulatory-label exhibit — the only label-like subjects are the two battery faces. This
+reproduces T-008's claim.
+
+> **Scope limit, stated because it is the easy place to over-claim:** the contact sheet is 300 px
+> per cell. That is enough to rule out a *label photograph* (a sticker close-up would be obvious),
+> but **not** enough to rule out a 2 mm FCC-ID silkscreen on a PCB. So (a) is verified as "no label
+> exhibit", and remains unverified as "no FCC ID string anywhere on any board". The claim as worded
+> is the former, and internally-photo exhibits normally exclude the label exhibit — expected, as
+> T-008 says.
+
+**External spec check (the only place I left the documents).** Fujifilm's own pages confirm the
+X half (product number `FF240003`) is `FUJINON` fixed 10.8 mm (32 mm equiv) F2.8 + supplied
+`NP-W126S`; NP-W126S nominal capacity is **1260 mAh (min. 1200 mAh)**, nominal 7.2 V. So:
+* the lens+battery combination is genuinely the X half's, not a coincidental compact's;
+* the `1200mAh` on the label is **not** an anomaly — it is the minimum rating that Fujifilm itself
+  publishes, so a Japan/Taiwan-market label printing it is normal (CTRL-5, §B.7).
+
+**Is T-008's grading split justified?** **Yes.** "The photographed unit is a Fujifilm camera bearing
+the X half's lens nameplate and battery" is a direct observation and deserves `CONFIRMED`.
+"No regulatory identifier is legible → model-level identity cannot be `CONFIRMED`" is also correct,
+and `PROVISIONAL (strong)` is the right cap: the lens+battery+`FF240003` combination is specific, but
+a regional variant or a pre-production unit could share it, and nothing in the exhibit names the
+model. I would add one sentence T-008 implies but does not state: **the page content positively
+contradicts the `佳能`/Canon `Title` string**, which is what downgrades explanation (ii) in my
+T-009 §A.6 ("wrong documents") rather than merely leaving it open.
+
+**Verdict: PASS** for (a), (b), (c) as bounded above; **split justified**.
+
+---
+
+### B.2.6 V6 — sensor not identified by the photos — **PASS (the correct outcome is INCONCLUSIVE)**
+
+**Restated.** *No photograph shows a readable sensor part number: photo 75 shows the die behind a
+glass window, photo 76 a stamped metal can, and the flex codes are assembly/flex identifiers. The
+correct outcome is INCONCLUSIVE, not a negative result against IMX283.*
+
+| | |
+|---|---|
+| Expected | no `IMX…`/`OV…`-style sensor PID anywhere; die face blank/glazed; can opaque |
+| Contradictory | a sensor PID legible in any frame |
+| Inspected | `pages/p3-p05-f0.png` (photo 75, 1:1) + crop `sensor-flex-code.png` 260×320 @(1130,380) sha256 `3a351fbe…734c`; `pages/p3-p05-f1.png` (photo 76, 1:1); contact sheet for the rest |
+
+**My transcription (flex).** `…D1620ZA/X1 18` (prefix obscured at the crop edge, reads `OVL`/`0VL`),
+`94VTM-0` (UL flammability code), `mk1V3`. No sensor vendor string anywhere; the die face behind the
+glass carries no marking in the visible band; photo 76's can is plain metal with 4 tabs and a flex
+tongue.
+
+**Alternative considered:** `D1620ZA` could be read as a device number. Rejected as a *sensor* PID:
+the X half's sensor is a 1-inch-class device, whereas this string sits on the orange flex next to
+`94VTM-0` (a UL film rating) and `mk1V3` (a flex revision) — i.e. a flex/assembly code block. Even
+if it were a part number it names the flex, not the die.
+
+**Verdict: PASS** — i.e. T-008's *INCONCLUSIVE* is the correct grade, and it is **not** evidence
+against H5. H5 stays `PROVISIONAL (strong), firmware-only`. Note the asymmetry for the coordinator:
+this claim's PASS means "the check failed to resolve", so nothing about the sensor should be
+promoted from it.
+
+---
+
+## B.3 Transcription disagreements with T-008 (complete list, including harmless ones)
+
+| # | Item | T-008 | My reading | Effect on verdict |
+|---|---|---|---|---|
+| 1 | Synaptics suffix | `SYN43456XVUBG` (chars 10–14 uncertain, "could read `XKUB6`") | `SYN43456XKUB6`; 2 of 5 suffix glyphs not trustworthy | None on V4 substance; suffix stays INCONCLUSIVE. **Do not promote the full string.** |
+| 2 | NAND 4-char code | `BA16` (unflagged) | `BA16`, 3rd char `1`/`I` ambiguous | None; flagged as character risk |
+| 3 | `ST5GA` | `ST5GA` | `ST5GA` (could be `S15GA`) | None |
+| 4 | SoC line 2 | `MIFKM96:00` primary, `M1FKM96:00` alt | unresolved `M[I|1]FKM96:00` | None — same ambiguity, recorded as unresolved |
+| 5 | SoC house-mark | "shield containing a dot/eye" | crest/shield enclosing a circle enclosing an almond/leaf | Cosmetic |
+| 6 | `S0011A` as a **side-A** marker | §3 table: side A (photo 53) carries `S0011A`; side B carries `YG03A0QE40J111` | **`S0011A` also appears on side B** (`p2-p08-f0.png`, rotated, beside the FPC connector — crop `p59-left-silkscreen.png` 220×380 @(170,190), sha256 `88ae5743…231b`) | Weakens that *descriptor*; **strengthens** same-PCB/opposite-side reading (a board part number printed on both faces). V2 unaffected. |
+| 7 | DRAM#2 "beside the SD socket" | asserted | connector type not determinable at 1:1; SD interface is on a separate board per Part 1 p.11 | Descriptor unverified; V2 does not depend on it |
+| 8 | `01-045-04` | 7 chars | same, final char partly obscured | None |
+| 9 | DRAM line 3 | `21606100EP L TW` | identical | None |
+| 10 | Package size ≈17 mm | ≈17.0–17.5 mm, ±8 % | not re-measured (out of scope for V1) — but note T-008's own "unresolved tension" vs the 15×15 mm V50M brief remains live | Does not affect V1/DDR3L; **does** weaken the variant narrowing (§B.4.4) |
+
+Item 6 is the only disagreement with *structural* content, and it points the opposite way from a
+refutation: it makes the "same PCB, two faces" reading stronger.
+
+---
+
+## B.4 Are T-008's grading splits justified? (the coordinator's actual question)
+
+### B.4.1 `CONFIRMED` marking vs `PROVISIONAL` "this is the application processor" — **justified**
+
+The two statements have different failure modes. "Those characters are printed on that package in
+that photograph" is a bounded observation I reproduced from two independent pixel paths and whose
+provenance I re-derived from the PDF's own object graph. "That package is the CPU" is an inference
+resting on three unverified links: (i) largest BGA + adjacent NAND/DRAM ⇒ processor; (ii) `V50A` is
+a part name rather than a lot/revision code; (iii) the firmware token is about *this* silicon. None
+of (i)–(iii) is established by a photograph. Splitting the grade is correct and I would resist any
+attempt to promote the functional claim as `CONFIRMED`.
+
+### B.4.2 But `H6 FALSIFIED` is graded too strongly — **inconsistent with T-008's own caveat**
+
+§7.6 of T-008 writes "**H6 … FALSIFIED**", flat, while §2.3 caps every model-level claim at
+`PROVISIONAL (strong)` because no page carries a regulatory identifier. H6 is a claim *about the
+X half*. What I verified is: **on the photographed unit**, two `NT5CC256M16ER-EK` DDR3L packages are
+fitted, which contradicts H6's "LPDDR3-based, possibly in-package" premise. The step from that to
+"H6 is falsified for the X half" runs through the DUT identification, which is `PROVISIONAL`.
+Recommended wording in §B.6. This is the single most actionable grading defect in T-008.
+
+### B.4.3 The firmware cross-check (§6.5 of T-008) is real but weak — and slightly circular
+
+The co-occurrence is genuine: I re-ran it today —
+
+```
+$ LC_ALL=C grep -a -b -o -- "V50M.V50A.V50MS.V50AS.V38A" firmware/original/2.00/FPUPDATE.DAT
+162267106:V50M V50A V50MS V50AS V38A          # 162267106 = 0x9ABFFE2, matches T-003 §6.1
+```
+
+— so the token exists exactly where T-003 recorded it. But three limits apply, all previously
+established in my T-003 §6.2 and none of them removed by the photo:
+
+1. The table enumerates *alternative* parts that cannot coexist on one board (`V38A` is a different
+   family). It is a dispatch/support list; membership carries almost no information about the fitted
+   part.
+2. `V50A` must be read carefully: `V50A` occurs once standalone plus once as the prefix of `V50AS`
+   (T-003 D4). "Appears in firmware" ≠ "installed".
+3. **Circularity risk:** T-002 proposed `V50A` *from* that firmware table; the photo is now read as
+   `V50A` by readers who knew the expected string. The marking is the load-bearing evidence, and the
+   firmware should be treated as *consistency*, not as independent corroboration. My unblinded
+   reading suffers the same hazard, which is why CTRL-1 matters.
+
+### B.4.4 `M`/`MS` excluded, `A` vs `AS` undiscriminated — the logic needs tightening
+
+Two problems with §4.1, neither fatal:
+
+* **Redundancy:** if the marking reads `V50A`, the DRAM topology adds nothing to excluding `M`/`MS` —
+  the marking already names an `…A` part. The DRAM observation only matters if you doubt the
+  marking's meaning, in which case it cannot simultaneously be trusted to name `A` rather than `AS`.
+  Presenting the two as converging evidence for "A-class" overstates the case.
+* **Unstated assumption:** "an in-package-DRAM part would not need external DDR3L" is plausible
+  engineering judgement, not evidence. Nothing here proves a `V50M` *cannot* drive external DRAM.
+  So grade "M/MS unlikely" as an inference, not a result.
+
+T-008 is right that `A` vs `AS` is undiscriminated, and right to record the 17 mm-vs-15 mm tension
+rather than smooth it. Recommendation: promote "marking reads `V50A`; `V50A` is a name in iCatch
+firmware's variant table; the board carries external DDR3L rather than in-package DRAM", and do
+**not** promote "the fitted part is V50A or V50AS, therefore not V50M/V50MS" as a conclusion.
+
+---
+
+## B.5 Defects / actionable items found
+
+| # | Where | Issue | Suggested handling |
+|---|---|---|---|
+| T10-D1 | `photo-inspection.md` §7.6 | H6 graded `FALSIFIED` flat while model identity is `PROVISIONAL` | use the hedged wording in §B.6 |
+| T10-D2 | `photo-inspection.md` §4.1 | "external DRAM ⇒ M/MS excluded" mixes an observation with an assumption, and is redundant with the marking | demote to inference; drop it from the promotion text |
+| T10-D3 | `photo-inspection.md` §4.4 / §3 table | `SYN43456XVUBG` printed as the primary string | write `SYN43456` + "suffix unresolved (`XKUB6`/`XVUBG` both possible)" |
+| T10-D4 | `photo-inspection.md` §3 table | `S0011A` treated as a side-A marker | note it also appears on side B (photo 59); it is a board-level silkscreen |
+| T10-D5 | `photo-inspection.md` §3 table | "beside the SD socket" | delete or soften to "beside a long multi-contact connector; type not resolvable" |
+| T10-D6 | `photo-inspection.md` §6.5 | firmware co-occurrence presented as corroboration | label it *consistency, not independent evidence*; note the circularity risk (§B.4.3) |
+| T10-D7 | `photo-inspection.md` §2.1 | "no other current Fujifilm body uses that combination" — now checkable | replace with the Fujifilm spec citation (10.8 mm F2.8 / `NP-W126S` / product no. `FF240003`) |
+
+---
+
+## B.6 Recommended promotion wording (for the coordinator; nothing here is applied by me)
+
+**V1 — promote the marking, not the function.**
+> Main board SoC marking: `V50A` / `M[I|1]FKM96:00` / `2329` + vendor house-mark, laser-etched on a
+> square **leadless** area-array package that is the largest IC on either board face. Read at 1:1 in
+> `research/icatch/pages/p2-p08-f1.png` (Part 2, printed page 30, photo 60) and reproduced
+> independently in T-010 from the PDF's own `DCTDecode` strips (object 350/351). The second character
+> of line 2 is **not resolvable** (`I` or `1`). The identification of this package as the
+> **application processor** is `PROVISIONAL` (largest BGA + adjacent NAND + two adjacent DRAMs, no
+> reference designator legible); **CPU architecture remains UNKNOWN**.
+
+**V2 — promote the observation; hedge the conclusion.**
+> Two physically distinct DDR3L packages, one on each face of the main board, both marked
+> `NANYA 2227 / NT5CC256M16ER-EK / 21606100EP L TW` (1 GiB aggregate under `fcc-notes.md` §3.2).
+> Evidence: photo 59 (face B, beside the SoC), photo 58 + photo 53 (face A). Distinctness rests on
+> face identity (whole-board framings 53/54 have mutually exclusive component sets; the `M9EQ4`
+> 2-D code appears in 53 and 58 only), **not** on the labels, which are identical. T-010 reproduced
+> this from 1:1 renders and from raw PDF strips. Bus width and whether both devices sit on the SoC's
+> controller are **not** observable and remain unknown.
+
+**H6 — do not write "FALSIFIED" without the DUT qualifier.**
+> On the photographed unit, system RAM is 2 × `NT5CC256M16ER-EK` DDR3L. H6's premise (LPDDR3-based,
+> possibly in-package) is therefore **contradicted for that unit**; because the unit's model-level
+> identity is `PROVISIONAL`, the X-half-specific falsification is graded `PROVISIONAL (strong)`.
+
+**V3 — promote as read.**
+> NAND: `TC58NVG2S0H` + `BA16`, `1927KLE`, `ZN3516 CHINA`, Toshiba mark, pin-1 dot (photo 59). `BA16`
+> semantics and device capacity are **unverified**.
+
+**V4 — promote the module and the prefix only.**
+> Wireless module: AMPAK `AP6256` (`L3184034L`, `2415`) with a Synaptics `SYN43456…` device inside
+> its shield footprint (photos 63, 65); identical marking set fitted beside the lens (photo 37; page
+> annotated `RF Module`/`RF ANT`). The 5-character suffix after `SYN43456` is **unresolved**
+> (`XKUB6` per T-010, `XVUBG` per T-008) — do not promote it.
+
+**V5 — promote the bounded identity statement.**
+> The photographed unit is a **Fujifilm** camera carrying the X half's lens nameplate
+> (`FUJINON ASPHERICAL LENS` / `SUPER EBC f=10.8mm 1:2.8`, photo 36) and a `FUJIFILM NP-W126S`
+> battery (photo 79), with no `W2Z-02100008` / `FF240003` / `X-HF1` / FCC-ID label anywhere in the
+> exhibit (30/30 page text layers contain only report template text, re-extracted by T-010).
+> Model-level identity: `PROVISIONAL (strong)`. The PDF `Title` `…佳能…` is contradicted by page
+> content and remains a template artefact.
+
+**V6 — promote as a negative-route result.**
+> The FCC photographs **do not identify the image sensor**: die behind a glass window (photo 75),
+> stamped metal can (photo 76), flex codes `…D1620ZA/X1 18` / `94VTM-0` / `mk1V3` only. This is a
+> **failed check, not a negative result**; H5 (`IMX283`, `PROVISIONAL strong`, firmware-only) is
+> unchanged.
+
+---
+
+## B.7 Negative controls actually run (including two that could have produced FAIL)
+
+| ID | Control | Result |
+|---|---|---|
+| **CTRL-1** | Projection control: apply V1 to the *lower-magnification* frame of the same package (`p2-p05-f1.png`, photo 54, 1:1) | `V50A` **not legible** there (only the faint house-mark). My V1 reading is therefore magnification-dependent, not claim-driven. |
+| **CTRL-2** | Provenance control: extract raw `DCTDecode` strips from the PDF myself and read them (§B.1.4) | Same fragments (`…:00`, `…96:00`, `V50A`, `-EK`, `L TW`) → renders are not a substituted document. |
+| **CTRL-3** | Side control (could have killed V2): are photos 53 and 54 the same board face? | **No** — 54 contains the 15–18 mm BGA and the NAND, 53 contains neither anywhere, both are complete-board framings of the same ~6×5 cm PCB. V2 survives; had this failed, V2 would be FAIL (one package, not two). |
+| **CTRL-4** | Label-count trap: try to prove "two packages" from the labels alone | **Impossible** — both labels are identical down to the lot code. Count must come from topology. Recorded so no future reader treats "two readable labels" as independent evidence. |
+| **CTRL-5** | Spec sanity on V5: battery label says `1200mAh`, retail NP-W126S is `1260mAh` — a real mismatch would undercut the battery identification | **No contradiction**: Fujifilm rates NP-W126S `1260 mAh (min. 1200 mAh)`; a JP/TW-market label printing the minimum is consistent. Control *failed to break* the claim, which is the correct outcome for a sound claim but is recorded so it is clear the check was made. |
+| **CTRL-6** | Text-layer negative: search all 30 extracted page texts for `W2Z-02100008`, `FF240003`, `X-HF1` | 0 hits; only template strings + `RF Module`/`RF ANT`. |
+| **CTRL-7** | Off-by-page control: does the sidecar's page/figure match the caption? | Yes for pages 8, 7 and Part 3 page 7 (§B.1.2). A one-page offset would have shown photo numbers off by two. |
+
+---
+
+## B.8 Files, artifacts, and reproducibility
+
+| Path | Role |
+|---|---|
+| `tests/t010-provenance.py` | my own PDF object/page/`/Contents`/`/XObject` walker + `DCTDecode` strip extractor (stdlib only, read-only) |
+| `tests/t010-crop.sh` | deterministic **integer** crops of the 1:1 renders (viewing aids; no resampling) |
+| `findings/validation.md` | this addendum (T-003/T-009 untouched) |
+
+Reproduce:
+
+```sh
+cd /Users/yiweigao/Code/scratch/xhalf-research
+python3 tests/t010-provenance.py pages hardware/fcc-filings/Internal-Photos-Part-2-8068454.pdf
+python3 tests/t010-provenance.py dct   hardware/fcc-filings/Internal-Photos-Part-2-8068454.pdf \
+        350 351 340 341 tests/t010-crops/raw
+tests/t010-crop.sh "" tests/t010-crops
+shasum -a 256 research/icatch/pages/p2-p08-f1.png research/icatch/pages/p2-p07-f1.png
+```
+
+Crop record (all coordinates are `offsetX,offsetY` into the named 1:1 render; crops are
+interpolation-free, so their pixel content is a subset of the render's):
+
+| crop | source render | W×H @ (x,y) | sha256 | used for |
+|---|---|---|---|---|
+| `soc-mark.png` | p2-p08-f1 | 300×420 @ (570,450) | `7517b035…461e2` | V1 |
+| `soc-house.png` | p2-p08-f1 | 300×300 @ (570,780) | `cc39530a…5b052` | V1 |
+| `dram1-mark.png` | p2-p08-f0 | 380×560 @ (540,500) | `a94695af…cdb0a` | V2 |
+| `dram2-mark.png` | p2-p07-f1 | 400×640 @ (440,300) | `eefb24d6…2337` | V2 |
+| `p53-dram2-neighbourhood.png` | p2-p05-f0 | 420×460 @ (300,320) | `7b5c892a…28f4` | V2 |
+| `p59-left-silkscreen.png` | p2-p08-f0 | 220×380 @ (170,190) | `88ae5743…231b` | V2 / §B.3 item 6 |
+| `nand-mark.png` | p2-p08-f0 | 420×360 @ (540,110) | `71fbb244…8994` | V3 |
+| `ap6256-shield.png` | p2-p10-f0 | 360×340 @ (600,280) | `56f0c837…5dd0c` | V4 |
+| `syn-chip.png` | p2-p11-f0 | 340×340 @ (610,310) | `64f31d0b…82ff` | V4 |
+| `syn-part.png` | p2-p11-f0 | 200×340 @ (660,320) | `b026e333…2d5` | V4 |
+| `insitu-module.png` | p1-p09-f0 | 340×300 @ (1090,470) | `04ac2d3f…fceb` | V4 |
+| `lens-nameplate.png` | p1-p08-f1 | 460×300 @ (590,110) | `7c6d190a…cd53` | V5 |
+| `sensor-flex-code.png` | p3-p05-f0 | 260×320 @ (1130,380) | `3a351fbe…734c` | V6 |
+| `raw/strip-obj340.jpg` | Part 2 PDF, obj 340 | 1564×117 (raw) | `745e8c35…7eb66eff` | §B.1.4 |
+| `raw/strip-obj341.jpg` | Part 2 PDF, obj 341 | 1564×117 (raw) | `b75ca2d7…73f1eab` | §B.1.4 |
+| `raw/strip-obj350.jpg` | Part 2 PDF, obj 350 | 1564×117 (raw) | `fce0b5ab…c6b357` | §B.1.4 |
+| `raw/strip-obj351.jpg` | Part 2 PDF, obj 351 | 1564×117 (raw) | `677fdcfc…e6fba8c` | §B.1.4 |
+
+The crop PNGs and raw JPEGs were **deleted after inspection** (they are derived data; regenerate
+with the two commands above and compare the hashes). Nothing under `research/`, `hardware/`,
+`firmware/` or `findings/{confirmed,hypotheses,failed-attempts}.md` was created or modified.
+
+### B.8.1 Self-audit (kept, per `AGENTS.md`)
+
+* My first page enumerator returned **0 pages** because of bare-CR line endings in these PDFs
+  (§B.0.2). It was fixed before any verdict; if I had trusted it, I would have reported
+  "cannot tie sidecars to pages" as an evidence gap that did not exist.
+* My first reading of the DRAM line 2 was `N15CC256M16ER-EK` (from the whole frame); re-reading the
+  native crop made `NT5CC…` the better reading. Both readings are recorded because the `T`/`1`
+  ambiguity is real and a different reader could legitimately land on either.
+* I considered reporting the `1200mAh` battery label as a FAIL and did not, only after checking
+  Fujifilm's published "1260 mAh (min. 1200 mAh)" rating (CTRL-5). Recording it because a validation
+  report that only lists checks that *worked* is not a validation report.
+
+---
+
+## B.9 Bottom line for the coordinator
+
+| Claim | Verdict | Promote? |
+|---|---|---|
+| **V1** `V50A` marking on the largest leadless package | **PASS** (marking) / PROVISIONAL (function) | **Yes**, marking only, with `M[I|1]FKM96:00` written as unresolved |
+| **V2** two distinct `NT5CC256M16ER-EK`, one per face | **PASS** | **Yes**, with the distinctness argument stated as face identity, and the bus-width/routing caveat |
+| **V3** NAND `TC58NVG2S0H` + `BA16` | **PASS** | **Yes**; `BA16` meaning and capacity stay UNKNOWN |
+| **V4** `AP6256` + Synaptics `SYN43456…` in situ | **PASS** (module + prefix) / INCONCLUSIVE (suffix) | **Yes**, prefix only; do **not** promote `SYN43456XVUBG` |
+| **V5** Fujifilm unit, no FCC-ID label, split grade | **PASS** (bounded); split **justified** | **Yes**; model identity stays PROVISIONAL (strong) |
+| **V6** sensor unidentified → INCONCLUSIVE is correct | **PASS** | **Yes** as "photo route exhausted"; H5 untouched |
+
+**Three things I would block if they appeared in `findings/confirmed.md` as written in T-008:**
+1. "H6 **FALSIFIED**" without the DUT qualifier (T10-D1).
+2. "`V50A` or `V50AS`, therefore not `V50M`/`V50MS`" as a photo-derived conclusion (T10-D2).
+3. "`SYN43456XVUBG`" as the device string (T10-D3).
+
+Everything else in T-008's photographic line reproduced from the pixels, including the parts of it
+that were least convenient for T-008 (its own withdrawn RAM correction and its refusal to identify
+the sensor). The weakest link in the whole chain is not any marking — it is that no page carries a
+regulatory identifier, so every statement here is about "the photographed unit", and the step to
+"the X half" is the one no photo in this exhibit can make.

@@ -29,5 +29,12 @@ No string or field in any file identifies releases 1.01/1.20/1.30/2.00. Candidat
 ## F8 — Tooling gaps (T-001/T-002)
 `binwalk` and `ent` unavailable (read-only Python substitutes used); `pdftotext`/`pypdf`/poppler not installed (blocks FCC photo work until T-006 tooling is approved); `icatchtek.com` unreachable (TLS/transport error) so the manufacturer's own V50 page could not be read and was not cited. One early T-001 probe crashed (`IndexError`) on a wrong premise; retained in its experiment log.
 
+## F9 — Photo-claim overstatements blocked at validation (T-008 → T-010)
+T-008's core photographic readings all reproduced independently (T-010 V1–V6 PASS/bounded), but the validator blocked three formulations, preserved here so they are not reintroduced:
+- "**H6 FALSIFIED**" (unqualified): what was verified is contradiction *for the photographed unit*; the X-half-specific step inherits the DUT model-level PROVISIONAL grade, since no page shows an FCC ID/model label.
+- "**therefore `V50A`/`V50AS`, not `V50M`/`V50MS`**": redundant (the marking already reads `V50A`) and rests on "in-package-DRAM parts cannot use external DRAM", which is engineering judgement, not evidence. Promote marking + external-DRAM facts separately; no variant conclusion.
+- **Full chip suffix `SYN43456XVUBG`**: the validator independently read `…XKUB6`; suffix characters are ~8 px and neither reading is trustworthy. Cite only `SYN43456` (suffix unresolved). Same class of issue: `S0011A` is not a board-side marker (appears on both faces), and "DRAM #2 beside the SD socket" did not reproduce (connector type unresolvable; the SD interface is a separate board).
+The underlying H6 reasoning error (T-002 §4.1: inferring fitted RAM from an SDK path string) is falsified for the photographed unit and withdrawn by its own author — see `hypotheses.md` H6.
+
 ## Documentation defects to fix in source docs (found by T-003 §8, not yet applied — files are agent-owned)
 D1 BE-range wording (see F1) · D2 "six u32 fields" should be "seven slots: one length + six pointers" · D3 volume-B boot-signature offset printed as `0x78A51E`, correct is `0x78A3F1E` · D4 `V50A: 2` substring artefact (F5) · D5 confidentiality wording (F6). `findings/confirmed.md` already uses the corrected wording.

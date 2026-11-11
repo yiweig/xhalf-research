@@ -15,6 +15,9 @@ permissions:
   - action: edit
     resource: "research/task-board.md"
     effect: allow
+  - action: edit
+    resource: "README.md"
+    effect: allow
   - action: shell
     resource: "*"
     effect: ask
