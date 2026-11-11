@@ -163,6 +163,21 @@ permissions:
   - action: webfetch
     resource: "*"
     effect: allow
+  - action: shell
+    resource: "date *"
+    effect: allow
+  - action: shell
+    resource: "set *"
+    effect: allow
+  - action: shell
+    resource: "swift \"${TMPDIR:-/private/var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T}/pdfpageno.swift\" *"
+    effect: allow
+  - action: shell
+    resource: "swift \"${TMPDIR:-/private/var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T}/pdfscan.swift\" *"
+    effect: allow
+  - action: shell
+    resource: "swift \"${TMPDIR:-/private/var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T}/pdftext.swift\" *"
+    effect: allow
 ---
 
 # Mission
