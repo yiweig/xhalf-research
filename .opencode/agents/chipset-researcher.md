@@ -18,72 +18,12 @@ permissions:
   - action: shell
     resource: "*"
     effect: ask
-  # Auto-allow only routine inspection; write-capable shell commands require approval.
-  - action: shell
-    resource: "basename *"
-    effect: allow
-  - action: shell
-    resource: "cat *"
-    effect: allow
-  - action: shell
-    resource: "cd *"
-    effect: allow
-  - action: shell
-    resource: "file *"
-    effect: allow
-  - action: shell
-    resource: "git status *"
-    effect: allow
-  - action: shell
-    resource: "grep *"
-    effect: allow
-  - action: shell
-    resource: "head *"
-    effect: allow
-  - action: shell
-    resource: "ls *"
-    effect: allow
-  - action: shell
-    resource: "mdls *"
-    effect: allow
-  - action: shell
-    resource: "openssl version *"
-    effect: allow
-  - action: shell
-    resource: "shasum *"
-    effect: allow
-  - action: shell
-    resource: "stat *"
-    effect: allow
-  - action: shell
-    resource: "strings *"
-    effect: allow
-  - action: shell
-    resource: "sw_vers *"
-    effect: allow
+  # All shell commands require approval (redirection can make even read commands destructive).
   - action: shell
     resource: "swift \"${TMPDIR:-/private/var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T}/pdfattr.swift\" *"
     effect: allow
   - action: shell
     resource: "swift \"${TMPDIR:-/private/var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T}/pdfpages.swift\" *"
-    effect: allow
-  - action: shell
-    resource: "swift --version *"
-    effect: allow
-  - action: shell
-    resource: "tail *"
-    effect: allow
-  - action: shell
-    resource: "uname *"
-    effect: allow
-  - action: shell
-    resource: "wc *"
-    effect: allow
-  - action: shell
-    resource: "which *"
-    effect: allow
-  - action: shell
-    resource: "xxd *"
     effect: allow
   - action: websearch
     resource: "*"
