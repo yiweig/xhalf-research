@@ -2311,3 +2311,438 @@ LC_ALL=C grep -a -b -o -- "USER_RES   " firmware/original/1.01/FPUPDATE.DAT
 | **D4(b)** | **PASS** | 70.55 %/99.16 % (+88.64 % in volume A), robust at 512 B; 33.5 MB run byte-identical at +0x7000 (0 unequal; equal SHA-256) |
 | **D4(c)** | **PASS** | 5,903/5,905 payload blocks absent (exact); 98.35 % of distinct runs shared (claim 96.3 %, different keying) |
 | **`0x78A51E`** | **CONFIRMED TYPO** | `0x78A51E` = `47 e1`; `0x78A3F1E` = `55 aa`; off by `0x600`; prose-only, `fat_parse.py` prints `+0x1FE` |
+
+---
+
+## 14. T-014 addendum — independent validation of T-012 / T-013 claims E1–E5 (2026-11-11)
+
+**Task:** T-014. **Inputs:** `firmware/original/*/FPUPDATE.DAT` (the four supplied images);
+claim sources `research/disassembly/executable-candidates.md`, `research/disassembly/tool-reproduction.md`,
+`research/firmware-format/linux-components.md` (read as claims, not authorities).
+**Written by me:** this section and `tests/t014-verify.py`, `tests/t014-checksum.pl`,
+`tests/t014-arch-differential.sh`. Nothing under `research/`, `scripts/`, `findings/confirmed.md`,
+`hardware/` or the task board was edited; `firmware/original/` was opened `rb` only.
+
+**REA applicability (explicit, per my updated definition).** The REA-verification section **does not
+apply to this task and I did not use REA.** There is no extracted component to open: `AGENTS.md`
+forbids importing `FPUPDATE.DAT` as executable code, and extraction is still an unapproved gate.
+Consequently no REA function, address, xref, pseudocode or binary hash is being re-checked here —
+E1–E5 are byte-range, header-field, instruction-decode and arithmetic claims that can all be tested
+in place. My independence therefore comes from (a) new implementations written from scratch,
+(b) a different language/toolchain per claim (Python stdlib, Perl 5, BSD `dd`/`shasum`, Apple LLVM),
+(c) negative controls that could have produced FAIL, and (d) sampled decode that I did by hand.
+Nothing was extracted, executed, emulated, decompressed or imported. **No byte of firmware was
+executed.**
+
+### 14.1 Verdict table
+
+| Claim | Verdict | Scope / one-line reason |
+|---|---|---|
+| **E1** two executable-candidate ranges + lengths + SHA-256 (2.00) | **PASS** | both ranges reproduce their digests under three independent hash implementations; both boundaries are the container's own header slots, not arbitrary windows |
+| **E2a** A32 branch/vector arithmetic at both starts; targets aligned/in-range; A32-LE beats BE/Thumb/A64 | **PASS** | 7/7 `B` entries at both starts, every target 4-aligned and in-range; word 0 → file 0x540 / 0x8FE4BE0 exactly; BE/Thumb/A64 controls fail on the same bytes |
+| **E2b** A32-LE architecture, promotable? | **PASS (promotable, scoped)** | promotable as *"32-bit ARM, little-endian, over the decoded head/reset windows"* — not "every byte of the 14.9 MB is code" |
+| **E2c** "ARMv7-specific", and the honesty of the v7/v8-A bounding | **INCONCLUSIVE for v7-vs-v8-A — and T-012's "legal under v7" wording is contradicted** | four `msr sp_irq/sp_fiq/sp_abt/sp_und` words at 0x8FE4C00–0x8FE4C0C are **not** encodable in baseline ARMv7-A (LLVM 21 decodes them as `<unknown>` under an armv7 model, assembles/decodes them only for armv7ve/armv8-A). Plain ARMv7-A is excluded; ARMv7VE and ARMv8-A A32 both remain possible. See **V-D1**. |
+| **E2d** load base `0x40000000` | **PASS as a statistical claim / PROVISIONAL as a fact** | an independent (different, looser) instrument reproduces the direction (A 60×, B 13× over the nearest competing base); still **not** proven by a dereference, exactly as T-012's own §5 says |
+| **E3** zImage + SquashFS ranges, hashes, headers, `bytes_used` | **PASS** | zImage magic unique at start+0x24 with `end−start` = range length; SquashFS 4.0 / zlib / `bytes_used` = range length with ordered in-range table offsets |
+| **E4** `firstburn` value1/value2 (2.00 exact + cross-version) | **PASS** | 2.00 exact, and the **full 12/12** reproduced independently in all four versions (I exceeded the required sample because it was three extra 60-byte reads) |
+| **E5** additive LE-u32 checksum at 0x1FC | **PASS** | totals 0 in all four versions under an independent Perl implementation; stored 2.00 word = 0x03B263C0; four negative controls behave as claimed |
+
+**Highest-severity item is not a hash or a range: it is V-D1**, a wording/architecture error in
+T-012 that would propagate into the extraction manifest's `ARM:LE:32:v7` language field.
+
+### 14.2 Input gate — PASS, hard stop not triggered
+
+```
+$ stat -f '%N %z' firmware/original/*/FPUPDATE.DAT
+firmware/original/1.01/FPUPDATE.DAT 162254474
+firmware/original/1.20/FPUPDATE.DAT 163727242
+firmware/original/1.30/FPUPDATE.DAT 163630698
+firmware/original/2.00/FPUPDATE.DAT 165795434
+$ shasum -a 256 firmware/original/*/FPUPDATE.DAT
+a0276f25a4542e785a4fd5319b42fe6808b0209e4bdcde5d119f5b90b2e0777d  …/1.01/FPUPDATE.DAT
+a130ceae2c8cc4f8ac0734ab5761076d45a5aa0bf4be3406ebb49ac3aefaf2c9  …/1.20/FPUPDATE.DAT
+72d20d9c1c5a2a18d7e5c1ace7916460cebbfe082b4c46551ffd574ec029040b  …/1.30/FPUPDATE.DAT
+3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68  …/2.00/FPUPDATE.DAT
+```
+
+All four match the brief → no STOP. Re-checked after all work: identical sums, sizes and mtimes
+(`Nov 11 09:30:15 2026`); `firmware/extracted/` still empty.
+
+Tooling (verbatim): Python `3.14.6 (v3.14.6:c63aec69bd5, Jun 10 2026) [Clang 21.0.0]`;
+Capstone `5.0.7` (used only as a *cross-check* of my own decode); Perl `v5.34.1` (Digest::SHA);
+BSD `dd`/`tail`/`head`/`shasum`; Apple clang `21.0.0 (clang-2100.4.1.1)` + Apple LLVM `21.0.0`
+objdump; `xxd`; macOS 26.6.2 / arm64. Nothing installed.
+
+### 14.3 E1 — ranges and digests (**PASS**)
+
+Independent methods, none of them T-012's script: (i) my own `hashlib` range reader with explicit
+`seek`/bounded reads; (ii) `dd bs=512 skip=1 count=1301 | shasum -a 256` for A and
+`tail -c +… | head -c … | shasum -a 256` for B (a *different* command shape from T-012's for each
+range, and a length-preserving shift control as well as a truncating one); (iii) `Digest::SHA` in
+Perl inside `tests/t014-checksum.pl`.
+
+| Range | Claimed | Observed | Verdict |
+|---|---|---|---|
+| A `[0x200,0xA2C00)` | 666,112 `0xA2A00`, `4bdcdb06…4048976` | length 0xA2A00 = 666,112; `4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976` (3/3 implementations) | **PASS** |
+| B `[0x8FE3D20,0x9E1C120)` | 14,910,464 `0xE38400`, `80350bd2…2f1d923` | length 0xE38400 = 14,910,464; `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923` (3/3) | **PASS** |
+
+Negative controls (hash sensitivity): A `start+4` (same end) → `2fd5b752…`; A `end−4` →
+`93b242d8…`; A `start+4`, length preserved (`c1ddb1c3…`); B `start+4` → `dfec1fd8…`; B `end−4` →
+`dda1c3c7…`; B `start+512`, length preserved → `202c7498…`. All differ, so the digests pin the
+exact boundaries rather than "roughly this region".
+
+Boundary corroboration read directly from the 2.00 container header (u32 LE at slot):
+
+```
+0x10=0x9E1D16A (extent, = the checksum field)   0x14=0x0A2C00   0x18=0x0A3D20   0x1C=0x8FE3D20
+0x20=0x82A3D20 (firstburn)                      0x24=0x9E1C120  0x28=0x9E1CA70 (DRAMPAR3V)   0x2C=0
+```
+
+`0xA2C00` = `SUNP BURN HDR 1\0` and `0x9E1C120` = `SUNP BURN HDR 3\0` (direct `xxd` reads);
+A's last 16 bytes are all `0x00`. So A is the whole gap between the 0x200 header and HDR1, and B
+is exactly `slot 0x1C → slot 0x24`. This is independent of any legacy claim and it is the part of
+E1 that makes the hashes meaningful.
+
+### 14.4 E2 — branch arithmetic, vector tables, architecture (**PASS**, with V-D1)
+
+**a) Own decoder, no disassembler.** I implemented A32 `B`/`BL` from the encoding
+(`cond=0b1110`, bits27:25 `=0b101`, `L=bit24`, `target=pc+8+(imm24<<2)`) and decoded the first 16
+words at both starts from `struct.unpack('<16I')`:
+
+```
+A [0x200]: EA0000CE EA00008F EA000092 EA000099 EA00009C EA0000A0 EA0000B9 E24EE004 …
+  word0 → file 0x540  runtime 0x40000340   word1 0x448  word2 0x458  word3 0x478
+  word4 0x488  word5 0x49C  word6 0x504   word7 = E24EE004 (sub lr,lr,#4) = handler code
+B [0x8FE3D20]: EA0003AE EA000089 EA000090 EA00009B EA0000A6 EA0000B2 EA000620 E24EE004 …
+  word0 → file 0x8FE4BE0 runtime 0x40000EC0  word1 0x8FE3F50 … word6 0x8FE55C0
+  word7 = E24EE004 (handler code, not a branch)
+```
+
+14/14 computed targets are 4-aligned and inside their image; 7/7 words 0–6 are `B` at both starts;
+word 7 is code at both starts. **Discriminating arithmetic controls:** dropping the `+8` PC bias
+gives 0x538 (not 0x540); a "file 0 ↔ 0x40000000" mapping gives runtime 0x40000540 (not
+0x40000340). Both alternatives fail the claim, so the agreement is not free.
+
+**b) Sampled decode (mine + two decoders).** Direct `xxd` at A 0x540 and B 0x8FE4BE0, then decoded
+by hand from the encodings and cross-checked with Capstone 5.0.7 and Apple LLVM 21 (the LLVM check
+fed the words as `.inst` hex constants, not bytes from the image):
+
+```
+0x40000340 / 0x40000EC0  b01f10ee  mrc p15,#0,r1,c0,c0,#5
+0x40000344 / 0x40000EC4  00d000e3  movw sp,#0
+0x40000348 / 0x40000EC8  01df43e3  movt sp,#0x3f01          ; sp = 0x3F010000
+0x4000034C               010011e3  tst  r1,#1
+0x40000350               02db4d12  subne sp,sp,#0x800       ; imm12 0xB02: ror(0x02,22)=0x800
+0x40000358               d2f021e3  msr cpsr_c,#0xd2
+0x4000036C               110002f1  cps  #0x11
+0x40000ECC               031011e2  ands r1,r1,#3
+0x40000ED0               81d54de0  sub  sp,sp,r1,lsl #11
+0x40000EE0..0x40000EEC   E121F303 E12DF202 E125F302 E127F302  msr sp_irq/sp_fiq/sp_abt/sp_und
+```
+
+Capstone and LLVM agree word-for-word on every word checked; `movt sp,#0x3F01` decodes as
+imm4=0x3, imm12=0xF01 → 0x3F01, so `sp = 0x3F010000` is right. Sample scope: 0x30 bytes at A's
+reset, 0x40 at B's; I did not re-derive T-012's 256-instruction coherence statistics.
+
+**c) Negative controls on the identical bytes (own bit tests).**
+
+| Reading | word 0 | Test | Observed | Result |
+|---|---|---|---|---|
+| BE A32 | `0xCE0000EA` (A) / `0xAE0300EA` (B) | AL `B`/`BL`? | cond 0xC, bits27:25=`111` → not a branch; **0/7** first words are AL branches | claimed target unreachable at instruction 0 |
+| Thumb LE | first halfwords `0x00CE,0x008F,…` (A) / `0x03AE,0x0089,…` (B) | branch-form halfword? | none of the 7 table words starts a Thumb branch (16-bit `B`/cond-B/BLX or 32-bit `B.W`) | vector table gone |
+| AArch64 LE | `0xEA0000CE` / `0xEA0003AE` | bits31:26 ∈ {000101,100101}? | `111010` → not B/BL; 0/7 | vector table gone |
+
+These are deliberately *weaker* tests than T-012's instruction census and deliberately *stronger*
+than "target out of range": under each alternative the first instruction cannot reach the claimed
+reset address at all.
+
+**d) The architecture-version question — V-D1 (the consequential discrepancy).**
+My own shape test plus a two-direction LLVM differential show that B's reset handler contains four
+instructions that are **not** part of baseline ARMv7-A:
+
+```
+$ sh tests/t014-arch-differential.sh
+# tool: Apple clang version 21.0.0 (clang-2100.4.1.1)
+== disasm: objdump --triple=armv7-none-eabi
+  0: e121f303  <unknown>      4: e12df202  <unknown>
+  8: e125f302  <unknown>      c: e127f302  <unknown>
+== disasm: objdump --triple=armv7ve-none-eabi
+  … msr sp_irq, r3 / msr sp_fiq, r2 / msr sp_abt, r2 / msr sp_und, r2
+== disasm: objdump --triple=armv8a-none-eabi
+  … msr sp_irq, r3 / msr sp_fiq, r2 / msr sp_abt, r2 / msr sp_und, r2
+== asm: clang -target arm-none-eabi -march=armv7-a  ('msr sp_irq, r3')
+  error: invalid operand for instruction
+== asm: clang -target arm-none-eabi -march=armv7ve / armv8-a
+  ACCEPTED
+```
+
+I also emitted the 128 words sampled at the two reset handlers (0x100 B each) as `.inst`
+hex lines and disassembled them under both models: `armv7-none-eabi` reports **exactly 4** `<unknown>` words (these four);
+`armv7ve-none-eabi` reports **0**, and the textual diff is exactly those four lines. Capstone 5.0.7
+decodes them as banked `msr` under both.
+
+Consequences: (i) T-012's §4.1/§6-C4 wording *"all decoded startup instructions are legal A32 under
+v7"* and *"`ARM:LE:32:v7` is adequate — PASS"* is **wrong as stated** — plain ARMv7-A cannot encode
+these four words; (ii) the v7-vs-v8-A question **remains INCONCLUSIVE** (v7VE and v8-A A32 both
+explain the data), so T-012's INCONCLUSIVE bounding is right in substance but its "consistent with
+v7" phrasing hid a real constraint. What would settle v7VE-vs-v8: a v8-only A32 instruction
+(`ERET`, `HVC`, `SMC`, `LDA/STL` family) in genuinely decoded code, or a CPU-ID/board source. A
+bounded check of the two 0x100-byte reset windows found no ERET/SMC/HVC-shaped word
+(`w>>16 == 0xE14`, `0xE160006E`, `0xE1600070`), but absence there is not evidence. Note the
+*instruction* claim above is tested with LLVM's models; I could not consult the ARM ARM text offline
+and I could not test Ghidra, so "Ghidra v7 mis-decodes these" is not asserted — only "these
+encodings are outside baseline v7".
+
+**e) Load base — statistical claim graded, not promoted.** Independent naive instrument:
+every 4-aligned word in the first 64 KiB of each image that decodes as `ldr Rt,[pc,#imm]`
+(P=1,W=0,L=1,Rn=15) contributes the literal it would load; count literals whose value falls in
+`[base, base+len)`:
+
+| Image | 0x40000000 | 0x3F000000 | 0x50000000 | 0x20000000 | denominator |
+|---|---:|---:|---:|---:|---:|
+| A | **1,020** (662 distinct) | 17 (9) | 0 | 0 | 1,247 |
+| B | **664** (417 distinct) | 50 (27) | 0 | 2 (1) | 1,310 |
+
+This is a *different and looser* instrument than T-012's resynchronising Capstone sweep over
+512 KiB (no code/data discrimination, so absolute counts are not comparable and I do not claim to
+reproduce 6,352/5,493). It reproduces the direction and the margin (A 60×, B 13× over the nearest
+competitor), which is all a statistical claim can be checked for. **It does not prove the base:**
+no literal was followed to a dereference, and the `sp=0x3F010000` constant is consistent with,
+not probative of, `0x40000000`. Grade: **PASS as statistical / PROVISIONAL as fact**; promotion
+wording below keeps it explicitly provisional.
+
+### 14.5 E3 — zImage and SquashFS (**PASS**)
+
+Same three-path hashing (Python/`shasum`/Perl): zImage `877dc1b0307234037744dfec36dfcef40d4b4780f8c51909420c2173c5cd5118`,
+SquashFS `8c8602a0a908c6fb123f00417f5f4cd8d4ee983a61c6d8178ec3590b8f84b113` — both exact.
+Shifted-start controls (`start+4`) differ: zImage `421f6411…6d37`, SquashFS `7ef800a7…524a`.
+
+Header fields, read with `struct.unpack_from` and independently with `xxd`:
+
+* zImage at `0x82C3D20`: `+0x24 = 0x016F2818`, `+0x28 = 0`, `+0x2C = 0x001FD070 = 2,084,976`;
+  `end−start = 2,084,976 = 2,084,976 = range length`. Whole-file scan: the magic **occurs once**,
+  at `0x82C3D44`; `hsqs` **occurs once**, at `0x86C3D20`.
+* SquashFS at `0x86C3D20`: magic `hsqs`, version 4.0, compression 1, block_size 131,072 with
+  block_log 17 (2^17 matches), flags 0x02C0 including NO_XATTR while `xattr_id_table_start` is the
+  absent sentinel, `bytes_used = 9,497,344 = range length`, `id_table_start = 0x90EAF8 = bytes_used−8`,
+  and the six table offsets satisfy `inode 0x909CD0 < dir 0x90BEF1 < frag 0x90E2D8 < lookup 0x90EAEA < id ≤ bytes_used`.
+* In-memory negative control: `bytes_used+1 = 9,497,345 ≠ range length` → the equality is a real
+  constraint, not a tautology. (A `hsqs`-only test would not survive the ordering/sentinel checks.)
+
+I did not decompress, list or execute anything; no `unsquashfs`. So the *identifications* pass,
+while "Linux 3.18.11" and "OpenWrt Chaos Calmer 15.05" stay INCONCLUSIVE — as T-013 itself says.
+Spot check of the markers (whole 2.00 byte search, `grep -aob`): `SPCA6500 V000` 1× at `0x8FE3D60`
+(B+0x40); `DRAM CODE` 2× at `0x510` (**inside A**, A+0x310) and `0x8FE3D6E` (B+0x4E). T-012's
+caveat that `DRAM CODE` is not B-unique is **correct and important**: the string alone cannot
+identify B; `SPCA6500 V000` is unique in 2.00.
+
+### 14.6 E4 — `firstburn` geometry (**PASS**, 12/12 independently)
+
+Read as text at 0x82A3D20 (43 bytes + NUL), then compared against fields parsed independently
+(zImage `+0x28/+0x2C`, SquashFS `+40`) with the SquashFS start found by a `grep -aob hsqs` scan, not
+by an assumed offset:
+
+| Version | `firstburn` text | value1 vs zImage `end−start` | value2 vs `bytes_used` | value3 vs `hsqs − zImage start` |
+|---|---|---|---|---|
+| 1.01 | `firstburn 2170928 8433915 2490368 33554432` | 2,170,928 ✔ | 8,433,915 ✔ | `0x260000` = 2,490,368 ✔ |
+| 1.20 | `… 2170872 8185766 4194304 33554432` | 2,170,872 ✔ | 8,185,766 ✔ | `0x400000` ✔ |
+| 1.30 | `… 2170880 8104968 4194304 33554432` | 2,170,880 ✔ | 8,104,968 ✔ | `0x400000` ✔ |
+| 2.00 | `… 2084976 9497344 4194304 33554432` | 2,084,976 ✔ | 9,497,344 ✔ | `0x400000` ✔ |
+
+Each version also had the zImage magic at `0x82C3D44` and a 4.0 superblock at its single `hsqs`, so
+the "analogous offsets" are demonstrated, not assumed. Negative controls: cross-pairing value1 with
+`bytes_used` and value2 with the zImage length mismatches in every version — so the pass is not a
+tautology. The 1.01 case (2,490,368 = `0x260000`, a non-round gap) is the useful one against a
+hard-coded script. Value 4 = 33,554,432 remains unexplained and is not claimed.
+
+### 14.7 E5 — additive checksum (**PASS**)
+
+Independent implementation (`tests/t014-checksum.pl`, Perl 5.34 + `unpack "V*"`, `% 2**32`
+accumulation, 4 MiB chunks) — a different language and code path from T-013's Python:
+
+| Version | extent `u32@0x10` | size−extent | stored `u32@0x1FC` | total mod 2³² |
+|---|---:|---:|---|---:|
+| 1.01 | 162,254,474 | 0 (no trailer) | 0x17A50ADE | 0x00000000 |
+| 1.20 | 163,725,962 | 0x500 | 0xBD97FB5C | 0x00000000 |
+| 1.30 | 163,629,418 | 0x500 | 0x7D95B06C | 0x00000000 |
+| 2.00 | 165,794,154 | 0x500 | **0x03B263C0** | 0x00000000 |
+
+The 2.00 stored word was also read with `xxd -s 0x1FC -l 4` (`c0 63 b2 03`) — independent of
+`struct`. Negative controls (2.00):
+
+* (a) genuine **in-memory re-sum** with one word patched in the read buffer at a different offset
+  from T-013's (0x2345678: byte 0x0D→0xF2, word 0x140F1F0D→0x140F1FF2): total = `0x000000E5` =
+  delta → non-zero, and the disk byte re-read afterwards is still 0x0D;
+* (b) BE words over the same extent: `0x46BA21FA`;
+* (c) whole file including the 0x500 trailer: `0x9CE73B94`;
+* (d) final 2-byte partial word dropped: `0xFFFF0001`.
+
+(b)–(d) reproduce T-013's reported numbers exactly under my implementation — that is corroboration
+of *their numbers*, not a re-run of their code. The zero total is equivalent to
+`stored = −Σ(other words)`, which my script verifies directly (`−sum(others) = 0x03B263C0`). The
+load-bearing details are real: dropping the partial word breaks it in every version, and including
+the trailer breaks it in the three versions that have one.
+
+Interpretation bound (as T-013 says): this establishes an additive correction word over exactly
+`[0, u32@0x10)`; it does **not** establish enforcement by any updater, nor that 0x1FC is the only
+integrity mechanism.
+
+### 14.8 Discrepancies, defects, and things I could not test
+
+**V-D1 (consequential, T-012 §4.1 and §6 row C4).** *"all decoded startup instructions are legal
+A32 under v7"* / *"`ARM:LE:32:v7` is adequate — PASS (as a working assumption)"* — **contradicted**
+for the four banked-MSR words at 0x8FE4C00–0x8FE4C0C (see §14.4d). Effect: the extraction manifest
+must not label the decoder `ARM:LE:32:v7` without a note; recommend `ARM:LE:32:v8` as a decoding
+superset (not a core-version claim), or v7 with banked-register support. Everything else in T-012's
+§3.5 listing reproduces exactly.
+
+**V-D2 (minor wording, T-012 §3.4).** *"B's first 0x50 bytes are code, then data"* is off:
+code runs `+0x00..+0x3B`, a zero word occupies `+0x3C..+0x3F`, and the ASCII banner starts at
+`+0x40` (`SPCA6500 V000\0` = +0x40..+0x4D, `DRAM CODE\0` = +0x4E..+0x57). `+0x50` is *inside* the
+banner. T-012's conclusion (a data island, not dense code) holds; only the boundary numbers are
+loose. This also explains why its 20-instruction Capstone window covered 5 data words.
+
+**V-D3 (instrument difference, not a defect).** T-012's 6,352/5,493 literal counts are not
+reproduced by my naive probe (1,020/664 over 64 KiB). The direction and margin agree; I did not
+attempt to reproduce their exact instrument, and their honest note that the attempted dereference
+falsifier was dominated by misdecoded data stands. The base stays PROVISIONAL.
+
+**V-D4 (information, supports T-013).** My independent checksum implementation reproduces all three
+of T-013's discriminator values exactly (BE / trailer-included / partial-word-dropped), which makes
+an implementation bug in their numbers unlikely.
+
+**Could not test / out of scope:** Ghidra decoding behaviour (not installed; the "Ghidra v7 adequate"
+half of C4 is untested rather than falsified); ARM ARM normative text (no offline copy — the
+v7/v7VE statement rests on LLVM 21's model in two directions); zImage/SquashFS contents (no
+decompression, unapproved); ThreadX/AMP, DRAMPAR3V, trailer semantics (excluded); cross-version
+byte-identity of A (settled in item 4, not re-derived).
+
+### 14.9 Recommended promotion wording (for the coordinator; nothing here is applied by me)
+
+1. **Two executable candidates.** "In FPUPDATE.DAT 2.00 two byte ranges are exactly the container's
+   own component spans and reproduce their claimed digests: **A** `[0x200,0xA2C00)` 666,112 B
+   SHA-256 `4bdcdb06…4048976` (end of the 0x200-byte header → `SUNP BURN HDR 1`) and **B**
+   `[0x8FE3D20,0x9E1C120)` 14,910,464 B SHA-256 `80350bd2…2f1d923` (header slot 0x1C → slot 0x24 =
+   `SUNP BURN HDR 3`). Both start with a 7-entry table of unconditional A32 `B` instructions whose
+   targets are 4-aligned and inside the image, followed by handler code. Under the stated mapping
+   'image byte 0 ↔ 0x40000000', entry 0 reaches file 0x540 / runtime 0x40000340 (A) and file
+   0x8FE4BE0 / runtime 0x40000EC0 (B); 0x540 and 0x8FE4BE0 are **reset entry points**, while the
+   image bases are 0x200 and 0x8FE3D20. These are **candidate executable images**: A32-LE code is
+   the only tested reading under which both heads are coherent vector tables and the reset handlers
+   are coherent privileged boot sequences. No function has been identified, no byte has been
+   executed, and A is byte-identical in all four versions (item 4)."
+
+2. **A32-LE (promotable) + its bounds.** "Both candidate images are **32-bit ARM (A32), little-endian**
+   over the sampled head and reset windows: 7/7 vector entries are AL `B` with 4-aligned in-range
+   targets; the reset handlers read CP15 MIDR (`mrc p15,0,r1,c0,c0,5`), load `sp = 0x3F010000` via
+   `movw`/`movt`, configure CPSR/mode stacks, and (B) write banked `sp_irq/sp_fiq/sp_abt/sp_und`.
+   On the same bytes, big-endian makes word 0 a non-branch (`0xCE0000EA` / `0xAE0300EA`), Thumb
+   removes every branch from the table, and AArch64 has no `B`/`BL` there. **Bounds:** (i) the claim
+   covers the decoded windows, not every byte of either range; (ii) the **instruction-set version is
+   not settled**: four `msr <banked sp>` words at 0x8FE4C00–0x8FE4C0C are not encodable in baseline
+   ARMv7-A (rejected by LLVM 21 under `armv7`, accepted under `armv7ve`/`armv8-A`), so plain ARMv7-A
+   is excluded while **ARMv7VE vs ARMv8-A A32 remains INCONCLUSIVE**; (iii) the absolute base
+   `0x40000000` is statistically supported (A 60×, B 13× literal-density margin over the nearest competing base) and
+   **PROVISIONAL**, not proven by a dereference."
+
+3. **zImage / SquashFS.** "In 2.00, `[0x82C3D20,0x84C0D90)` (2,084,976 B, SHA-256 `877dc1b0…5cd5118`)
+   is structurally an ARM Linux zImage: `0x016F2818` occurs once in the file at start+0x24, and the
+   header's start/end fields (0 and 0x1FD070) differ by exactly the range length.
+   `[0x86C3D20,0x8FD2820)` (9,497,344 B, SHA-256 `8c8602a0…84b113`) is structurally a SquashFS 4.0
+   filesystem: `hsqs` occurs once at the range start, version 4.0, compression id 1 (zlib),
+   block_size 131,072 (= 2^block_log), `bytes_used` = 9,497,344 = range length, and all table
+   offsets lie inside `bytes_used` and are strictly ordered. This resolves H8 **only for these two
+   regions**; contents were not decompressed, so 'Linux 3.18.11' and 'OpenWrt Chaos Calmer 15.05'
+   remain INCONCLUSIVE and are **not** counter-evidenced."
+
+4. **`firstburn`.** "The `firstburn` text block at 0x82A3D20 (present in all four versions) records
+   the geometry of exactly these two components: value1 = zImage `end−start`, value2 = SquashFS
+   `bytes_used`, value3 = SquashFS start − zImage start. Verified 12/12 across 1.01/1.20/1.30/2.00
+   (values above). Value4 = 0x2000000 is unexplained and unclaimed."
+
+5. **Checksum.** "Header word 0x1FC is an **additive little-endian u32 correction word over exactly
+   `[0, u32@0x10)`**: the LE-u32 sum of that extent, including the stored word itself, is 0 mod 2³²
+   in all four versions (stored 0x17A50ADE / 0xBD97FB5C / 0x7D95B06C / **0x03B263C0**), with the
+   final 2-byte partial word zero-padded and the 0x500 trailer excluded (extent = file size in 1.01;
+   extent+0x500 = file size in the other three). BE-word, trailer-included, partial-word-dropped and
+   single-patched-word controls all fail as expected. Not established: enforcement by an updater, or
+   uniqueness of this integrity mechanism."
+
+### 14.10 Is T-012's "extract candidate B first" sound?
+
+Sound as the minimal next step, with two amendments:
+
+1. **Fix the language field.** `ARM:LE:32:v8` (decoder superset) — or v7 with banked-register
+   support — with the manifest note "decoder superset, not a core-version claim; baseline ARMv7-A
+   cannot encode 4 reset-handler words" (V-D1). Base `0x40000000` stays marked PROVISIONAL.
+2. **Add candidate A to the same approval.** It is 666,112 B (1/22 of B), byte-identical in all four
+   versions, and shares the BSP lineage, so it is the cheapest decoder/architecture smoke test and
+   gives a cross-version-stable REA target. B stays the higher-value substantive target; the
+   proposed first B question (callees of the reset routine at 0x40000EC0) is well-scoped and, as
+   T-012 notes, would also test the load-base assumption by requiring in-range callees. Keep the
+   extractor rule "start at the image base (0x200 / 0x8FE3D20), never at the reset entry".
+
+### 14.11 Files, reproduction, limits
+
+| Path | Role |
+|---|---|
+| `tests/t014-verify.py` | E1–E4: own hashing/struct reads, own A32 branch decoder, BE/Thumb/A64 controls, naive LDR-literal base probe, sampled reset-window checks. 60 checks; exit 0 = all PASS; `61f5268bc3b5a380cb3a7edb2455d2d4e4154bc7a24bd26fb7fb5963793c90b1` over two runs |
+| `tests/t014-checksum.pl` | E5 in Perl + third-path SHA-256 + 4 in-memory negative controls; deterministic (`3ed44c0b04452398f563b0f1baf32fb561ca5c684522475489ee8521044449ce` over two runs) |
+| `tests/t014-arch-differential.sh` | the ARMv7-A vs ARMv7VE/ARMv8-A gating differential (4 instruction words already published in T-012's report; transient `.scratch/`, self-cleaning) |
+
+Script digests (SHA-256, for the record): `t014-verify.py`
+`405cbfe5251dd97d938f811211618efa021dac2fc93a5974c5b05f2278c299a5`; `t014-checksum.pl`
+`291f3a73ac44fad349822b4eff0e0013ddeeb5ee002c26fc473a0e090ff7b17e`;
+`t014-arch-differential.sh` `1aa49093da41b3e5e79dbcb644d7f533bf7a0bc4b3b7e5f35bdcfe6001b51c0e`.
+
+```sh
+cd /Users/yiweigao/Code/scratch/xhalf-research
+python3 tests/t014-verify.py ; echo "exit=$?"          # 60/60 PASS
+perl    tests/t014-checksum.pl ; echo "exit=$?"        # exit 0, all checks PASS
+sh      tests/t014-arch-differential.sh                # the V-D1 differential
+```
+
+**Limits.** (i) Scope is the claims E1–E5, not the whole reports; T-012's coherence statistics,
+ThreadX/AMP, DRAMPAR3V, trailer semantics and SquashFS contents were not re-derived. (ii) E3-style
+header work was done for 2.00 only (E4 covered all four versions, as it was three cheap reads).
+(iii) Decode sampling is small and hand-checked; it supports "A32-LE and not BE/Thumb/A64" over the
+sampled windows, not a whole-image census. (iv) The load-base claim remains statistical by
+construction; my instrument is independent but weaker. (v) Architecture-version statements rest on
+LLVM 21's model because no ARM ARM text or Ghidra is available offline. (vi) No extraction, no
+decompression, no execution, no REA; `firmware/extracted/` still empty.
+
+### 14.12 Self-audit — bugs in my own verifier (kept, per `AGENTS.md`)
+
+1. **Banked-MSR shape mask omitted the condition nibble.** My first filter compared
+   `(w>>20)&0xFFF == 0x12`, which can never match (the field is 0xE12 with cond=AL), so the script
+   reported a spurious FAIL for the four words I had already read with `xxd`. Caught by comparing
+   the filter against the literal `xxd` bytes; fixed to `0xE12` and narrowed to exclude `BX`
+   (`bits19:16 != 0xF`, `bits7:4 == 0`), which otherwise matched `bx r1`/`bx lr` in A's handler.
+2. **Meaningless denominator in the base probe.** A first version printed an "in-range fraction"
+   computed against a base of 0; replaced with a true denominator (all in-image literals) — the
+   table above shows numerator/denominator instead of a fake ratio.
+3. **Weak first negative control for E5.** The first version applied the flip algebraically
+   (`total + delta`) instead of re-summing; replaced with a genuine patched-buffer re-sum, at an
+   offset (0x2345678) different from T-013's (0x100000), so it is not a copy of their control.
+4. **Sandbox note.** My first attempt wrote a temporary decode fixture outside the workspace and was
+   refused ("external_directory"); I then used a transient `.scratch/` inside the repo and deleted
+   it. No firmware bytes were copied into the repo in binary form. Two firmware-derived text fixtures
+   existed transiently: the 4-word `.inst` list inside `tests/t014-arch-differential.sh` (hex
+   constants already quoted in T-012's report, recreated per run and removed) and, during
+   investigation only, a 128-word `.inst` listing of the two 0x100-byte reset windows. Both were
+   hex instruction listings, not byte copies, and both are gone (`tests/` contains no firmware
+   bytes; `firmware/extracted/` is still empty).
+
+### 14.13 Bottom line for the coordinator
+
+**All five claim families reproduce.** E1, E3, E4 and E5 pass cleanly with independent
+implementations and working negative controls; E2's branch/vector arithmetic and A32-LE reading
+pass, including at the exact claimed reset addresses. One consequential correction is needed before
+promotion: **the images are A32-LE, but not baseline ARMv7-A** — four banked-`msr` words in B's
+reset handler require ARMv7VE or ARMv8-A, so the extraction language must be `ARM:LE:32:v8` (or
+v7VE) and the "Ghidra v7 is adequate / all startup instructions legal under v7" wording must be
+dropped. The load base `0x40000000` should be promoted only as **statistical/PROVISIONAL**, never as
+proven. Two harmless wording items (V-D2, V-D3) need no verdict change. The "extract candidate B
+first" proposal is sound; add A as a cheap smoke test and fix the language tag. Extraction itself
+still requires owner approval; nothing was extracted, executed or imported here, and REA was not
+applicable (no identified, approved component exists yet).
