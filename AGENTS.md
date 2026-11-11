@@ -102,9 +102,21 @@ REA MCP is configured in OpenCode, subject to the actual connection state and ea
 - `independent-validator` must independently inspect the underlying bytes/disassembly for consequential REA-derived claims; repeated AI interpretation alone is not validation.
 - If REA cannot support the component, document why and use another appropriate offline tool or mark the result INCONCLUSIVE.
 
+## Single-writer file ownership
+
+Shared documents have exactly one writer. The research lead alone updates `research/task-board.md`, `findings/confirmed.md`, `findings/hypotheses.md`, `findings/failed-attempts.md`, and `README.md`. Subagents propose changes through their task reports; they do not promote findings directly.
+
+**Freeze `findings/validation.md` as a read-only historical archive.** Never append, truncate, overwrite, restore, or reset it. Each subsequent validation belongs in its own `research/validation/T-XXX.md` report with unique `tests/tXXX-*` scripts. The validator owns its report; the lead reads and consolidates the verified conclusions.
+
+Before delegating, specify a **unique task-owned output path** for each investigative agent and validator. Never assign two concurrent tasks the same file. No agent should overwrite another's existing report; ask the lead to resolve any conflict. Before touching an existing file, check for uncommitted changes. Do not use whole-file replacement, checkout, reset, or restore on another agent's changes.
+
+Each task report must include claim IDs, PASS/FAIL/INCONCLUSIVE results, reproducible evidence, proposed changes to shared findings, and the next useful experiment. Only the research lead edits shared summaries.
+
+**Permissions caveat:** OpenCode file-edit permissions are not a filesystem sandbox. Generic `python3`, `sh`, `sed`, `tee`, `dd`, `chmod` and other write-capable shell commands must not be auto-allowed. Keep a default shell `ask` rule and verify effective agent permissions; for stronger isolation use separate worktrees/sandboxes.
+
 ## Repository ownership and reporting
 
-- Subagents write only in their assigned `research/<topic>/`, `scripts/<topic>/`, or `tests/` paths and any explicitly granted output files.
+- Subagents write only their assigned task reports and scripts/tests. The validator uses `research/validation/T-XXX.md`; `findings/validation.md` is read-only.
 - `research-lead` maintains `research/task-board.md`, consolidates vetted findings, and updates project-level summaries. Avoid editing another agent's active files.
 - Separate generated evidence from important source artifacts. Do not commit original firmware, extracted proprietary components, temporary page renders, or unrelated scratch files by default.
 - A task handoff should report: **result and grade**, new evidence, remaining uncertainty, reproducible artifacts, failures, and the **single best next experiment**.
