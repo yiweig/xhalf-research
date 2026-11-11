@@ -2746,3 +2746,500 @@ proven. Two harmless wording items (V-D2, V-D3) need no verdict change. The "ext
 first" proposal is sound; add A as a cheap smoke test and fix the language tag. Extraction itself
 still requires owner approval; nothing was extracted, executed or imported here, and REA was not
 applicable (no identified, approved component exists yet).
+
+---
+
+# T-016 addendum — independent re-verification of T-015 (provenance, reset window, H9a, decoder claims)
+
+**Validator:** independent-validator (subagent), task **T-016**. **Date:** 2026-11-11.
+**Inputs under test:** `firmware/original/2.00/FPUPDATE.DAT` (165,795,434 B,
+`3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68`),
+`firmware/extracted/2.00/updater_0x000200-0x0A2C00.bin` (666,112 B,
+`4bdcdb06…4048976`), `firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin`
+(14,910,464 B, `80350bd2…2f1d923`), `research/disassembly/{rea-first-pass.md,
+function-index.md, extraction-manifest.md, tool-reproduction.md}`.
+**Not in scope (by instruction):** ThreadX/AMP identification (H9c), E1–E5, other versions,
+re-extraction, any execution of firmware bytes. Nothing under `firmware/` or `research/` was
+modified; no function was renamed; no project/snapshot was retained.
+
+---
+
+## 16.0 Tools, settings, and what "independent" means here
+
+| Tool | Version | Used for |
+|---|---|---|
+| REA MCP (`rea-agents`) | 6.7.0 (`/Users/yiweigao/.npm/_npx/a1722018f28f9df2/node_modules/rea-agents`) | independent REA pass on B: import settings, bytes, per-address decode, procedure info/callees/pseudocode, xrefs |
+| Ghidra (deep provider) | 12.1.4, JDK 25.0.5, native decompiler `mac_arm_64` | as above, plus my own headless run under `ARM:LE:32:v7` **and** `ARM:LE:32:v8` |
+| Capstone | 5.0.7 (Python 3.14.6) | my own linear decode of the 64-word window |
+| Apple clang / LLVM (`objdump`) | 21.0.0 (clang-2100.4.1.1) | three-triple disassembly **and** assembler round-trip of the four MSR words |
+| `shasum` 6.02 / BSD `tail`/`head`/`dd`/`xxd`/`od` | macOS 26.6.2 | independent provenance path |
+
+**REA settings actually applied by me** (`open_binary`): `format: "raw-binary"`,
+`architecture: "arm"`, `entry_point: "0x40000000"`, `provider_id: "ghidra"`. Reported by REA:
+`language_id = ARM:LE:32:v7`, `compiler_spec = default`, mapping `[0x40000000, 0x40E383FF]`,
+14,910,464 B, file offset 0, mapping SHA-256 = the B digest; source digest re-checked equal before
+and after import. `close_binary` → `null` (no snapshot retained).
+
+**Where my evidence is independent, and where it is not.** My Capstone listing, my own A32
+branch/literal decoder, the LLVM assembler round-trip and the byte-level provenance path are
+independent of T-015. My REA pass and my Ghidra headless run use **the same provider engine
+(Ghidra 12.1.4) T-015 used**, so they reproduce the tool behaviour but cannot be called an
+independent engine; for the decoder-gap question the decisive evidence is the LLVM round-trip,
+not the repeated Ghidra observation. I wrote my own Ghidra script
+(`tests/t016-ghidra/T016DecodeWords.java`, with `-noanalysis` + forced per-word `Disassembler`
+calls) rather than re-running `DumpA32Ranges.java`, and my per-word decode of the window comes
+from `tests/t016-verify.py`'s own decoder + Capstone, not from T-015's
+`decode_reset_window.py`.
+
+---
+
+## 16.1 Verdict table
+
+| # | Claim | Verdict | One-line reason |
+|---|---|---|---|
+| **a** | The two extracted files are byte-identical to `[0x200,0xA2C00)` and `[0x8FE3D20,0x9E1C120)` of the original, which is unchanged | **PASS** | hashes reproduce from the original by two unrelated paths; slice equality `==` on the container bytes; 5 shifted/length negative controls differ |
+| **b** | The 64-word reset window really contains BL→{0x40001180, 0x4000147C, 0x400017C0}, the pool chain `[0x40000F78]=0x40000060 → [0x40000060]=0x4000148C` consumed by `bxne`, a `bx r1` through an out-of-image pointer, and a VBAR write of 0x40000000 | **PASS** | every value re-read from the bytes and independently decoded; two wording glosses (16.3.3) |
+| **c** | The chain "genuinely upgrades" the base from statistical-only to chain-supported, still PROVISIONAL | **FAIL as worded** (claim reproduces; the *strength* claim does not) | the chain is coherent at **40,421** distinct bases, so it corroborates but does not discriminate; the load-bearing evidence is the VBAR constant, and even that establishes a **virtual** base only |
+| **d1** | Ghidra v7 marks the four banked MSR words undefined, yields no callees and `halt_baddata`; v8 fails too; Capstone/LLVM decode them | **PASS** | reproduced under my own Ghidra v7/v8 run; LLVM armv7-a rejects the mnemonics while armv7ve/armv8-a round-trip to the **exact** firmware bytes; Ghidra 12.1.4 has no `v7VE` language and no banked-SP registers in its ARM SLEIGH |
+| **d2** | Role 0x40001180 = cache/TLB maintenance | **supported** (label), one gloss unverified | CP15 `c8,c7,1`×2 + `c7,c5,6` + DMB/DSB/ISB + flag gate, all decoded |
+| **d3** | Role 0x4000147C = CPU-variant veneer → MMU setup | **MMU setup: supported** / **"CPU-variant veneer": over-interpreted** | the veneer passes a *constant* `r0=1`; `r0` lands in TTBCR[2:0]; no instruction in the window links it to MIDR |
+| **d4** | Role 0x400017C0 = MMIO init | **init sequence: supported** / **"MMIO": plausible-only** | guarded, idempotent writes to `0x10402000`/`0x10401400…1C`; MMIO-vs-RAM is not decidable from the instructions |
+| **d5** | Role 0x4000148C = variant-specific continuation (hook) | **entry real: supported** / **purpose: plausible-only** | it is a branch target from the chain and from data pointer tables; prologue + MIDR read + `bl 0x400074AC` verified; "variant-specific continuation" is an inference |
+
+---
+
+## 16.2 (a) Provenance — **PASS**
+
+Verbatim, from the repository root:
+
+```
+$ shasum -a 256 firmware/original/2.00/FPUPDATE.DAT
+3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68  firmware/original/2.00/FPUPDATE.DAT
+$ stat -f '%z' firmware/original/2.00/FPUPDATE.DAT
+165795434
+$ shasum -a 256 firmware/extracted/2.00/*.bin
+80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923  …/main-app_0x8FE3D20-0x9E1C120.bin
+4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976  …/updater_0x000200-0x0A2C00.bin
+
+# independent path 1 (stream, no extraction script involved)
+$ tail -c +513 firmware/original/2.00/FPUPDATE.DAT | head -c 666112 | shasum -a 256
+4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976  -
+$ tail -c +$((0x8FE3D20+1)) firmware/original/2.00/FPUPDATE.DAT | head -c 14910464 | shasum -a 256
+80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923  -
+
+# independent path 2 (byte equality on the in-memory container slice; tests/t016-verify.py part A)
+PASS  A byte-identical to original[0x200,0xa2c00)
+PASS  B byte-identical to original[0x8fe3d20,0x9e1c120)
+PASS  A first byte [0xce vs 0xce]   PASS  A last byte [0x00 vs 0x00]
+PASS  B first byte [0xae vs 0xae]   PASS  B last byte [0x00 vs 0x00]
+```
+
+Range arithmetic: `0xA2C00−0x200 = 0xA2A00 = 666,112` ✔; `0x9E1C120−0x8FE3D20 = 0xE38400 =
+14,910,464` ✔. Both extracted sizes equal their claimed lengths exactly, so there is no
+truncation or padding; nothing else was written in `firmware/extracted/2.00/` (exactly two files).
+Original mtime/size/hash unchanged after this task.
+
+**Negative controls (all differ, as required):**
+
+| Control | SHA-256 |
+|---|---|
+| A start shifted +4 (bytes 0x204…, same length) | `c1ddb1c306360fcf285ac698300e4c07062527aa34247f4848643d010bf06fe7` |
+| A start shifted +1 | `9cfae6ca52474f6571e3b800132746589138293dde181c9941aafce8dfae0d5d` |
+| A length −1 | differs (asserted in script) |
+| B start shifted +4 | `384777a339df3d0aba5063b649b193a082f9cda4712a59e55c2539c446838704` |
+| B start shifted −4 | differs (asserted in script) |
+
+**One note for the manifest, not a failure:** the two `SHA256SUMS`-style cross-checks prove the
+*outputs* match the *original's* ranges; they cannot by themselves prove the ranges are the
+container's intended component boundaries. That boundary claim is T-012/T-014's (E1), which I did
+not re-derive (out of budget) — I only confirm no byte drift.
+
+---
+
+## 16.3 (b) The 64-word reset window — **PASS**, two glosses
+
+Read out of the bytes (`xxd -s 0xEC0`, extracted B; identical at the original `0x8FE4BE0`):
+
+```
+00000ec0: b01f 10ee 00d0 00e3 01df 43e3 0310 11e2  00000ee0: 03f3 21e1 02f2 2de1 02f3 25e1 02f3 27e1
+00000ef0: a200 00eb 6001 00eb 0020 a0e3 0027 0de5  00000f10: ef2f 0ee3 ef2f 4ee3 6f0e 4de2 0420 80e4
+```
+
+### 16.3.1 Transfers, recomputed by my own decoder (not Capstone operands)
+
+| Site (runtime / file) | word | my target | Capstone | in image (file) |
+|---|---|---|---|---|
+| `0x40000EF0` / `0x0EF0` | `eb0000a2` | `0x40001180` | `bl #0x40001180` | yes (`0x1180`) |
+| `0x40000EF4` / `0x0EF4` | `eb000160` | `0x4000147C` | `bl #0x4000147c` | yes (`0x147C`) |
+| `0x40000F28` / `0x0F28` | `eb000224` | `0x400017C0` | `bl #0x400017c0` | yes (`0x17C0`) |
+| `0x40000F24` / `0x40000F48` / `0x40000F6C` / `0x40000F94` / `0x40000FA0` / `0x40000FAC` | `1afffffc` / `ea00000b` / `0afffffb` / `1a000005` / `1a000002` / `eafffffc` | `0xF1C` / `0xF7C` / `0xF60` / `0xFB0` / `0xFB0` / `0xFA4` | same | yes |
+
+`bx r1` at `0x40000F74` has `r1 ← [0x100002F0]` loaded at `0x40000F60`; `0x100002F0` is **below**
+the image (`< 0x40000000`) and outside it. Ghidra v8 forced per-word decode of the whole window
+agrees with my Capstone listing on all 60 words it decodes (see 16.5.2), and names the same three
+`bl` targets, the same `bne/beq/b` targets and `bx r1`.
+
+### 16.3.2 Literal pool and the two-level chain (values read from the bytes, not from a listing)
+
+```
+$ xxd -s 0x58 -l 0x18 firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin
+00000058: 00f0 20e3 00f0 20e3 8c14 0040 00f0 20e3   →  0x58 NOP, 0x5C NOP, 0x60 = 0x4000148C, 0x64 NOP
+$ xxd -s 0xF78 -l 8 …                                    →  [0x40000F78] = 0x40000060
+$ xxd -s 0x1488 -l 0x10 …                                →  0x1488 = 0xeaffffea, 0x148C = 0xf0452de9
+```
+
+* `ldr r0,[pc,#0x24]` at `0x40000F4C` → pool `0x40000F4C+8+0x24 = 0x40000F78` (my PC+8 arithmetic,
+  separately confirmed by Ghidra printing `ldr r0,[0x40000f78]`);
+* pool word `= 0x40000060` → file `0x60`, which holds `0x4000148C`;
+* `0x4000148C` file `0x148C` = `0xE92D45F0` = `push {r4,r5,r6,r7,r8,r10,lr}` (T-015's
+  `{…,sl,lr}` is the same list; `sl`=`r10`);
+* `bxne r0` at `0x40000F58` with `cmp r0,#0` at `0x40000F54` — the chain is genuinely consumed.
+* VBAR: `movw r3,#0` / `movt r3,#0x4000` at `0x40000F2C/30`, `mcr p15,0,r3,c12,c0,0` at
+  `0x40000F34`, `isb sy` at `0x40000F38` — i.e. `VBAR = 0x40000000`, and image word 0 is
+  `0xEA0003AE` = `b 0x40000EC0`.
+
+**Corroboration T-015 did not have:** the same slot is loaded and dereferenced by at least one
+other function. At `0x4008D750` `ldr r5,[pc,#0x50]` → pool `0x4008D7A8 = 0x40000060` (read from
+bytes), and `0x4008D758 ldr r1,[r5]` reads it. So file `0x60` behaves like a global function-pointer
+variable, not an incidental word — this supports T-015's "designed pointer slot" reading. (REA's
+xref list for `0x40000060` returns 13 sites; the ones I checked are decompiler data-flow
+references whose pool constant I verified independently.)
+
+### 16.3.3 Glosses (no verdict change)
+
+1. **"a BX r1 to an MMIO value"** — the *instruction* is verified; "MMIO" is an inference from an
+   absolute address below the image. The window contains no device ID, no read-modify-write
+   protocol, nothing that separates MMIO from RAM owned by another agent.
+2. **"first 64 words"** — 63 code words + the data word at `0xF78`. T-015 states this themselves in
+   §3.1/§6.5; anyone copying "64 instructions" loses that.
+
+---
+
+## 16.4 (c) H9a — the chain does **not** carry the weight claimed — **FAIL as worded**
+
+Claim restated testably: *"The chain `[0x40000F78]=0x40000060 → [0x40000060]=0x4000148C → bxne r0`
+is coherent at base 0x40000000 and incoherent at competing bases, therefore the base is now
+supported by a dereference chain and no longer by statistics alone."*
+
+**Reproduced:** the chain exists, is coherent at `0x40000000`, and fails at every specific
+alternative T-015 tried, with these numbers (all recomputed):
+
+| base | slot file offset `0x40000060−base` | word there | target in image? | coherent? |
+|---|---|---|---|---|
+| `0x40000000` | `0x60` | `0x4000148C` | yes (`0x148C`, a real prologue) | **yes** |
+| `0x40000004` | `0x5C` | `0xE320F000` (NOP) | — | no |
+| `0x3F000000` | `0x1000060` | *(past EOF of the 0xE38400 image)* | no | no |
+| `0x3FF00000` | `0x100060` | `0x118080B3` | no (`0x100148C` > image) | no |
+| `0x40100000` | negative | — | — | no |
+
+**The problem:** coherency ≠ uniqueness. I enumerated *every* 4-aligned base for which the
+dereferenced word is an in-image pointer (`tests/t016-verify.py` part C):
+
+```
+bases (4-aligned, any offset in the image) making the chain coherent: 40421
+coherent-base span: 0x3f1c8770 .. 0x40000000  (14907540 bytes wide)
+coherent bases within +/-0x1000 of 0x40000000: 28
+```
+
+Forty thousand bases satisfy T-015's test, including 28 within ±4 KiB. The reason is structural:
+the test asks only "is the word at `0x40000060−B` a plausible in-image pointer", and a 14.9 MB
+image is dense in such words. The three specific alternatives happened to fail, but failing three
+samples does not make the test discriminating. So T-015 §3.5's sentence *"It is not an in-range
+coincidence check on one value; both levels are in-image"* is the weak point: the second level
+**is** an in-range check on one value, and the first level is fixed by construction.
+
+**What actually does the work:** the VBAR constant plus the contiguous-load assumption. The reset
+path enables the MMU (`SCTLR = 0x20C5187D`, bit 0 = 1) and *then* writes `VBAR = 0x40000000`,
+immediately before exception handlers could matter. Since the image's only vector table is at file
+offset 0 and the image carries absolute (non-relocatable) pointers, the firmware can only work if
+file 0 sits at virtual address 0x40000000. That is a real upgrade over "statistics only" — but it
+is an upgrade from the **VBAR constant**, not from the chain.
+
+**And the address is virtual, not physical.** Because the MMU is on before the VBAR write, and
+`TTBR0 = 0x3F00404A` points at translation tables at `0x3F004000` (below the image, not in the
+extracted file), the evidence cannot reach a physical DRAM/flash address at all. "Runtime load
+base 0x40000000" in `extraction-manifest.md` §4 and `function-index.md` should read "virtual
+(linking) base".
+
+**Recommended wording (for the coordinator; not applied by me):**
+
+> **H9a — The image's link-time/virtual base is `0x40000000`: PROVISIONAL (strong).** Two
+> independent in-image absolute constants agree: the reset path writes `VBAR = 0x40000000` (CP15
+> `c12,c0,0`, followed by `ISB`) at a point where the image's own 7-entry vector table — at file
+> offset 0 — is the only one that can serve it, and the two-level chain
+> `[0x40000F78]=0x40000060 → [0x40000060]=0x4000148C → bxne r0` resolves to a real function
+> prologue, at a slot that another function (`0x4008D730`) also loads and dereferences. The chain
+> is **corroborative, not probative**: its coarse coherency test is satisfied by 40,421 distinct
+> bases (span `0x3F1C8770..0x40000000`), so it constrains the base to the right neighbourhood but
+> does not single out `0x40000000`. **The physical load address is UNKNOWN**, because the MMU is
+> already enabled when the vector base is programmed and the translation tables (`TTBR0 =
+> 0x3F00404A`) are outside the extracted image. Static analysis may use
+> `file offset = VA − 0x40000000`; no claim about a physical address should be made.
+
+**What would turn this into a pass at a higher grade:** a loader/boot-record or partition entry
+that places this image at 0x40000000 (physical), or a translation-table walk for the 1 MiB section
+covering 0x40000000 from a dumped TTBR0 table — neither is possible from these files.
+
+---
+
+## 16.5 (d) Decoder differential and the four tentative roles
+
+### 16.5.1 The four banked-MSR words — **PASS**; a real Ghidra language gap, not a T-015 artefact
+
+Tool: `tests/t016-arch.sh` (words read out of the firmware at run time with `od`, nothing
+hard-coded) and `tests/t016-ghidra/T016DecodeWords.java` (my own script).
+
+```
+## direction 1: disassemble the firmware words under three triples
+== objdump --triple=armv7-none-eabi
+  0: e121f303 <unknown>   4: e12df202 <unknown>   8: e125f302 <unknown>   c: e127f302 <unknown>
+== objdump --triple=armv7ve-none-eabi
+  0: e121f303 msr sp_irq, r3   4: e12df202 msr sp_fiq, r2
+  8: e125f302 msr sp_abt, r2   c: e127f302 msr sp_und, r2
+== objdump --triple=armv8a-none-eabi
+  (identical to armv7ve)
+
+## direction 2: assemble the mnemonics, compare encodings with the firmware bytes
+== clang -march=armv7-a    REJECTED: "invalid operand for instruction  msr sp_irq, r3"
+== clang -march=armv7ve    accepted; encodings 03f321e102f22de102f325e102f327e1
+                           ROUND-TRIP MATCH
+== clang -march=armv8-a    accepted; ROUND-TRIP MATCH
+## control: msr cpsr_c,#0xd2  accepted by all three (d2f021e3)
+```
+
+The round-trip is the part T-014/T-015 did not have: they established that the decoders *accept*
+the words; I established that `msr sp_irq/sp_fiq/sp_abt/sp_und` **assemble back to exactly these
+bytes** under v7VE and v8-A. Combined with the baseline-v7 rejection and the baseline-MSR control,
+the "≥v7VE" bound rests on the encoding itself.
+
+Ghidra side (my headless run, `-noanalysis`, forced per-word, project deleted):
+
+```
+$ analyzeHeadless <temp>/t016v8 t016v8 -import …/main-app_0x8FE3D20-0x9E1C120.bin \
+    -processor ARM:LE:32:v8 -loader BinaryLoader -loader-baseAddr 0x40000000 -noanalysis \
+    -scriptPath tests/t016-ghidra -postScript T016DecodeWords.java 0x40000EC0 0x40000FC0 …
+LANGUAGE=ARM:LE:32:v8
+0x40000ee0 03f321e1 UNDEFINED   0x40000ee4 02f22de1 UNDEFINED
+0x40000ee8 02f325e1 UNDEFINED   0x40000eec 02f327e1 UNDEFINED
+```
+
+v7 behaves identically (same four words `UNDEFINED`, neighbours decoded). **Mechanism:** Ghidra
+12.1.4's ARM language set is `ARM:{LE,BE}:32:{v4,v4t,v5,v5t,v6,v7,v8,v8-m,v8T,Cortex}` — there is
+**no v7VE language**, and `grep -ril 'sp_irq' Ghidra/Processors/ARM/data/languages/` returns
+nothing, i.e. the banked SP registers are not modelled in the SLEIGH source at all. So the gap is
+in the language, not in the bytes, and "use `ARM:LE:32:v8` as a v7VE superset" cannot rescue the
+four words — they stay undefined at any available language.
+
+**Still UNKNOWN (H9b unchanged):** nothing sampled separates ARMv7VE from ARMv8-A A32; the four
+MSRs are encodable in both.
+
+### 16.5.2 Window agreement (my listing vs Ghidra v8) — 60/60 decoded words agree
+
+Normalising mnemonics + numeric operands: Ghidra decoded 60 of 64 words; the only three textual
+differences are `ldr r0,[pc,#0x24]` vs `ldr r0,[0x40000f78]` (same load; Ghidra resolves the
+absolute target), `ldr r0,[r0]` vs `[r0,#0x0]`, and `sub lr,pc,#0x1c` vs `adr lr,0x40000f5c`
+(same semantics). The data word `0xF78` is decoded as `andmi r0,r0,r0,rrx` by both linear
+sweepers — a reminder that "it decodes" is not evidence that it is code.
+
+### 16.5.3 Role grades, instruction by instruction
+
+**`0x40001180` — cache/TLB maintenance helper: SUPPORTED** (with one unverified gloss).
+Verified instructions: `stmdb sp!,{r4,lr}`; `ldrb r3,[0x10000100]`; early `ldmiane sp!,{r4,pc}`;
+`dmb sy`; `bl 0x400010A0`; `dsb sy`; `mcr p15,0,r4,c8,c7,1` (r4 = 0 after the flag load) ;
+`mcr p15,0,r3,c8,c7,1` with r3 = `0x3F000000`; `mcr p15,0,r3,c7,c5,6`; `dsb sy`; `isb sy`;
+then `mov r0,#0`; `ldmia sp!,{r4,lr}`; **`b 0x4000114C`** (tail call, word `0xeaffffe0` at file
+`0x11C4`). Two CP15 TLB-invalidate-by-MVA operations plus a cache/branch maintenance op and three
+barriers is a maintenance sequence; the flag gate at `0x10000100` is real. **Gloss to drop or mark
+unverified:** T-015's "instruction-cache maintenance" for `c7,c5,6` follows Ghidra's generic
+`Instruction_cache(0,6)` decompiler name; under the ARMv7 encoding table `c7,c5,6` is BPIALL
+(branch-predictor invalidate all). I could not machine-verify the mnemonic offline (LLVM 21 rejects
+`bpiall`/`iciallu` as instructions in this toolchain), so do not assert either name; the role
+"maintenance helper" is unaffected.
+
+**`0x4000147C` → `0x4000143C` — MMU/control setup: SUPPORTED; "CPU-variant veneer":
+OVER-INTERPRETED.** Verified: `mov r0,#1`; `b 0x4000143C` (and sibling `mov r0,#2; b 0x4000143C`);
+`movw r3,#0x6040`; `mcr p15,0,r3,c1,c0,1` (ACTLR); `isb`; `ldr r3,[0x40001474]=0x3F00404A`;
+`mcr p15,0,r3,c2,c0,0` (TTBR0); `orr r0,r0,#0x20`; `mcr p15,0,r0,c2,c0,2` (TTBCR);
+`mcr p15,0,r3,c3,c0,0` with r3=1 (DACR); `ldr r3,[0x40001478]=0x20C5187D`;
+`mcr p15,0,r3,c1,c0,0` (SCTLR: M=1, C=1, I=1 → MMU + caches enabled); `isb`; `bx lr`.
+That *is* CP15 MMU/control setup, high confidence. But the word "CPU-variant": the only observed
+call site passes the **constant** `r0 = 1`; the `r0 = 2` sibling has no caller in the window; and
+`r0|0x20` lands in TTBCR[2:0] (the N field, i.e. the TTBR0/TTBR1 address split). **Nothing in the
+window ties `r0` to MIDR** — the MIDR dispatch in the reset routine happens *after* these calls.
+Wording: "parameterised entry selecting the TTBCR N field (0x21 vs 0x22)"; keep
+"CPU-variant" out until a call site that derives `r0` from MIDR is found.
+
+**`0x400017C0` — one-time init of an address block: SUPPORTED; "MMIO": PLAUSIBLE-ONLY.** Verified:
+`ldr r3,[0x40001804]=0x10402000`; `ldr r2,[r3]`; `tst r2,#1`; `bxne lr` (guard bit);
+`str #1`; `str #0xFF`; `ldr r1,[0x40001808]=0xE0E0E000`; `ldr r2,[0x4000180C]=0xE0E0E0E0`; four
+`str r2` at `[r3,#-0xC00…-0xBF4]`; `str r1` at `[r3,#-0xBE8]`; `str r2` at `[r3,#-0xBE4]`;
+`bx lr`. All targets are outside the image (`0x1040xxxx`), so this is a guarded, idempotent write
+sequence into some external address block — verified. Whether that block is a peripheral register
+file (MMIO) or memory owned by another agent is **not** determined by any of these instructions.
+
+**`0x4000148C` — entry real; purpose PLAUSIBLE-ONLY.** Verified at instruction level: file `0x148C`
+`0xE92D45F0` (prologue); `0x1494 mrc p15,0,r3,c0,c0,5` (MIDR); `0x1498 ands r3,r3,#3`;
+`0x149C bne`; `0x14A0 ldr r4,[pc,#0x2C8]`; `0x14A4 bl 0x400074AC` (recomputed from the immediate).
+Independently, Ghidra created `FUN_4000148c` from data references and three other sites
+(`0x4008D758/0x4008D76C/0x4008D780`) point at it, so it is a genuine code entry used as a pointer
+value elsewhere. "Variant-specific init continuation (hook)" fits the MIDR test but is an
+inference; T-015's own confidence split ("moderate entry / low purpose") is the right shape.
+
+---
+
+## 16.6 Discrepancies and defects found (actionable)
+
+| # | Item | Evidence | Suggested action |
+|---|---|---|---|
+| **D1** | H9a's chain is coherent at **40,421** bases, not just at 0x40000000; the sentence "it is not an in-range coincidence check" is false for the second level | `tests/t016-verify.py` part C output | adopt the 16.4 wording: VBAR is the anchor, the chain is corroboration |
+| **D2** | "runtime load base" is stated as if physical; `SCTLR` (M=1) is set at `0x4000143C`, i.e. before `VBAR` is written, and `TTBR0=0x3F00404A` is outside the image | `0x40001468` `mcr …c1,c0,0` with `r3=0x20C5187D`; `0x4000144C` | say "virtual/linking base"; mark physical address UNKNOWN |
+| **D3** | REA's `inspect_native_instruction` reports `status: "undecodable"` for addresses that are perfectly valid A32 but simply were never reached by the analysis: it returns that for `0x40000F4C` and `0x40000F28`, which decode as `ldr r0,[pc,#0x24]` / `bl 0x400017c0` under forced per-word decode | REA result + my headless log | never cite REA "undecodable" as "invalid encoding"; cross-check with a forced decode (my `T016DecodeWords.java`) |
+| **D4** | Three of the six indexed entries (`0x4000147C`, `0x4000143C`, `0x400017C0`) do **not** exist as Ghidra functions in the default REA analysis, so `procedure_pseudo_code` on them errors with a misleading message ("File offset 0x4000… has no loaded source mapping") — it silently falls back to interpreting the argument as a *file offset* | REA errors on those three addresses; they are absent from `list_procedures` | create the functions explicitly (or accept that only disassembly is available) before quoting pseudocode; note the fallback in `tool-reproduction.md` |
+| **D5** | T-015 §3.3's listing for `0x40001180` stops at `0x400011B8`, four instructions before the function end; the omitted tail (`0x11BC mov r0,#0`, `0x11C0 ldmia sp!,{r4,lr}`, `0x11C4 b 0x4000114C`) contains the second callee that T-015's index does list | `procedure_assembly(FUN_40001180)` = 72 B, `0x40001180..0x400011C7` | add the tail to the listing (the callee claim is correct; the listing is incomplete) |
+| **D6** | Ghidra's raw import reports "entry points" at `0x0..0x1c` and `0xFFFF0000..0xFFFF001C` — language-defined ARM reset/high-vector entries that are **not** mapped in this image | `inspect_native_load_image` `entry_points` array | do not read those as file-derived entry points |
+| **D7** | Cosmetic: `c7,c5,6` glossed as "instruction-cache"; Ghidra's own label is generic `Instruction_cache(0,6)` | 16.5.3 | mark the mnemonic unverified or drop the specific name |
+
+No claim in `findings/confirmed.md` items 12–13 is contradicted by this pass. Item 13's
+"`0x40000000` … PROVISIONAL — strongly supported statistically, not proven by a demonstrated
+dereference chain" is now **stale in both directions**: a chain *is* demonstrated but is weak
+evidence, and a stronger constraint (VBAR) exists. Recommend re-wording item 13's last sentence per
+16.4 rather than promoting the base.
+
+---
+
+## 16.7 Negative controls actually run
+
+| Control | Result |
+|---|---|
+| hash of A shifted +1 / +4 / length−1; B shifted ±4 | all differ (16.2) |
+| chain at `0x3F000000`, `0x3FF00000`, `0x40100000`, `0x40000004` | all incoherent, with the arithmetic printed |
+| chain coherency **enumerated** over every 4-aligned base | 40,421 bases pass → the test is weak (the control that fails is the *claim*) |
+| MSR disassembly under `armv7` (baseline) | `<unknown>` ×4 |
+| MSR assembly under `armv7-a` | rejected; baseline `msr cpsr_c,#0xd2` accepted under all three marches |
+| Ghidra v7 **and** v8 per-word decode | 4 UNDEFINED, 60 decoded, 60/60 semantic agreement with Capstone |
+| A's vector words 1–7, forced per-word decode | all decode as `b` to in-image targets (`0x248/0x258/0x278/0x288/0x29C/0x304`) and word 7 as `sub lr,lr,#4` → confirms T-015's "reachability artefact, not decode failure" |
+| Capstone on the data word `0xF78` | decodes as `andmi …` → "decodes" ≠ "code" |
+
+---
+
+## 16.8 What was verified with which tool
+
+| Finding | REA | Ghidra headless (my script) | Capstone | LLVM | direct bytes |
+|---|---|---|---|---|---|
+| import language `ARM:LE:32:v7`, mapping/base | ✔ | ✔ (v7, v8) | — | — | — |
+| 4 words undefined in Ghidra | ✔ (`undecodable`) | ✔ (v7 and v8) | — | — | — |
+| words are banked MSRs / need ≥v7VE | — | — | ✔ (decode) | ✔ (**round-trip**) | ✔ (bytes) |
+| 3 BL targets, branches, `bx r1` | ✔ (BLs at 0xEF0/0xEF4) | ✔ | ✔ | — | ✔ (own decoder) |
+| pool `0xF78 = 0x40000060`, slot `0x60 = 0x4000148C` | ✔ (`read_bytes`) | ✔ (resolved `ldr`) | — | — | ✔ (`xxd`) |
+| `FUN_40000ec0` body 32 B, 0 callees, `halt_baddata` | ✔ | — | — | — | — |
+| role instructions (CP15/TTBR/SCTLR/MMIO writes) | ✔ (pseudocode for 0x1180, 0x148C) | ✔ | ✔ | — | ✔ |
+| Ghidra has no v7VE language / no banked SP in SLEIGH | — | ✔ (`ARM.ldefs`, `grep`) | — | — | — |
+
+REA was **not** used as the sole evidence for anything; where REA and my other tools agreed it is
+recorded as reproduction of the same engine, not independent confirmation.
+
+---
+
+## 16.9 Is "the six non-reset vector targets" a sound next bounded step?
+
+**Sound, but only with a gate, and it is not the highest-yield step available.**
+
+*Why sound:* it is cheap (six 4-aligned in-image targets in the first 0x340 bytes), deterministic,
+requires no new permission, and the six targets are already identified in T-015's smoke test
+(A: `0x248, 0x258, 0x278, 0x288, 0x29C, 0x304`; B analogous). It would confirm the table is a
+standard 8-entry A-profile vector table (word 7 = `sub lr,lr,#4`, i.e. a return-address fixup) —
+which is a genuine architecture-level fact, not a naming exercise.
+
+*Why gated:* (i) these handlers are only reachable on exceptions, so **Ghidra will not create them
+as functions** and the same "undecodable" trap in D3/D4 will fire again — the run must use forced
+per-word/function creation, or the agent will report six false negatives; (ii) expected yield is
+confirmation, not identification: if the six stubs collapse into one or two shared bodies (a common
+failure-handler pattern), the experiment teaches almost nothing. **Pre-check before committing:**
+decode the six heads (my `T016DecodeWords.java` does it in one run over A and B) and count distinct
+bodies; if < 3 are distinct, stop.
+
+*Higher-yield alternative in the same budget:* (a) resolve what `0x40001180`'s sibling
+`0x4000114C` and the `0x10000100` flag byte are, and (b) determine whether the image contains
+Thumb/BLX interworking at all (the one thing that would make "A32-only" statements unsafe for
+future function work). Both bear directly on the extraction/analysis requirements, whereas the
+vector stubs mostly restate the architecture.
+
+Note that the vector experiment inevitably brushes H9c (an IRQ/FIQ handler is where an RTOS or an
+AMP arrangement would show). Keep it scoped to "which exception, what the stub does", and grade
+subsystem identity separately.
+
+---
+
+## 16.10 Files, reproduction, limits
+
+| File | SHA-256 | Role |
+|---|---|---|
+| `tests/t016-verify.py` | `cfb3a4c3b06d89c1c6ec41456d59338e7d302d98f231fd6f0c0fa40a1679adc5` | provenance, window decode with own decoder, chain, base enumeration, MSR report; 60/60 checks, exit 0; identical output over two runs (`93c3208f1bc7c86b6a14e151ed37f570d218fe47c626e6f73af28089211cb591`) |
+| `tests/t016-arch.sh` | `67ac02f91209f47cc3d8768dfdf6c1e249b9ba53a601065a9d9f190607239309` | three-triple LLVM differential + assembler round-trip + baseline control; deterministic (`dd9f10ad15c3571f8870da780a3eb3fa08126711ef543558272fa333fa901816`) |
+| `tests/t016-ghidra/T016DecodeWords.java` | `145d12ba74b41858eef2ef4b33a388d1f650a7cc4fdfccc75920543d6f07f39f` | my own forced per-word Ghidra decode (v7/v8), `-noanalysis`, project deleted |
+
+```
+python3 tests/t016-verify.py            # 60/60 PASS, exit 0
+sh      tests/t016-arch.sh              # differential + round-trip
+
+T=/private/var/folders/…/T/opencode/t016-ghidra     # a '.'-prefixed project path is rejected by Ghidra
+analyzeHeadless "$T" t016v7 -import firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin \
+  -processor ARM:LE:32:v7 -loader BinaryLoader -loader-baseAddr 0x40000000 -noanalysis \
+  -scriptPath tests/t016-ghidra -postScript T016DecodeWords.java \
+  0x40000EC0 0x40000FC0 0x40001180 0x400011BC 0x4000143C 0x40001490 0x400017C0 0x4000180C \
+  -deleteProject
+# repeat with -processor ARM:LE:32:v8; same for A at 0x40000000..0x40000020
+```
+
+Nothing is written except stdout; no firmware bytes are committed (the shell script derives its
+`.inst` words from the file at run time). Limits: (i) same provider engine as T-015 for the Ghidra
+observations; (ii) base enumeration uses the coarse "target is an in-image value" test — a stricter
+test would need code-entry criteria I did not justify; (iii) I inspected only the window and the
+three callee heads, so "role" statements are about those bytes, not about the functions as a whole;
+(iv) no execution, no emulation, no other versions, no ThreadX/AMP.
+
+## 16.11 Self-audit — bugs in my own tests (kept)
+
+1. My first `is_ldr_literal` mask used `(w>>24)&0xFF in (0x59,0x51)`, which can never match
+   (the field is `0xE5` + transfer bits). It produced "0 LDR-literals" and a crash; fixed to the
+   bit-field test, after which exactly one literal (`0xF4C`) is found. Caught by the empty result,
+   not by inspection.
+2. My first "BL target file offset" check compared two unrelated slices and reported three false
+   FAILs; replaced with a 16-byte comparison against the container at `0x8FE3D20 + offset`.
+3. I passed runtime addresses to a file-offset helper (negative struct offset crash) in the VBAR
+   test; fixed.
+4. In the REA exploration I printed 4-byte words with 8-byte address steps, producing mislabelled
+   addresses for two reads; re-derived the same words with a correct local script before using
+   them (16.3.2 numbers come from the corrected derivation).
+5. I initially suspected T-015's claim that `0x40001180` calls `0x4000114C` was a decompiler
+   artefact (no `bl` in the listing); the full body shows `b 0x4000114C` at `0x11C4`. Recorded
+   because the suspicion was wrong and the claim was right.
+6. **Document-handling error, repaired and reported (not hidden).** I first created this addendum
+   with a whole-file write and thereby replaced the existing 2,748-line `findings/validation.md`
+   instead of appending to it. I restored the file from `HEAD` (verified: 2,748 lines, tail
+   identical to the version I had read before the write, `git status` clean for that path) and then
+   appended this section. No text of the earlier sections was edited, and the restored file is
+   byte-identical to `HEAD`; any uncommitted edits another agent might have had would have been
+   lost, but line count and tail matched `HEAD` exactly, so on the available evidence none existed.
+
+## 16.12 Bottom line for the coordinator
+
+1. **(a) PASS** — both extracted files are byte-identical to their claimed container ranges and the
+   original is unchanged; nothing needs re-extraction.
+2. **(b) PASS** — every transfer, the pool chain and the VBAR constant in the 64-word window are
+   real; only the "MMIO" and "64 instructions" glosses need care.
+3. **(c) FAIL as worded** — the dereference chain is *corroborative, not probative* (40,421
+   coherent bases). Adopt the 16.4 H9a wording: **virtual base 0x40000000, PROVISIONAL (strong),
+   anchored on VBAR; physical address UNKNOWN (MMU is on before VBAR is written)**.
+4. **(d) PASS** — the Ghidra gap is real and language-level (no v7VE language, no banked-SP
+   registers, v8 fails too); the words round-trip through LLVM's v7VE/v8-A assembler exactly. Roles:
+   `0x40001180` supported; `0x4000143C` MMU setup supported but "CPU-variant" over-interpreted;
+   `0x400017C0` init supported, "MMIO" plausible-only; `0x4000148C` entry supported, purpose
+   plausible-only.
+5. Before the next static-analysis step, fix the two process items: **create the missing functions
+   explicitly** (three of six indexed entries do not exist in the default analysis and
+   `procedure_*` then silently treats the address as a file offset), and **stop reading REA
+   "undecodable" as "invalid instruction"**.
+6. The "six non-reset vector targets" experiment is sound but low-yield unless gated on
+   distinctness; the cheaper high-yield step is the `0x4000114C` / `0x10000100` flag question and a
+   Thumb/BLX census.

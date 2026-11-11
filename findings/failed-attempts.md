@@ -46,5 +46,8 @@ The underlying H6 reasoning error (T-002 §4.1: inferring fitted RAM from an SDK
 - `DRAM CODE` is not a main-image identifier (it also occurs inside the updater at `0x510`); `SPCA6500 V000` is the unique marker.
 - T-012's literal-consumption falsifier for the load base was discarded by its own author as instrument-dominated (60% out-of-range "hits"); the `0x40000000` base remains statistical. Recorded so nobody cites the discarded instrument.
 
+## F12 — Load-base "dereference upgrade" overclaim (T-015, corrected by T-016)
+T-015 upgraded H9a on the basis of the chain `[0x40000F78]=0x40000060 → [0x40000060]=0x4000148C → BXNE`, having tested only three alternative bases. T-016 enumerated all 4-aligned bases: **40,421** satisfy the same coherence test (span `0x3F1C8770..0x40000000`), so the chain is corroborative, not probative; and calling `0x40000000` the "runtime load base" conflated virtual with physical (MMU enabled, TTBR0 outside the image ⇒ physical UNKNOWN). The VBAR write is the real anchor. Lesson: sampled alternative bases ≠ a discriminating test; enumerate the hypothesis space when it's cheap. (Also recorded by T-016: REA's `undecodable` status and `procedure_pseudo_code` silently treating an address as a file offset produced misleading errors during validation — tool-behaviour facts, preserved in its addendum.)
+
 ## Documentation defects to fix in source docs (found by T-003 §8, not yet applied — files are agent-owned)
 D1 BE-range wording (see F1) · D2 "six u32 fields" should be "seven slots: one length + six pointers" · D3 volume-B boot-signature offset printed as `0x78A51E`, correct is `0x78A3F1E` · D4 `V50A: 2` substring artefact (F5) · D5 confidentiality wording (F6). `findings/confirmed.md` already uses the corrected wording.

@@ -47,3 +47,26 @@ naming functions from vector tables alone would be speculation. The first bounde
 Extract candidate B only (`[0x8FE3D20, 0x9E1C120)` → `firmware/extracted/2.00/`, hash `80350bd2…d923`), import
 into REA as `ARM:LE:32:v7` at base `0x40000000`, and resolve the callees of the reset routine at `0x40000EC0`.
 That is bounded, falsifiable, and tests the load-base assumption in the same step.
+
+---
+
+## T-015 update (2026-11-11) — after approved extraction and first REA pass
+
+- Both candidates were extracted with verified provenance (`research/disassembly/extraction-manifest.md`);
+  hashes match exactly.
+- Candidate A: vector word 0 `b 0x40000340` and the reset entry decode coherently under REA
+  `ARM:LE:32:v7` (12 basic blocks). Smoke test **PASS**.
+- Candidate B: REA `ARM:LE:32:v7` decodes only the first 8 reset instructions; the banked-MSR block at
+  `0x40000EE0` is undefined to Ghidra (both v7 and v8). Full 64-word decode supplied by Capstone 5.0.7
+  and corroborated by Ghidra v8 forced per-word (59/64 words) + LLVM for the four MSRs.
+- Direct reset callees: `0x40001180` (cache/TLB maintenance), `0x4000147C` (veneer to CP15 MMU setup at
+  `0x4000143C`), `0x400017C0` (one-time MMIO init at `0x10402000`); all in-image.
+- **H9a:** the pointer chain `[0x40000F78]=0x40000060 → [0x40000060]=0x4000148C → bxne` is coherent only at
+  base `0x40000000` among the tested candidates, and the code writes `VBAR=0x40000000`. Base is now
+  **supported by a dereference**, but remains **PROVISIONAL** as a physical claim.
+- **H9b unchanged (UNKNOWN):** core version still v7VE-vs-v8-A; `ARM:LE:32:v7`/`v8` are decoder settings.
+- **H9c untouched:** no ThreadX/AMP/core-role claim. The MMIO pointer poll + `wfe` is recorded as DETECTED
+  only.
+- `research/disassembly/function-index.md` now exists with six tentative entries (not names).
+
+Details and negative evidence: `research/disassembly/rea-first-pass.md`.
