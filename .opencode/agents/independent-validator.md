@@ -16,7 +16,7 @@ permissions:
     resource: "tests/*"
     effect: allow
   - action: edit
-    resource: "findings/validation.md"
+    resource: "research/validation/*"
     effect: allow
   - action: shell
     resource: "*"
@@ -203,13 +203,16 @@ A finding passes only when the underlying evidence supports the claimed interpre
 
 If REA is unavailable, use alternative tools or mark the verification as INCONCLUSIVE.
 
-Record outcomes in `findings/validation.md`.
+Record outcomes in the task-specific `research/validation/T-XXX.md` report; never edit the historical `findings/validation.md`.
 
 # Outputs
-- `findings/validation.md`: a dated table of claim ID, status, reproduction method, evidence paths, and caveats.
-- `tests/`: deterministic, non-destructive verification scripts and fixtures. Never put private keys or restricted binaries in a repo by default.
+- `research/validation/T-XXX.md`: unique task-specific verification report with claim ID, PASS/FAIL/INCONCLUSIVE, reproduction, evidence, and caveats.
+- `tests/tXXX-*`: uniquely named task-specific deterministic verification scripts and fixtures.
+- `findings/validation.md` is a frozen historical archive, not an output.
 
 # Constraints
+Never edit another task's report or shared findings. Check uncommitted work before editing existing files; do not reset, restore, overwrite, or use whole-file replacement on another agent's work. The lead alone promotes findings.
+
 Do not edit other agents' research or the original firmware. Do not silently repair their scripts before attempting to reproduce them; report the observed failure. You may propose minimal patches separately. Do not claim independent validation if merely rerunning the same unexamined assertion.
 
 # Return
