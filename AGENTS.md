@@ -28,3 +28,24 @@ Scope: owner-supplied Fujifilm X half (X-HF1) firmware and publicly available ha
 - Prefer explicit `PASS` / `FAIL` / `INCONCLUSIVE` outcomes over prose confidence alone.
 - Preserve failed attempts and contradictions; do not erase them to make a narrative cleaner.
 - `findings/confirmed.md` should contain only independently vetted claims.
+
+## Reverse Engineering Tooling
+
+REA (Reverse Engineer Anything) MCP is available in OpenCode.
+
+- Use REA for native binary analysis when the target format
+  and architecture are supported.
+- Prefer REA's evidence-backed analysis over speculative
+  interpretation of assembly.
+- Load the `reverse-engineer-anything` skill when available.
+- Verify that REA is connected before attempting to use it.
+- Do not assume an FPUPDATE.DAT container can be analyzed
+  directly as executable code.
+- Extract and identify firmware components before importing
+  them into a disassembler.
+- Record function addresses, references, pseudocode,
+  uncertainties, and reproducible findings.
+- Keep original firmware images immutable.
+
+The disassembly-analyst is the primary REA user.
+Other agents should use it only when relevant to their tasks.

@@ -1,0 +1,33 @@
+# Failed attempts and negative results
+
+Preserved per `AGENTS.md`: do not erase these to make the narrative cleaner. Each entry states what was tried, what happened, and the lesson. Sources: T-001 `research/firmware-format/experiments.md` + `container-map.md`, T-002 `research/icatch/hardware-evidence.md`, T-003 `findings/validation.md`.
+
+## F1 — "Big-endian header reading would be out of file range" — FAIL (T-003 C1b)
+Claimed in T-001 §3.1 as support for little-endian header slots. Validator: BE readings of slots `0x14` (`0x002C0A00`) and `0x18` (`0x003C0A00`) are *inside* the file in all four versions (8/28 BE slot readings in range); bytes there are high-entropy payload with no identifier. LE survives on the pointer-target test (24/24 vs 0/24), not on range. Lesson: quote the discriminating test, not a convenient-sounding one.
+
+## F2 — Trailer blob as a plain digest — FAIL (T-001 §6.1)
+Tested SHA-256/MD5/SHA-1 (prefix/suffix match) and CRC32/adler32 (any word) over `[0,T)` and `[0x200,T)` against the 256-byte trailer blob in 1.20/1.30/2.00: all FAIL. The blob is not a plain hash of the preceding content. No key search or forgery was attempted. (Hypothesis H4 remains open via proper key verification only.)
+
+## F3 — Signature/magic scan false positives — FAIL as component evidence (T-001 §8)
+3,779 `PNG` and 1,361 `MZ` hits in 1.01 (two "PNG"s 0x118 apart — impossible for real files); `FAT16   ` strings at `0x9E556`/`0x99E926E` with no `0x55AA` and nonsense geometry are string literals, not volumes; the single `gzip` hit is below random expectation. Zero hits for ELF/PE/uImage/DTB/zip/xz/7z/zstd/lz4. Lesson (project rule): a string or binwalk-style signature alone is not proof of a contained component.
+
+## F4 — In-file firmware version identifier — FAIL / INCONCLUSIVE (T-001 §1)
+No string or field in any file identifies releases 1.01/1.20/1.30/2.00. Candidates examined and rejected: `0.001.000` (container version, in all three trailers), `SIDC_DEVICE_VERSION`/`VISION_ID` (USB/PTP templates), library `ver1.x` strings (identical in all files), `firstburn` numbers (per-version but not mappable to labels). Labels stay PROVISIONAL (H1).
+
+## F5 — Counting strings with `grep -c` — FAIL method (T-002 §3.2, confirmed T-003 §6.1)
+`grep -c IMX283` returns 2 while true occurrences are 3 (three hits on two lines; these images have almost no newlines). Also: `V50A: 2` in T-002's table counts the `V50A` prefix of `V50AS`; standalone count is 1. Lesson: use occurrence counting (`grep -a -o … | wc -l` or offset scans) and token-aware matching on these binaries.
+
+## F6 — fcc-notes hardware candidates not reproduced (T-002; T-003 C6)
+- RAM candidate `2× Nanya DDR3L = 1 GiB`: contradicted by firmware strings (only `LPDDR3`; see H6) — recorded as FAIL *as stated*, not as proof of what is fitted.
+- NAND `TC58NVG2S0H`, wireless `AP6256`/`SYN43456`: no supporting string or visual evidence found (INCONCLUSIVE, not disproven). Note the fcc-notes table double-counts one wireless subsystem as two rows (module AP6256 contains SYN43456) — proposed correction in T-002 §4.2, not yet applied to `hardware/fcc-notes.md`.
+- FCC primary source unreachable from this environment: `apps.fcc.gov` 403, `fcc.report` 403, `fccid.io/pdf.php` Cloudflare challenge (T-003 §7). FCC PDF hashes therefore remain INCONCLUSIVE at primary-source level despite mirror agreement.
+- `Long-Term Confidentiality: Yes` (T-002 §1.3) was not reproduced by the validator — mirror pages show `No` (possible per-exhibit vs application scope difference). Unresolved; the practical point (block diagrams/schematics not downloadable) stands either way.
+
+## F7 — Validator's own bugs (T-003 §9, kept deliberately)
+(1) First C5 run asserted 2.00's string offsets for all versions — false FAIL; offsets are version-dependent (fixed: exact ranges only for 2.00). (2) First `0xFF`-run scan reported every run as exactly 4 MiB due to a backwards `rstrip` condition — a check that "passed for the wrong reason"; after the fix, run starts independently reproduced T-001's table. Lesson: a check whose failure mode is a constant proves nothing; maximality assertions were added.
+
+## F8 — Tooling gaps (T-001/T-002)
+`binwalk` and `ent` unavailable (read-only Python substitutes used); `pdftotext`/`pypdf`/poppler not installed (blocks FCC photo work until T-006 tooling is approved); `icatchtek.com` unreachable (TLS/transport error) so the manufacturer's own V50 page could not be read and was not cited. One early T-001 probe crashed (`IndexError`) on a wrong premise; retained in its experiment log.
+
+## Documentation defects to fix in source docs (found by T-003 §8, not yet applied — files are agent-owned)
+D1 BE-range wording (see F1) · D2 "six u32 fields" should be "seven slots: one length + six pointers" · D3 volume-B boot-signature offset printed as `0x78A51E`, correct is `0x78A3F1E` · D4 `V50A: 2` substring artefact (F5) · D5 confidentiality wording (F6). `findings/confirmed.md` already uses the corrected wording.
