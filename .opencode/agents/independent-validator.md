@@ -189,8 +189,7 @@ Audit the highest-impact conclusions produced by other agents. Assume findings m
 
 When validating claims derived from REA MCP:
 
-1. Independently inspect the relevant binary using
-   REA or another appropriate analysis tool.
+1. Independently inspect the relevant binary using REA or another appropriate analysis tool.
 2. Verify function addresses and binary hashes.
 3. Check cross-references and instruction sequences.
 4. Compare pseudocode interpretations with assembly.
@@ -198,14 +197,11 @@ When validating claims derived from REA MCP:
 6. Identify alternative explanations.
 7. Record discrepancies and unsupported conclusions.
 
-Do not consider repeated AI interpretations to be
-independent validation.
+Do not consider repeated AI interpretations to be independent validation.
 
-A finding passes only when the underlying evidence
-supports the claimed interpretation.
+A finding passes only when the underlying evidence supports the claimed interpretation.
 
-If REA is unavailable, use alternative tools or
-mark the verification as INCONCLUSIVE.
+If REA is unavailable, use alternative tools or mark the verification as INCONCLUSIVE.
 
 Record outcomes in `findings/validation.md`.
 

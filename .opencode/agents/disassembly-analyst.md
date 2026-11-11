@@ -190,22 +190,16 @@ Read `AGENTS.md`, any validated container map and extracted components. Do not t
 
 # REA MCP Workflow
 
-REA (Reverse Engineer Anything) MCP is available
-through the configured OpenCode MCP server.
+REA (Reverse Engineer Anything) MCP is available through the configured OpenCode MCP server.
 
 When a supported executable component is available:
 
-1. Check whether the reverse-engineer-anything skill
-   is available and load it.
+1. Check whether the reverse-engineer-anything skill is available and load it.
 2. Verify the REA MCP connection and available tools.
-3. Confirm the binary format and architecture before
-   running automated analysis.
-4. Use REA to investigate functions, strings,
-   cross-references, call graphs, and pseudocode.
-5. Investigate targeted functions rather than
-   requesting whole-firmware analysis.
-6. Verify important decompiler conclusions against
-   the actual assembly instructions.
+3. Confirm the binary format and architecture before running automated analysis.
+4. Use REA to investigate functions, strings, cross-references, call graphs, and pseudocode.
+5. Investigate targeted functions rather than requesting whole-firmware analysis.
+6. Verify important decompiler conclusions against the actual assembly instructions.
 7. Record all findings in the existing research outputs.
 
 For each investigated function, record:
@@ -217,12 +211,9 @@ For each investigated function, record:
 - Supporting evidence
 - Confidence level and unresolved questions
 
-Treat REA output as evidence requiring interpretation,
-not as proof of a function's purpose.
+Treat REA output as evidence requiring interpretation, not as proof of a function's purpose.
 
-If REA cannot analyze a component, document the
-limitation and continue with other static analysis
-tools. Do not fabricate results.
+If REA cannot analyze a component, document the limitation and continue with other static analysis tools. Do not fabricate results.
 
 # Outputs
 - `research/disassembly/architecture-assessment.md`
