@@ -1,0 +1,34 @@
+{
+ "W": 1477.0,
+ "H": 1111.19206043073,
+ "x0": 118.02,
+ "y0": 458.06,
+ "scale": 3.9563912996892747,
+ "strips": 2,
+ "src_pdf": "hardware/fcc-filings/Internal-Photos-Part-3-8068469.pdf",
+ "pdf_page": 5,
+ "figure_index": 0,
+ "out_png": "research/icatch/pages/p3-p05-f0.png",
+ "strip_placements": [
+  {
+   "name": "Im676",
+   "obj": 47,
+   "a": 373.32,
+   "d": 140.46,
+   "e": 118.02,
+   "f": 598.46,
+   "w": 1477,
+   "h": 554
+  },
+  {
+   "name": "Im677",
+   "obj": 48,
+   "a": 373.32,
+   "d": 140.4,
+   "e": 118.02,
+   "f": 458.06,
+   "w": 1477,
+   "h": 554
+  }
+ ]
+}

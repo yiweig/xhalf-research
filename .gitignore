@@ -1,7 +1,23 @@
-# Original and extracted firmware images
+# Original and extracted firmware images (never commit)
 FPUPDATE.DAT
 *.bin
 *.elf
 *.fw
 *.img
 
+# Derived data in firmware/extracted/ — must be regenerable, tracked via provenance
+/firmware/extracted/
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# Editor / tooling scratch
+*.tmp
+*.log
+
+# NOTE: large evidence files under research/ and hardware/ are intentionally
+# tracked; firmware binaries are not.

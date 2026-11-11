@@ -1,0 +1,24 @@
+{
+ "W": 1477.0,
+ "H": 1111.4294439087112,
+ "x0": 118.02,
+ "y0": 122.06,
+ "scale": 3.9563912996892747,
+ "strips": 1,
+ "src_pdf": "hardware/fcc-filings/Internal-Photos-Part-3-8068469.pdf",
+ "pdf_page": 6,
+ "figure_index": 1,
+ "out_png": "research/icatch/pages/p3-p06-f1.png",
+ "strip_placements": [
+  {
+   "name": "Im698",
+   "obj": 46,
+   "a": 373.32,
+   "d": 280.92,
+   "e": 118.02,
+   "f": 122.06,
+   "w": 1477,
+   "h": 1108
+  }
+ ]
+}

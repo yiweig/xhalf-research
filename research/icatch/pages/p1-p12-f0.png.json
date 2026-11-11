@@ -1,0 +1,24 @@
+{
+ "W": 1600.0,
+ "H": 1200.0000000000002,
+ "x0": 112.68,
+ "y0": 450.92,
+ "scale": 4.166666666666667,
+ "strips": 1,
+ "src_pdf": "hardware/fcc-filings/Internal-Photos-Part-1-8068450.pdf",
+ "pdf_page": 12,
+ "figure_index": 0,
+ "out_png": "research/icatch/pages/p1-p12-f0.png",
+ "strip_placements": [
+  {
+   "name": "Im350",
+   "obj": 333,
+   "a": 384.0,
+   "d": 288.0,
+   "e": 112.68,
+   "f": 450.92,
+   "w": 1600,
+   "h": 1200
+  }
+ ]
+}

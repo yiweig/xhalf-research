@@ -1,0 +1,24 @@
+{
+ "W": 1599.9999999999998,
+ "H": 1197.9487179487182,
+ "x0": 117.48,
+ "y0": 122.66,
+ "scale": 4.273504273504273,
+ "strips": 1,
+ "src_pdf": "hardware/fcc-filings/Internal-Photos-Part-3-8068469.pdf",
+ "pdf_page": 7,
+ "figure_index": 1,
+ "out_png": "research/icatch/pages/p3-p07-f1.png",
+ "strip_placements": [
+  {
+   "name": "Im700",
+   "obj": 31,
+   "a": 374.4,
+   "d": 280.32,
+   "e": 117.48,
+   "f": 122.66,
+   "w": 1600,
+   "h": 1200
+  }
+ ]
+}

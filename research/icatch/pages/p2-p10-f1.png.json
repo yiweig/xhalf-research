@@ -1,0 +1,24 @@
+{
+ "W": 2048.0000000000005,
+ "H": 1539.453902987472,
+ "x0": 117.9,
+ "y0": 122.18,
+ "scale": 5.482385694399829,
+ "strips": 1,
+ "src_pdf": "hardware/fcc-filings/Internal-Photos-Part-2-8068454.pdf",
+ "pdf_page": 10,
+ "figure_index": 1,
+ "out_png": "research/icatch/pages/p2-p10-f1.png",
+ "strip_placements": [
+  {
+   "name": "Im551",
+   "obj": 315,
+   "a": 373.56,
+   "d": 280.8,
+   "e": 117.9,
+   "f": 122.18,
+   "w": 2048,
+   "h": 1536
+  }
+ ]
+}

@@ -1,0 +1,74 @@
+# X half (X-HF1) — Research Task Board
+
+**Coordinator:** research-lead
+**Created:** 2026-11-11
+**Scope:** Offline, read-only analysis of owner-supplied firmware + public FCC hardware docs.
+**Hard boundaries:** Never write to `firmware/original/`; no flashing; no executing unknown firmware; no on-device work without explicit owner approval.
+
+## Input inventory (verified by coordinator, 2026-11-11)
+
+| Input | Present? | Evidence |
+|---|---|---|
+| `AGENTS.md` | YES | Read by coordinator; rules in force |
+| `hardware/fcc-notes.md` | YES | Only file in `hardware/`; all chip IDs marked PROVISIONAL / UNKNOWN therein |
+| FCC internal-photo PDFs (IDs 8068450 / 8068454 / 8068469) | **YES — supplied by owner 2026-11-11** | `hardware/fcc-filings/Internal-Photos-Part-{1,2,3}-<id>.pdf`; coordinator-verified SHA-256 + sizes match `fcc-notes.md` §2 exactly: Part 1 `3eaa871c…d257` (5,681,481 B), Part 2 `4cc17d82…71ac` (5,734,684 B), Part 3 `79097cd2…cfee` (3,171,540 B). Contents not yet inspected — see T-008. Tooling note: poppler/PyMuPDF still not installed |
+| `firmware/original/1.01/FPUPDATE.DAT` | YES | 162,254,474 bytes; SHA-256 `a0276f25a4542e785a4fd5319b42fe6808b0209e4bdcde5d119f5b90b2e0777d` (matches its `SHA256SUMS`) |
+| `firmware/original/1.20/FPUPDATE.DAT` | YES | 163,727,242 bytes; SHA-256 `a130ceae2c8cc4f8ac0734ab5761076d45a5aa0bf4be3406ebb49ac3aefaf2c9` (matches) |
+| `firmware/original/1.30/FPUPDATE.DAT` | YES | 163,630,698 bytes; SHA-256 `72d20d9c1c5a2a18d7e5c1ace7916460cebbfe082b4c46551ffd574ec029040b` (matches) |
+| `firmware/original/2.00/FPUPDATE.DAT` | YES | 165,795,434 bytes; SHA-256 `3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68` (matches) |
+| `firmware/extracted/` | Empty | No derived data yet; creation requires coordinator approval |
+| `findings/confirmed.md`, `hypotheses.md`, `failed-attempts.md` | Present; **were empty at board creation, now consolidated after T-003** | See Change log (2026-11-11, T-003 entry) |
+
+Version labels (1.01 / 1.20 / 1.30 / 2.00): **owner confirmed 2026-11-11 that the directory labels are the authoritative firmware versions.** Each folder also contains a `SHA256SUMS` file for its `FPUPDATE.DAT` (all four verified matching, see inventory above). Distinct fact, unchanged: no *in-file* release identifier was found by T-001 (see `findings/hypotheses.md` H1) — the labels are trusted owner provenance, not a byte-derived claim.
+
+## Highest-priority unanswered questions (ranked)
+
+| Rank | ID | Question | Why it matters | Blocked by |
+|---|---|---|---|---|
+| P0 | Q1 | What is the on-disk container format of `FPUPDATE.DAT` (header fields, component table if any, checksums/signatures)? | Inputs exist locally and are immediately testable; every later step (extraction, diff, architecture) depends on it. Prefer a small high-confidence map over speculation about the whole file. | Nothing — ready now |
+| P0 | Q2 | Is the main SoC really an iCatch V50A (manufacturer + exact model)? | Determines which (if any) external firmware/SDK research is relevant. Currently PROVISIONAL from prior photo reading. | FCC PDFs now present (`hardware/fcc-filings/`) — unblocked, delegated as T-008 |
+| P1 | Q3 | Is the payload compressed, encrypted, and/or signed? Where do high- vs low-entropy regions lie? | Decides whether static analysis is even possible next; a string/binwalk hit alone is not proof. | Q1 (partially answerable during Q1 scan) |
+| P1 | Q4 | What CPU instruction set / endianness executes the payload? | Needed before any disassembly. **Must not be assumed from the provisional SoC name.** | Q1 + Q2; requires real executable bytes |
+| P1 | Q5 | What are the actual RAM / NAND parts, counts, and exact suffixes? | Constrains memory maps and storage interpretation; candidate specs in fcc-notes §3.2–3.3 are for candidate parts, not observed parts. | FCC PDFs now present — covered by T-008's annotation pass |
+| P2 | Q6 | Where are bootloader / executable regions? | Only meaningful after a verified container map and executable-byte evidence. | Q1, Q3, Q4 |
+| P2 | Q7 | Which regions actually change between 1.01 → 1.20 → 1.30 → 2.00? | Separates real updates from padding/re-packaging; needs verified versions first. | Q1 done; versions now owner-authoritative (in-file ID still absent — that no longer blocks diff) |
+| P2 | Q8 | Image sensor, wireless firmware dependencies, RTOS identity, debug interfaces | Real questions (fcc-notes §3.4–3.5, §6) but lower leverage than Q1/Q2 and mostly blocked on photos or extraction. | Q1, Q5, photos |
+
+## Tasks
+
+| Task ID | Owner | Question | Input | Status | Dependency | Next experiment |
+|---|---|---|---|---|---|---|
+| T-001 | firmware-container | Q1 (+Q3 scan): verified inventory + container header/layout map of FPUPDATE.DAT | All 4 files under `firmware/original/*/FPUPDATE.DAT` (hashes above) | DONE (2026-11-11) — verdict: header PASS; see `research/firmware-format/container-map.md` | None | Coordinator review done; claims C1–C4 handed to T-003 for independent validation |
+| T-002 | chipset-researcher | Q2 (+Q5 scoping): can the iCatch V50A / RAM / NAND / wireless identifications be verified from primary sources available now? | `hardware/fcc-notes.md` §§2–3,5; FCC ID W2Z-02100008; doc IDs 8068450/8068454/8068469 + published PDF SHA-256s in §2 | DONE (2026-11-11, input-limited) — SoC variant INCONCLUSIVE; platform claim + contradictions in `research/icatch/hardware-evidence.md` | FCC PDFs absent locally | Claims C5–C6 handed to T-003; photo verification still blocked on T-006 |
+| T-003 | independent-validator | Independently verify claims C1–C6 (see below) from T-001/T-002 | Claims C1–C6 as stated in the T-003 assignment; original files (hashes above); `research/firmware-format/container-map.md`; `research/icatch/hardware-evidence.md` §3.2 | DONE (2026-11-11) — C1 core/C2/C3/C4/C5-bytes PASS; C1b FAIL; C5-interpretation PASS (negative); C6 INCONCLUSIVE. See `findings/validation.md`, `tests/verify_claims_c1_c5.py` (exit 0) | T-001 + T-002 concrete findings (satisfied) | Coordinator consolidated PASS claims into `findings/confirmed.md` with corrected wording (defects D1–D5 logged in `findings/failed-attempts.md`) |
+| T-004 | firmware-diff | Q7: aligned cross-version changed ranges (+ H7 shift test) | Validated container map (`findings/confirmed.md`); 4 FPUPDATE.DAT files | READY (not yet delegated) | T-003 satisfied | Delegate next: changed-range alignment using header/FAT boundaries; test uniform-shift hypothesis H7 for 2.00 |
+| T-005 | disassembly-analyst | Q4/Q6: ISA identification + static-analysis strategy | Candidate executable ranges `[0x200,0xA2C00)` and header-`0x1C` targets (DETECTED patterns only, H9) | READY-GATED (not yet delegated) | (a) Real-executable-byte evidence: branch-pattern exists but ISA unproven — first task must be the falsifiable H9 test, FAIL recorded if inconsistent; (b) **updated AGENTS.md + agent definition (2026-11-11): disassembly-analyst is the primary REA user — it must load the `reverse-engineer-anything` skill when available, verify the REA MCP connection before use, and must NOT import `FPUPDATE.DAT` as executable code; a component must be extracted (T-007 approval) and its format/architecture identified first. The coordinator will write all of this into the T-005 assignment verbatim** | Delegate only as a bounded ISA-identification experiment after T-007; no architecture may be assumed beforehand |
+| T-006 | research-lead (human input) | Obtain FCC internal-photo PDFs (or high-res crops) into workspace | FCC filing W2Z-02100008, doc IDs 8068450/8068454/8068469; verify against SHA-256s in fcc-notes §2 before use | **DONE (2026-11-11)** — owner supplied PDFs in `hardware/fcc-filings/`; coordinator verified all three SHA-256s + sizes match fcc-notes §2 (see Input inventory). `t006-download.sh` no longer needed | Satisfied | Contents inspection delegated as T-008; C6 re-grade delegated as T-009 |
+| T-007 | firmware-container (proposed) | H3 end-to-end test: parse FAT16 root dirs of volumes A/B from BPBs only | Validated BPBs at `0xA3D20` / `0x78A3D20`; any byte copying needs a named path under `firmware/extracted/` + coordinator approval first | BLOCKED (needs extraction/parsing approval — owner has not yet ruled on this one) | Human/coordinator approval of method (in-place read-only parse preferred; no extraction by default) | Propose read-only root-directory parse (no files copied out); check `RO_RES`/`USER_RES` presence per volume. Also the gate for any extracted component that T-005/REA could later consume |
+| T-008 | chipset-researcher | Q2/Q5 (+Q8 sensor/wireless): first visual inspection of the now-present FCC internal photos — DUT identity first, then SoC/RAM/NAND/wireless/sensor markings with package size + board designator | `hardware/fcc-filings/Internal-Photos-Part-{1,2,3}-*.pdf` (hashes/sizes in Input inventory); `hardware/fcc-notes.md` §§3–5 (candidates + blank annotation index); T-002 `research/icatch/hardware-evidence.md` (esp. §§3.1, 7) | DONE (2026-11-11; first launch failed "agent not found", retry succeeded) — claims in `research/icatch/photo-inspection.md` (SoC `V50A`, 2× DDR3L, NAND, AP6256/SYN43456; sensor INCONCLUSIVE; DUT model-level PROVISIONAL). **Not yet promoted** | T-006 satisfied | Photo claims handed to T-010 for independent visual validation before any promotion |
+| T-009 | independent-validator | Re-grade C6 now that local FCC PDFs exist: do the local bytes hash to the fcc-notes §2 values, and what does that establish? | `hardware/fcc-filings/*.pdf`; `hardware/fcc-notes.md` §2; prior verdict in `findings/validation.md` §7 | DONE (2026-11-11) — C6-local PASS 3/3 (independent `hashlib` + Perl cross-check, negative controls; `tests/verify_fcc_pdfs.py`); FCC-attribution INCONCLUSIVE and likely mis-worded (see validation addendum §§A.5–A.9) | T-006 satisfied | Coordinator applied the validator's scoped wording to `findings/confirmed.md` item 7 |
+| T-010 | independent-validator | Independently verify T-008's photo claims V1–V6 (SoC/DRAM/NAND/wireless/DUT/sensor-absence) from the page renders themselves | `research/icatch/photo-inspection.md`; 1:1 renders in `research/icatch/pages/` + crops in `research/icatch/crops/`; source PDFs in `hardware/fcc-filings/` (hashes in Input inventory) | TODO → delegated 2026-11-11 | T-008 done | Independent visual re-read (not a re-read of T-008's transcriptions); PASS/FAIL/INCONCLUSIVE per claim appended to `findings/validation.md`. REA section does not apply (photographic evidence) — validator to state this explicitly per updated definition |
+
+## Evidence governance (reminder)
+
+- Grades: `CONFIRMED` / `PROVISIONAL` / `UNKNOWN` only. A string match or binwalk signature alone is **not** proof of a contained component.
+- Minimum provenance for binary findings: source path + SHA-256; tool + version + command; exact byte ranges `[start, end)` in hex; output hash for any extracted section; why the chosen interpretation beats a plausible alternative.
+- `findings/confirmed.md` gets a claim only after independent validation (T-003) or equivalent direct primary-source check. Keep contradictions and failed attempts visible in `findings/failed-attempts.md` / `hypotheses.md`.
+
+## Claims awaiting independent validation (T-003)
+
+Source A: `research/firmware-format/container-map.md` (T-001). Source B: `research/icatch/hardware-evidence.md` §3.2 (T-002).
+
+- **C1 (A §3):** Header `[0x000,0x200)` starts `"SUNP BURN FILE\0\0"`; six u32 LE fields at `0x10–0x2B` are absolute offsets landing on named structures (`SUNP BURN HDR 1/2/3`, `firstburn`, `DRAMPAR3V`, branch-table target) in all 4 files; BE reading is out of range.
+- **C2 (A §§4–5,7):** FAT16 volume A `[0xA3D20,0x78A3D20)` (120 MiB) and volume B `[0x78A3D20,0x82A3D20)` (10 MiB): BPB geometry × 512 = HDR1 `+0x74/+0x78` values; `0xFF` fill ends exactly on both boundaries in all 4 files.
+- **C3 (A §5.5):** HDR3 stride identity `HDR3 + 0x20 + count×0x70 == offset(DRAMPAR3V)` holds 4/4 (counts 19,19,21,21).
+- **C4 (A §§3.2,6,7.3):** Field `0x10` = file size (1.01, no trailer) or file size − 0x500 (1.20/1.30/2.00, 0x500 trailer present); boot/loader region `[0x200,0xA2C00)` byte-identical in all 4 (SHA-256 `4bdcdb06…8976`).
+- **C5 (B §3.2):** In 2.00: `Supported by iCatchtek, INC` at `[0x9AC2011,0x9AC202C)`; NUL-separated table `V50M\0V50A\0V50MS\0V50AS\0V38A\0` at `[0x9ABFFE2,0x9ABFFFD)`; `IMX283` occurs exactly 3× per version; `LPDDR3` present, `DDR3L`/`Nanya` absent. (Note: even if bytes PASS, the *interpretation* "SoC is V50A" remains INCONCLUSIVE — the table lists 5 parts.)
+- **C6 (B §1.2):** fcc-notes §2 PDF SHA-256s match FCC exhibit metadata (external-source claim — validator to grade separately; mirror metadata is not a primary FCC source).
+
+## Change log
+
+- 2026-11-11: Board initialized by research-lead after reading `AGENTS.md`, `hardware/fcc-notes.md`, `findings/` (all empty), and verifying the 4 firmware hashes against their `SHA256SUMS` files. T-001 and T-002 delegated in parallel; T-003–T-006 held at dependencies above.
+- 2026-11-11: T-001 DONE (header PASS claimed; layout in container-map.md). T-002 DONE input-limited (no photos read; SoC variant INCONCLUSIVE; RAM candidate claimed contradicted; IMX283 proposed PROVISIONAL). Coordinator read both deliverables in full; claims distilled to C1–C6 and T-003 delegated. Nothing promoted to `findings/confirmed.md` yet.
+- 2026-11-11: T-003 DONE. Validator (independent implementation + second toolchain, negative controls) PASSed C1-core/C2/C3/C4/C5-bytes, FAILed the C1b big-endian-range sub-argument, confirmed C5 does NOT prove a fitted V50A, left C6 INCONCLUSIVE (mirror only), and logged defects D1–D5 plus two self-audit bugs. Coordinator promoted only the PASS claims to `findings/confirmed.md` (corrected wording), open items to `findings/hypotheses.md` (H1–H9), negatives to `findings/failed-attempts.md` (F1–F8). Originals re-verified unchanged; `firmware/extracted/` still empty; nothing executed, extracted, or flashed. Next: T-004, T-005 (gated), T-006/T-007 pending human decisions.
+- 2026-11-11 (owner update): `AGENTS.md` gained a Reverse Engineering Tooling (REA) section; `disassembly-analyst` and `independent-validator` definitions updated with REA instructions — coordinator read both in full and will use them verbatim for all subsequent delegations (REA rules recorded in the T-005 row; validator REA section applies only to REA-derived claims). Owner supplied the three FCC PDFs in `hardware/fcc-filings/` (coordinator hash-verified, T-006 DONE) and confirmed the directory labels are the authoritative firmware versions (each folder's `SHA256SUMS` already matches). T-008 (chipset photo inspection) and T-009 (validator C6 re-grade) delegated in parallel. T-007 extraction/parsing approval is still outstanding and still gates T-005.
