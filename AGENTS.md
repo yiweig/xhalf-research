@@ -112,7 +112,7 @@ Before delegating, specify a **unique task-owned output path** for each investig
 
 Each task report must include claim IDs, PASS/FAIL/INCONCLUSIVE results, reproducible evidence, proposed changes to shared findings, and the next useful experiment. Only the research lead edits shared summaries.
 
-**Permissions caveat:** OpenCode file-edit permissions are not a filesystem sandbox. Generic `python3`, `sh`, `sed`, `tee`, `dd`, `chmod` and other write-capable shell commands must not be auto-allowed. Keep a default shell `ask` rule and verify effective agent permissions; for stronger isolation use separate worktrees/sandboxes.
+**Permissions caveat:** OpenCode file-edit permissions are not a filesystem sandbox, and shell redirection can turn nominally read-only commands into writes. All six agent definitions now use `shell: ask` without broad auto-allow exceptions. This may prompt more often, but avoids silently permitting writes through shell commands. Approval is still not filesystem isolation; verify effective agent permissions after configuration changes and use separate worktrees/sandboxes for stronger isolation.
 
 ## Repository ownership and reporting
 
