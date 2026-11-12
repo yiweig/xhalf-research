@@ -1,7 +1,7 @@
 ---
 description: Independently reproduces firmware and hardware claims, finds false positives, and writes objective acceptance tests.
 mode: subagent
-model: opencode/deepseek-v4.1-flash
+model: opencode/muse-ember-1.0#max
 permissions:
   - action: external_directory
     resource: "*"

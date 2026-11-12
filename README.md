@@ -9,12 +9,17 @@ every claim in this repo carries an evidence grade, an exact source, and a way
 to re-check it. Nothing here flashes a camera, executes unknown firmware, or
 writes to the original update images.
 
-**Reversibility checkpoint T-036, 2026-11-12:** T-029/T-030 remain paused.
-T-031–T-035 are complete, including card-dataflow discovery and independent
-validation. Card bytes reach a heap buffer and a conditional update-oriented
-engine; neither mandatory persistence nor executable handoff is established.
-**No replacement-byte RAM execution route or independently
-invocable recovery mechanism is demonstrated.** This is UNKNOWN, not proof of
+**Reversibility checkpoint T-043, 2026-11-12:** T-029/T-030 remain paused;
+T-037–T-039 deferred. T-040–T-042 are complete (USB/service + boot-selection
+investigations, independently validated). Confirmed as *mechanisms*: a USB
+bulk-RX ingress primitive, a storage-terminal vendor disk-image class
+(scoped FAIL for its volatile-only variant), peer reset-entry updater/main
+images gated by predecessor-written state, and a mirrored device-image boot
+path in both images that I-cache-invalidates and branches into a device-read
+RAM buffer. **No replacement-byte RAM execution route or independently
+invocable recovery mechanism is demonstrated** — the boot path's input link
+(device #1 identity) and the pre-main selector (an unavailable earlier-stage
+artifact) remain unresolved. This is UNKNOWN, not proof of
 absence. The repository
 `yiweig/fujifilm-firmware-playground` must not be consulted, searched, cloned or
 imported. T-031/T-032 used fresh primary-byte discovery; T-034/T-035 then used
