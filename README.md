@@ -9,15 +9,17 @@ every claim in this repo carries an evidence grade, an exact source, and a way
 to re-check it. Nothing here flashes a camera, executes unknown firmware, or
 writes to the original update images.
 
-**Reversibility checkpoint, 2026-11-12:** T-029/T-030 remain paused. Two fresh,
-independent discovery sessions (T-031/T-032) and adversarial validation (T-033)
-are complete. **No replacement-byte RAM execution route or independently
+**Reversibility checkpoint T-036, 2026-11-12:** T-029/T-030 remain paused.
+T-031–T-035 are complete, including card-dataflow discovery and independent
+validation. Card bytes reach a heap buffer and a conditional update-oriented
+engine; neither mandatory persistence nor executable handoff is established.
+**No replacement-byte RAM execution route or independently
 invocable recovery mechanism is demonstrated.** This is UNKNOWN, not proof of
 absence. The repository
 `yiweig/fujifilm-firmware-playground` must not be consulted, searched, cloned or
-imported. Fresh investigators receive only approved binary provenance and
-architecture facts; historical boot/loader names and interpretations are not
-inputs. Neither RAM execution nor independent recovery is presumed safe or
+imported. T-031/T-032 used fresh primary-byte discovery; T-034/T-035 then used
+explicitly validated seeds, not historical functional hypotheses as authority.
+Neither RAM execution nor independent recovery is presumed safe or
 available. No new extraction, device/media/RAM writes, payload execution or
 modified firmware work is authorized.
 
@@ -140,17 +142,18 @@ file-output calls, but not encoder dispatch or JPEG provenance of the shared
 write buffer. Historical reports are preserved; T-028 §§8–9 supersede its own
 initial feasibility wording and exclude a faulty absence detector.
 
-## Reversibility frontier (T-031/T-032, independently checked T-033)
+## Reversibility frontier (through T-036)
 
-Only approved 2.00 executable slices were analyzed. Findings 23–26 contain
-provenance and exact source ranges; T-033 **§13 supersedes its earlier range
-and next-experiment wording**. Discovery reports remain unchanged, including
-rejected interpretations (F19–F21).
+Only existing approved 2.00 executable slices were analyzed; T-035 additionally
+compared them read-only with their original source ranges. Findings 23–28 contain
+provenance and exact ranges. T-033 **§13** and T-035 **Addendum A** supersede
+their specified earlier wording/tests. Investigator reports remain unchanged;
+F19–F23 retain rejected interpretations and test defects.
 
 | Candidate | Independently established | Smallest missing evidence |
 |---|---|---|
 | UPD mailbox | Loads `0x100002F0`, polls, then `BX r1`; return is to poll loop | Same-runtime writer/agent, target linked to replacement bytes, cache/MMU/ABI state |
-| Card file | `D:\firmware.brn`, extension guard, `0x4000FC70 → 0x400172AC → 0x40016F3C` | Actual byte destination/length and persistent effects, then loaded-byte→entry flow |
+| Card file | Path/guard → heap capacity-length read → container parser → conditional update engine; input buffer freed afterward | Runtime storage method/medium/required effects; loaded-byte→prepared entry still absent from demonstrated chain |
 | Raw slots | Token→slot mapping and driver/helper calls | Resolved driver effects and later slot/header-entry consumer |
 | UART | `uartfw` handler parses/publishes address at `0x400A2C60` | Receive/write extent and a connecting execution path; interface accessibility unknown |
 | Independent recovery | Updater-local vectors/startup and guarded selection code | What invokes updater without a valid main, and which stages/storage remain available |
@@ -162,16 +165,48 @@ Missing direct callers do not prove unreachability; D-cache-only shell helpers
 do not disprove coherent execution; shared virtual addresses do not establish
 physical placement or boot order. Exact ISA bounds from item 13 remain unchanged.
 
-**One next experiment, proposed only:** bounded offline dataflow tracing into
-`0x40016F3C` from UPD f=`0x1733C` (`BL`, word `0xEBFFFEFE`, original
-`[0x1753C,0x17540)`). Identify destination (fixed or computed), length,
-guards, persistent effects and any transfer into loaded bytes. PASS requires
-loaded-byte→entry flow and relevant cache/ABI state. Positive contradiction or
-required persistent modification falsifies the scoped RAM-only route;
-unresolved callbacks/state or a bounded missing handoff remain INCONCLUSIVE.
-Prerequisites: hash-verified existing slices and explicit provisional VA mapping.
-No physical risk is introduced by read-only analysis, but static results cannot
-certify hardware safety. No media/device/payload test is proposed or performed.
+### T-034 → T-035 decision
+
+**CONFIRMED byte-level flow:** reader `0x40016F3C` allocates a heap buffer,
+reads `(fd, buffer, capacity)` and checks the returned count. Capacity starts at
+the size-like getter's result but can shrink to a 32 KiB-aligned request after
+allocation failure. Reduced-capacity success keeps the fd open for later range
+reads. This is not universally an entire-file load. Parser `0x40016758` checks
+SUNP/ICAT burn-container identifiers; engine `0x4001831C` uses the bytes as data
+for checksum and guarded firmware/resource/disk/backup paths. Free is at UPD
+f=`0x171C4`, not the preceding pointer load.
+
+```text
+path ──DIRECT B/BL──> 0x4000FC70 → 0x400172AC → reader 0x40016F3C
+reader ──INDIRECT TARGET RESOLVED──> allocator / read-shaped API
+buffer + capacity ──DATA FLOW──> descriptor / parser
+reader ──DIRECT BL──> parser 0x40016758
+reader ──INDIRECT TARGET RESOLVED──> engine 0x4001831C
+engine ──DIRECT BL, guarded──> worker 0x400176CC
+buffer+offset ──DATA FLOW──> worker op=6 / sector-transfer source
+worker ──UNKNOWN──> runtime [obj+0x60] target and physical destination
+loaded bytes ──UNKNOWN──> executable entry and cache/MMU/core/ABI preparation
+```
+
+The engine's bounded switch has fixed internal targets, not an entry into loaded
+bytes. **PROVISIONAL:** this is a persistent-update route rather than a volatile
+executor. **Overall INCONCLUSIVE:** T-035 rejected T-034's FAIL because required
+persistence is not demonstrated. Local guards can skip identified write stages,
+but no jointly accepted successful no-write container has been established either.
+NAND/eMMC/eSD/SPI identity, firmware-slot/calibration/settings effects, and cold
+recovery remain UNKNOWN. Unresolved callees could copy/dispatch bytes; bounded
+missing handoffs and buffer cleanup are not exhaustive impossibility proofs.
+
+**ONE next experiment, proposed only (T-037):** trace static initialization of
+`[0x4009DE2C]`, key table `0x400A39D0`, and the key-1 object's `+0x60` method
+(`0x4001A874 → 0x4001A844/0x4001ADC8`; engine global `0x400A39B4`). Determine
+actual destination/required effects for the payload-bearing Firmware1/2 class,
+or stop at the precise runtime/earlier-stage dependency. Do not broaden into a
+general driver survey. The card route warrants this one bounded safety-relevant
+check, not indefinite pursuit as a likely RAM loader. See H12 for stop conditions.
+No new extraction, physical experiment, or modified payload is proposed. Static
+results cannot certify hardware safety; recovery still needs an independent
+pre-main entry and surviving-stage proof.
 
 ## Capture-path graph
 
@@ -332,12 +367,12 @@ stop condition) to specialists and consolidates only vetted results:
 
 State of play and next steps live on the task board. Current frontier:
 
-T-031/T-032/T-033 are complete; no agent or owned REA target remains running.
-**One recommended next investigation: T-034, the card-file dataflow trace above.**
-Then T-035 would independently validate consequential claims, and T-036 would
-consolidate the result and remaining safety gates. These are proposed, not
-delegated. T-029/T-030 remain paused; the capture graph is historical context,
-not the current priority. See H12/H13 for route alternatives and blockers.
+T-031–T-035 and coordinator integration T-036 are complete; no agent or owned REA
+target remains running. **One recommended next investigation: T-037, the bounded
+driver-initialization trace above.** Proposed T-038 validates any new consequential
+claims, then T-039 consolidates the decision; none is delegated. These are three
+stages of one experiment, not three concurrent investigations. T-029/T-030 remain
+paused; the capture graph is historical context, not current priority. See H12/H13.
 
 Only read-only static analysis of the two existing executable slices is
 authorized. New extraction, firmware execution, device interaction, flashing,
@@ -374,6 +409,11 @@ python3 tests/t033-probe.py info
 python3 tests/t033-probe.py dis upd 0x3d0 0x1c
 python3 tests/t033-probe.py dis upd 0x494 0x40
 python3 tests/t033-probe.py dis upd 0x17338 0x8
+
+# Card route independent checks (T-035; Addendum A controls coverage)
+python3 tests/t035-verify.py
+python3 tests/t035-probe.py dis upd 0x16fc8 0x38
+python3 tests/t035-probe.py dis upd 0x17024 0x40
 ```
 
 T-028 currently passes 104 raw assertions, but §9 records a faulty ADD/SUB
@@ -382,6 +422,9 @@ absence detector preserved for audit. That assertion and the script's older
 guaranteed write; use report §§8–9 and the qualified graph above.
 T-033 probes/scans are inspectable evidence tools, not a reported assertion-suite
 pass count; exact commands, observed outputs and limitations are in its report.
+T-035's corrected suite ran 70/70 raw checks by validator and lead. It does not
+prove mandatory persistence, a jointly accepted no-write input, complete callee
+coverage, or safe execution. Its Addendum A preserves and corrects test defects.
 
 Original full-fidelity photo renders and their SHA-256 manifest are under
 `research/icatch/pages/` and `research/icatch/photo-evidence-manifest.txt`;
