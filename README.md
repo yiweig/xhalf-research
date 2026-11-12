@@ -9,23 +9,25 @@ every claim in this repo carries an evidence grade, an exact source, and a way
 to re-check it. Nothing here flashes a camera, executes unknown firmware, or
 writes to the original update images.
 
-**Reversibility checkpoint T-050, 2026-11-12:** T-029/T-030 remain paused;
-T-037–T-039 deferred. T-040–T-049 are complete (USB/service, boot-selection,
-device-identity, boot-buffer-provenance and storage-controller
-investigations, all independently validated). Confirmed as *mechanisms*: a
-USB bulk-RX ingress primitive, a storage-terminal vendor disk-image class
-(scoped FAIL for its volatile-only variant), peer reset-entry updater/main
-images gated by predecessor-written state, and a mirrored device-image boot
-path in both images whose executed stub is **static in-image code** copied
-into a fresh allocation, loading a device-read payload via a
-`{pispBuf, size, pbaseBuf}` handoff. The USB write path (volumes
-`A:`=0/`B:`=7) and the boot-read path (device 1) are now confirmed to share
-the **same storage controller and logical medium** (volumes inherit
-instance 1's driver op block by byte-copy); physical package/die, block
-overlap, and write persistence remain UNKNOWN. **No host-data→execution
-chain, replacement-byte RAM execution route, or independently invocable
-recovery mechanism is demonstrated** — host influence is shown only over
-handoff pointer values, and the pre-main selector remains an unavailable
+**Reversibility checkpoint T-053, 2026-11-12:** T-029/T-030 remain paused;
+T-037–T-039 deferred. T-040–T-052 are complete (USB/service, boot-selection,
+device-identity, boot-buffer-provenance, storage-controller and
+handoff/memory investigations, all independently validated). Confirmed as
+*mechanisms*: a USB bulk-RX ingress primitive, a storage-terminal vendor
+disk-image class (scoped FAIL for its volatile-only variant), peer
+reset-entry updater/main images gated by predecessor-written state, and a
+mirrored device-image boot path in both images whose executed stub is
+**static in-image code** copied into a fresh allocation, loading a
+device-read payload via a `{pispBuf, size, pbaseBuf}` handoff stored in a
+characterized 64 KB boot window (`0x3F000000`, in-window page table, XN=0
+mappings — though cacheability is unresolved). The stub's address checks
+are assert-shaped, not gating. The USB write path (volumes `A:`=0/`B:`=7)
+and the boot-read path (device 1) share the **same storage controller and
+logical medium**; physical package/die, block overlap, and write
+persistence remain UNKNOWN. **No host-data→execution chain,
+replacement-byte RAM execution route, or independently invocable recovery
+mechanism is demonstrated** — host influence is shown only over handoff
+pointer values, and the pre-main selector remains an unavailable
 earlier-stage artifact. This is UNKNOWN, not proof of
 absence. The repository
 `yiweig/fujifilm-firmware-playground` must not be consulted, searched, cloned or
