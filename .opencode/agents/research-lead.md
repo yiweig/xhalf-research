@@ -1,7 +1,7 @@
 ---
 description: Coordinates X half firmware research, delegates bounded investigations, and maintains an evidence-based task board.
 mode: primary
-model: opencode/muse-wonder-1.0
+model: openai/gpt-6.1-sol#high
 permissions:
   - action: external_directory
     resource: "*"

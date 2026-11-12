@@ -9,11 +9,13 @@ every claim in this repo carries an evidence grade, an exact source, and a way
 to re-check it. Nothing here flashes a camera, executes unknown firmware, or
 writes to the original update images.
 
-**Status as of 2026-11-11:** the update-container format and the photographed
-hardware markings have been mapped and independently validated (see
-[What is confirmed](#what-is-confirmed)). The CPU architecture is still
-**unknown**, no firmware component has been extracted, and no disassembly has
-been done yet. Open work is tracked in
+**Status as of 2026-11-11:** the container, component inventory, extracted
+2.00 A32 little-endian executables, ThreadX machinery, and a static AMP Linux
+handoff have independent validation (see `findings/confirmed.md`, items 12–20).
+The startup register is **MPIDR**, not MIDR: it selects paths by low affinity
+bits. Tail-region address reuse and a small camera-subsystem seed map are now
+validated. Exact CPU generation, physical mapping, runtime behavior, and a
+complete capture-to-file path remain UNKNOWN. Open work is tracked in
 [`research/task-board.md`](research/task-board.md).
 
 ---
@@ -24,7 +26,7 @@ been done yet. Open work is tracked in
   delete anything there. It is also git-ignored and never committed.
 - No flashing, no executing unknown firmware, no on-device or debug-interface
   work without explicit owner approval.
-- `firmware/extracted/` (currently empty) is derived data only: every file
+- `firmware/extracted/` holds two owner-approved 2.00 executable slices: every file
   must be traceable to an original SHA-256 and an exact byte range, and may
   be created only with coordinator/owner approval. It is git-ignored.
 - Preserve `hardware/fcc-notes.md` as supplied. Proposed corrections to it
@@ -104,12 +106,23 @@ Full statements, provenance, and validation references are in
   B `[0x78A3D20, 0x82A3D20)` (10 MiB), confirmed by BPB geometry, header size
   fields, and `0xFF` erase-fill boundaries agreeing exactly.
 - `SUNP BURN HDR 3` is a component **name list** (19 records in 1.01/1.20, 21
-  in 1.30/2.00, stride `0x70`). Naming only — no file contents have been
-  extracted or listed.
+  in 1.30/2.00, stride `0x70`). It is not a complete on-disk file index (T-011).
 - Header field `0x10` = file size (1.01) or file size − `0x500` (1.20+,
   which append a `0x500`-byte trailer). The loader region
   `[0x200, 0xA2C00)` is byte-identical in all four versions
   (SHA-256 `4bdcdb06…8976`).
+
+**Executable/static-analysis frontier:** the two approved slices have validated
+provenance (`research/disassembly/extraction-manifest.md`). A32 little-endian is
+confirmed over decoded windows, not an exact silicon model. ThreadX TCB/scheduler
+machinery, `sysAppInit` at `0x40003498`, and a guarded AMP Linux handoff with a
+default-derived entry `0x50008000` are validated by T-019. These are static code
+findings, not observed camera execution. T-021/T-022 corrected the role gate to
+MPIDR affinity bits (not CPU revision). T-020/T-023 establish tail-address reuse
+by static stores, not a complete transfer/initialization history. T-024/T-025
+bind `cdspBootInit` to `0x400D3ECC` and demonstrate `0x4016B0C4 → 0x40169F14`
+(`snapYuv2ExifJpgWrite` self-log); encoder dispatch and file-output links remain
+open. Historical reports are preserved; read the later validation corrections.
 
 **Photographed hardware** — read from the FCC photos and independently
 re-read by a second agent (T-008/T-010). These are facts about the
@@ -130,9 +143,9 @@ Fujinon 10.8 mm f/2.8 lens nameplate and an NP-W126S battery:
 
 ## What is *not* confirmed (do not cite as established)
 
-- That the fitted SoC is an iCatch V50A application processor, and **any CPU
-  instruction set or executable endianness**. No architecture has been
-  identified; none may be inferred from the `V50A` marking or family name.
+- That the fitted SoC is an iCatch V50A application processor, its exact CPU
+  generation (ARMv7VE versus ARMv8-A remains open), or physical load mapping.
+  The confirmed A32-LE code property must not be inferred from a chip marking.
 - Image sensor part (Sony IMX283 is PROVISIONAL (strong) from firmware
   driver strings only), NAND capacity, the trailer's cryptographic meaning
   (it is not a plain digest; "signature envelope" is a hypothesis), and
@@ -150,25 +163,26 @@ xhalf-research/
 ├── README.md                  # this file
 ├── firmware/
 │   ├── original/              # IMMUTABLE owner-supplied FPUPDATE.DAT images (git-ignored)
-│   └── extracted/             # derived data only, approval-gated (currently empty, git-ignored)
+│   └── extracted/             # two approved 2.00 executable slices; git-ignored
 ├── hardware/
 │   ├── fcc-notes.md           # supplied hardware notes (preserve; corrections proposed, not applied)
 │   └── fcc-filings/           # owner-downloaded FCC internal-photo PDFs (see Inputs)
 ├── findings/
 │   ├── confirmed.md           # ONLY independently vetted claims
 │   ├── hypotheses.md          # unverified claims + falsifiable next checks (H1–H9)
-│   ├── failed-attempts.md     # negative results and contradictions (F1–F9) — kept on purpose
-│   └── validation.md          # independent-validator reports (T-003, T-009, T-010)
+│   ├── failed-attempts.md     # negative results and superseding corrections — kept on purpose
+│   └── validation.md          # FROZEN historical archive; never modify
 ├── research/
 │   ├── task-board.md          # task IDs, owners, inputs, status, dependencies, change log
 │   ├── firmware-format/       # T-001: container map + experiment log
 │   ├── icatch/                # T-002/T-008: hardware evidence, photo inspection,
 │   │                          #   1:1 page renders (pages/), crops, scripts, evidence manifest
-│   └── architecture/          # reserved; empty until executable components are identified
+│   ├── disassembly/           # executable provenance and task-specific static analysis
+│   └── validation/            # unique independent reports from T-019 onward
 ├── scripts/
 │   └── firmware-format/       # read-only FPUPDATE.DAT inspector (stdlib Python)
 ├── tests/                     # deterministic, non-destructive verification scripts
-├── ghidra/                    # reserved; empty (no component is ready for a disassembler)
+├── ghidra/                    # analysis workspace; firmware bytes must remain unchanged
 └── .opencode/agents/          # OpenCode agent definitions (see below)
 ```
 
@@ -180,25 +194,25 @@ stop condition) to specialists and consolidates only vetted results:
 
 | Agent | Role | Writes to |
 |---|---|---|
-| `research-lead` (primary) | Coordination, task board, findings consolidation | `research/task-board.md`, `findings/*`, `README.md` |
+| `research-lead` (primary) | Coordination, task board, findings consolidation | task board, confirmed/hypotheses/failed-attempts, README; never validation archive |
 | `chipset-researcher` | FCC photos, IC markings, datasheets, provenance | `research/icatch/` |
 | `firmware-container` | `FPUPDATE.DAT` inventory, headers, entropy, extraction hypotheses | `research/firmware-format/`, `scripts/firmware-format/` |
 | `firmware-diff` | Cross-version comparisons on the validated container map | (per assignment) |
 | `disassembly-analyst` | Architecture ID + static analysis, **only** after an executable component is extracted and identified; primary user of the **REA MCP** (must load the `reverse-engineer-anything` skill when available and verify the REA connection first; never import `FPUPDATE.DAT` as code) | `research/disassembly/`, `scripts/disassembly/` |
-| `independent-validator` | Independently reproduces consequential claims; `PASS` / `FAIL` / `INCONCLUSIVE` with negative controls. For REA-derived claims it must independently inspect with REA or another tool — repeated AI interpretation is not validation | `findings/validation.md`, `tests/` |
+| `independent-validator` | Independently reproduces consequential claims; `PASS` / `FAIL` / `INCONCLUSIVE` with negative controls. For REA-derived claims it must independently inspect with REA or another tool — repeated AI interpretation is not validation | unique `research/validation/T-XXX.md`, `tests/tXXX-*`; never historical archive |
 
 State of play and next steps live on the task board. Current frontier:
 
-1. **T-004 (firmware-diff, ready):** align changed ranges across
-   1.01 → 1.20 → 1.30 → 2.00 on the validated container skeleton, including
-   a falsification test for whether 2.00 is a re-layout or a regeneration.
-2. **T-007 → T-005 (gated):** a read-only parse of the two FAT volumes'
-   root directories (no bytes copied out) needs owner/coordinator approval;
-   only with an extracted, format-identified component does architecture
-   identification (REA-assisted) begin. No approval, no extraction.
-3. **Hardware (optional, owner-gated):** bottom-side SoC photography with a
-   scale would separate `V50A`/`V50AS`; sensor identification needs a
-   teardown or primary datasheet matching. Both require physical access.
+1. **T-026 (planned):** trace the selected still-snapshot request/writer
+   operation from `0x4016B0C4 → 0x40169F14` toward an actual file API.
+2. **T-027 (planned):** decode the JPEG-related table consumer and test
+   whether its `0x4016D110` word is an encoder-dispatch edge.
+3. **T-028 (waiting):** independently validate consequential results from
+   those two bounded investigations. None has yet been delegated.
+
+Only read-only static analysis of the two existing executable slices is
+authorized. New extraction, firmware execution, device interaction, flashing,
+and modified firmware creation remain outside approval.
 
 ## Reproducing the checks (all read-only)
 
@@ -219,6 +233,11 @@ python3 scripts/firmware-format/fpupdate_inspect.py header    firmware/original/
 python3 tests/verify_fcc_pdfs.py
 python3 tests/verify_fcc_pdfs.py --selftest
 swift tests/verify_fcc_pdf_structure.swift hardware/fcc-filings/*.pdf
+
+# Recent independent static checks (existing extracted 2.00 inputs required)
+python3 tests/t022-mpidr-audit.py
+python3 tests/t023-lifecycle-audit.py
+python3 tests/t025-camera-map-audit.py
 ```
 
 Original full-fidelity photo renders and their SHA-256 manifest are under
@@ -238,6 +257,7 @@ assumptions needing owner confirmation) in return.
 
 This repo documents research on firmware for a camera the owner owns, plus
 public FCC exhibits, for interoperability and understanding. It contains no
-flashing tooling, no modified firmware, and no extracted firmware components.
+flashing tooling or modified firmware. Approved extracted components are local,
+git-ignored research inputs, not redistributable repository content.
 Firmware binaries and FCC PDFs are owner/public-source inputs kept out of
 git per `.gitignore`; do not commit them elsewhere from here either.
