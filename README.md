@@ -11,11 +11,13 @@ writes to the original update images.
 
 **Status as of 2026-11-11:** the container, component inventory, extracted
 2.00 A32 little-endian executables, ThreadX machinery, and a static AMP Linux
-handoff have independent validation (see `findings/confirmed.md`, items 12–20).
+handoff have independent validation (see `findings/confirmed.md`, items 12–22).
 The startup register is **MPIDR**, not MIDR: it selects paths by low affinity
 bits. Tail-region address reuse and a small camera-subsystem seed map are now
-validated. Exact CPU generation, physical mapping, runtime behavior, and a
-complete capture-to-file path remain UNKNOWN. Open work is tracked in
+validated. A snapshot-associated request now reaches file open/write/close with
+inspected handle/buffer flow and conditional guards. JPEG dispatch and the
+encoder→file-buffer bridge remain UNKNOWN, as do physical mapping and runtime
+behavior. Open work is tracked in
 [`research/task-board.md`](research/task-board.md).
 
 ---
@@ -121,8 +123,89 @@ findings, not observed camera execution. T-021/T-022 corrected the role gate to
 MPIDR affinity bits (not CPU revision). T-020/T-023 establish tail-address reuse
 by static stores, not a complete transfer/initialization history. T-024/T-025
 bind `cdspBootInit` to `0x400D3ECC` and demonstrate `0x4016B0C4 → 0x40169F14`
-(`snapYuv2ExifJpgWrite` self-log); encoder dispatch and file-output links remain
-open. Historical reports are preserved; read the later validation corrections.
+(`snapYuv2ExifJpgWrite` self-log). T-026/T-027 plus T-028 establish conditional
+file-output calls, but not encoder dispatch or JPEG provenance of the shared
+write buffer. Historical reports are preserved; T-028 §§8–9 supersede its own
+initial feasibility wording and exclude a faulty absence detector.
+
+## Capture-path graph
+
+**Checkpoint T-028; static code, not observed camera execution.** All edges use
+the extracted 2.00 main application, 14,910,464 B, SHA-256
+`80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923`.
+Provenance: original `FPUPDATE.DAT` SHA-256
+`3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68`,
+slice `[0x8FE3D20,0x9E1C120)` (T-015/T-016 manifest; no new extraction).
+`VA = 0x40000000 + f` is a **PROVISIONAL virtual/link mapping**, not a physical
+load address; original offset `o = 0x8FE3D20 + f`. All ranges below are hex,
+end-exclusive. `S = 0x40F82094` is BSS state, not file-backed bytes.
+
+Classes: **DIRECT** = inspected branch/call; **INDIRECT RESOLVED** = actual call
+target established through pointer flow (**none established here**); **DATA
+FLOW** = inspected value movement; **PROVISIONAL** = interpretation only;
+**UNKNOWN** = missing target/connection. Labels such as “request” and “JPEG
+candidate” are research labels, not proof of active features.
+
+```text
+UI/shutter origin --UNKNOWN U0--> caller C 0x4053E898
+C --DIRECT E1--> request Q=0x4016B0C4 --DIRECT E2--> writer 0x40169F14
+A/B candidate callers --DIRECT E0a/E0b--> request
+request --UNKNOWN U1 (guarded BLX ip)--> callback target
+
+writer --DIRECT E3--> open  0x4001019C
+writer --DIRECT E4--> write 0x40010330 --DIRECT E5--> lower write 0x4002F878
+writer --DIRECT E6--> close 0x40010294
+writer --DIRECT E7--> buffer setup 0x401A0C98
+C.filename --DATA FLOW D1--> request/writer filename --DATA FLOW D1--> open.r0
+S.buffer / S.used_length --DATA FLOW D2--> write.r1 / write.r2
+
+JPEG initializer --DATA FLOW D3--> [0x40F2B7BC+0xD4] = 0x40D73350
+sender 0x4016CADC --DIRECT E8--> 0x40190784 --DIRECT E9--> 0x4006993C
+channel message --UNKNOWN U2--> receiver/dispatcher
+table state/event words --PROVISIONAL P1--> intended selection (not a call)
+table/receiver --UNKNOWN U3--> JPEG candidate 0x4016D110
+JPEG candidate --DIRECT E10a/E10b--> wrappers 0x40199F84 / 0x4019A0AC
+wrappers --UNKNOWN U4a/U4b (BLX r4)--> runtime codec targets
+JPEG candidate/codec output --UNKNOWN U5--> S.buffer / S.used_length
+```
+
+In D1, **both** filename-copy edges are DATA FLOW. The following ledger
+supplies the important source instructions; the complete operand/guard audit
+is [`research/validation/T-028.md`](research/validation/T-028.md), including
+its superseding §8 clarification.
+
+| Edge | Class | VA / instruction or values | Extracted-file range(s) | Original range for key output edges |
+|---|---|---|---|---|
+| E0a / E0b | DIRECT; caller boundaries PROVISIONAL | `0x4015D230 BL Q`; `0x4030A100 BL Q` | `[0x15D230,0x15D234)` / `[0x30A100,0x30A104)` | `[0x9140F50,0x9140F54)` / `[0x92EDE20,0x92EDE24)` |
+| E1 | DIRECT | `0x4053E9E4 EBF0B1B6 BL Q` | `[0x53E9E4,0x53E9E8)` | `[0x9522704,0x9522708)` |
+| E2 | DIRECT | `0x4016B1DC EBFFFB4C BL 0x40169F14` | `[0x16B1DC,0x16B1E0)` | `[0x914EEFC,0x914EF00)` |
+| E3 | DIRECT | `0x40169F74 EBFA9888 BL 0x4001019C` | `[0x169F74,0x169F78)` | `[0x914DC94,0x914DC98)` |
+| E4 | DIRECT | `0x4016AF18 EBFA9504 BL 0x40010330` | `[0x16AF18,0x16AF1C)` | `[0x914EC38,0x914EC3C)` |
+| E5 | DIRECT | `0x40010338 BL 0x4002F878` | `[0x10338,0x1033C)` | `[0x8FF4058,0x8FF405C)` |
+| E6 | DIRECT | `0x4016AF24 EBFA94DA BL 0x40010294` | `[0x16AF24,0x16AF28)` | `[0x914EC44,0x914EC48)` |
+| E7 | DIRECT | `0x4016B0AC EB00D6F9 BL 0x401A0C98` | `[0x16B0AC,0x16B0B0)` | `[0x914EDCC,0x914EDD0)` |
+| D1 | DATA FLOW | caller `LDR r7,[sp,#0xA8]` / `MOV r3,r7`; request `r6=r3`, writer `r8=r3`, open `r0=r8` | `[0x53E8AC,0x53E8B0)`, `[0x53E9D0,0x53E9D4)`, `[0x16B0C8,0x16B0CC)`, `[0x16B1D8,0x16B1DC)`, `[0x169F28,0x169F2C)`, `[0x169F6C,0x169F70)` | apply `o=0x8FE3D20+f` |
+| D2 | DATA FLOW | getters `0x401A0EB8 LDR r0,[r3,#0xC8]`, `0x401A0EC8 LDR r0,[r3,#0xC4]`; writer passes buffer `r1`, length `r2`, handle `[sp+0x24]` in `r0` | `[0x1A0EB8,0x1A0EBC)` / `[0x1A0EC8,0x1A0ECC)`; argument setup `[0x16AF00,0x16AF18)` | apply mapping; S itself has no source bytes |
+| D3 | DATA FLOW | `0x4016CFA4 E58430D4 STR r3,[r4,#0xD4]` | `[0x16CFA4,0x16CFA8)` | `[0x9150CC4,0x9150CC8)` |
+| E8 / E9 | DIRECT | `0x4016CB3C B 0x40190784`; `0x401907B4 BL 0x4006993C` | `[0x16CB3C,0x16CB40)` / `[0x1907B4,0x1907B8)` | apply mapping |
+| P1 / U3 | PROVISIONAL intent / UNKNOWN dispatch | words `{0x305,0x385,0x4016D110}` at `0x40D733A0`; do not impose a record grammar | `[0xD733A0,0xD733AC)` | pointer word `[0x9D570C8,0x9D570CC)` |
+| E10a / E10b | DIRECT | `0x4016D330 BL 0x40199F84`; `0x4016D3B4 BL 0x4019A0AC` | `[0x16D330,0x16D334)` / `[0x16D3B4,0x16D3B8)` | apply mapping |
+| U4a / U4b | UNKNOWN targets | `0x4019A010/0x4019A128 E12FFF34 BLX r4`, loaded from BSS slots `0x40F8203C/0x40F82044` | `[0x19A010,0x19A014)` / `[0x19A128,0x19A12C)` | slot contents are not in the file |
+| U1 | UNKNOWN target | `0x4016B110 LDR ip,[obj,#0x17C]`; `0x4016B12C BLX ip`, filename-NULL and target-nonzero guards | `[0x16B110,0x16B114)` / `[0x16B12C,0x16B130)` | slot `0x40E81970` is BSS |
+| U0 / U2 / U5 | UNKNOWN | UI origin / message receiver / encoder-to-output-buffer link | no demonstrated connecting instruction | no invented source range |
+
+**API and guard interpretation:** the write wrapper and its lower routine use
+`vfsWrite`/`posix_write` labels, distinct read routines and mode checks; this is
+more than a filename or return-count match, but not a proven POSIX ABI or
+new-file creation. Open receives a filename and flag 4. Write receives
+`(handle, u32[S+0xC8], u32[S+0xC4])`; close uses the same stored handle.
+The inspected write branch requires ownership/open success and `fp!=0` after
+setup, and can exit on errors before writing. One setup branch compares the
+low32 product of writer arguments 2 and 3 to `0x4B000` and tests another helper;
+these are not established width/height units or a universal capture limit.
+Buffer producers are shared with other callers. **Output API connectivity is
+established; a guaranteed write, JPEG payload identity and an end-to-end
+capture→encoder→file operation are not.** No INDIRECT RESOLVED target was found.
 
 **Photographed hardware** — read from the FCC photos and independently
 re-read by a second agent (T-008/T-010). These are facts about the
@@ -203,12 +286,13 @@ stop condition) to specialists and consolidates only vetted results:
 
 State of play and next steps live on the task board. Current frontier:
 
-1. **T-026 (planned):** trace the selected still-snapshot request/writer
-   operation from `0x4016B0C4 → 0x40169F14` toward an actual file API.
-2. **T-027 (planned):** decode the JPEG-related table consumer and test
-   whether its `0x4016D110` word is an encoder-dispatch edge.
-3. **T-028 (waiting):** independently validate consequential results from
-   those two bounded investigations. None has yet been delegated.
+T-026/T-027/T-028 are complete; their corrected graph is above. **One recommended
+next investigation: T-029, encoder-destination versus file-buffer provenance.**
+Its three bounded steps are (1) follow destination arguments into the two codec
+wrappers, (2) compare with the shared buffer/length producers and selected
+non-writer callers, and (3) independently validate any connecting edge (T-030).
+These next tasks have not been delegated. Broad feature-level camera behavior
+is not yet tractable as an end-to-end pipeline; targeted output functions are.
 
 Only read-only static analysis of the two existing executable slices is
 authorized. New extraction, firmware execution, device interaction, flashing,
@@ -238,7 +322,13 @@ swift tests/verify_fcc_pdf_structure.swift hardware/fcc-filings/*.pdf
 python3 tests/t022-mpidr-audit.py
 python3 tests/t023-lifecycle-audit.py
 python3 tests/t025-camera-map-audit.py
+python3 tests/t028-still-graph-audit.py
 ```
+
+T-028 currently passes 104 raw assertions, but §9 records a faulty ADD/SUB
+absence detector preserved for audit. That assertion and the script's older
+“feasible path” caption are **not** evidence of no computed consumer or a
+guaranteed write; use report §§8–9 and the qualified graph above.
 
 Original full-fidelity photo renders and their SHA-256 manifest are under
 `research/icatch/pages/` and `research/icatch/photo-evidence-manifest.txt`;
