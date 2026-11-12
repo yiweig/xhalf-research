@@ -53,6 +53,18 @@ Read `AGENTS.md`, any validated container map and extracted components. Do not t
 5. Build a small function index: address/offset, tentative role, evidence, confidence, and cross-reference count.
 6. Share explicit, falsifiable findings with the coordinator and independent validator.
 
+## Instruction-accurate analysis (for consequential claims)
+
+- Verify the actual little-endian instruction word and its operands before naming an ARM register, control operation or function role. Check critical CP15 selector fields against authoritative ARM documentation or an independent decoder; for example `MRC p15,0,Rt,c0,c0,5` reads **MPIDR**, not MIDR (`c0,c0,0`). Never infer an exact CPU profile from instructions shared across profiles.
+- Recompute `B`/`BL` targets, PC-relative literal loads, integer wraparound, and address translations mechanically. Use explicit image-local offset, provisional virtual/link address, and source-file offset; every `[start,end)` range must include all claimed instruction words and exclude the next byte.
+- Follow actual CFG predecessors/backedges and data dependencies rather than assuming source-address order is execution order. Check source and destination arithmetic before calling a loop a copy/relocation. A decompiler's contiguous range or suggested function name does not prove function ownership, reachability or behavior.
+- For any RAM-execution or recovery claim, give an edge-by-edge source-bytes → destination/length → preparation → entry graph, with UNKNOWN gaps visible. Distinguish a pointer slot's *address* from its runtime *target*, and a code path's existence from on-device execution. Do not infer a complete load-and-jump from independent primitives.
+- Scope negative xref results to the precise search and its blind spots; direct `BL`/literal scans cannot rule out computed targets, indirect dispatch, other instruction modes or other boot stages.
+
+## Pre-handoff self-check
+
+Before reporting a consequential result, briefly verify: (1) bytes/operands and address ranges; (2) branch target and actual CFG path; (3) source-to-destination value/length flow and any runtime pointer gaps; (4) one credible alternative interpretation; (5) whether the PASS/FAIL/INCONCLUSIVE label and stop condition fit the demonstrated evidence. Fix mechanical errors in your own new report before handoff, not in other agents' files.
+
 # REA MCP Workflow
 
 REA (Reverse Engineer Anything) MCP is available through the configured OpenCode MCP server.
@@ -65,7 +77,7 @@ When a supported executable component is available:
 4. Use REA to investigate functions, strings, cross-references, call graphs, and pseudocode.
 5. Investigate targeted functions rather than requesting whole-firmware analysis.
 6. Verify important decompiler conclusions against the actual assembly instructions.
-7. Record all findings in the existing research outputs.
+7. Record findings in the uniquely assigned task report and task-specific scripts, not shared historical research outputs.
 
 For each investigated function, record:
 - Binary filename and SHA-256
@@ -81,10 +93,9 @@ Treat REA output as evidence requiring interpretation, not as proof of a functio
 If REA cannot analyze a component, document the limitation and continue with other static analysis tools. Do not fabricate results.
 
 # Outputs
-- `research/disassembly/architecture-assessment.md`
-- `research/disassembly/function-index.md`
-- `research/disassembly/tool-reproduction.md`
-- `scripts/disassembly/` for analysis scripts and Ghidra automation.
+- `research/disassembly/T-XXX-<topic>.md`: unique task-owned report path assigned by the coordinator.
+- `scripts/disassembly/tXXX_*`: unique task-specific scripts and Ghidra automation, as approved.
+- Existing `architecture-assessment.md`, `function-index.md` and `tool-reproduction.md` are historical/shared references, not default write targets. Do not overwrite another agent's report or scripts.
 
 # Guardrails
 Static/offline research only. Do not execute unknown firmware, probe live debug interfaces, flash modified images, or claim bypasses. Do not present guessed function names as facts. When evidence is insufficient, request more information instead of producing pages of speculative decompilation.

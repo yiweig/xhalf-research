@@ -2,7 +2,7 @@
 
 ## Mission and scope
 
-Research the owner-supplied Fujifilm X half (X-HF1) firmware and publicly available hardware documentation. The goal is **reproducible understanding of the firmware and its hardware**, ultimately reaching defensible identification and static analysis of executable components.
+Research the owner-supplied Fujifilm X half (X-HF1) firmware and publicly available hardware documentation. The immediate goal is **an evidence-backed route toward volatile firmware execution and independent cold recovery**, so that later firmware experiments can be reversible. Understanding the container, architecture and camera functions remains foundational; none of those findings alone proves safe execution or recovery.
 
 Work primarily offline and read-only. Favor verified progress over speculative explanations, but **do not confuse rigor with endless revalidation**.
 
@@ -21,7 +21,7 @@ These instructions apply to the research lead and all subagents. Agent-specific 
 
 ## Research priorities and efficiency
 
-**North star:** map the update container and its logical components, identify a plausible executable region with evidence, establish its architecture, then perform targeted static analysis. A detailed report is not a substitute for moving that frontier.
+**North star:** identify and remove specific evidence gaps preventing safe RAM-only experimentation and genuinely independent cold recovery. Prioritize executable-byte ingress, memory destination, preparation, handoff, persistence effects and early boot selection. These are different milestones: application-dependent RAM execution does not establish recovery after main-firmware failure. A detailed report is not a substitute for a decision-enabling result.
 
 - Prioritize experiments that **reduce consequential uncertainty**, discriminate between competing hypotheses, or unblock downstream tasks.
 - Once a claim has passed appropriate independent validation, treat it as settled unless new contradictory evidence appears. Do not repeatedly rediscover or revalidate it.
@@ -64,6 +64,13 @@ Distinguish three different things:
 Proving the first does not automatically prove the third. In particular, SDK strings do not establish the hardware fitted to this camera; a decompiler's pseudocode does not establish a function's purpose.
 
 Only independently vetted claims belong in `findings/confirmed.md`. Keep live alternatives in `findings/hypotheses.md` and failed attempts, contradictions, and corrected mistakes in `findings/failed-attempts.md`. Prefer explicit `PASS` / `FAIL` / `INCONCLUSIVE` outcomes over vague confidence language.
+
+### Consequential execution and recovery claims
+
+- **An execution chain is a chain, not a collection of nearby functions.** For a claim of RAM-loaded execution, establish how source bytes enter memory, the actual destination and length (fixed or computed), relevant cache/MMU/core/ABI state, and control transfer into *those bytes*. Mark each link DIRECT, DATA FLOW, INDIRECT TARGET RESOLVED, or UNKNOWN with raw evidence. If a necessary link is missing, the end-to-end claim remains UNKNOWN even when individual primitives are CONFIRMED.
+- **Cold recovery requires an additional independent entry proof:** identify what selects the recovery stage before the installed main application is needed, which persistent stages/data survive a broken main, and the restore dependencies. A bootable-looking updater, `sdboot` string, or a power-cycle return to intact stock firmware is not such proof.
+- **Negative results are scoped.** State the inspected image/range, search pattern, tool and known blind spots (indirect calls, runtime pointers, alternative instruction modes, computed addresses, external stages). Say "no direct `BL` caller found in this slice" rather than "never called". A bounded missing edge is INCONCLUSIVE unless the particular claim is positively contradicted.
+- **Prove what scripts test.** Check critical instruction masks/opcode classes, end-exclusive boundaries, branch arithmetic and address translation against a known control or independent decoder. A green assertion count is not proof of a claim that its checks do not cover. Spend this extra effort on consequential claims, not routine observations.
 
 ## Minimum provenance for binary findings
 
@@ -122,4 +129,4 @@ Each task report must include claim IDs, PASS/FAIL/INCONCLUSIVE results, reprodu
 - A task handoff should report: **result and grade**, new evidence, remaining uncertainty, reproducible artifacts, failures, and the **single best next experiment**.
 - At checkpoints, the lead should summarize what changed since the prior checkpoint, which hypotheses were eliminated, what is blocked, and what owner decision—if any—is needed.
 
-**Success criterion for the current research phase:** a reproducible component inventory and at least one evidence-backed executable candidate, with its extraction and static-analysis requirements clearly identified. Do not declare architecture or functional understanding before analyzing actual code.
+**Success criterion for the current research phase:** a validated, bounded execution/recovery feasibility map that separates demonstrated primitives from missing edges and persistent-write hazards, and identifies the smallest decisive next experiment. Do not declare RAM-only execution or cold recovery until the corresponding end-to-end evidence exists; retain explicit owner approval gates for any hardware experiment.

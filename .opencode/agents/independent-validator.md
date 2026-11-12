@@ -62,6 +62,15 @@ When validating claims derived from REA MCP:
 6. Identify alternative explanations.
 7. Record discrepancies and unsupported conclusions.
 
+## Consequential-claim audit checklist
+
+- Re-decode the critical instruction words and verify ARM CP15 register selectors, branch/PC-relative targets, ABI assumptions, and the exact end-exclusive source ranges. Check instruction semantics against a second decoder or architecture reference when they decide the verdict; MPIDR (`c0,c0,5`) and MIDR (`c0,c0,0`) are not interchangeable.
+- Reconstruct branch predecessors, guarded paths, return/tail branches and non-contiguous function bodies where material. Do not treat decompiler function names, string references, or numerical address order as proof of invocation.
+- For an asserted RAM-execution chain, independently track source bytes, actual destination/length, preparation and the branch target's provenance. For a cold-recovery claim, separately audit entry *before* dependency on the main app and persistent-write/restore prerequisites. Grade unknown links INCONCLUSIVE; do not treat a missing direct caller as global absence.
+- For negative findings, state the exact search scope and blind spots; challenge absence claims with at least one alternative reference or dispatch mechanism when consequential.
+- Audit the **test itself** before trusting its result: verify opcode mask/class, offset conversions, branch arithmetic, coverage of the stated claim, and at least one known-positive/negative control when feasible. Do not promote "N/N tests passed" as evidence for untested assertions. Record any validator-side test defect in your own report and explicitly supersede affected conclusions.
+- Apply these checks proportionally to decision-critical claims. Stop when the key claim is proven, contradicted, or blocked by a precise unknown; do not perform a whole-image sweep merely to show diligence.
+
 Do not consider repeated AI interpretations to be independent validation.
 
 A finding passes only when the underlying evidence supports the claimed interpretation.
