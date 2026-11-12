@@ -9,18 +9,20 @@ every claim in this repo carries an evidence grade, an exact source, and a way
 to re-check it. Nothing here flashes a camera, executes unknown firmware, or
 writes to the original update images.
 
-**Reversibility checkpoint T-047, 2026-11-12:** T-029/T-030 remain paused;
-T-037–T-039 deferred. T-040–T-046 are complete (USB/service, boot-selection,
-device-identity and boot-buffer-provenance investigations, all independently
-validated). Confirmed as *mechanisms*: a USB bulk-RX ingress primitive, a
-storage-terminal vendor disk-image class (scoped FAIL for its volatile-only
-variant), peer reset-entry updater/main images gated by predecessor-written
-state, and a mirrored device-image boot path in both images whose executed
-stub is **static in-image code** copied into a fresh allocation, loading a
-device-read payload via a `{pispBuf, size, pbaseBuf}` handoff. The boot
-device (id 1) and the USB-written volumes (`A:`=0, `B:`=7) share a numeric
-namespace and a drive→disk alias but use distinct runtime objects; whether
-they reach the same physical medium is INCONCLUSIVE. **No host-data→execution
+**Reversibility checkpoint T-050, 2026-11-12:** T-029/T-030 remain paused;
+T-037–T-039 deferred. T-040–T-049 are complete (USB/service, boot-selection,
+device-identity, boot-buffer-provenance and storage-controller
+investigations, all independently validated). Confirmed as *mechanisms*: a
+USB bulk-RX ingress primitive, a storage-terminal vendor disk-image class
+(scoped FAIL for its volatile-only variant), peer reset-entry updater/main
+images gated by predecessor-written state, and a mirrored device-image boot
+path in both images whose executed stub is **static in-image code** copied
+into a fresh allocation, loading a device-read payload via a
+`{pispBuf, size, pbaseBuf}` handoff. The USB write path (volumes
+`A:`=0/`B:`=7) and the boot-read path (device 1) are now confirmed to share
+the **same storage controller and logical medium** (volumes inherit
+instance 1's driver op block by byte-copy); physical package/die, block
+overlap, and write persistence remain UNKNOWN. **No host-data→execution
 chain, replacement-byte RAM execution route, or independently invocable
 recovery mechanism is demonstrated** — host influence is shown only over
 handoff pointer values, and the pre-main selector remains an unavailable
