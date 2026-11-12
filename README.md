@@ -9,6 +9,18 @@ every claim in this repo carries an evidence grade, an exact source, and a way
 to re-check it. Nothing here flashes a camera, executes unknown firmware, or
 writes to the original update images.
 
+**Reversibility checkpoint, 2026-11-12:** T-029/T-030 remain paused. Two fresh,
+independent discovery sessions (T-031/T-032) and adversarial validation (T-033)
+are complete. **No replacement-byte RAM execution route or independently
+invocable recovery mechanism is demonstrated.** This is UNKNOWN, not proof of
+absence. The repository
+`yiweig/fujifilm-firmware-playground` must not be consulted, searched, cloned or
+imported. Fresh investigators receive only approved binary provenance and
+architecture facts; historical boot/loader names and interpretations are not
+inputs. Neither RAM execution nor independent recovery is presumed safe or
+available. No new extraction, device/media/RAM writes, payload execution or
+modified firmware work is authorized.
+
 **Status as of 2026-11-11:** the container, component inventory, extracted
 2.00 A32 little-endian executables, ThreadX machinery, and a static AMP Linux
 handoff have independent validation (see `findings/confirmed.md`, items 12–22).
@@ -128,9 +140,43 @@ file-output calls, but not encoder dispatch or JPEG provenance of the shared
 write buffer. Historical reports are preserved; T-028 §§8–9 supersede its own
 initial feasibility wording and exclude a faulty absence detector.
 
+## Reversibility frontier (T-031/T-032, independently checked T-033)
+
+Only approved 2.00 executable slices were analyzed. Findings 23–26 contain
+provenance and exact source ranges; T-033 **§13 supersedes its earlier range
+and next-experiment wording**. Discovery reports remain unchanged, including
+rejected interpretations (F19–F21).
+
+| Candidate | Independently established | Smallest missing evidence |
+|---|---|---|
+| UPD mailbox | Loads `0x100002F0`, polls, then `BX r1`; return is to poll loop | Same-runtime writer/agent, target linked to replacement bytes, cache/MMU/ABI state |
+| Card file | `D:\firmware.brn`, extension guard, `0x4000FC70 → 0x400172AC → 0x40016F3C` | Actual byte destination/length and persistent effects, then loaded-byte→entry flow |
+| Raw slots | Token→slot mapping and driver/helper calls | Resolved driver effects and later slot/header-entry consumer |
+| UART | `uartfw` handler parses/publishes address at `0x400A2C60` | Receive/write extent and a connecting execution path; interface accessibility unknown |
+| Independent recovery | Updater-local vectors/startup and guarded selection code | What invokes updater without a valid main, and which stages/storage remain available |
+
+The apparent updater copy reads/writes the **same addresses** and introduces
+no replacement bytes. The `0x5A` card marker is RAM state, not proven file
+magic; `0x400172AC` is not established as an executable-header parser.
+Missing direct callers do not prove unreachability; D-cache-only shell helpers
+do not disprove coherent execution; shared virtual addresses do not establish
+physical placement or boot order. Exact ISA bounds from item 13 remain unchanged.
+
+**One next experiment, proposed only:** bounded offline dataflow tracing into
+`0x40016F3C` from UPD f=`0x1733C` (`BL`, word `0xEBFFFEFE`, original
+`[0x1753C,0x17540)`). Identify destination (fixed or computed), length,
+guards, persistent effects and any transfer into loaded bytes. PASS requires
+loaded-byte→entry flow and relevant cache/ABI state. Positive contradiction or
+required persistent modification falsifies the scoped RAM-only route;
+unresolved callbacks/state or a bounded missing handoff remain INCONCLUSIVE.
+Prerequisites: hash-verified existing slices and explicit provisional VA mapping.
+No physical risk is introduced by read-only analysis, but static results cannot
+certify hardware safety. No media/device/payload test is proposed or performed.
+
 ## Capture-path graph
 
-**Checkpoint T-028; static code, not observed camera execution.** All edges use
+**Historical checkpoint T-028; capture follow-up T-029/T-030 is PAUSED.**
+Static code, not observed camera execution. All edges use
 the extracted 2.00 main application, 14,910,464 B, SHA-256
 `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923`.
 Provenance: original `FPUPDATE.DAT` SHA-256
@@ -286,13 +332,12 @@ stop condition) to specialists and consolidates only vetted results:
 
 State of play and next steps live on the task board. Current frontier:
 
-T-026/T-027/T-028 are complete; their corrected graph is above. **One recommended
-next investigation: T-029, encoder-destination versus file-buffer provenance.**
-Its three bounded steps are (1) follow destination arguments into the two codec
-wrappers, (2) compare with the shared buffer/length producers and selected
-non-writer callers, and (3) independently validate any connecting edge (T-030).
-These next tasks have not been delegated. Broad feature-level camera behavior
-is not yet tractable as an end-to-end pipeline; targeted output functions are.
+T-031/T-032/T-033 are complete; no agent or owned REA target remains running.
+**One recommended next investigation: T-034, the card-file dataflow trace above.**
+Then T-035 would independently validate consequential claims, and T-036 would
+consolidate the result and remaining safety gates. These are proposed, not
+delegated. T-029/T-030 remain paused; the capture graph is historical context,
+not the current priority. See H12/H13 for route alternatives and blockers.
 
 Only read-only static analysis of the two existing executable slices is
 authorized. New extraction, firmware execution, device interaction, flashing,
@@ -323,12 +368,20 @@ python3 tests/t022-mpidr-audit.py
 python3 tests/t023-lifecycle-audit.py
 python3 tests/t025-camera-map-audit.py
 python3 tests/t028-still-graph-audit.py
+
+# Fresh reversibility validation listings (Python + Capstone 5.0.7)
+python3 tests/t033-probe.py info
+python3 tests/t033-probe.py dis upd 0x3d0 0x1c
+python3 tests/t033-probe.py dis upd 0x494 0x40
+python3 tests/t033-probe.py dis upd 0x17338 0x8
 ```
 
 T-028 currently passes 104 raw assertions, but §9 records a faulty ADD/SUB
 absence detector preserved for audit. That assertion and the script's older
 “feasible path” caption are **not** evidence of no computed consumer or a
 guaranteed write; use report §§8–9 and the qualified graph above.
+T-033 probes/scans are inspectable evidence tools, not a reported assertion-suite
+pass count; exact commands, observed outputs and limitations are in its report.
 
 Original full-fidelity photo renders and their SHA-256 manifest are under
 `research/icatch/pages/` and `research/icatch/photo-evidence-manifest.txt`;

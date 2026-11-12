@@ -76,5 +76,29 @@ T-027 called the encoder route "refuted within B" and the table consumer absent/
 
 Coordinator code review also found T-028's no-ADD/SUB test matches `bits[27:25]=100`, whereas A32 data-processing immediate uses `001`; it cannot establish absence of ADD/SUB constructions. Validator recorded this in `research/validation/T-028.md` §9 without silently repairing the historical script. The coordinator reran the preserved script (104/104 raw assertions, exit 0) but **does not count the invalid detector as supporting evidence**. Independent instruction/dataflow checks and guarded API edges are unaffected. T-026/T-027 and validator corrections remain separate, inspectable reports.
 
+## F19 — RAM-route discovery overclaims rejected or narrowed (T-031 → T-033)
+
+- **Apparent copy:** independent modulo-32 operand checking proves source=destination for all loop iterations (item 24). It is not replacement-byte ingress. “Vector-page refresh” is an unproven purpose, and “no control transfer enters” ignores exception/vector entry.
+- **Mailbox:** identifying `0x100002F0` identifies the slot, not the target. `lr` returns to the poll loop, not the following publication block; that block's execution remains UNKNOWN. No-UPD-writer scans are bounded, and APP has a byte writer to the same provisional address; this does not prove external controllability or cross-image residency.
+- **UART/cache:** accepting an address is not proof of arbitrary-buffer reception or its extent. The inspected shell cache helpers are D-clean / D-invalidate (some T-031 labels were swapped). D-only helpers do not disprove coherent execution with other state/maintenance. f=`0x5C4` writes SCTLR=`0x20C5187D` (M/C/I set), so grouping it under “MMU+caches off” is false. Actual shell state remains UNKNOWN; no-execute-verb is a method-bounded negative, not absence of a handoff.
+
+Evidence: `research/validation/T-033.md` §§2–3,6,13 and independent `tests/t033-*`. T-031 is preserved unchanged.
+
+## F20 — Recovery/parser, identity and address errors (T-032/T-031 → T-033)
+
+- `0x4000FC70` writes a RAM marker `0x5A`; `0x400172AC` is not established as an executable-header/magic/checksum/length parser. The actual untraced operation is reached through `BL 0x40016F3C` at f=`0x1733C`. Card-local calls do not demonstrate persistent-write freedom or independence from installed main.
+- `:RAWCBOOT5` maps to `0x60000000`, not `0x50000000`; additional tokens exist. An inspected routine returning without a demonstrated slot handoff does not prove no later handoff exists.
+- T-032 §10's APP `FFSD_BRN` absence contradicts primary bytes and its own §11/JSON (APP f=`0x984`, original `0x8FE46A4`). Presence alone proves no accepted-image contract. `spiBootCmd` duplication in APP was also overstated. Claimed APP recovery-string association with code `[0x380,0x640)` was not demonstrated.
+- `0x4006B194` reads 16-bit MMIO `0x10004054`, not MIDR. CP15 `c0,c0,5` is MPIDR, not MIDR. APP pointer `0x4000148C` is at f=`0x60`, not f=`0x5C` (which is NOP).
+- Exact “ARMv7-A” and mutually exclusive physical residency are unsupported. Existing validated A32/ISA bounds stand (item 13); common virtual/link base does not establish physical placement or boot policy.
+
+Evidence: `research/validation/T-033.md` §§4–7. Both discovery reports remain unchanged; code presence, missing direct callers, and boot-themed strings are not independent recovery evidence.
+
+## F21 — T-033's own range and acceptance-condition defects (corrected in its §13)
+
+Mailbox window including `BX r1` ends at UPD f=`0x3EC` (original `[0x5D0,0x5EC)`), not f=`0x3E8`. Loop/tail window ends at f=`0x4D4` (original `[0x694,0x6D4)`), not f=`0x4D0`. “16/16 branches” is overbroad: seven leading branch words precede the FIQ body. None of that phrasing supports an exact ISA claim.
+
+The initial next-experiment FAIL condition incorrectly excluded fixed destinations; fixed RAM can receive executable replacement bytes. Superseding §13 accepts fixed or computed destinations with loaded-byte→entry and cache/ABI evidence. Only positive contradiction or required persistent modification falsifies the scoped RAM-only route; a bounded missing handoff/unresolved callback stays INCONCLUSIVE. Required persistent modification says nothing by itself about recovery independence. The validator retained its original text and appended corrections; the coordinator did not edit its report/scripts. Probes/scans produce inspectable evidence, not a reported assertion-suite pass count.
+
 ## Documentation defects to fix in source docs (found by T-003 §8, not yet applied — files are agent-owned)
 D1 BE-range wording (see F1) · D2 "six u32 fields" should be "seven slots: one length + six pointers" · D3 volume-B boot-signature offset printed as `0x78A51E`, correct is `0x78A3F1E` · D4 `V50A: 2` substring artefact (F5) · D5 confidentiality wording (F6). `findings/confirmed.md` already uses the corrected wording.

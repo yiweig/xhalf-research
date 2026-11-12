@@ -1,0 +1,123 @@
+{
+  "task": "T-032",
+  "analyst": "B",
+  "generated_utc": "2026-11-12",
+  "method": "static offline; Capstone 5.0.7; REA MCP Ghidra 12.1.4 as second-opinion xref only",
+  "artifacts": [
+    {
+      "label": "updater",
+      "path": "firmware/extracted/2.00/updater_0x000200-0x0A2C00.bin",
+      "size_bytes": 666112,
+      "size_hex": "0xA2A00",
+      "sha256": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976",
+      "original_range": "[0x000200,0x0A2C00)",
+      "provisional_va_range": "[0x40000000,0x400A2A00)"
+    },
+    {
+      "label": "main-app",
+      "path": "firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin",
+      "size_bytes": 14910464,
+      "size_hex": "0xE38400",
+      "sha256": "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
+      "original_range": "[0x8FE3D20,0x9E1C120)",
+      "provisional_va_range": "[0x40000000,0x40E38400)"
+    }
+  ],
+  "source_firmware": {
+    "version_label": "2.00",
+    "sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68"
+  },
+  "tool_settings": {
+    "capstone": "5.0.7, CS_ARCH_ARM / CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN, detail on for xref sweep",
+    "rea": "open_binary raw-binary architecture=arm entry_point=0x40000000; provider ghidra 12.1.4; fresh ephemeral DB; no snapshot; updater only; closed after use",
+    "hash_cmd": "shasum -a 256"
+  },
+  "observed_vector_words": {
+    "updater": [
+      {"f": "0x0", "va": "0x40000000", "word": "0xEA0000CE", "target_va": "0x40000340", "vector": "reset"},
+      {"f": "0x4", "va": "0x40000004", "word": "0xEA00008F", "target_va": "0x40000248", "vector": "undef"},
+      {"f": "0x8", "va": "0x40000008", "word": "0xEA000092", "target_va": "0x40000258", "vector": "svc"},
+      {"f": "0xC", "va": "0x4000000C", "word": "0xEA000099", "target_va": "0x40000278", "vector": "pabt"},
+      {"f": "0x10", "va": "0x40000010", "word": "0xEA00009C", "target_va": "0x40000288", "vector": "dabt"},
+      {"f": "0x14", "va": "0x40000014", "word": "0xEA0000A0", "target_va": "0x4000029C", "vector": "reserved"},
+      {"f": "0x18", "va": "0x40000018", "word": "0xEA0000B9", "target_va": "0x40000304", "vector": "irq"},
+      {"f": "0x1C", "va": "0x4000001C", "word": "0xE24EE004", "text": "sub lr,lr,#4; FIQ stub -> 0x400002A0"}
+    ],
+    "main": [
+      {"f": "0x0", "va": "0x40000000", "word": "0xEA0003AE", "target_va": "0x40000EC0", "vector": "reset"},
+      {"f": "0x4", "va": "0x40000004", "word": "0xEA000089", "target_va": "0x40000230", "vector": "undef"},
+      {"f": "0x8", "va": "0x40000008", "word": "0xEA000090", "target_va": "0x40000250", "vector": "svc"},
+      {"f": "0xC", "va": "0x4000000C", "word": "0xEA00009B", "target_va": "0x40000280", "vector": "pabt"},
+      {"f": "0x10", "va": "0x40000010", "word": "0xEA0000A6", "target_va": "0x400002B0", "vector": "dabt"},
+      {"f": "0x14", "va": "0x40000014", "word": "0xEA0000B2", "target_va": "0x400002E4", "vector": "reserved"},
+      {"f": "0x18", "va": "0x40000018", "word": "0xEA000620", "target_va": "0x400018A0", "vector": "irq"},
+      {"f": "0x1C", "va": "0x4000001C", "word": "0xE24EE004", "text": "FIQ stub"}
+    ]
+  },
+  "vbar_writes": {
+    "instruction_words": ["0xE3003000", "0xE3443000", "0xEE0C3F10"],
+    "updater": {"f": "0x3B0", "va": "0x400003B0", "orig": "[0x5B0,0x5BC)"},
+    "main": {"f": "0xF2C", "va": "0x40000F2C", "orig": "[0x8FE4C4C,0x8FE4C58)"},
+    "effect": "VBAR=0x40000000 (provisional VA base confirmed as intent)"
+  },
+  "updater_key_sites": [
+    {"f": "0x125C", "va": "0x4000125C", "orig": "0x145C", "role": "startup task; entry pointer word at f=0x1400 = 0x4000125C passed to 0xA210"},
+    {"f": "0x1390", "va": "0x40001390", "orig": "0x1590", "word": "0xEBFFFD8B", "text": "bl 0x400009C4 (boot decision)"},
+    {"f": "0x9C4", "va": "0x400009C4", "orig": "0xBC4", "word": "0xE92D4FF0", "text": "push {r4-r11,lr}; boot decision prologue"},
+    {"f": "0x9C8", "va": "0x400009C8", "orig": "0xBC8", "text": "ldr r3,=0x10001000"},
+    {"f": "0x9D0", "va": "0x400009D0", "orig": "0xBD0", "word": "0xE5933300", "text": "ldr r3,[r3,#0x300]; zero -> f=0x10C0"},
+    {"f": "0x9DC", "va": "0x400009DC", "orig": "0xBDC", "word": "0xEB01A9EC", "text": "bl 0x4006B194"},
+    {"f": "0x9E0", "va": "0x400009E0", "orig": "0xBE0", "word": "0xE3100080", "text": "tst r0,#0x80"},
+    {"f": "0x9E4", "va": "0x400009E4", "orig": "0xBE4", "word": "0x1A0000C8", "text": "bne f=0xD0C (card path)"},
+    {"f": "0xC1C", "va": "0x40000C1C", "orig": "0xE1C", "text": "ldr r0,=\"\\nButton pressed\" (0x4008F04D)"},
+    {"f": "0xC4C", "va": "0x40000C4C", "orig": "0xE4C", "text": "ldr r0,=\" for %d/%d ms\\n\" (0x4008F05D)"},
+    {"f": "0xC5C", "va": "0x40000C5C", "orig": "0xE5C", "word": "0xE3550000", "text": "cmp r5,#0"},
+    {"f": "0xC60", "va": "0x40000C60", "orig": "0xE60", "word": "0x059F0494", "text": "ldreq r0,=\"skip load FW\\n\" (0x4008F06C)"},
+    {"f": "0xD04", "va": "0x40000D04", "orig": "0xF04", "text": "ldr r0,=\"no FW\\n\" (0x4008F093)"},
+    {"f": "0xD0C", "va": "0x40000D0C", "orig": "0xF0C", "word": "0xE3A02010", "text": "mov r2,#0x10"},
+    {"f": "0xD10", "va": "0x40000D10", "orig": "0xF10", "word": "0xE28D0018", "text": "add r0,sp,#0x18 (path buffer)"},
+    {"f": "0xD14", "va": "0x40000D14", "orig": "0xF14", "word": "0xE59F13F0", "text": "ldr r1,=\"D:\\\\firmware.brn\" (0x4008F105)"},
+    {"f": "0xD18", "va": "0x40000D18", "orig": "0xF18", "text": "bl 0x400881B4 (copy)"},
+    {"f": "0xFE0", "va": "0x40000FE0", "orig": "0x11E0", "word": "0xE59F014C", "text": "ldr r0,=\"card file %s\\n\""},
+    {"f": "0xFF8", "va": "0x40000FF8", "orig": "0x11F8", "text": "ldr r0,=\"file not exist\\n\""},
+    {"f": "0xFC70", "va": "0x4000FC70", "orig": "0xFE70", "word": "0xE92D4070", "text": "cardISP entry; str byte 0x5A at [r4],#4; tail 0x172AC"},
+    {"f": "0xF270", "va": "0x4000F270", "orig": "0xF470", "word": "0xE92D4FF0", "text": "raw boot token loader; :RAWCBOOT0..5 -> 0x10000000..0x50000000"},
+    {"f": "0x1C78C", "va": "0x4001C78C", "orig": "0x1C98C", "text": "BootInfo get; cmp r0,#5; driver fnptr [obj+0x60]"},
+    {"f": "0x1C958", "va": "0x4001C958", "orig": "0x1CB58", "word": "0xE92D4FF0", "text": "BootInfo set/clear; \"BootInfo clear\""},
+    {"f": "0x1C9B8", "va": "0x4001C9B8", "orig": "0x1CBB8", "text": "ldr r5,=0x400A3A6C (beyond slice end 0x400A2A00)"}
+  ],
+  "main_key_sites": [
+    {"f": "0xEC0", "va": "0x40000EC0", "orig": "0x8FE4BE0", "word": "0xEE101FB0", "text": "reset: mrc p15,0,r1,c0,c0,5"},
+    {"f": "0xF2C", "va": "0x40000F2C", "orig": "0x8FE4C4C", "text": "VBAR=0x40000000"},
+    {"f": "0xF4C", "va": "0x40000F4C", "orig": "0x8FE4C6C", "text": "secondary-core mailbox: ldr r0,[0x40000060]; word=0x4000148C; bxne r0"},
+    {"f": "0xF7C", "va": "0x40000F7C", "orig": "0x8FE4C9C", "text": "primary-core continuation; writes 0x100003A0/0x10000060/0x10000110"},
+    {"f": "0x380", "va": "0x40000380", "orig": "0x8FE40A0", "text": "early checksum block start; region f=0x380..0x640"},
+    {"f": "0x984", "va": "0x40000984", "orig": "0x8FE46A4", "text": "\"FFSD_BRN:KC36D10 v2.0x00.0x06@HW_KC36D10_B0\""},
+    {"f": "0xA13", "va": "0x40000A13", "orig": "0x8FE4733", "text": "\"@cksum: %04x != %04x\""},
+    {"f": "0xA29", "va": "0x40000A29", "orig": "0x8FE4749", "text": "\"reboot\""},
+    {"f": "0xA31", "va": "0x40000A31", "orig": "0x8FE4751", "text": "\"can't recovery\""},
+    {"f": "0xAAD", "va": "0x40000AAD", "orig": "0x8FE47CD", "text": "\"(%d)ASSERT:spca6500 unsupported\""}
+  ],
+  "cross_decode_test_first_0x40": {
+    "updater": {"A32LE": "16/16 coherent branches", "ThumbLE": "23 halfwords, implausible and.w, no vectors", "A64LE": "7/16 words, no vectors", "x86": "into/far jump/scasb", "MIPS32LE": "16 x swc2 $0,imm($s0)"},
+    "main": {"A32LE": "16/16 coherent branches", "ThumbLE": "23 halfwords, no vectors", "A64LE": "7/16 words, no vectors", "x86": "scasb/far jump", "MIPS32LE": "16 x swc2 $0,imm($s0)"}
+  },
+  "negative_searches": {
+    "main_BL_targets_0x400_0x640_whole_slice": 0,
+    "main_pointer_words_0x400_0x640": ["0x9915F8=0x40000516", "0x991614=0x40000411", "0x99A878=0x40000516", "0x99A894=0x40000411 (mid-function/data, treated as false positives)"],
+    "main_strings_absent": ["FFSD_BRN in updater", "firmware.brn", "cardISP", "RawCBoot", "Boot from bootinfo", "MAIN-00.00.13"],
+    "updater_MAIN-00.00.13_ptr_slots": {"0x1ACC": "no ldr xref", "0x8E1C": "ldr at f=0x8E00 version print"}
+  },
+  "rea_evidence": {
+    "provider": "ghidra 12.1.4",
+    "target_sha256": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976",
+    "overview": {"segments": 1, "range": "[0x40000000,0x400A2A00)", "procedure_count": 1832, "string_count": 2699},
+    "trace_feature": {"query": "Boot from bootinfo", "string_address": "0x400935B4", "xref_source": "0x4000E0CC", "containing_procedure": "not_in_procedure (Ghidra did not define the containing function)"}
+  },
+  "assumptions_and_limits": [
+    "VA=0x40000000+offset is confirmed as the intended execution window by VBAR writes, but physical addresses and MMU mappings are unknown.",
+    "No mask ROM, boot strap, partition table, or first-stage selector is present in the two inputs; invocation order remains UNKNOWN.",
+    "Function roles are inferred from strings/branches; no target code was executed or emulated. Ghidra analysis is static and does not emulate reset sequences.",
+    "The updater slice is not a complete memory image: it references 0x400A3A6C, beyond its end."
+  ]
+}
