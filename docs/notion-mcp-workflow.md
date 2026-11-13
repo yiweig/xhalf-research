@@ -50,7 +50,7 @@ Use the record body for task spec fields not yet present as database properties:
 
 ## Permissions and isolation
 
-The project's agents use OpenCode V2 ordered `permissions` rules. With the MCP server configured under the name `notion`, exported actions are normalized to `notion_<tool>` (including names such as `notion_notion_create_pages`); the patterns `notion_*fetch`, `notion_*search`, `notion_*query*` cover reads. Lead has specifically limited create/update page actions; no agent receives deletion, workspace reorganization or schema-change privileges by default.
+The project's agents use OpenCode V2 ordered `permissions` rules. With the MCP server configured under the name `notion`, an exported tool resolves to the action `<server>_<tool>`, replacing only characters outside `[A-Za-z0-9_-]` with `_`. **Hyphens are preserved**, so the Notion MCP's already-prefixed tool names become actions such as `notion_notion-create-pages` and `notion_notion-update-page`; the patterns `notion_*fetch`, `notion_*search`, `notion_*query*` cover reads. Write rules must use the real hyphenated suffixes (`notion_*create-pages`, `notion_*update-page`): an underscore form such as `notion_*create_pages` never matches and silently falls through to the broad `notion_*` deny, which removes the tool from the agent entirely. Lead has specifically limited create/update page actions; no agent receives deletion, workspace reorganization or schema-change privileges by default.
 
 **Agent-specific Notion policy:**
 

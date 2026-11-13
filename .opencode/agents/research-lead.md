@@ -17,13 +17,17 @@ permissions:
   - action: notion_*query*
     resource: "*"
     effect: allow
-  - action: notion_*get_tool_access
+  # V2 normalizes an MCP tool to <server>_<tool>, replacing only characters outside
+  # [A-Za-z0-9_-] with "_". Hyphens in tool names are preserved, so the Notion MCP
+  # tools resolve to actions like notion_notion-create-pages (hyphen, not underscore).
+  # Underscore suffixes here never matched and silently fell through to notion_* deny.
+  - action: notion_*get-tool-access
     resource: "*"
     effect: allow
-  - action: notion_*create_pages
+  - action: notion_*create-pages
     resource: "*"
     effect: allow
-  - action: notion_*update_page
+  - action: notion_*update-page
     resource: "*"
     effect: allow
   - action: external_directory
