@@ -9,27 +9,32 @@ every claim in this repo carries an evidence grade, an exact source, and a way
 to re-check it. Nothing here flashes a camera, executes unknown firmware, or
 writes to the original update images.
 
-**Reversibility checkpoint T-053, 2026-11-12:** T-029/T-030 remain paused;
-T-037–T-039 deferred. T-040–T-052 are complete (USB/service, boot-selection,
-device-identity, boot-buffer-provenance, storage-controller and
-handoff/memory investigations, all independently validated). Confirmed as
-*mechanisms*: a USB bulk-RX ingress primitive, a storage-terminal vendor
-disk-image class (scoped FAIL for its volatile-only variant), peer
+**Reversibility checkpoint T-056, 2026-11-12 — STATIC-ANALYSIS LINE
+STOPPED (lead decision):** T-029/T-030 remain paused; T-037–T-039 deferred.
+T-040–T-055 are complete (USB/service, boot-selection, device-identity,
+boot-buffer-provenance, storage-controller, handoff/memory and
+register-restore investigations, all independently validated). Confirmed
+as *mechanisms*: a USB bulk-RX ingress primitive, a storage-terminal
+vendor disk-image class (scoped FAIL for its volatile-only variant), peer
 reset-entry updater/main images gated by predecessor-written state, and a
 mirrored device-image boot path in both images whose executed stub is
 **static in-image code** copied into a fresh allocation, loading a
 device-read payload via a `{pispBuf, size, pbaseBuf}` handoff stored in a
 characterized 64 KB boot window (`0x3F000000`, in-window page table, XN=0
-mappings — though cacheability is unresolved). The stub's address checks
-are assert-shaped, not gating. The USB write path (volumes `A:`=0/`B:`=7)
-and the boot-read path (device 1) share the **same storage controller and
-logical medium**; physical package/die, block overlap, and write
-persistence remain UNKNOWN. **No host-data→execution chain,
-replacement-byte RAM execution route, or independently invocable recovery
-mechanism is demonstrated** — host influence is shown only over handoff
-pointer values, and the pre-main selector remains an unavailable
-earlier-stage artifact. This is UNKNOWN, not proof of
-absence. The repository
+mappings — though cacheability is unresolved, as the only PRRR/NMRR
+writers are a separate CPU1 fastboot context restore fed by a runtime
+blob). The stub's address checks are assert-shaped, not gating. The USB
+write path (volumes `A:`=0/`B:`=7) and the boot-read path (device 1)
+share the **same storage controller and logical medium**; physical
+package/die, block overlap, and write persistence remain UNKNOWN.
+**No host-data→execution chain, replacement-byte RAM execution route, or
+independently invocable recovery mechanism is demonstrated** — host
+influence is shown only over handoff pointer values, and the pre-main
+selector remains an unavailable earlier-stage artifact. This is UNKNOWN,
+not proof of absence. The lead's T-056 decision is to **stop further
+static disassembly of the approved slices**: every remaining consequential
+unknown requires an evidence category the slices do not contain (see the
+prioritized roadmap in `findings/hypotheses.md` H12). The repository
 `yiweig/fujifilm-firmware-playground` must not be consulted, searched, cloned or
 imported. T-031/T-032 used fresh primary-byte discovery; T-034/T-035 then used
 explicitly validated seeds, not historical functional hypotheses as authority.
