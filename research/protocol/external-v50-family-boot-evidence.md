@@ -13,6 +13,11 @@ PROVISIONAL** at best. **Nothing here may be promoted to `findings/confirmed.md`
 X-half-byte (or X-half-behavior) corroboration and independent validation. This note edits no
 lead-owned file (`findings/*`, `research/task-board.md`, `README.md`); the research-lead adjudicates
 whether and how any of it informs H12/H13.
+**Status update (2026-11-13):** This is a historical external-evidence survey, not the latest
+research plan. The FRM host analysis has advanced through T-067–T-071, and PR #6 now proposes
+Linux rootfs/IPC investigation results. Those later reports still require their own validation;
+H12 and H13 remain **UNKNOWN**. See the updated §11 rather than treating the original action
+items as outstanding approvals.
 **Prohibited source:** `yiweig/fujifilm-firmware-playground` — not accessed, not cited.
 
 ---
@@ -204,15 +209,16 @@ No item in this note clears a CONFIRMED bar for the X half. The recommendation i
 
 ## 11. Proposed next steps (owner decision; physical steps remain gated)
 
-1. **Offline, in-repo, no new approval:** apply the SPCA-family "SUNP → ELF" extraction idea (S3) to our
-   *own* owner-supplied images, and decompress the already-identified SquashFS userspace (`confirmed.md`
-   item 14, never decompressed) — both read-only, both likely to reveal the Linux-side update/recovery
-   orchestration far more cheaply than ARM disassembly. (Extraction of components still needs the owner
-   extraction gate, which the owner can grant.)
-2. **Offline, needs the artifact (Gate C, already decided T-066):** obtain the redistributed iCatch
-   USB-ISP host tool (`FRM.exe` + driver) and analyze it **statically** to resolve the vendor-request /
-   `pispBuf`/`pbaseBuf` semantics against our decoded `0x4F1–0x4F7` handler. **Never run it against the
-   camera** under current authorization.
+1. **Historical proposal — partly completed in PR #6:** the decompression of the already-identified
+   Linux zImage and SquashFS userspace (item 14) is reported in
+   `research/firmware-format/linux-rootfs.md` (PR #6, still pending independent review). The broader
+   SPCA-family "SUNP → ELF" idea remains an unvalidated lead, not permission for new extraction.
+   Any additional extraction must satisfy the owner's scope/approval gate.
+2. **Historical Gate C — progressed through T-067–T-071:** the sibling-family FRM host protocol was
+   statically analyzed in T-067/T-068 and reconciled in T-069. T-070, independently checked by T-071,
+   established the bounded USB-to-DRAM receive/queue mechanism. What remains unproven is the complete
+   host-delivery/completion-to-execution chain, including queue ordering and safe handoff. The results
+   are not an authorization to operate FRM.exe or send USB commands to the X half.
 3. **The decisive H13 confirmation is behavioral and GATED:** capture the X half's *own* early-boot
    output (UART) to see whether it prints the same `FW1/FW2 → SP-Boot` flow. This requires opening the
    camera and a serial hookup — a physical action outside current authorization, requiring separate
