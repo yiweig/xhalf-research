@@ -19,6 +19,13 @@ These instructions apply to the research lead and all subagents. Agent-specific 
 - Shell permission patterns are **not a filesystem sandbox**. Broad commands such as `python3`, `sh`, `dd`, or `curl` can have side effects; prefer known read-only commands/scripts and request approval for uncertain or potentially destructive operations.
 - An approval for one task does not silently authorize a different task. When blocked, state the minimal permission needed and continue with independent read-only work if useful.
 
+## Blind audit and quarantined legacy-mode research
+
+- The separate repository `yiweig/fujifilm-firmware-playground` remains **prohibited for all independent discovery, evidence audit, disassembly, validation, and ordinary research-lead workflows**. The owner has authorized exactly one exception: the `calibration-mode-researcher` may read the old repository solely to document the X half `.txt` plus FLASH ON + MOVIE + PLAY startup combination (historically called debug/loader/calibration mode). It may not borrow code, scripts, firmware components or historical interpretations as proof of modern findings.
+- The `evidence-auditor` must first receive neutral claim cards, not historical investigator reports, prior validator conclusions, or legacy-mode findings. Seal its independent report before the research lead conducts a **separate** reconciliation. Avoid supplying the old repo's content in the auditor's context, read-only tools, shared worktree index, or delegated prompt.
+- The calibration researcher creates a source-cited **historical evidence dossier** only. No historical assertion is promoted to confirmed without primary firmware corroboration and independent validation. Its output remains quarantined under `research/calibration/` until the blind audit's first-pass report is sealed.
+- These are investigation-specific read permissions, **not security sandboxes**. Web/MCP tools, already-loaded context, shell commands and shared worktrees can defeat a nominal path allowlist. For stronger isolation, use distinct sessions and, when feasible, a separately mounted or restricted workspace; verify the actual OpenCode permission behavior. No live diagnostic mode, trigger-file generation, physical camera interaction, new extraction, or firmware/media writes are authorized by this exception.
+
 ## Research priorities and efficiency
 
 **North star:** identify and remove specific evidence gaps preventing safe RAM-only experimentation and genuinely independent cold recovery. Prioritize executable-byte ingress, memory destination, preparation, handoff, persistence effects and early boot selection. These are different milestones: application-dependent RAM execution does not establish recovery after main-firmware failure. A detailed report is not a substitute for a decision-enabling result.
@@ -119,7 +126,7 @@ Before delegating, specify a **unique task-owned output path** for each investig
 
 Each task report must include claim IDs, PASS/FAIL/INCONCLUSIVE results, reproducible evidence, proposed changes to shared findings, and the next useful experiment. Only the research lead edits shared summaries.
 
-**Permissions caveat:** OpenCode file-edit permissions are not a filesystem sandbox, and shell redirection can turn nominally read-only commands into writes. All six agent definitions now use `shell: ask` without broad auto-allow exceptions. This may prompt more often, but avoids silently permitting writes through shell commands. Approval is still not filesystem isolation; verify effective agent permissions after configuration changes and use separate worktrees/sandboxes for stronger isolation.
+**Permissions caveat:** OpenCode file-edit permissions are not a filesystem sandbox, and shell redirection can turn nominally read-only commands into writes. All current agent definitions should use `shell: ask` without broad auto-allow exceptions. This may prompt more often, but avoids silently permitting writes through shell commands. Approval is still not filesystem isolation; verify effective agent permissions after configuration changes and use separate worktrees/sandboxes for stronger isolation.
 
 ## Repository ownership and reporting
 
