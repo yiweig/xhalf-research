@@ -1,5 +1,7 @@
 # Fujifilm X half (X-HF1) — firmware & hardware research
 
+> **Coordination migration (merge-activated):** Current tasks, hypotheses, findings, failed-attempt decisions and handoffs are tracked in [the Notion X half research wiki](https://app.notion.com/p/4177cf2cb51381dd845dfadaf9256e02); historical Markdown ledgers in this repository are preserved read-only after the MCP activation gate. Code, tests, detailed technical reports and hashes remain GitHub-native. See [the Notion MCP workflow](docs/notion-mcp-workflow.md). Existing completed task IDs, and any in-flight assignment at switch-over, are preserved.
+
 Offline, read-only reverse engineering of **owner-supplied** Fujifilm X half
 (X-HF1, regulatory model FF240003, FCC ID W2Z-02100008) firmware updates,
 cross-checked against the camera's public FCC internal photographs.
@@ -452,10 +454,12 @@ upscaled `*-2x`/`*-3x` crops are viewing aids, not evidence.
 ## Starting a new session
 
 Run OpenCode from the project root, select the `research-lead` primary
-agent, and point it at `AGENTS.md`, `findings/`, and
-`research/task-board.md`. Give it one bounded task from the board rather
-than an open-ended question, and expect an evidence-graded summary
-(confirmed / provisional / blocked / evidence paths / next tasks /
+agent, and have it read `AGENTS.md`, the [Notion research wiki](https://app.notion.com/p/4177cf2cb51381dd845dfadaf9256e02),
+and `docs/notion-mcp-workflow.md`. Once Notion MCP access is validated and
+activation completed, claim the next bounded task from the Notion task database,
+not `research/task-board.md`. Existing `findings/` and Markdown task rows
+are historical source material. Expect an evidence-graded summary
+(confirmed / provisional / blocked / GitHub evidence paths / Notion task URLs /
 assumptions needing owner confirmation) in return.
 
 ## Scope and legality
