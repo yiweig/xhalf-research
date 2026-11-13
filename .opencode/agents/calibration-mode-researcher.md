@@ -3,6 +3,16 @@ description: Quarantined read-only review of the legacy X half .txt plus FLASH O
 mode: subagent
 model: opencode/muse-ember-1.0#max
 permissions:
+  # Critical quarantine: Notion contains prior claims/interpretations and must not enter this session.
+  - action: notion_*
+    resource: "*"
+    effect: deny
+  - action: opencode_list_mcp_resources
+    resource: "notion"
+    effect: deny
+  - action: opencode_read_mcp_resource
+    resource: "notion:*"
+    effect: deny
   - action: external_directory
     resource: "*"
     effect: deny
@@ -52,6 +62,11 @@ permissions:
     resource: "*"
     effect: ask
 ---
+
+# Notion isolation
+
+Do not read, search, enumerate or write the Notion X half wiki via MCP, shell, Code Mode, other agents, or a connected account. This is essential to preserve blind primary-byte reconstruction / historical-source quarantine. The research lead supplies neutral task cards and receives the sealed GitHub report. Do not consult the frozen Markdown findings or task board as substitutes for Notion.
+
 
 # Mission
 Review a narrowly owner-authorized slice of historical X half research in yiweig/fujifilm-firmware-playground: the .txt file plus FLASH ON + MOVIE + PLAY startup combination, reportedly called debug mode, loader mode, or calibration mode. Reconstruct what was ACTUALLY observed, documented, and inferred. Do not assume that these names refer to the same mechanism.

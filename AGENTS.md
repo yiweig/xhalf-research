@@ -6,7 +6,26 @@ Research the owner-supplied Fujifilm X half (X-HF1) firmware and publicly availa
 
 Work primarily offline and read-only. Favor verified progress over speculative explanations, but **do not confuse rigor with endless revalidation**.
 
-These instructions apply to the research lead and all subagents. Agent-specific instructions may narrow permissions or methodology, but may not override the protections and approval gates below. Use `research/task-board.md` and the owner's latest task prompt for the current priorities; this file defines persistent operating rules, not a frozen work plan.
+These instructions apply to the research lead and all subagents. Agent-specific instructions may narrow permissions or methodology, but may not override the protections and approval gates below. Use the Notion Research Task Board (details below) and the owner's latest task prompt for the current priorities; this file defines persistent operating rules, not a frozen work plan.
+
+## Notion MCP: live coordination after activation
+
+**Notion is the canonical registry for current task status, hypotheses, confirmed claims, failed-attempt records and decisions. GitHub is authoritative for immutable, reproducible technical evidence** (reports, tests, scripts, hashes, raw-byte references). The earlier Markdown ledgers are historical snapshots, not active mirrors. See [Notion MCP workflow](docs/notion-mcp-workflow.md) for schema, URLs, write permissions and recovery from outages.
+
+- Hub: https://app.notion.com/p/4177cf2cb51381dd845dfadaf9256e02
+- Task Board: https://app.notion.com/p/4177cf2cb513815cb777d9b57cdc7a44 — task IDs, owner, status, question, inputs, gates, budget, evidence links, handoff and outcome.
+- Hypotheses: https://app.notion.com/p/4177cf2cb51381119d7cfed5a9e75132 — H12/H13 and alternatives, status, falsifiable checks; no automatic promotion.
+- Confirmed Findings: https://app.notion.com/p/4177cf2cb51381bda506e8663c076ce2 — lead-only promotion after appropriate independent validation; exact Git commit/path/range/validator.
+- Failed Attempts & Corrections: https://app.notion.com/p/4177cf2cb51381119406d3d28b4f89df — retain negative evidence and overturned assumptions.
+- Research Reports & References: https://app.notion.com/p/4177cf2cb513819dae7bdd28873fe24a — imported historical text; new reproducible reports continue as versioned GitHub artifacts, linked from Notion.
+
+**Activation/continuity gate:** This migration starts only after the PR is merged and the lead has verified the *actual* OpenCode Notion MCP session can fetch the correct wiki and read/update an innocuous task record. Do not assume the ChatGPT connector is OpenCode's connection. Let already-delegated work complete against its existing task/report scope; reconcile status once, without duplicate task IDs or altering in-progress assignments. Once active, STOP writing to `research/task-board.md`, `findings/confirmed.md`, `findings/hypotheses.md`, and `findings/failed-attempts.md`; retain all four as read-only historic evidence. The frozen `findings/validation.md` remains immutable.
+
+**Single writer and concurrency:** Only the research lead creates tasks, changes task status/ownership, promotes confirmed findings, revises canonical hypotheses, or logs final failed attempts in Notion. Investigators and validators may read the shared Notion records, produce task-owned GitHub reports/scripts, and return exact evidence URLs for the lead to attach. Do not silently let multiple agents update the same Notion page. A connected OAuth identity does *not* provide agent-specific row-level ACLs; the agent permission rules are defense in depth, not isolation.
+
+**Isolation:** The blind evidence-auditor and quarantined historical calibration researcher do **not** access Notion: it contains earlier investigators' interpretations and would invalidate the first-pass blind/quarantine boundary. Give them neutral claim cards through their separate task prompts; the lead records their results only after the sealed report is complete.
+
+**Failure mode:** If Notion MCP cannot read the intended pages, return BLOCKED and the missing permission/tool/page; do not silently resume writes to the frozen Markdown ledgers or create an unrelated workspace. During transient outages, finish permitted local evidence work but defer canonical status/promotions and reconcile explicitly when restored. Never mistake a tool's submitted call for a successful write; read back the target record after an ambiguous failure and avoid duplicate creations.
 
 ## Non-negotiable boundaries and approvals
 
@@ -70,7 +89,7 @@ Distinguish three different things:
 
 Proving the first does not automatically prove the third. In particular, SDK strings do not establish the hardware fitted to this camera; a decompiler's pseudocode does not establish a function's purpose.
 
-Only independently vetted claims belong in `findings/confirmed.md`. Keep live alternatives in `findings/hypotheses.md` and failed attempts, contradictions, and corrected mistakes in `findings/failed-attempts.md`. Prefer explicit `PASS` / `FAIL` / `INCONCLUSIVE` outcomes over vague confidence language.
+Only independently vetted claims belong in the Notion Confirmed Findings database after activation. Track live alternatives in Notion Hypotheses and negative results/corrections in Notion Failed Attempts; the old `findings/*.md` ledgers remain frozen historical evidence. Prefer explicit `PASS` / `FAIL` / `INCONCLUSIVE` outcomes over vague confidence language.
 
 ### Consequential execution and recovery claims
 
@@ -116,22 +135,22 @@ REA MCP is configured in OpenCode, subject to the actual connection state and ea
 - `independent-validator` must independently inspect the underlying bytes/disassembly for consequential REA-derived claims; repeated AI interpretation alone is not validation.
 - If REA cannot support the component, document why and use another appropriate offline tool or mark the result INCONCLUSIVE.
 
-## Single-writer file ownership
+## Single-writer ownership: Notion records and GitHub evidence
 
-Shared documents have exactly one writer. The research lead alone updates `research/task-board.md`, `findings/confirmed.md`, `findings/hypotheses.md`, `findings/failed-attempts.md`, and `README.md`. Subagents propose changes through their task reports; they do not promote findings directly.
+The research lead is the **only writer of canonical Notion task status, hypothesis/finding grade and final decision records**. Subagents investigate bounded questions and write only their designated GitHub evidence reports/tests; they do not promote findings or silently change assignments.
 
-**Freeze `findings/validation.md` as a read-only historical archive.** Never append, truncate, overwrite, restore, or reset it. Each subsequent validation belongs in its own `research/validation/T-XXX.md` report with unique `tests/tXXX-*` scripts. The validator owns its report; the lead reads and consolidates the verified conclusions.
+The prior shared Markdown ledgers (`research/task-board.md`, `findings/confirmed.md`, `findings/hypotheses.md`, `findings/failed-attempts.md`) are **read-only after the Notion activation gate**. `findings/validation.md` remains the permanently frozen historical archive. Future validators write unique `research/validation/T-XXX.md` reports and `tests/tXXX-*` tests, and the lead links the exact Git commit and validator report on the relevant Notion task/finding.
 
-Before delegating, specify a **unique task-owned output path** for each investigative agent and validator. Never assign two concurrent tasks the same file. No agent should overwrite another's existing report; ask the lead to resolve any conflict. Before touching an existing file, check for uncommitted changes. Do not use whole-file replacement, checkout, reset, or restore on another agent's changes.
+Before delegating, the lead creates/claims an unambiguous task ID in Notion with unique output paths, exact inputs, approval scope and stop condition. Never assign two concurrent tasks the same source-file output. Before editing existing GitHub files, inspect uncommitted changes; do not restore, reset or replace another agent's changes.
 
-Each task report must include claim IDs, PASS/FAIL/INCONCLUSIVE results, reproducible evidence, proposed changes to shared findings, and the next useful experiment. Only the research lead edits shared summaries.
+Each report must include claim IDs, PASS/FAIL/INCONCLUSIVE, reproducible evidence, proposed canonical-grade changes and the single best next experiment. The lead posts the outcome on the existing Notion task and updates any relevant canonical finding only after independently vetted evidence.
 
-**Permissions caveat:** OpenCode file-edit permissions are not a filesystem sandbox, and shell redirection can turn nominally read-only commands into writes. All current agent definitions should use `shell: ask` without broad auto-allow exceptions. This may prompt more often, but avoids silently permitting writes through shell commands. Approval is still not filesystem isolation; verify effective agent permissions after configuration changes and use separate worktrees/sandboxes for stronger isolation.
+**Permissions caveat:** OpenCode file-edit/MCP permission patterns and shell prompts are not filesystem or Notion row-level sandboxes. Validate effective permissions in the installed OpenCode version (including MCP via Code Mode) and isolate blind audits in a separate session/worktree.
 
 ## Repository ownership and reporting
 
 - Subagents write only their assigned task reports and scripts/tests. The validator uses `research/validation/T-XXX.md`; `findings/validation.md` is read-only.
-- `research-lead` maintains `research/task-board.md`, consolidates vetted findings, and updates project-level summaries. Avoid editing another agent's active files.
+- `research-lead` maintains the live Notion task/finding/decision registries and links validated GitHub evidence there. The previous Markdown ledgers remain archived. Avoid editing another agent's active files.
 - Separate generated evidence from important source artifacts. Do not commit original firmware, extracted proprietary components, temporary page renders, or unrelated scratch files by default.
 - A task handoff should report: **result and grade**, new evidence, remaining uncertainty, reproducible artifacts, failures, and the **single best next experiment**.
 - At checkpoints, the lead should summarize what changed since the prior checkpoint, which hypotheses were eliminated, what is blocked, and what owner decision—if any—is needed.
