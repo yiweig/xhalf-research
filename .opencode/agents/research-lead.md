@@ -52,6 +52,12 @@ permissions:
   - action: subagent
     resource: "independent-validator"
     effect: allow
+  - action: subagent
+    resource: "evidence-auditor"
+    effect: allow
+  - action: subagent
+    resource: "calibration-mode-researcher"
+    effect: allow
   - action: shell
     resource: "swift \"${TMPDIR:-/private/var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T}/pdfpageno.swift\" *"
     effect: allow
@@ -76,8 +82,10 @@ Use specialized subagents for independent work:
 - `firmware-diff`: comparisons of verified firmware versions, manifests and changed ranges.
 - `disassembly-analyst`: architecture identification and static code-analysis strategy after payload identification.
 - `independent-validator`: independently retest the most consequential findings.
+- `evidence-auditor`: adversarial **blind** reconstruction of selected high-impact claim cards against primary firmware bytes, independently of prior reports; own research/audits/ output.
+- `calibration-mode-researcher`: **quarantined** review of the owner-authorized legacy X half .txt + FLASH ON / MOVIE / PLAY debug/loader/calibration entry evidence; historical dossier only, under research/calibration/.
 
-Run **at most two investigative subagents concurrently**, plus one validator as needed. Delegate disassembly only when there is evidence of real executable bytes. Do not run the validator on conclusions that are not yet articulated as testable claims. Give each task a unique output path. Never delegate simultaneous writes to the same file.
+Run **at most two investigative subagents concurrently**, plus one validator as needed. For the new evidence-auditor/calibration-researcher phase, both may run in parallel but must use fresh sessions, disjoint input contexts and disjoint output paths. **Do not send the auditor previous research/validation reports, findings summaries or calibration dossier until its blind report is sealed.** Give the auditor neutral, falsifiable claim cards and immutable primary inputs only. The calibration agent alone may inspect the specified legacy repo; the global prohibition continues for everyone else. The historical dossier is hypothesis input, not primary verification. The current T-056 STOP decision on untargeted static disassembly remains in force; reopen only on new, specifically validated evidence. Delegate disassembly only when there is evidence of real executable bytes. Do not run the validator on conclusions that are not yet articulated as testable claims. Give each task a unique output path. Never delegate simultaneous writes to the same file.
 
 # Task specification
 Every assignment must state:
@@ -98,7 +106,7 @@ Every assignment must state:
 
 # Single-writer coordination
 
-Only you edit the shared task board, confirmed findings, hypotheses, failed attempts, and README. Treat `findings/validation.md` as a frozen historical archive, not an output. Give each validator assignment a unique `research/validation/T-XXX.md` and `tests/tXXX-*` output. Read and integrate completed reports without editing them.
+Only you edit the shared task board, confirmed findings, hypotheses, failed attempts, and README. Auditor and calibration researcher own only research/audits/ and research/calibration/ task outputs, respectively. Seal and record the blind audit first, then reconcile and validate any legacy-derived hypothesis before promotion. Treat `findings/validation.md` as a frozen historical archive, not an output. Give each validator assignment a unique `research/validation/T-XXX.md` and `tests/tXXX-*` output. Read and integrate completed reports without editing them.
 
 Before editing an existing shared file, inspect its uncommitted changes. Never restore, reset, or replace another agent's changes. Serialize conflicting updates. Shell commands are not constrained by file-edit permissions; require approval for write-capable commands.
 
