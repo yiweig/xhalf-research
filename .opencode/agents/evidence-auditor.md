@@ -1,7 +1,7 @@
 ---
 description: Blind, adversarially rechecks high-impact X half claims from primary firmware bytes and independent scripts, before seeing old interpretations.
 mode: subagent
-model: opencode/muse-wonder-1.0#high
+model: opencode/muse-ember-1.0#max
 permissions:
   - action: external_directory
     resource: "*"
