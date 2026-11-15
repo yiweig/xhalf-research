@@ -4,10 +4,15 @@
 in `findings/confirmed.md` item 14 (zImage + SquashFS), which had never been
 decompressed ("nothing was decompressed", item 14).
 
-**Status:** investigative, **pending independent reproduction** of the unpacked
-components, offsets/hashes and runtime implications. `CONFIRMED` headings below are
-investigator-level static observations, not approved canonical promotions. H12/H13
-remain UNKNOWN. Proposed shared-file deltas are in §8; none applied.
+**Status (reconciled 2026-11-15): independently reproduced by T-124**, commit
+`e93c3350d8fb9621be47dc422d8a9a63082e0859` (`research/validation/T-124.md`;
+`tests/t124-linux-rootfs.py`, 186/186 validator and lead-rerun PASS). The §8 promotion
+candidates are now Notion Findings **#53–#55**, with the documented/live-role and
+script-scope limits preserved; wording corrections are recorded as **F36**. H8's
+Linux/OpenWrt decompression sub-clause is closed; **H12/H13 remain UNKNOWN**.
+`CONFIRMED` headings below describe the original investigator's static observations;
+canonical grades are governed by T-124 and, for detailed IPC framing/dispatch,
+T-075/Finding #43. The frozen Markdown ledgers were not edited.
 
 **Date:** 2026-11-13. **Scope:** 2.00 only. No new network access; no device
 interaction; nothing executed from the firmware. Binaries were inspected with
@@ -80,7 +85,7 @@ pipeline (JPEG/file write, items 20–22) lives on the ThreadX side, not here.
 | mtd3 | `0x000a0000` | 640 KiB | `UBoot` |
 | mtd4 | `0x00240000` | 2.25 MiB | `Resource` |
 | mtd5 | `0x01140000` | 17.25 MiB | `Kernel` |
-| mtd6 | `0x05980000` | 89.25 MiB | `Root` |
+| mtd6 | `0x05980000` | 89.5 MiB | `Root` |
 
 **Significance for cold recovery (H13):** a real **U-Boot bootloader (mtd3) and its
 environment (mtd1)**, plus a reserved header (mtd0), exist on NAND and are
@@ -134,13 +139,14 @@ Three distinct update surfaces appear in the rootfs:
 
 1. **iCatch custom kernel swap** — `/etc/upgrade.conf`: reads `/proc/icatch_upgrade`
    (a kernel-driver node); if it names a new image ≠ `/boot/uImage`, it does
-   `dd bs=512 if=$UPGRADE_RET of=/boot/uImage conv=sync` and writes `NULL` back.
-   No signature/hash check in the script.
+   `dd bs=512 if=$UPGRADE_RET of=$BOOT_IMAGE conv=sync` (`BOOT_IMAGE=/boot/uImage`)
+   and writes `NULL` back. No signature/hash check in the script.
 2. **OpenWrt sysupgrade** — `/lib/upgrade/platform.sh` `platform_check_image`
    validates only a **4-byte board magic** (`spca6350`→ASCII `"6350"` = `36333530`,
    `spca6550`→`"6550"`); **no cryptographic signature**. It has **no case for
-   `spca6500`**, so on this board it returns *"Sysupgrade is not yet supported"* —
-   i.e. the OpenWrt sysupgrade path is effectively **inactive** here.
+   `spca6500`**, and `icatchtek_board_name()` falls back to `generic` on this board,
+   so it returns *"Sysupgrade is not yet supported on generic"* — i.e. the OpenWrt
+   sysupgrade path is effectively **inactive** here.
    `platform_do_upgrade` ultimately calls `/sbin/upgrade -u <img>` (the `upgrade`
    binary itself is not present in this rootfs; `/sbin/upgraded` and `/lib/upgrade/`
    scripts are).
@@ -167,7 +173,7 @@ area for the *upgrade* flow, not a pre-main boot selector.
   `…CtrlChannelServerCB`) and reacts to IRQ signals — the inter-core control plane.
 - `ampmount` is a **FUSE client** (`ampFscOpen/GetAttr/Mknod/Flush/FuncReq/…`) that
   proxies POSIX file ops over the IPC to an **AMPFS server on the ThreadX side**
-  (string: *"the AMPFS server version (%d.%d.%d) is too old, please update FW"*), and
+  (string: *"the AMPFS server version(%d.%d.%d) is too old, please update FW"*), and
   mounts the shared disks by letter (`-o disk=[A/B/C/D/…]`; preinit mounts B, C, H to
   `/media/disk{b,c,h}`). `iAMW_Os_MountDiskEx`/`UnmountDiskEx` appear in `systemipcd`.
 
@@ -196,28 +202,41 @@ core and on artifacts (U-Boot, boot ROM, full flash) not contained in `FPUPDATE.
 
 ---
 
-## 8. Proposed deltas for the research-lead (not applied here)
+## 8. Canonical disposition after T-124 (2026-11-15)
 
-- **confirmed.md (new item):** SPCA6500 platform confirmed from OpenWrt target
-  `spca6500/SBC` + kernel banner (independent of package marking). Grade CONFIRMED
-  for the platform-family name; keep die-level (`V50A`/`V50AS`) PROVISIONAL.
-- **confirmed.md (new item):** NAND partition map (§3), CONFIRMED as the documented
-  geometry; index-role assignment PROVISIONAL (two schemes present).
-- **confirmed.md (new item):** Linux-subsystem update paths carry no cryptographic
-  signature (4-byte board magic only; sysupgrade inactive for `spca6500`). Scope: does
-  not bear on the `FPUPDATE.DAT` trailer (H4).
-- **hypotheses.md H8:** close for these two regions — zImage decompresses to Linux
-  3.18.11; SquashFS unpacks to an OpenWrt 15.05 rootfs. Kernel version is now CONFIRMED
-  (was INCONCLUSIVE "legacy: 3.18.11").
-- **hypotheses.md H13:** record U-Boot/env on NAND (absent from the package) as the
-  concrete earlier-stage artifact; acquisition target mtd0–mtd3. Still does not
-  establish independence from a working main (AMP secondary).
-- **hypotheses.md H12:** add the AMPFS/DualosIPC bridge as the Linux↔ThreadX channel
-  and host-ingress lead (semantics UNKNOWN).
+The original proposed deltas were independently validated with the corrections recorded
+in T-124 §9/F36 and processed by the research lead in Notion; the frozen Markdown
+ledgers were intentionally not edited.
+
+- **Notion Finding #53:** SPCA6500 platform family confirmed from the Linux kernel and
+  OpenWrt target `spca6500/SBC`, independent of package marking. Exact die/variant
+  (`V50A`/`V50AS`) remains unresolved.
+- **Notion Finding #54:** NAND partition map (§3), CONFIRMED as documented geometry;
+  live index-role assignment PROVISIONAL (competing RAWC scheme and `cmdlinepart`).
+- **Notion Finding #55:** the three enumerated Linux-subsystem update scripts contain
+  no cryptographic-signature verification in their stated static scope; sysupgrade is
+  inactive on this board (`generic` fallback). This is not a universal driver/bootloader
+  absence claim and does not resolve the `FPUPDATE.DAT` trailer (H4).
+- **Notion H8:** the INCONCLUSIVE decompression sub-clause is closed for these two
+  regions; H8 otherwise remains resolved-for-two-regions/open-elsewhere.
+- **Notion H13:** mtd0–mtd3 is recorded as a concrete earlier-stage acquisition target
+  (T-126 planning), not as independent recovery evidence. H13 remains UNKNOWN.
+- **Notion H12:** AMPFS/DualosIPC is recorded as a separate Linux↔ThreadX channel and
+  host-ingress lead; detailed framing remains T-075/F43 and T-125 owns file-operation
+  semantics. No end-to-end replacement-byte execution is established; H12 remains UNKNOWN.
 
 ---
 
 ## 9. Reproduction
+
+Canonical independently validated entry point (re-materializes only the two approved
+slices into its external task directory, verifies hashes and fail-closed provenance):
+
+```sh
+python3 tests/t124-linux-rootfs.py   # 186 PASS, exit 0
+```
+
+Original investigator commands retained below for comparison:
 
 ```sh
 # (owner approval required to materialize the two slices)

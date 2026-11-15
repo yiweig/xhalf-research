@@ -10,6 +10,14 @@ was re-decoded for this document.
 **Notion:** the task board row, Finding #46, Finding #47 and the H11/H12/H13 rows were read read-only.
 Nothing was written to Notion; canonical status, grades and promotions remain the lead's.
 
+**2026-11-15 addendum (owner Linux-subsystem reprioritization):** T-124 has since independently
+validated `linux-rootfs.md` and supplied the reusable unpack/reproduction entry point. Findings
+#53–#55 now govern the Linux identity, documented NAND geometry and scoped update-script claims.
+The tool/extraction rows below are corrected accordingly. T-125/T-126/T-127 address AMPFS ingress,
+NAND-acquisition planning and static persistent-modification feasibility respectively; T-056 still
+prohibits untargeted APP/UPD disassembly, and no persistent-modification memo authorizes a package or
+device write.
+
 **Address convention.** `VA = 0x40000000 + slice_offset` is the **PROVISIONAL** link mapping used by
 every source report. APP: 14,910,464 B, SHA-256
 `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923`, image end `0x40E38400`,
@@ -127,11 +135,12 @@ the investment number where the capability does not yet exist.
 | **UI / mode state machines** | UI mode word `&0xF000 == 0x7000` path `0x405C88C4`; 36-entry `ldrls pc` dispatcher `0x40517B1C` (0 direct callers, T-095); `CaptureSequenceCB 0x404A5D34`; registration wrappers `0x404A5D74`/`0x404A5EAC`/`0x4060F61C`; generic setter `0x401AD970` (index 1 → `0x401AD9FC`) | menu tables, string pool, `UIDATA.BIN`, `TOUCH.BIN`, `BPVIDEO*.BIN`; object 0 at BSS `0x40E817F4` | T-104 #1 `locate`; #2 index (needed to bound ~200 drawers); #4 for UI resource formats |
 | **Settings / calibration storage** | calibration entry and save chain `0x405DD4F0 → 0x405DAA2C → 0x40518C10 → 0x40125E4C → 0x4015B840` (third hop `0x40125E4C`); `SetupMenu*` / `ActLog_*` setters | `A:\RO_RES\COLDDATA.BIN`; `B:\USER_RES`; NVRAM defaults; settings model fields | T-104 #4 (hash/format in place — **no materialisation**); #2 index for setter→save-helper depth; `fat_parse.py` for metadata |
 | **USB / loader** | init `0x401E024C`; state machine `0x401E1280`; EP0 drain `0x40056048`; `halusbBulkDataRx 0x40056798` (**drains EP3 OUT, Finding #46**); stub `0x401ED070`; `blx r4` `0x401ED154`; EP3-enable chain `0x401B9718 → 0x401B9320 → 0x400562D4/0x4005626C` | `USBUVC15.BIN`, `USBHIDE.TXT`, descriptor blobs; handoff record `0x3F00D000`; mode-4 personality table | `t092_xref.py`; T-104 #1/#2/#3; bounded `0xB34` search (T-102 O3, warm) |
-| **Linux connectivity** | AMP boot `0x4000148C` (hook `[0x40000060]`); ATAG/mailbox `0x5FC04000`; default Linux entry `0x50008000` (base `0x50000000`) | zImage `[0x82C3D20,0x84C0D90)`; SquashFS `[0x86C3D20,0x8FD2820)`; rootfs `/etc` configs, `icatchtek_mount_root.sh`, `upgrade.conf`, `USB_CAM5000.ini` | **Absent**: no committed `unsquashfs` wrapper, no config parser (T-104 #4 sub-task); `linux_components.py` verifies the superblock only |
+| **Linux connectivity** | AMP boot `0x4000148C` (hook `[0x40000060]`); ATAG/mailbox `0x5FC04000`; default Linux entry `0x50008000` (base `0x50000000`) | zImage `[0x82C3D20,0x84C0D90)`; SquashFS `[0x86C3D20,0x8FD2820)`; rootfs `/etc` configs, `icatchtek_mount_root.sh`, `upgrade.conf`, `USB_CAM5000.ini` | **Present for unpack/reproduction (T-124, 2026-11-15):** `tests/t124-linux-rootfs.py` verifies source ranges/hashes, zlib-decompresses the kernel, invokes `unsquashfs`, and audits identity/NAND/update surfaces (186 checks). Higher-level config/resource parsers remain absent (T-104 #4); `linux_components.py` verifies the superblock only |
 
 **Map limits.** The CDSP firmware (which actually performs Raw→YUV and produces the cbuf descriptor)
-and the rootfs tooling are the two holes. Neither is reachable by more APP disassembly; they are an
-artifact request and a tooling investment respectively.
+remains an artifact hole. T-124 closed the basic rootfs unpack/reproduction tooling hole; higher-level
+config/resource parsers remain a separate tooling investment. Neither hole is reachable by more
+untargeted APP disassembly.
 
 ---
 
@@ -314,9 +323,9 @@ One section, no new investigation. Nothing below is re-argued; it is the standin
   observation, non-mutating validation = not available, RAM PoC, replacement firmware = out of scope)
   remain exactly as written. Reading where a feature lives authorizes nothing.
 - **No extraction, execution, flashing, or device write is proposed.** Extracted copies remain limited
-  to the already-approved 2.00 APP/UPD slices; any further materialisation (including IQ resources)
-  needs separate owner approval of input, output path and scope. No camera-flashing file, payload, or
-  trigger file is designed here.
+  to the owner-approved 2.00 APP/UPD and zImage/SquashFS components within their recorded scopes; any
+  further materialisation (including IQ resources) needs separate owner approval of input, output path
+  and scope. No camera-flashing file, payload, or trigger file is designed here.
 - **Negative results stay scoped.** "No caller in this image" means the enumerated classes over the
   A32 aligned slice, not a universal negative; indirect `BLX`, Thumb, computed addresses, runtime
   registration and out-of-slice stages are blind spots in every census quoted above.
@@ -333,8 +342,9 @@ speculative synergy, not a plan.
 
 **Limitations.** Function windows remain prologue-bounded heuristics in the sources. The 2.00-only
 scope is forced by materialisation: only one APP slice is approved. CDSP firmware and the Linux
-rootfs are outside the current tool surface. Resource content is not readable with committed tooling,
-and reading it in place still stops at a format class until the classifier exists.
+rootfs now have a committed T-124 reproduction path, but not a higher-level schema/config parser.
+Resource content is not readable with committed tooling, and reading it in place still stops at a
+format class until the classifier exists.
 
 **What would reorder this roadmap.** (i) Gap #1 returning a decisive negative → RAW's next step
 becomes the CDSP artifact, and feature #1 drops in readiness; (ii) gap #3 finding a CDSP descriptor
