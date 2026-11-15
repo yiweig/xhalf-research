@@ -12,12 +12,14 @@ files, or write to the repository, the index or the firmware.
 |---|---|---|
 | Slice `app` | `firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin` (14,910,464 B) | SHA-256 on every invocation via `xhalf.load_slice` |
 | Slice `upd` | `firmware/extracted/2.00/updater_0x000200-0x0A2C00.bin` (666,112 B) | same |
-| Function index | `research/tooling/firmware-2.00-app-index.json` (27,683 records) | schema/structure checks in `xhalf.FunctionIndex`; no file hash check |
+| Function index | `research/tooling/firmware-2.00-app-index.json` (27,683 records) | `FunctionIndex` structural checks only; no index hash check. To verify index integrity, compare `sha256sum research/tooling/firmware-2.00-app-index.json` with the value in `INDEX.md` and run `python3 scripts/analysis/build_index.py --check` (which samples 20 records and never re-derives names). |
 
 The slice hash is pinned in `xhalf.py`. A mismatch, a missing file or a missing
 index is a **hard error**: the CLI never turns "input unavailable" into "no
-results". The index has no self-hash check here — use
-`python3 scripts/analysis/build_index.py --check` for that.
+results". The index has no self-hash check here. `build_index.py --check` samples 20
+records and does not hash the index or re-derive names; index integrity currently rests on
+the SHA-256 published in `INDEX.md` and the Ghidra export SHA-256 recorded in the index
+header.
 
 **Address convention.** `va = 0x40000000 + file_offset` under
 `xhalf.VA_BASE`. The base is **PROVISIONAL (strong)** and the physical load
@@ -215,8 +217,8 @@ Confidence layers (`source` / `confidence`):
   disassembler entry. The *role* may still be PROVISIONAL; read `limitations`.
   Never upgrade a role to confirmed from a name match.
 * **`disassembler`** — a Ghidra 12.1.4 procedure on a raw image. The extent can
-  contain inline data/jump tables; 3 entries are 2-mod-4 (Thumb-mode
-  candidates); the reset handler extent is a lower bound.
+  contain inline data/jump tables; 3 entries are 2-mod-4 inside
+  string/table data (not Thumb code); the reset handler extent is a lower bound.
 * **`heuristic`** — **absent from the committed index** (0 records). If you
   swap in an index built with `--include-heuristics`, treat every such record
   as an unverified prologue candidate, not a function.
@@ -247,7 +249,8 @@ function plus `(+N more)`; JSON `matched_strings` carries up to the index's
    `LDR rX, [pc, #imm]` inside the extent whose pool word equals the string
    start VA. `MOVW/MOVT`, computed addresses and strings loaded by other
    registers are missed. The index caps at **8 strings per record**; 4,508
-   records hit that cap, so a record showing exactly 8 may reference more.
+   strings were dropped across 564 truncated records, so a record showing
+   exactly 8 may reference more.
 4. **String census floor is 4 printable bytes.** Shorter standalone runs are
    not enumerated (terms shorter than 4 still match inside longer runs).
    Matching is case-insensitive substring; `--regex` is case-sensitive.
@@ -262,8 +265,11 @@ function plus `(+N more)`; JSON `matched_strings` carries up to the index's
    supported but not a physical load address. Do not treat a VA as a runtime
    address.
 8. **The index is not hash-pinned by this CLI.** It validates schema and
-   structure; use `build_index.py --check` to recompute against the slice.
-   Ghidra's layer is not perfectly reproducible across fresh analyses (one
+   structure only. `build_index.py --check` re-derives strings and callees
+   for a 20-record sample using the generator's own helpers, but it does not
+   hash the index file or re-derive names; compare the file's SHA-256 with
+   `INDEX.md` for integrity. Ghidra's layer is not perfectly reproducible
+   across fresh analyses (one
    extra/absorbed `FUN_` entry was observed; see `INDEX.md`).
 9. **`--slice upd` has no function index.** String-census search works, but
    results never carry function attribution and the command says so.

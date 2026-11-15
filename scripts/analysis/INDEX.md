@@ -36,9 +36,15 @@ python3 scripts/analysis/build_index.py --slice app --version 2.00 \
 python3 scripts/analysis/build_index.py --slice app --version 2.00 \
     --run-ghidra --ghidra-home /path/to/ghidra_12.1.4_PUBLIC
 
-# 3. Self-verify the committed index (loads it through xhalf.FunctionIndex)
+# 3. Structural self-check of the committed index (20-record sample; not a hash check)
 python3 scripts/analysis/build_index.py --check
 ```
+
+`--check` loads the file through `xhalf.FunctionIndex`, confirms schema/structure, and
+re-derives the strings and callees of a 20-record sample using the generator's own helpers.
+It does **not** hash the index file and does not re-derive names. Index integrity therefore
+rests on the published SHA-256 above and on the Ghidra export SHA-256 recorded in
+`header.sources`.
 
 With neither `--ghidra-export` nor `--run-ghidra`, the builder auto-detects a Ghidra
 install (`GHIDRA_INSTALL_DIR`, `GHIDRA_HOME`, `/opt/ghidra*`, `/usr/local/ghidra*`,
@@ -124,10 +130,10 @@ snapshot/JPEG pipeline (T-024–T-028), the RAW toolchain (T-103), calibration (
 | `BL`/`BLX`-immediate sites scanned in the whole image | 264,926 |
 | … of those outside every indexed record | 125,216 (not attributed anywhere) |
 | … whose target is not an exact indexed entry | 64 |
-| Records whose string list hit the 8-entry cap (extra strings dropped) | 4,508 |
+| Records truncated at the 8-string cap (total strings dropped) | 4,508 (564 records truncated) |
 | Non-contiguous Ghidra bodies | 4,352 |
 | Ghidra thunks | 289 |
-| Entries not 4-byte aligned | 3 (Thumb-mode candidates) |
+| Entries not 4-byte aligned | 3 (2-mod-4 inside string/table data; not Thumb code) |
 
 `code_bytes_union` includes data bytes that fall inside a Ghidra body (literal pools,
 jump tables, rodata) and excludes code in regions no record covers. There is no
@@ -174,8 +180,9 @@ index, a duplicate VA, or a `size`/`end_va` mismatch — never a silent empty re
 3. **Strings** come only from LDR-literal pool words inside the extent, capped at 8 per
    record. `MOVW/MOVT` and computed string addresses are not covered.
 4. **Ghidra on a raw image.** There is no code/data map, so Ghidra also creates
-   procedures over data-heavy regions, and 3 entries are 2-mod-4 (Thumb-mode candidates;
-   the validated windows are A32). Bodies are Ghidra's own; only the entry/range is used.
+   procedures over data-heavy regions, and 3 entries are 2-mod-4 inside string/table data
+   (verified: not Thumb code); their edges are mask noise. Bodies are Ghidra's own; only the
+   entry/range is used.
 5. **Reset handler is short.** Ghidra 12.1.4 cannot decode the four banked-MSR startup
    words (confirmed item 16), so `reset_handler` (0x40000EC0) stores a 32-byte extent —
    a lower bound, flagged in `limitations`.

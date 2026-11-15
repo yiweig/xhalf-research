@@ -135,6 +135,17 @@ REA MCP is configured in OpenCode, subject to the actual connection state and ea
 - `independent-validator` must independently inspect the underlying bytes/disassembly for consequential REA-derived claims; repeated AI interpretation alone is not validation.
 - If REA cannot support the component, document why and use another appropriate offline tool or mark the result INCONCLUSIVE.
 
+## Shared analysis tooling (use before writing new scripts)
+
+Routine code discovery over the 2.00 APP starts from the shared infrastructure, not a new decoder:
+
+- `scripts/analysis/locate.py` answers `locate` / `func` / `callers` / `callees` / `refs` over the hash-verified slice and persisted index. Use it for routine discovery; it fails closed on a bad slice hash or missing index.
+- New analysis scripts `import xhalf` (`scripts/analysis/xhalf.py`) for slice verification, address translation, A32 decoders and `FunctionIndex` — not copied loaders/decoders, hardcoded paths or `SITES` lists.
+- The index `research/tooling/firmware-2.00-app-index.json` covers **38.5% of slice bytes** (5,736,433 / 14,910,464) and records **direct `BL`/`BLX(imm)` edges only**. "0 callers" or "no indexed function" is never proof of "never called" or "no code".
+- Trust order: **validated** (report-derived entry/extent; role may still be PROVISIONAL) > **disassembler** (Ghidra boundary only) > **heuristic** (absent from the committed index). Never present a lower layer as validated.
+- Write a bespoke script only when the CLI cannot answer (instruction semantics, transitive graphs, bulk clustering, resource content); build it on `xhalf.py` and record provenance as usual.
+- `build_index.py --check` samples 20 records and does not hash the index; verify the index SHA-256 against `INDEX.md`.
+
 ## Single-writer ownership: Notion records and GitHub evidence
 
 The research lead is the **only writer of canonical Notion task status, hypothesis/finding grade and final decision records**. Subagents investigate bounded questions and write only their designated GitHub evidence reports/tests; they do not promote findings or silently change assignments.
