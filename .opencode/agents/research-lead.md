@@ -1,7 +1,7 @@
 ---
 description: Coordinates X half firmware research, delegates bounded investigations, and maintains live Notion task/finding decisions backed by GitHub evidence.
 mode: primary
-model: opencode/muse-wonder-1.0#high
+model: opencode/kimi-k3.1-pro#high
 permissions:
   # The Notion MCP server is assumed to be named "notion"; verify names in the local OpenCode installation.
   # Fail closed for destructive/schema/workspace operations; only the lead may create/update canonical pages.
