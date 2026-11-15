@@ -1,0 +1,96 @@
+PASS APP SHA-256/size — 80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923 14910464 B
+PASS index SHA-256 — 323f6ed04818b07226d69912e5a008dab27c1e7365acc9f19bbcf806cdb322a5
+PASS index record count — 27683 records
+PASS word 0x40199400 — 0xe3043d4d expected 0xe3043d4d  movw r3,#0x4d4d  (TIFF big-endian magic 'MM')
+PASS word 0x40199408 — 0xe3042949 expected 0xe3042949  movw r2,#0x4949  (TIFF little-endian magic 'II')
+PASS word 0x401994b4 — 0xe3a0302a expected 0xe3a0302a  mov r3,#0x2a      (TIFF magic number 42)
+PASS word 0x401994c8 — 0xe3043d4d expected 0xe3043d4d  movw r3,#0x4d4d  (big-endian branch)
+PASS word 0x401994d0 — 0xe3a03c2a expected 0xe3a03c2a  mov r3,#0x2a00   (big-endian 42)
+PASS word 0x401ca440 — 0xe3a03005 expected 0xe3a03005  mov r3,#5        (TIFF type RATIONAL)
+PASS word 0x401ca448 — 0xe3a03001 expected 0xe3a03001  mov r3,#1        (entry count)
+PASS word 0x401ca444 — 0xe1c430b2 expected 0xe1c430b2  strh r3,[r4,#2]  (IFD entry type)
+PASS word 0x401ca44c — 0xe5843004 expected 0xe5843004  str r3,[r4,#4]   (IFD entry count)
+PASS word 0x401ca454 — 0xe5842008 expected 0xe5842008  str r2,[r4,#8]   (IFD entry value/offset)
+PASS word 0x401cafa0 — 0xe3100001 expected 0xe3100001  tst r0,#1        (16-bit endian store helper)
+PASS word 0x401cafb8 — 0xe3100003 expected 0xe3100003  tst r0,#3        (32-bit endian store helper)
+PASS word 0x401cac10 — 0xebfffdaa expected 0xebfffdaa  bl 0x401ca2c0    (ifdExifIFDValInit)
+PASS word 0x4049f128 — 0xe5953000 expected 0xe5953000  ldr r3,[r5]      (raw descriptor width)
+PASS word 0x4049f12c — 0xe5952004 expected 0xe5952004  ldr r2,[r5,#4]   (raw descriptor height)
+PASS word 0x4049f174 — 0x4049f184 expected 0x4049f184  CFA jump-table entry 0 -> GR
+PASS word 0x4049f178 — 0x4049f194 expected 0x4049f194  CFA jump-table entry 1 -> RG
+PASS word 0x4049f17c — 0x4049f19c expected 0x4049f19c  CFA jump-table entry 2 -> BG
+PASS word 0x4049f180 — 0x4049f1ac expected 0x4049f1ac  CFA jump-table entry 3 -> GB
+PASS word 0x401702f0 — 0xe58041f0 expected 0xe58041f0  str r4,[r0,#0x1f0] (rawBit store)
+PASS word 0x4051f510 — 0xe1a02202 expected 0xe1a02202  lsl r2,r2,#4     (12-bit -> left-aligned 16-bit)
+PASS word 0x402cdeb8 — 0xe30012a5 expected 0xe30012a5  movw r1,#0x2a5
+PASS word 0x402cdec8 — 0xe30012a6 expected 0xe30012a6  movw r1,#0x2a6
+PASS word 0x402cded8 — 0xe30012a7 expected 0xe30012a7  movw r1,#0x2a7
+PASS word 0x402cdee8 — 0xe3a01faa expected 0xe3a01faa  mov r1,#0x2a8
+PASS word 0x4016b050 — 0xe59460a8 expected 0xe59460a8  ldr r6,[r4,#0xa8]  (sensor width)
+PASS word 0x4016b054 — 0xe59490ac expected 0xe59490ac  ldr sb,[r4,#0xac]  (sensor height)
+PASS word 0x4016b084 — 0xe1a02082 expected 0xe1a02082  lsl r2,r2,#1       (2 bytes/pixel)
+PASS word 0x4012c3cc — 0xe58101e8 expected 0xe58101e8  str r0,[r1,#0x1e8] (=1 raw gate)
+PASS word 0x4012c370 — 0xe58121f0 expected 0xe58121f0  str r2,[r1,#0x1f0] (=4 rawBit)
+PASS tag list IFD0 — 0x40d79648: 0x010e, 0x010f, 0x0110, 0x0112, 0x011a, 0x011b, 0x0128, 0x0132, 0x0213, 0x8769, 0x8825
+PASS tag list ExifIFD — 0x40d7965e: 0x829a, 0x829d, 0x8822, 0x8827, 0x9000, 0x9003, 0x9004, 0x9101, 0x9102, 0x9204, 0x9205, 0x9207, 0x9208, 0x9209, 0x920a, 0x927c, 0x9286, 0xa000, 0xa001, 0xa002, 0xa003, 0xa004, 0xa005, 0xa300, 0xa301
+PASS tag list GPS IFD — 0x40d79690: 0x0000, 0x0005, 0x000c, 0x000e, 0x0010, 0x0017, 0x0019
+PASS tag list Thumbnail/first IFD — 0x40d7969e: 0x0103, 0x0112, 0x011a, 0x011b, 0x0128, 0x0201, 0x0202, 0x0213
+PASS tag list Interop IFD — 0x40d796ae: 0x0001, 0x0002
+PASS ifd loop bound 0x401cabd8 — 0xe3550016 (cmp r5,#0x16)
+PASS ifd loop bound 0x401cac2c — 0xe3550032 (cmp r5,#0x32)
+PASS ifd loop bound 0x401caca4 — 0xe355000e (cmp r5,#0xe)
+PASS DNG token absent: DNGVersion — 0 hit(s)
+PASS DNG token absent: DNGBackwardVersion — 0 hit(s)
+PASS DNG token absent: UniqueCameraModel — 0 hit(s)
+PASS DNG token absent: CFARepeatPatternDim — 0 hit(s)
+PASS DNG token absent: CFAPattern — 0 hit(s)
+PASS DNG token absent: CFAPlaneColor — 0 hit(s)
+PASS DNG token absent: BlackLevel — 0 hit(s)
+PASS DNG token absent: WhiteLevel — 0 hit(s)
+PASS DNG token absent: ActiveArea — 0 hit(s)
+PASS DNG token absent: DefaultCropOrigin — 0 hit(s)
+PASS DNG token absent: DefaultCropSize — 0 hit(s)
+PASS DNG token absent: ColorMatrix1 — 0 hit(s)
+PASS DNG token absent: ColorMatrix2 — 0 hit(s)
+PASS DNG token absent: AsShotNeutral — 0 hit(s)
+PASS DNG token absent: CalibrationIlluminant — 0 hit(s)
+PASS DNG token absent: OpcodeList — 0 hit(s)
+PASS DNG token absent: PreviewColorSpace — 0 hit(s)
+PASS product token present: exifAPP1Write — 0xb10c06, 0xc05bac
+PASS product token present: ifdValueInit — 0xb16055, 0xc06228
+PASS product token present: ifdExifIFDValInit — 0xb1600d
+PASS product token present: ifdFirstIFDValInit — 0xb16030
+PASS product token present: FUJIFILM DIGITAL CAMERA FINEPIX X-HF1 — 0xb929b8
+PASS product token present: Get Auto OB — 0xb37dde, 0xb37e12
+PASS product token present: cap auto ob — 0xb0737f
+PASS product token present: pre wb gain set — 0xb535ef
+PASS product token present: wb 12bit remap — 0xb10208, 0xb1021d
+PASS product token present: color matrix0 — 0xb039d2
+PASS product token present: color matrix1 — 0xb03a01
+PASS product token present: Color matrix — 0xb56936, 0xb5694a, 0xb56957
+PASS product token present: Wb Gain — 0xb568e5
+PASS product token present: LSCIQ.BIN — 0xb19578, 0xc02050, 0xc02090
+PASS product token present: BOOTLSC.BIN — 0x98b2e8, 0xb19674, 0xb1968d
+PASS product token present: bayerCrop0Size — 0xb02dfa
+PASS product token present: Free space not enough — 0xb51abf
+PASS product token present: RAW_12BIT — 0xb52961
+PASS product token present: Raw 16 bit mode — 0xb7327d
+PASS template MM APP1/EXIF template — ffe100744578696600004d4d002a0000
+PASS template II APP1/EXIF template — ffe1007445786966000049492a000800
+PASS camera model string — 0x40b929b8
+PASS free-space guard string — 0x40b51abf
+PASS raw format string SP5K_CAPTURE_RAW_FMT_8_BIT — 0x40bc7b0f
+PASS raw format string SP5K_CAPTURE_RAW_FMT_12_BIT — 0x40bc7b46
+PASS raw format string SP5K_CAPTURE_RAW_FMT_16_BIT — 0x40bc7b2a
+PASS compression marker MW_GZip_CompressData2File — 0x40c07498
+PASS compression marker deflate 1.3.1 — 0x40c10969
+PASS compression marker lossless — absent
+
+IFD tag allowlists (exact, APP rodata):
+  IFD0                 0x40d79648 n=11: 010e 010f 0110 0112 011a 011b 0128 0132 0213 8769 8825
+  ExifIFD              0x40d7965e n=25: 829a 829d 8822 8827 9000 9003 9004 9101 9102 9204 9205 9207 9208 9209 920a 927c 9286 a000 a001 a002 a003 a004 a005 a300 a301
+  GPS IFD              0x40d79690 n=7: 0000 0005 000c 000e 0010 0017 0019
+  Thumbnail/first IFD  0x40d7969e n=8: 0103 0112 011a 011b 0128 0201 0202 0213
+  Interop IFD          0x40d796ae n=2: 0001 0002
+
+87 passed, 0 failed

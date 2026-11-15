@@ -1,0 +1,10 @@
+DNG Version                     : 1.4.0.0
+Unique Camera Model             : X-HF1 Synthetic CFA
+CFA Pattern                     : [Red,Green][Green,Blue]
+Black Level                     : 512 512 512 512
+White Level                     : 4095
+Active Area                     : 0 0 48 64
+Default Crop Size               : 64 48
+As Shot Neutral                 : 1 1 1
+Color Matrix 1                  : 0.6722 -0.0635 -0.0963 -0.4287 1.246 0.2028 -0.0908 0.2162 0.5668
+Calibration Illuminant 1        : D65
