@@ -49,6 +49,13 @@ construction.
 No pending T-125 AMPFS result is assumed here. AMPFS is a separate ingress question and cannot be used
 to fill a persistent-write edge until its own evidence is sealed and, where consequential, validated.
 
+**2026-11-15 T-125/T-128 addendum:** the AMPFS investigation and independent validation are now
+complete. They establish a DIRECT Linux file-write request and DATA FLOW to a driver buffer/ioctl,
+not indirect host reachability, ThreadX completion, persistence or execution. The ThreadX endpoint
+is PROVISIONAL and the stock client does not choose an arbitrary destination PA. Thus S6 does not
+change this memo's capability ladder or H4/H12/H13 grades; the proposed zImage ioctl-routing task is
+separate and undelegated.
+
 ## 2. Capability ladder — where the record actually stops
 
 | Rung | Question | Current grade | Evidence / exact missing edge |

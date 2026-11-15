@@ -9,29 +9,30 @@ disjoint). Notion:
 bytes to ThreadX, and is that a cleaner **host-ingress** lead than the exhausted
 USB/SD chains?
 
-**Status.** Investigative, offline static only. Nothing here is promoted; the
-lead owns canonical grades. **No ThreadX APP/UPD disassembly was performed**
-(T-056 STOP stands), so every ThreadX-side step is marked UNKNOWN, not guessed.
-No new firmware extraction: only the approved SquashFS slice was unpacked, to
-the assigned temp directory. No binary was executed.
+**Status (reconciled 2026-11-15): independently validated with narrowing by T-128**,
+commit `152c3663b89fcde19e5fe44f61ebf9225beee1a9` (288/288 independent checks;
+T-125's 398/398 also reproduced). The lead owns canonical grades. **No ThreadX
+APP/UPD disassembly was performed** (T-056 STOP stands), so every ThreadX-side step
+is marked UNKNOWN, not guessed. No new firmware extraction: only the approved
+SquashFS slice was unpacked, to the assigned temp directory. No binary was executed.
 
-**Result in one paragraph.** AMPFS is a **local, kernel-driver-mediated IPC
-file-operation protocol**, not a network protocol. The Linux side is a FUSE
-*client* (`ampmount`) that mounts server-named volumes by letter and translates
-ordinary VFS reads/writes into 0x70-byte request messages sent through
-`/dev/ipc_send` `ioctl(0x8201)`, with the payload travelling in a
-driver-allocated shared buffer at the fixed `0x40000000` window. Its operation
-set and per-operation argument layout are recovered exactly, including the
-write path (`op 12`, `{fh, off_lo, off_hi, size, buf_addr}`) and the shared
-buffer convention (`PA-0x40000000`). The **Linux-side write request is proven**;
-the server that consumes it is **not** identified from Linux bytes (the only
-Linux registrant of the name `ampfs` is `ampfsd`, which the shipping fast path
-never starts, and whose per-operation argument order demonstrably *differs* from
-the client's). **No host/WiFi component links `libipc_core`**, so no external
-host can speak AMPFS; host reachability would require a Linux service writing
-into `/media/disk{b,c,h}`, and no such edge is demonstrated. Net: AMPFS is a
-cleaner **Linux-process → ThreadX storage write** lead than the USB/SD chains,
-but it is **not** a host-ingress lead, and it supplies **no execution edge**.
+**Result in one paragraph (T-128 narrowed).** AMPFS is a **local,
+kernel-driver-mediated IPC file-operation protocol**, not a direct network
+protocol. The Linux side is a FUSE *client* (`ampmount`) that mounts server-named
+volumes by letter and translates ordinary VFS reads/writes into 0x70-byte request
+messages sent through `/dev/ipc_send` `ioctl(0x8201)`, with payload in a
+driver-allocated shared buffer. Its operation set and per-operation argument
+layout are recovered exactly, including write (`op 12`,
+`{fh, off_lo, off_hi, size, driver_buffer_word}`). The **Linux-side write request
+is DIRECT**, with shared-buffer/ioctl **DATA FLOW**; the ThreadX endpoint is
+**PROVISIONAL**, and the driver copy length and server completion are UNKNOWN.
+The only Linux registrant of `ampfs` is `ampfsd`, which is statically absent from
+the shipping fast path and parses open/read/write with different word positions.
+No host binary directly imports the AMPFS transport symbols in the scoped census,
+so **no direct host-protocol edge is demonstrated**. `AbilityWiFi` and `algd`
+nevertheless `DT_NEEDED` `libipc_core.so`, and an indirect host→Linux-service→FUSE
+write is **NOT ESTABLISHED**, not disproved. Net: this is a Linux-process→peer
+file-write-request lead, not a demonstrated host-ingress or execution route.
 
 ---
 
@@ -193,7 +194,9 @@ Internal (non-FUSE) users of the same protocol: `ampFscDevicesGet` issues
 **op 21 (diskinfo)** (`0x127C4` `mov r3,#21`), `ampFscVerMatch` issues **op 40
 (version)** (`0x11F20` `mov r3,#40`), `ampFscFreeIbuf` issues **op 38** as a
 `ipcNotify` with a NULL reply (`0x12070` `mov r1,#38`; `0x120A4` `mov r1,#0`
-for the reply pointer).
+for the reply pointer). T-128 additionally confirmed the main debug timing probe
+issuing **op 39** (`0x10C64`), which was omitted from this prose list in the
+original report; the server treats op 39 as reply-only.
 
 **Envelope.** `ampFscFuncReq(req, reply)` (`0x10E60`):
 
@@ -203,12 +206,12 @@ ipcMsgSend(handle=[glob+0x28], 10, req, reply, 0)   ; 0x10EF4/0x10EF8/0x10F00
 if (reply == NULL) ipcNotify(handle=[glob+0x28], req, 0)  ; 0x10F10/0x10F1C
 ```
 
-- `msg_id` is the **constant 10** for every AMPFS call.
+- `msg_id` is **10 for every `ipcMsgSend` call in both AMPFS binaries**; the reply-NULL `ipcNotify` path carries no msg id.
 - `volume_id` is a 16-bit field taken from `glob+0x20`, set only by
   `ampFscParseDeviceId` (§4).
 - `handle` comes from `ipcInquiryReq("ampfs")` (`0x11F04` literal `0x136B2`,
   `0x11F08` call, stored at `+0x28`).
-- Reply consumption is per-op: `reply[1]` = file handle (`open` `0x1122C`),
+- Reply consumption is per-op: `reply[1]` = file handle (`open` `0x111F4`),
   byte count (`read` `0x126EC`, `write` `0x12E0C`), or error flag
   (`op_common` `0x116B0`, `release` `0x12448`, `flush` `0x124E8`);
   `reply[0]` is not consulted by the client (both roles echo the opcode there,
@@ -305,7 +308,7 @@ The only demonstrated *outbound requests* from `ampfsd` are the version query
 (`0x115D4`), both sent through the helper at `0x147CC` — which itself uses
 `ipcMsgSend(handle=[glob+0x450], 10, req=sp+0x78, reply=sp+0x08, 1000)`
 (`0x147D8..0x147FC`; the fifth argument is `1000` here versus `0` in
-`ampmount`, role **UNKNOWN** — most plausibly a timeout). Opcode 39 is handled
+`ampmount`, role **UNKNOWN**). Opcode 39 is handled
 as reply-only (`0x11160..0x11170`). So the channel is request/response in both
 directions in principle, but only two opcodes are demonstrated in the
 server→peer direction, and nothing suggests ThreadX issues file ops to Linux on
@@ -316,10 +319,10 @@ single most important finding for the boundary:
 
 | op | `ampmount` (client) prepares | `ampfsd` (server) reads | verdict |
 |---|---|---|---|
-| 10 `open` | `{10, flags, path_handle}` (`0x111B4`, `0x111BC`) | `w1 = path`, `w2 = flags` (`0x1334C`, `0x1337C`) | **swapped** |
+| 10 `open` | `{10, flags, path_handle}` (`0x111B4`, `0x111BC`) | `w1 = shared-buffer handle (PA) to the path string`, `w2 = flags` (`0x1334C`, `0x1337C`) | **swapped** |
 | 11 `read` | `{11, fh, off_lo, off_hi, size}` (`0x126B4`,`0x126B0`,`0x12698`) | `w1 = fd`, `w2 = size`, data → fixed `glob+0x460` (`0x13208`,`0x13204`) | **no offset, no caller buffer** |
 | 12 `write` | `{12, fh, off_lo, off_hi, size, buf_addr}` (`0x12DA4`,`0x12D9C`,`0x12D8C`,`0x12DAC`) | `w1 = fd`, `w2 = size`, `w3 = addr` (`0x13130`,`0x1313C`,`0x13128`) | **different** |
-| 16 `rename` | `{16, h1, h2}` | `w1`, `w2` both paths (`0x12C88`) | matches |
+| 16 `rename` | `{16, h1, h2}` | `w1`, `w2` are handles to the two path strings (`0x12C88`) | matches |
 
 So: the **opcode namespace is stable across independent implementations**, but
 the **argument struct is build-specific**. Consequences:
@@ -407,16 +410,15 @@ destination address, but it *can* name any path — and `open` accepts arbitrary
 expressible.
 
 **(b) An external host can reach that operation — INCONCLUSIVE / not
-demonstrated.**
-AMPFS has **no network-facing consumer**: a full rootfs ELF scan (295 files)
-shows `ipcMsgSend`/`ipcInquiryReq`/`ipcResRecv` imported only by `ampmount`,
-`ampfsd` and `libdualosipc`, and no daemon listens on the protocol. Reaching
-AMPFS from a host therefore requires a Linux process that (i) is reachable from
-the network and (ii) writes into the mount. `AbilityWiFi` is the only plausible
-such process, and the specific edge (ii) is **not demonstrated** (§6 L2). The
-host-facing camera protocol visible in `AbilityWiFi` is **PTP/IP forwarded to
-the RTOS over its own channel** (`WIFI_PTPIP_IPC_CHANNEL`), which is a *different*
-channel from AMPFS — so the host-ingress question does not reduce to AMPFS.
+demonstrated.** The scoped 295-ELF census shows the AMPFS transport symbols
+imported only by `ampmount`, `ampfsd` and `libdualosipc`; inline encodings examined
+by T-128 occur only in `libipc_core`. Thus **no direct network AMPFS service was
+identified**. This does not exclude a host→Linux-service→mounted-file path:
+`AbilityWiFi` and `algd` `DT_NEEDED` `libipc_core.so`, and `AbilityWiFi` has network
+and POSIX file primitives plus disk strings. The specific network→write edge is
+**not demonstrated** (§6 L2). The host-facing PTP/IP path forwarded to the RTOS
+uses a separate channel; the host-ingress question therefore does not reduce to
+AMPFS. Inline/computed ioctls and `dlsym` remain explicit census blind spots.
 
 **(c) Bytes become executable — INCONCLUSIVE; no mechanism.**
 No decoded AMPFS handler in either binary transfers server-supplied data to an
@@ -453,10 +455,13 @@ decisive evidence is in `zImage`, outside this task's scope.
    22/23/24/25/26/27 into a request slot (scan of every `mov rX,#imm` followed
    within 3 instructions by a store to `[sp,#8..0x100]`). Blind spots:
    computed opcodes, other instruction modes, unreached code paths.
-2. *No network binary speaks AMPFS.* Import scan over all 295 ELF files in the
-   rootfs; blind spot: a binary could implement the ioctl numbers inline without
-   importing `libipc_core` (not found by name, not exhaustively searched for
-   `0x8201`).
+2. *No direct network AMPFS service identified.* T-128 independently scanned all
+   295 ELF files for direct AMPFS imports, selected inline ioctl encodings and
+   `/dev/ipc_send`; direct transport symbols occur only in
+   `ampmount`/`ampfsd`/`libdualosipc`, and the selected inline encodings only in
+   `libipc_core`. `DT_NEEDED` is broader and includes `AbilityWiFi`/`algd`.
+   Blind spots: computed/encoded ioctls, literal-loaded constants and `dlsym`,
+   plus an indirect POSIX write into the FUSE mount that needs no AMPFS import.
 3. *No static reference to `/media/diskb/` in `AbilityWiFi`.* LDR-literal,
    `movw/movt` (6-instruction window over 316 k instruction words) and 4-byte pointer scans
    over every file-backed section. Blind spot: computed addresses (`add pc`),
@@ -484,12 +489,12 @@ assumed to match `ampfsd`.
 |---|---|
 | T125-C1 Provenance and component identity (slice, 18 files, fresh re-extraction) | **PASS** |
 | T125-C2 AMPFS client opcode set, argument layout and envelope (`op \| vol<<16`, msg id 10, 0x70-byte message, `PA-0x40000000`) | **PASS** (static) |
-| T125-C3 A Linux process can emit a complete ThreadX-side file-write request | **PASS** (request); **INCONCLUSIVE** (server completion) |
+| T125-C3 A Linux process can emit a complete peer file-write request | **PASS** (request DIRECT); ThreadX endpoint **PROVISIONAL**; completion **INCONCLUSIVE/UNKNOWN** |
 | T125-C4 External host can reach an AMPFS write | **INCONCLUSIVE** — no host→AMPFS edge demonstrated; AMPFS has no network consumer |
 | T125-C5 AMPFS bytes become executable | **INCONCLUSIVE** — no mechanism in the Linux bytes |
 | T125-C6 Persistent modification through AMPFS | **UNKNOWN** |
 | T125-C7 Opcode namespace is stable but per-op argument order is build-specific (`ampmount` vs `ampfsd`) | **PASS** (byte-level) |
-| T125-C8 AMPFS is a cleaner *host-ingress* lead than USB/SD | **FAIL (as host ingress)** — it is a cleaner *Linux-process→ThreadX storage write* lead |
+| T125-C8 AMPFS is a cleaner *host-ingress* lead than USB/SD | **NOT ESTABLISHED (INCONCLUSIVE)** — narrowed “not a direct host protocol” **PASS**; indirect host→Linux→FUSE path UNKNOWN |
 | T125-C9 Disk letters are server-named ordinals; `ampmount` sends `letter−'A'+1` and `D` bypasses the mount check | **PASS**; letter→medium identity **UNKNOWN** (ThreadX) |
 
 **Stop condition reached:** the file-op semantics and the first missing edge
@@ -530,3 +535,23 @@ network-reachable path performs `write()` on `/media/diskb|diskc|diskh`.
 - No other files written; no Notion writes; no commits; `firmware/original/`
   untouched; extraction confined to
   `…/T/opencode/linux-ampfs-t125/rootfs`.
+
+
+---
+
+## 12. T-128 reconciliation and canonical disposition (2026-11-15)
+
+T-128 independently validated the request-scoped protocol and disk/argument-layout
+claims with 288 fresh checks and its own ELF/A32 decoders. It **did not sustain** the
+original broad host-ingress FAIL or the statement that no host/WiFi component
+`DT_NEEDED` `libipc_core.so`. The material and editorial corrections above apply its
+§8 findings: direct-host versus indirect-host scope, op 39, open `reply[1]` at
+`0x111F4`, handle-versus-inline-string wording, `msg_id` scope, `DT_NEEDED` versus
+undefined-symbol imports, and the UNKNOWN fifth-argument role.
+
+Canonical Finding **#56** promotes only the narrowed byte-level boundary: DIRECT
+Linux request construction, DATA FLOW to a driver-allocated buffer and ioctl,
+PROVISIONAL ThreadX endpoint, and UNKNOWN driver copy length, server completion,
+indirect host reachability, persistence and execution. Correction **F37** retains
+the superseded broad wording and the smaller corrections. H12 remains UNKNOWN.
+The proposed zImage ioctl-routing follow-up is not authorized by this reconciliation.
