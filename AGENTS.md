@@ -2,7 +2,7 @@
 
 ## Mission and scope
 
-Research the owner-supplied Fujifilm X half (X-HF1) firmware and publicly available hardware documentation. The immediate goal is **an evidence-backed route toward volatile firmware execution and independent cold recovery**, so that later firmware experiments can be reversible. Understanding the container, architecture and camera functions remains foundational; none of those findings alone proves safe execution or recovery.
+Research the owner-supplied Fujifilm X half (X-HF1) firmware and publicly available hardware documentation. The immediate goal is **an evidence-backed route toward volatile (RAM-only) firmware execution (H12)**, which is the **primary line**. Independent cold recovery (H13) is a **parallel, independent objective, not a prerequisite**: it is prioritized separately, it does not gate H12, and if safe or independent recovery cannot be established, H12 work still proceeds on its own merits. Understanding the container, architecture and camera functions remains foundational; none of those findings alone proves safe execution or recovery, and **volatile execution is not by itself reversible, harmless, or recoverable** (T-101) — every on-device experiment remains behind the explicit owner-approval gates below regardless of H13's status. See `research/decisions/h12-h13-priority-decoupling.md` for the owner direction that set this.
 
 Work primarily offline and read-only. Favor verified progress over speculative explanations, but **do not confuse rigor with endless revalidation**.
 
@@ -47,7 +47,7 @@ These instructions apply to the research lead and all subagents. Agent-specific 
 
 ## Research priorities and efficiency
 
-**North star:** identify and remove specific evidence gaps preventing safe RAM-only experimentation and genuinely independent cold recovery. Prioritize executable-byte ingress, memory destination, preparation, handoff, persistence effects and early boot selection. These are different milestones: application-dependent RAM execution does not establish recovery after main-firmware failure. A detailed report is not a substitute for a decision-enabling result.
+**North star:** identify and remove specific evidence gaps on the **H12 (volatile RAM-only execution) route** — executable-byte ingress, memory destination, preparation and handoff — as the **primary** line. Cold recovery (H13) and early-boot selection are pursued **opportunistically and in parallel, and do not gate H12.** These are different milestones: application-dependent RAM execution does not establish recovery after main-firmware failure, and recovery is no longer a precondition for advancing execution. A detailed report is not a substitute for a decision-enabling result.
 
 - Prioritize experiments that **reduce consequential uncertainty**, discriminate between competing hypotheses, or unblock downstream tasks.
 - Once a claim has passed appropriate independent validation, treat it as settled unless new contradictory evidence appears. Do not repeatedly rediscover or revalidate it.
