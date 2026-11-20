@@ -1,5 +1,7 @@
 # Notion MCP coordination — X half
 
+> **SUPERSEDED 2026-11-20** by [Linear MCP workflow](linear-mcp-workflow.md). The Notion workspace is now a frozen read-only snapshot (write actions denied in `opencode.json`); this document is retained as history and no longer describes live operations.
+
 **Purpose.** This procedure replaces the *live tracking* functions of `research/task-board.md`, `findings/confirmed.md`, `findings/hypotheses.md`, and `findings/failed-attempts.md` after the activation gate. It does **not** replace versioned technical reports, tests, hashes, primary evidence, or independent validation in GitHub.
 
 ## Canonical workspace (do not create duplicates)

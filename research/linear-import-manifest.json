@@ -1,0 +1,124 @@
+{
+  "manifest_version": 1,
+  "created": "2026-11-20",
+  "purpose": "Notion-to-Linear migration inventory, parity record, and source-to-target mapping. During import this file is extended with a 'targets' map (source record ID -> Linear issue URL). GitHub remains the evidence authority; this manifest only tracks registry records.",
+  "source": {
+    "workspace_hub": "https://app.notion.com/p/4177cf2cb51381dd845dfadaf9256e02",
+    "databases": {
+      "tasks": {
+        "url": "https://app.notion.com/p/4177cf2cb513815cb777d9b57cdc7a44",
+        "data_source": "collection://4177cf2c-b513-8190-9e55-000b454c0ce5",
+        "records_found": 129
+      },
+      "hypotheses": {
+        "url": "https://app.notion.com/p/4177cf2cb51381119d7cfed5a9e75132",
+        "data_source": "collection://4177cf2c-b513-81f0-8946-000b0858e809",
+        "records_found": 14
+      },
+      "confirmed_findings": {
+        "url": "https://app.notion.com/p/4177cf2cb51381bda506e8663c076ce2",
+        "data_source": "collection://4177cf2c-b513-818b-8d0a-000bf8d88e97",
+        "records_found": 56
+      },
+      "failed_attempts": {
+        "url": "https://app.notion.com/p/4177cf2cb51381119406d3d28b4f89df",
+        "data_source": "collection://4177cf2c-b513-81d3-8766-000b544d9bfd",
+        "records_found": 37
+      },
+      "reports_references": {
+        "url": "https://app.notion.com/p/4177cf2cb513819dae7bdd28873fe24a",
+        "data_source": "collection://4177cf2c-b513-8163-b11c-000b95c29cf7",
+        "records_found": 57,
+        "disposition": "not ported record-by-record; the Linear reports-index document is generated from the repository file list at the migration commit. The Notion database is a one-time snapshot of GitHub commit fe631779 and its 57 sampled titles all index repository content."
+      }
+    },
+    "enumeration_method": "notion-search keyword-union sweeps restricted per data source (page_size 50). On this workspace's plan every query caps at 50 with loose relevance; the SQL query tool is Business-plan paywalled and view/database fetches return configuration only, no rows. Completeness was therefore established by record-ID contiguity plus repository parity, not by provably exhaustive search.",
+    "parity": {
+      "frozen_task_board_ids_subset_of_notion": true,
+      "repo_referenced_task_ids_subset_of_notion": true,
+      "task_id_gap": "T-112 is absent from Notion AND from every repository reference (frozen board, report filenames, validation filenames). It is a skipped number, not a dropped record.",
+      "findings_contiguous": "F1-F56, no gaps",
+      "failures_contiguous": "F1-F37, no gaps",
+      "hypotheses_contiguous": "H1-H14, no gaps",
+      "residual_caveat": "Search-cap enumeration is cross-validated but not provably exhaustive. Import resolves each record by exact-ID probe before creating anything and must flag any ID that fails to resolve."
+    }
+  },
+  "github": {
+    "remote": "git@github.com:yiweig/xhalf-research.git",
+    "head_at_preflight": "0a3ae18895063ea3aa9c38448d13facdf3763948"
+  },
+  "inventory": {
+    "tasks": {
+      "count": 127,
+      "t_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128],
+      "skipped_number": "T-112 never existed",
+      "special_records": [
+        {
+          "title_prefix": "Research Infrastructure Sprint complete (T-107 to T-111)",
+          "disposition": "import as a summary issue labeled 'sprint-summary'"
+        },
+        {
+          "title_prefix": "DUPLICATE of T-095 (created in error by lead 2026-11-14",
+          "disposition": "do NOT import; recorded here so the duplicate is not silently lost"
+        }
+      ]
+    },
+    "hypotheses": {
+      "count": 14,
+      "h_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+    },
+    "confirmed_findings": {
+      "count": 56,
+      "f_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
+    },
+    "failed_attempts": {
+      "count": 37,
+      "f_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37]
+    }
+  },
+  "target": {
+    "team": "XHF (key XHF, id 8af2bc60-1cf1-41b8-998e-e5d10df7deab) - created by owner in the Linear UI on 2026-11-20; workflow statuses left at Linear defaults (Backlog/Todo/Duplicate/In Progress/Done/Canceled/In Review), READY-GATED/PAUSED/DEFERRED carried as labels",
+    "planned_projects": [
+      "H12 - Volatile RAM-only execution",
+      "H13 - Independent cold recovery",
+      "Foundations - container, filesystem, architecture"
+    ],
+    "planned_labels": [
+      "hypothesis", "finding", "failure", "sprint-summary",
+      "H12", "H13", "foundation",
+      "UNKNOWN", "PROVISIONAL", "CONFIRMED", "CONTRADICTED",
+      "PASS", "FAIL", "INCONCLUSIVE"
+    ],
+    "planned_documents": [
+      "X half Research Hub (ported from the Notion hub page plus migration lineage)",
+      "Reports index (generated from repository files, links pinned to the migration commit)"
+    ],
+    "note": "Findings use title prefix 'Finding FNN' and failures 'Failure FNN' to disambiguate the shared F-numbering. Imported titles are stripped of leading Notion emoji decorations. Imported record bodies are cut at the earliest fetch-structure marker ('</content>', '<parent-data-source-schema', or the SQLite-table-definition sentence) so no Notion transport boilerplate (parent-database CREATE TABLE schema blocks or wrapper tags) enters Linear descriptions; the five dry-run samples were cleaned this way on 2026-11-20 and re-verified with zero occurrences remaining. Notion's inline HTML formatting (<b>, <code>, <i>) is converted to Markdown (**bold**, backtick code, *italic*) at import; verified on the dry-run samples and the hub document with zero raw tags remaining."
+  },
+  "created_in_linear": {
+    "labels": "17 created 2026-11-20",
+    "projects": {
+      "H12 — Volatile RAM-only execution": "P-XHF-1 — https://linear.app/yiwei-gao/project/h12-volatile-ram-only-execution-521cc6ae4233",
+      "H13 — Independent cold recovery": "P-XHF-2 — https://linear.app/yiwei-gao/project/h13-independent-cold-recovery-e781c6fdc247",
+      "Foundations — container, filesystem, architecture": "P-XHF-3 — https://linear.app/yiwei-gao/project/foundations-container-filesystem-architecture-8589a1706605"
+    },
+    "documents": {
+      "hub": "https://linear.app/yiwei-gao/document/x-half-research-hub-611e3aef394e",
+      "reports_index": "https://linear.app/yiwei-gao/document/reports-index-x-half-research-94d9ca2ff6b5 (117 entries, pinned to commit 0a3ae18; regenerated at cutover if HEAD moves)"
+    }
+  },
+  "targets": {
+    "note": "Compact source-to-target map generated from Linear's own state on 2026-11-20 after the bulk import. Issues resolve by identifier at https://linear.app/yiwei-gao/issue/<XHF-N>. Findings and failures share F-numbering in Notion; an 'F<n>=' entry under findings means issue 'Finding F<n>' and under failures means 'Failure F<n>'.",
+    "tasks": "T-127=XHF-153, T-126=XHF-152, T-125=XHF-151, T-124=XHF-150, T-123=XHF-149, T-122=XHF-148, T-121=XHF-147, T-120=XHF-146, T-119=XHF-145, T-118=XHF-144, T-117=XHF-143, T-116=XHF-142, T-115=XHF-141, T-114=XHF-140, T-113=XHF-139, T-111=XHF-138, T-110=XHF-137, T-109=XHF-136, T-108=XHF-135, T-107=XHF-134, T-106=XHF-133, T-105=XHF-132, T-104=XHF-131, T-103=XHF-130, T-102=XHF-129, T-101=XHF-128, T-100=XHF-127, T-099=XHF-126, T-098=XHF-125, T-097=XHF-124, T-096=XHF-123, T-095=XHF-122, T-094=XHF-121, T-093=XHF-120, T-092=XHF-119, T-091=XHF-118, T-090=XHF-117, T-089=XHF-116, T-088=XHF-115, T-087=XHF-114, T-086=XHF-113, T-085=XHF-112, T-084=XHF-111, T-083=XHF-110, T-082=XHF-109, T-081=XHF-108, T-080=XHF-107, T-079=XHF-106, T-078=XHF-105, T-077=XHF-104, T-076=XHF-103, T-075=XHF-102, T-074=XHF-101, T-073=XHF-100, T-072=XHF-99, T-071=XHF-98, T-070=XHF-97, T-069=XHF-96, T-068=XHF-95, T-067=XHF-94, T-066=XHF-93, T-065=XHF-92, T-064=XHF-91, T-063=XHF-90, T-062=XHF-89, T-061=XHF-88, T-060=XHF-87, T-059=XHF-86, T-058=XHF-85, T-057=XHF-84, T-056=XHF-83, T-055=XHF-82, T-054=XHF-81, T-053=XHF-80, T-052=XHF-79, T-051=XHF-78, T-050=XHF-77, T-049=XHF-76, T-048=XHF-75, T-047=XHF-74, T-046=XHF-73, T-045=XHF-72, T-044=XHF-71, T-043=XHF-70, T-042=XHF-69, T-041=XHF-68, T-040=XHF-67, T-039=XHF-66, T-038=XHF-65, T-037=XHF-64, T-036=XHF-63, T-035=XHF-62, T-034=XHF-61, T-033=XHF-60, T-032=XHF-59, T-031=XHF-58, T-030=XHF-57, T-029=XHF-56, T-028=XHF-55, T-027=XHF-54, T-026=XHF-53, T-025=XHF-52, T-024=XHF-51, T-023=XHF-50, T-022=XHF-49, T-021=XHF-48, T-020=XHF-47, T-019=XHF-46, T-018=XHF-45, T-017=XHF-44, T-016=XHF-43, T-015=XHF-42, T-014=XHF-41, T-013=XHF-40, T-012=XHF-39, T-011=XHF-38, T-010=XHF-37, T-009=XHF-36, T-008=XHF-35, T-007=XHF-34, T-006=XHF-33, T-005=XHF-32, T-004=XHF-31, T-003=XHF-30, T-002=XHF-29, T-001=XHF-11, T-128=XHF-12, SPRINT-SUMMARY=XHF-154",
+    "hypotheses": "H10=XHF-25, H4=XHF-19, H3=XHF-18, H14=XHF-28, H13=XHF-27, H11=XHF-26, H9=XHF-24, H8=XHF-23, H7=XHF-22, H6=XHF-21, H5=XHF-20, H2=XHF-17, H1=XHF-16, H12=XHF-13",
+    "findings": "F56=XHF-209, F55=XHF-208, F54=XHF-207, F53=XHF-206, F52=XHF-205, F51=XHF-204, F50=XHF-203, F49=XHF-202, F48=XHF-201, F47=XHF-200, F46=XHF-199, F45=XHF-198, F44=XHF-197, F39=XHF-196, F43=XHF-195, F42=XHF-194, F41=XHF-193, F40=XHF-192, F38=XHF-191, F37=XHF-190, F36=XHF-189, F35=XHF-188, F34=XHF-187, F33=XHF-186, F32=XHF-185, F31=XHF-184, F30=XHF-183, F29=XHF-182, F28=XHF-181, F27=XHF-180, F26=XHF-179, F25=XHF-178, F24=XHF-177, F23=XHF-176, F22=XHF-175, F21=XHF-174, F20=XHF-173, F19=XHF-172, F18=XHF-171, F17=XHF-170, F16=XHF-169, F15=XHF-168, F14=XHF-167, F13=XHF-166, F12=XHF-165, F11=XHF-164, F10=XHF-163, F9=XHF-162, F8=XHF-161, F7=XHF-160, F6=XHF-159, F5=XHF-158, F4=XHF-157, F3=XHF-156, F1=XHF-155, F2=XHF-14",
+    "failures": "F37=XHF-245, F36=XHF-244, F35=XHF-243, F34=XHF-242, F33=XHF-241, F32=XHF-240, F31=XHF-239, F30=XHF-238, F29=XHF-237, F28=XHF-236, F27=XHF-235, F26=XHF-234, F25=XHF-233, F24=XHF-232, F23=XHF-231, F22=XHF-230, F21=XHF-229, F20=XHF-228, F19=XHF-227, F18=XHF-226, F17=XHF-225, F16=XHF-224, F15=XHF-223, F14=XHF-222, F13=XHF-221, F12=XHF-220, F11=XHF-219, F9=XHF-218, F8=XHF-217, F7=XHF-216, F6=XHF-215, F5=XHF-214, F4=XHF-213, F3=XHF-212, F2=XHF-211, F1=XHF-210, F10=XHF-15"
+  },
+  "import_status": {
+    "structure": "created 2026-11-20 (team XHF by owner in UI; labels, projects and documents via MCP)",
+    "dry_run": "5 samples created, title-normalized, owner-reviewed; transport boilerplate and raw HTML formatting fixed during review",
+    "bulk": "complete 2026-11-20: 235 issues in team XHF (127 tasks + 1 sprint summary + 14 hypotheses + 56 findings + 37 failures). One transient Linear error (F39) was retried with a duplicate guard; zero unresolved IDs. The known duplicate-of-T-095 record was deliberately not imported (see inventory.special_records).",
+    "verification": "PASS 2026-11-20: team total 235, zero unclassified; task ID set exactly T-001..T-128 minus never-existing T-112; findings F1-F56; failures F1-F37; hypotheses H1-H14; spot checks on XHF-58/196/209/245 clean (no transport boilerplate, no raw HTML, footers and Notion source links present). Line labels (H12/H13/foundation) were assigned by a title-keyword heuristic - body-based matching over-triggered H12 and was corrected mid-import - and are revisitable in the planned post-migration consolidation pass.",
+    "cutover": "complete 2026-11-20 with owner approval (consolidation pass explicitly deferred): Notion MCP write actions denied in opencode.json (reads kept for frozen history); AGENTS.md points live coordination at Linear team XHF; docs/linear-mcp-workflow.md written, superseding docs/notion-mcp-workflow.md (kept as history with a banner); decision recorded in research/decisions/linear-cutover.md; this manifest committed"
+  }
+}
