@@ -11,6 +11,7 @@
 | H13 line (parallel) | Project `P-XHF-2` — H13 — Independent cold recovery |
 | Shared evidence | Project `P-XHF-3` — Foundations — container, filesystem, architecture |
 | Hub document | `X half Research Hub` — conventions, record map, migration lineage |
+| Research state | `Research state — X half (live orientation)` — the live entry point: line states, active work, open questions (T-129) |
 | Reports index | `Reports index — X half research` — generated from the repo; GitHub stays authoritative for new reports |
 
 Migration provenance: `research/linear-import-manifest.json` (source→target map, parity record, incident log). Cutover decision: `research/decisions/linear-cutover.md`.
@@ -24,6 +25,15 @@ Migration provenance: `research/linear-import-manifest.json` (source→target ma
 - The two FNN sequences (findings, failures) are independent; the title prefix plus label disambiguates them.
 - ID discipline: search by the exact title token before creating anything; pick the next unused number after inspecting live and historical records. `T-112` never existed — do not renumber or backfill it.
 - Every migrated record keeps a collapsible **Notion source** footer with its frozen Notion page URL — that is history, never current status.
+
+## Context discipline (read patterns)
+
+Agents and the lead read the registry to minimize context pollution, not to mirror it:
+
+- **Orient first, deep-read on need.** The `Research state` document is the live entry point (line states, active work, open questions); the Hub is the static map. Do not dump the board into context.
+- **Query filtered sets** — by label (`hypothesis`, `finding`, `failure`), project, or status. Closed issues are history: they enter context only when a task requires them.
+- **Records are layered.** Consequential issues carry a `Current state` header at the top — a dated, lead-maintained navigation aid, never citable as evidence; the full record below it is authoritative. Thin records' titles are their summaries.
+- **Evidence lives in GitHub.** Linear records point to immutable blobs; nothing here replaces primary bytes.
 
 ## Permissions and isolation
 
