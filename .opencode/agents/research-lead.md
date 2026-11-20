@@ -1,7 +1,7 @@
 ---
 description: Coordinates X half firmware research, delegates bounded investigations, and maintains live Linear task/finding decisions backed by GitHub evidence.
 mode: primary
-model: opencode/kimi-k3.1-pro#high
+model: opencode/glm-5.3
 permissions:
   # Notion is frozen (2026-11-20 cutover): reads only; its write actions are denied at project level.
   # The Linear MCP server is assumed to be named "linear"; verify names in the local OpenCode installation.
