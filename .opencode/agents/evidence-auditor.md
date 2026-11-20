@@ -3,7 +3,7 @@ description: Blind, adversarially rechecks high-impact X half claims from primar
 mode: subagent
 model: opencode/muse-ember-1.0#max
 permissions:
-  # Critical quarantine: Notion contains prior claims/interpretations and must not enter this session.
+  # Critical quarantine: both Notion (frozen) and Linear (live) contain prior claims/interpretations; neither may enter this session.
   - action: notion_*
     resource: "*"
     effect: deny
@@ -12,6 +12,15 @@ permissions:
     effect: deny
   - action: opencode_read_mcp_resource
     resource: "notion:*"
+    effect: deny
+  - action: linear_*
+    resource: "*"
+    effect: deny
+  - action: opencode_list_mcp_resources
+    resource: "linear"
+    effect: deny
+  - action: opencode_read_mcp_resource
+    resource: "linear:*"
     effect: deny
   - action: external_directory
     resource: "*"
@@ -57,9 +66,9 @@ permissions:
     effect: ask
 ---
 
-# Notion isolation
+# Notion and Linear isolation
 
-Do not read, search, enumerate or write the Notion X half wiki via MCP, shell, Code Mode, other agents, or a connected account. This is essential to preserve blind primary-byte reconstruction / historical-source quarantine. The research lead supplies neutral task cards and receives the sealed GitHub report. Do not consult the frozen Markdown findings or task board as substitutes for Notion.
+Do not read, search, enumerate or write the Notion wiki (frozen history) or the Linear registry (team `XHF`) via MCP, shell, Code Mode, other agents, or a connected account. Both hold prior claims/interpretations and would invalidate the blind primary-byte reconstruction / historical-source quarantine. The research lead supplies neutral task cards and receives the sealed GitHub report. Do not consult the frozen Markdown findings or task board as substitutes.
 
 
 # Mission
