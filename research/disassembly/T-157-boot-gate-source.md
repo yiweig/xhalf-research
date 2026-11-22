@@ -17,9 +17,10 @@ The byte at `0x40E38074` is **not** an in-image constant and the second `cmdTask
 | Fork | Grade |
 |---|---|
 | **PASS-in-image** | **FAIL** — the image byte `0x09` is dead: the sole writer precedes every read. |
-| **PASS-hardware-source** | **PARTIAL PASS** — a hardware register bit (`0x1000517A` bit 0) is a proven *necessary* input, but the byte is a conjunction, not a pure copy; whether that bit is a per-device strap/OTP or a runtime USB status is **INCONCLUSIVE** (semantics unnamed). |
+| **PASS-hardware-source** | **PARTIAL / NOT ESTABLISHED as a per-device fact** — a hardware register bit (`0x1000517A` bit 0) is a proven *necessary* input, but the byte is a conjunction, not a pure copy; whether that bit is a per-device strap/OTP or a runtime USB status is **INCONCLUSIVE** (semantics unnamed). |
 | **PASS-resume-reachable** | **PASS** — the alternate install is not a resume path but the byte==0 cold-boot arm; together with the direct call on the byte!=0 arm, **both values install the shell**. |
-| **Overall** | **PASS-resume-reachable** (decisive) + **hardware-source (partial)** + **not in-image**. The gate does not decide whether the shell exists; it decides *which init sequence* runs. |
+| **INCONCLUSIVE (source class)** | **The source is runtime** (a hardware status/strap bit + an RTC-backed persistent header + MMIO bits). Missing fact: the semantics of `0x1000517A.0` and the factory/user provenance of RTC `0x10`/`0x11`. |
+| **Overall** | **PASS-resume-reachable** (decisive) + **INCONCLUSIVE source class** (runtime conjunction; hardware bit necessary; not in-image). The gate does not decide whether the shell exists; it decides *which init sequence* runs. |
 
 ---
 
@@ -366,7 +367,7 @@ indexed entry and was found by the bespoke scanner.
 | **T157-C11** | The byte does not gate shell installation; it selects the init sequence (short vs full `appInit`) | **PASS** |
 | **T157-C12** | The retail value of `0x40E38074` | **INCONCLUSIVE** — runtime observation of `0x1000517A.0`, the RTC header and the mask bits |
 
-**Overall:** **PASS-resume-reachable** (the alternate install is real and is the byte==0 cold-boot arm) and **PASS-hardware-source (partial)** for the byte's origin; **FAIL** for in-image. The gate's scope re-grades to: *"boot-mode selector; `cmdTaskInit` is installed on both arms; it is not a shell-enable gate."*
+**Overall:** **PASS-resume-reachable** (the alternate install is real and is the byte==0 cold-boot arm); **INCONCLUSIVE for the source class** — the source is a runtime conjunction with a necessary hardware bit (`0x1000517A.0`), not an in-image constant (**FAIL for PASS-in-image**) and not proven to be a per-device silicon fact. The gate's scope re-grades to: *"boot-mode selector; `cmdTaskInit` is installed on both arms; it is not a shell-enable gate."*
 
 ---
 
