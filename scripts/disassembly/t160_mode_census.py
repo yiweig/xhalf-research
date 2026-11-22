@@ -347,7 +347,7 @@ def main() -> int:
           "0x4029580C bl 0x402F38D8 (ampIpcInit veneer)")
     check(word(0x402F38D8) == 0xEAF4BBA6 and target(0x402F38D8) == 0x40022778,
           "0x402F38D8 -> ampIpcInit 0x40022778")
-    check(0x402958B0 == 0x402958B0 and target(0x402958B0) == 0x402957EC,
+    check(target(0x402958B0) == 0x402957EC,
           "0x40295888 -> 0x402957EC (the boot-time IPC init)")
     check(word(0x40295864) == 0xE3A0000C and is_bl(word(0x40295868))
           and target(0x40295868) == 0x402F38F8,
