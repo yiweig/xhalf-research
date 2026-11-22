@@ -44,7 +44,7 @@ outside this census (§7).
 | APP SHA-256 | `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923` (**recomputed, matches**) |
 | Function index | `research/tooling/firmware-2.00-app-index.json`, SHA-256 `323f6ed04818b07226d69912e5a008dab27c1e7365acc9f19bbcf806cdb322a5` (**recomputed, matches**); 38.5 % coverage, direct `BL`/`BLX(imm)` edges only — "0 callers" is never proof |
 | Tools | Python 3.14.6; `scripts/analysis/xhalf.py` (slice pin, A32 branch/literal helpers); Capstone **5.0.7** (listing + operands; every load-bearing target/pool word is recomputed from raw masks, §2.1). REA/Ghidra not used (Ghidra provider unconfigured). |
-| Cited, validated contracts | T-160 @ `1d934af` (validated by T-164 @ `8c6f4d4`): `usb_platform_init`'s sole `BL` caller and the mode==1 guard. T-163 @ `b279f00` (validated **SUSTAIN-WITH-NARROWING** by T-167 @ `f1558b7`): `clbt usb 1 1` → target-3 + `usbModeSet(1)`. T-157 (validated by T-164): the byte arms and `cmdTaskInit`'s two callers. T-166 @ `fcd596e` (investigative, pending): queue 1 is byte==0-only; arm-classification technique. T-076 (queue-1 identity / `usb_platform.c`). |
+| Cited, validated contracts | T-160 @ `1d934af` (validated by T-164 @ `8c6f4d4`): `usb_platform_init`'s sole `BL` caller and the mode==1 guard. T-163 @ `b279f00` (validated **SUSTAIN-WITH-NARROWING** by T-167 @ `f1558b7`): `clbt usb 1 1` → target-3 + `usbModeSet(1)`. T-157 (validated by T-164): the byte arms and `cmdTaskInit`'s two callers. T-166 @ `fcd596e` (**validated SUSTAIN by T-170 @ `b7ff9e0`**): queue 1 is byte==0-only, the arm-classification technique, and the naming of **this** trace as the decisive remaining question. T-076 (queue-1 identity / `usb_platform.c`). |
 
 **Address model.** `VA = 0x40000000 + slice_offset` (**PROVISIONAL**; physical load address
 UNKNOWN). Container offset `= 0x8FE3D20 + slice_offset`. Every range is **end-exclusive**
@@ -384,9 +384,11 @@ the other 55 `usbModeSet` sites, or any hardware.
 
 **Why this still matters.** T-166 left the composed route with exactly one USB activation in
 the mount arm — the operator command — and the open risk that the stack's *services* might
-be `appInit`-only. This task removes that risk: **the init's dependency closure is
-arm-available**. The route is now blocked only by the operator gate (console availability)
-and by runtime/hardware facts, not by a missing boot service.
+be `appInit`-only. T-170 (`b7ff9e0`) independently sustained the queue-1 link and named this
+trace as the decisive remaining question for the composed route. This task removes that
+risk: **the init's dependency closure is arm-available**. The route is now blocked only by
+the operator gate (console availability) and by runtime/hardware facts, not by a missing
+boot service.
 
 **Single best next experiment.** Trace the **USB DPC producer**: find what calls
 `0x401E0090`-style signals or posts to the USBDPC/USBTARGET queues from interrupt context in
