@@ -27,7 +27,7 @@ constant-based access anywhere in the 3,486,368-byte Image reads `0x10000058`/`0
 only "MediaType" strings are (i) the **SDIO HAL** print `clkFreq:0x%x busWidth:0x%x mediaType:0x%x`
 (`arch/arm/mach-spca6500/drivers/sdio/hal/hal_peripheral_sdio.c`) and (ii) the **FMGPIO** debug
 routine, which reads GPIO bytes at physical `0x10004048` (virtual `0xF0004048`), **not** the strap
-register and **not** storage. The container's HDR1/HDR2/DRAMPAR3V blobs and the two FAT volumes
+register and **not** storage. The container's HDR1/HDR2/HDR3/`firstburn`/DRAMPAR3V blobs and the two FAT volumes
 carry no identified media-type/board storage selector (their unidentified scalars are not evidence
 either way). **Consequence for F61:** the kernel image cannot remove
 F61's residual falsifier (`strap ∈ {0x80,0xA0,0xC0}`); the offline route is **exhausted**, the
@@ -101,7 +101,7 @@ reader nor the kernel's real Thumb MMIO accesses.
 | **T169-C4** | **Field decode:** the one reader tests **bit 3** (`0x90019CF0 lsls r3,r3,#0x1c`; `0x90019CF2 bmi 0x90019D18`), returning `0x6978`; otherwise it indexes a 7-entry TBB on `arg&7`. Its caller (`0x90019D1E`) reads `0xF0000087 & 7` and passes it. It contains no `and #0xE0`, no `ubfx #5,#3`, no bit-7 test | **PASS** | [image] |
 | **T169-C5** | **No `[7:5]` consumer:** the only strap-register access consumes bit 3. Corroboration: 53 halfword/byte accesses with displacement `0x58` (position-level decode; loads and stores), of which exactly one resolves to a strap-bank base; **0** `and #0xE0` / `ubfx #5,#3` sites lie within 0x40 bytes after any `0x58` access | **PASS** | [image] |
 | **T169-C6** | **Strings/config:** `mediaType` occurs only in the SDIO HAL (`0x902B733E`, source path `…/drivers/sdio/hal/hal_peripheral_sdio.c`); `FMGPIO %d MediaType` belongs to a GPIO-bitmap routine reading physical `0x10004048`; `emmc`/`mmcblk`/`sdhci`/`spi-nor`/`media_type`/`flash_type`/`board_type` are absent; the built-in cmdline is only `rdinit=/etc/preinit`; `console=`/`mtdparts=` are kernel parameter names, not values | **PASS** | [image] |
-| **T169-C7** | **Board blobs:** HDR1's interpreted fields are the two FAT volume sizes (`0x07800000`, `0x00A00000`); its other non-zero scalars are unidentified; HDR1/HDR2/DRAMPAR3V contain no media/board storage token. The FAT tree has 2,544 live entries (excluding `.`/`..`), roots `RO_RES`/`USER_RES`, **0** config-named files; 99 text-like files scanned, **0** storage-token hits | **PASS (scoped)** | [image] |
+| **T169-C7** | **Board blobs:** HDR1's interpreted fields are the two FAT volume sizes (`0x07800000`, `0x00A00000`); its other non-zero scalars are unidentified; HDR1/HDR2/HDR3/`firstburn`/DRAMPAR3V contain no media/board storage token. The FAT tree has 2,544 live entries (excluding `.`/`..`), roots `RO_RES`/`USER_RES`, **0** config-named files; 99 text-like files scanned, **0** storage-token hits | **PASS (scoped)** | [image] |
 | **T169-C8** | **Verdict / F61:** no kernel or board-blob consumer of the media field `[7:5]` and no compile-time storage-type constant exist in the held artifacts. The offline route to F61's residual is **exhausted**; the falsifier class (`strap ∈ {0x80,0xA0,0xC0}`) stands as a named runtime fact; closure requires the owner-gated runtime read | **PASS-empty** | [image] + [cited] |
 | **T169-C9** | **Positive/negative controls:** synthetic A32 and Thumb-2 strap readers are found (EA `0x10000058`); synthetic `+0x5c` is not; the real dual-base `0x10c` alias and the one real strap reader are found; the FMGPIO literal `0xF0004048` is verified | **PASS** | [image] + synthetic |
 
@@ -246,6 +246,8 @@ platform-device strings include `icatchtek-nand` (once), `icatchtek-sdio`, `icat
 |---|---|---|
 | HDR1 "SUNP BURN HDR 1" | container `[0xA2C00,0xA3C00)` (4 KiB slot, 0x81 bytes non-zero) | signature; `+0x20 = 5`; `+0x40 = 0xFFFFFFFF`; `+0x74 = 0x07800000` (= volume A size); `+0x78 = 0x00A00000` (= volume B size); `+0x7C = 0x04000000`; `+0x80 = 1`; everything else zero. **No media-type token or identified media field**; the non-size scalars are UNKNOWN (T-001 §4 already graded them so). |
 | HDR2 | `[0xA3C00,0xA3D20)` | signature plus opaque/encoded bytes; no media/storage token in plaintext. |
+| HDR3 | `[0x9E1C120,0x9E1CA70)` | signature plus 21 component names, all `A:\RO_RES\…` payload parts; no media/storage token. |
+| `firstburn` | `[0x82A3D20,0x82A3E20)` | `firstburn\n2084976\n9497344\n4194304\n33554432\n` — the zImage and squashfs sizes plus two UNKNOWN constants (T-001 §5.6); no media/storage token. |
 | DRAMPAR3V | `[0x9E1CA70,0x9E1D16A)` | `DRAMPAR3V`/`DRAMPAR3` records (DRAM parameters); no media/storage token. |
 | FAT volume A | `[0xA3D20,0x78A3D20)` (120 MiB) | root `RO_RES`; resource tree (icons, fonts, CV patterns, localization text). Full tree 2,544 live entries excluding `.`/`..` (2,718 including them, per `scripts/firmware-format/fat_parse.py --depth 6`); **no config-named file**. |
 | FAT volume B | `[0x78A3D20,0x82A3D20)` (10 MiB) | root `USER_RES`; `LOG_DSC0.BIN`, `LOG_FMT0.BIN`, `UIDATA.BIN`, `RES_JPG`; no config. |

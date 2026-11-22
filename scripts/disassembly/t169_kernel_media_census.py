@@ -111,6 +111,10 @@ HDR1 = 0xA2C00
 HDR1_SLOT = 0x1000
 HDR2 = 0xA3C00
 HDR2_END = 0xA3D20
+HDR3 = 0x9E1C120
+HDR3_END = 0x9E1CA70
+FIRSTBURN = 0x82A3D20
+FIRSTBURN_END = 0x82A3E20
 DRAMPAR3V = 0x9E1CA70
 DRAMPAR3V_END = 0x9E1D16A
 FAT_A_BPB = 0xA3D20
@@ -1106,11 +1110,24 @@ def main() -> int:
         hdr1 = f.read(0x100)
         f.seek(HDR2)
         hdr2 = f.read(HDR2_END - HDR2)
+        f.seek(HDR3)
+        hdr3 = f.read(HDR3_END - HDR3)
+        f.seek(FIRSTBURN)
+        firstburn = f.read(FIRSTBURN_END - FIRSTBURN)
         f.seek(DRAMPAR3V)
         dram = f.read(DRAMPAR3V_END - DRAMPAR3V)
     if hdr1[:16] != b"SUNP BURN HDR 1\x00":
         board_ok = False
         board_notes.append("HDR1 signature")
+    if hdr3[:16] != b"SUNP BURN HDR 3\x00":
+        board_ok = False
+        board_notes.append("HDR3 signature")
+    if b"A:\\RO_RES\\COLD.BIN" not in hdr3[:0x100]:
+        board_ok = False
+        board_notes.append("HDR3 first component")
+    if not firstburn.startswith(b"firstburn\n2084976\n9497344\n4194304\n33554432\n"):
+        board_ok = False
+        board_notes.append("firstburn block")
     hdr1_words = [u32(hdr1, o) for o in range(0, 0x84, 4)]
     nonzero = {o: hdr1_words[o // 4] for o in range(0, 0x84, 4) if hdr1_words[o // 4]}
     # Expected non-zero content: signature words + six scalar fields.
@@ -1121,7 +1138,9 @@ def main() -> int:
     vol_a = u32(hdr1, 0x74)
     vol_b = u32(hdr1, 0x78)
     # media tokens in the board blobs
-    blob_tokens = sum(len(TOKEN_RE.findall(b)) for b in (hdr1, hdr2, dram))
+    blob_tokens = sum(
+        len(TOKEN_RE.findall(b)) for b in (hdr1, hdr2, hdr3, firstburn, dram)
+    )
     # FAT census
     fat_ok = True
     fat_notes = []
@@ -1183,7 +1202,7 @@ def main() -> int:
     rep.add(
         "T169-C7",
         PASS if c7_ok else FAIL,
-        f"board blobs: HDR1 sizes A={vol_a:#x} B={vol_b:#x}, no media token in HDR1/HDR2/DRAMPAR3V; "
+        f"board blobs: HDR1 sizes A={vol_a:#x} B={vol_b:#x}, no media token in HDR1/HDR2/HDR3/firstburn/DRAMPAR3V; "
         f"FAT tree {total_entries} live entries (excluding . and ..), roots RO_RES/USER_RES, "
         f"config-named files {config_named}, text files scanned {text_scanned}, "
         f"storage-token hits {len(text_hits)}"
