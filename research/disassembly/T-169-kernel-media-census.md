@@ -201,7 +201,8 @@ which is consistent with a shared iCatch SDK helper ported to both OSes. The rol
 the field decode is **DIRECT**.
 
 The reader has exactly one direct caller (`0x90019D2C`); that caller has three direct callers
-(`0x90015C9A`, `0x900177A0`, `0x90020F9E`). No write to the strap halfword exists in the Image.
+(`0x90015C9A`, `0x900177A0`, `0x90020F9E`). No write to the strap halfword was found by the census
+(scoped as in §7).
 
 **Why this cannot pin the media field.** To consume `[7:5]` the code must read bit 7 (or the whole
 halfword and mask `0xE0`); this reader reads the halfword, shifts left by 28 (keeping only bit 3 in
