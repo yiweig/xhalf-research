@@ -65,3 +65,85 @@ camera brings the AP up with the Mac as client.
 - The home network: XFINITY, gateway 10.0.0.1 (NOT the camera). The camera's
   AP would hand out its own subnet (unobserved from inside so far).
 - Pending owner action: **put the camera into pairing mode.**
+
+## 2026-11-23 afternoon — the BLE half, the failed slot race, the AP-launch command
+
+**Approvals in force:** the hardware-session approval (Phases 0–3, no flashing, no
+system-file writes); the blanket offline-analysis grant (XHF-13); the userspace rootfs
+decompression approval (XHF-359, temp only, read-only census).
+
+### 1. The camera's BLE pairing surface (live GATT dump, pairing mode)
+
+Advertisement: name **`X-HF1`**, service UUID `cc74bd26-4abb-4911-ae72-9cd93109a772`,
+manufacturer id 1240 (Microchip) with empty payload; mtu 515 on connect (no bonding).
+
+| Service | Chars (props) | Live-read values |
+|---|---|---|
+| `0000180a` device-info | 2a29/2a24/2a25/2a27/2a26/2a28 (read) | FUJIFILM / X-HF1 / serial `5F800976` / hw `0000` / **fw `2.0006`** / sw `0000` |
+| `117c4142-edd4-4c77-8696-dd18eebb770a` | 5 read chars | `Y-057661`; **`9C-B8-B4-FD-E8-2E`** (AMPAK OUI = the camera's own WiFi-module MAC); config blobs (zeros/0xFF padding); 240B `a58022d3` |
+| `91f1de68-dff6-466e-8b65-ff13b0f16fb8` | 2 write; 1 write+indicate (`ab835737`); `f557d96b` (read+write) | `f557d96b` read = `70 27 d6 19` (4B nonce/key?) |
+| `4e941240-d01d-46b9-a5ea-67636806830b` | `bf6dc9cf` r+w+n; `aab609c4` r+w+n; `c95d91ae` r+w+n; `e809256a` r | **SSID `FUJIFILM-X-HF1-0976`** (bf6dc9cf); state words `0100`/`0a00`; **WPA password `5+TTJRA80x7uO25uZ8BA` in a plaintext GATT read** (e809256a) |
+| `4c0020fe-f3b6-40de-acc9-77d129067b14` | 4 r+n/i; 1 r | state words (`0040`, `0100`×3, `0000`) |
+| `6514eb81-4e8f-458d-aa2a-e691336cdfac` | 2 write (`600655e6`, `b1307521`) | — |
+| `e872b11f-d526-4ae1-9bb4-89a99d48fa59` | 1 write (`c52edbce`) | — |
+| `3b46ec2b-48ba-41fd-b1b8-ed860b60d22b` | 1 write (`0f36ec14`) | — |
+
+So the BLE "pairing" is a credential-distribution surface: any connected central can
+READ the SSID and the WPA password. The phone app's connect flow also drives the AP up.
+
+### 2. The AP-launch command (static; today's decode against the validated map)
+
+Validated chain (T-155 @ `9654215`, T-164 validation): inbound BLE opcode `0xE60F` →
+`BTInterface_SetFromAPP_FunctionLaunchRequest` (`0x404CE7B4`) reads a payload halfword
+∈ {3,5,0xff} → posts `MSG_UI_WIFI_BLE_LAUNCH_WIFI_AP` (`0xFC000090`) → `TurnOn WifiAp`.
+
+New decode today (lead, `scripts/analysis/xhalf.py`, deterministic):
+
+- The internal-opcode dispatcher `0x405B7404` (hosts the `0xE60F` compare at
+  `0x405B78AC`) is reachable ONLY via tail branches `0x405E5CDC`/`0x405E5D00` inside the
+  descriptor forwarder `0x405E5CE0`.
+- The cmd→opcode mapper `HceWiFi_TransferHceWifiMsg2RemoteDeviceMsg` `0x405FB7EC`:
+  the `0xE60F` return slot is `0x405FE5B8` (`movw r0,#0xE60F; pop {r4,pc}`), fed by the
+  cascade at `0x405FD24C..274`: base `0x100412F`→`0xE60B`, `<base`→`0xE60A`,
+  `+1`=`0x1004130`→`0xE60E`, **`+1`=`0x1004131`→`0xE60F`**. So the app-side command
+  word for the WiFi-AP launch is **`0x1004131`**. Next range base: `0x1004401`.
+- Forwarder `0x405E5CE0` callers (direct BL census): `0x405FA6B0`, `0x405FB55C`,
+  `0x40618928` (PTPIP ch-0 forwarder), `0x406192F0` (`HceWiFi_PTPIP_DeInit`). The two
+  unnamed ones are memcpy-heavy queue-consumer candidates.
+- BLE auth machinery exists (string census): `BLE_SET_AUTHENTICATION_ID` (`0x40BE259D`),
+  `BLE_DEVICE_AUTH_COMPLETE/FAIL` (logs `0x40BBAA89`/`0x40BBAD6A`),
+  `BLE_LOCAL_KEY` / `pBLELocalKey->key_size=%d keys=[6 bytes]` (`0x40BB7862`),
+  `BTInterface_Get/SetBLELocalKey` at `0x404CB6EC`/`0x404CB7A0`.
+- **UNKNOWN (delegated):** the GATT write char + byte framing that delivers a
+  `0x1004131` command, and whether the BLELocalKey/auth gate must complete first.
+
+### 3. The slot race — FAILED, and decisive
+
+- Normal app connect (saved pairing, everyday flow): the camera's AP came up 10:54:02
+  and stayed up ≥4 minutes. The Mac's racer (targeted scan ~0.4 s cycle + CoreWLAN
+  `associate`) attempted association **~50 times; ALL failed `-3913 tmpErr`**.
+- Phone WiFi OFF + app retry: the app did **not** relaunch the AP (targeted scan 0).
+  The AP lifecycle is fully phone-pinned; uncontended windows do not exist via the app.
+- Racer log: `/private/var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T/opencode/h12-session/ap-race.log`.
+- Conclusion: racing is abandoned; the host-driven path (the BLE launch command) is
+  the plan, and the `-3913` cause (max-clients vs security-mode) goes to the userspace
+  census.
+
+### 4. Userspace AP facts (decompressed under the XHF-359 approval; temp only)
+
+- `/etc/config/hostapd.conf`: `macaddr_acl=0` (**no allow-list**), `wpa=2`,
+  `wpa_key_mgmt=WPA-PSK`, `wpa_pairwise=TKIP CCMP`, default ssid `icatchtek_AP`,
+  `hw_mode=g`, channel 10.
+- `/usr/sbin/wifi_ap.sh` **generates the runtime conf**: `wpa=3` (WPA+WPA2 mixed!),
+  `wpa_pairwise=TKIP CCMP`, `wpa_key_mgmt=WPA-PSK`, SSID+password as CLI args, channel
+  11 default, hostapd `-B` with pidfile.
+- `/usr/sbin/wifi_start.sh`: Broadcom **`dhd.ko`** (bcmdhd), `op_mode=2` (AP) /
+  `op_mode=1` (STA), nvram `/lib/firmware/bcmnvram.txt`, fw `/lib/firmware/bcmfw.bin`.
+- Open (delegated): max clients (hostapd `max_num_sta` / bcmdhd nvram `max_assoc`);
+  who invokes the wifi scripts (the DualosIpc listener side); whether the `-3913` is
+  slot-full or macOS refusing the WPA1/TKIP-mixed mode.
+
+### 5. Current live state at this writing
+
+Phone: app open, BLE-connected, WiFi off. Camera: normal mode (pairing screen exited),
+AP down. Mac: on home XFINITY (10.0.0.44). No owner action needed while T-204/T-205 run.
