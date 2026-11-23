@@ -72,7 +72,7 @@ change.
 | SHA-256 | `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923` — re-hashed by the script; hard exit 2 on mismatch |
 | Function index | `research/tooling/firmware-2.00-app-index.json`, SHA-256 `323f6ed04818b07226d69912e5a008dab27c1e7365acc9f19bbcf806cdb322a5` (re-hashed; hard exit on mismatch) |
 | Tools | Python 3.14.6; `scripts/analysis/xhalf.py` (hash-pinned slice, literal census); Capstone 5.0.7 (ARM/A32, little-endian, detail on) + independent raw-word masks in the task script for B/BL/BLX-imm/BX, LDR-literal, MOV/MOVW, POP-PC, LDR-PC |
-| Command | `python3 scripts/disassembly/t195_id200_producer_sweep.py` → **29 PASS, 0 FAIL, exit 0** |
+| Command | `python3 scripts/disassembly/t195_id200_producer_sweep.py` → **30 PASS, 0 FAIL, exit 0** |
 | Determinism | two runs byte-identical (`diff` empty) |
 | REA / Ghidra | Not used: the Ghidra provider is unconfigured (T-157/160/164/180/185/186/190). Bounded A32 decoders with independent mask checks are sufficient and are cross-checked against Capstone. Documented limitation, not a silent substitution. |
 
@@ -219,7 +219,7 @@ Raw census output (one line per site; `ID evidence` is the dominating definition
 | A1 | `r0 = 0x200` at the call | **DIRECT** | `0x405E67C8 mov r0,#0x200` (raw `0xE3A00C02`), `0x405E67CC bl 0x4038DDB0` |
 | A2 | `r1 = 0x405E6688` | **DIRECT** | `0x405E67BC ldr r1,[pc,#0x14]`; PC arithmetic `0x405E67BC+8+0x14 = 0x405E67D8`; `[0x405E67D8] = 0x405E6688` |
 | A3 | dispatcher forwards caller `r0`/`r1` to stack slots | **DIRECT** | `0x4038DDB0 push {r0-r3}` (n=4), `0x4038DDB4 push {r0,r1,r2,r4-r7,lr}` (n=8) ⇒ `sp2 = sp0-0x30`; `0x4038DDB8 ldr r2,[sp,#0x20]` = caller r0; `0x4038DDC0 add r3,sp,#0x24` = &caller-r1-slot. Controls m1–m4 compute this from the raw register lists. |
-| A4 | ID compare selects the writer | **DIRECT** | `0x4038DE3C cmp r2,#0x200` (`0xE3520C02`), `0x4038DE40 beq 0x4038E0E0` (`0xA0000A6` → `0x4038DE40+8+0xA6*4`). Control m8: the writer block is the target of **exactly one** B/BL in the whole slice — this compare. |
+| A4 | ID compare selects the writer | **DIRECT** | `0x4038DE3C cmp r2,#0x200` (`0xE3520C02`), `0x4038DE40 beq 0x4038E0E0` (`0xA0000A6` → `0x4038DE40+8+0xA6*4`). Control m8: the writer block is the target of **exactly one** B/BL in the whole slice — this compare; m11: no raw dword and no BLX-immediate reaches it either. |
 | A5 | slot gets the caller's `r1` **value** | **DIRECT** | `0x4038E0E0 ldr r1,[r3]` (`0xE5931000`) — r3 is the address of the r1 slot, so this loads the value `0x405E6688`; `0x4038E0E4 ldr r2,[pc,#0x11c]` → `[0x4038E208] = 0x4138E5C4` (S2); `0x4038E0E8 str r1,[r2,#8]` (`0xE5821008`) ⇒ `S2+8 = 0x405E6688`. Control m5: no instruction on the compare path `[0x4038DDC4,0x4038DE40)` writes `r3` (`0x4038DDC8 str r3,[sp,#4]` only stores it). Control m9: the dispatcher's only indirect transfer is the `bx lr` epilogue at `0x4038E200`. |
 | A6 | the stored word is an image address | **DATA FLOW** | `0x405E6688` is inside `[0x40000000,0x40E38400)`; index record `FUN_405e6688 [0x405E6688,0x405E67B0)`; its first word is `0xE92D4038 = push {r3,r4,r5,lr}` |
 | A7 | `FUN_405e6688` has no other static reference | **DATA FLOW (index-scoped)** | index `callers(0x405E6688) = []` (index records direct `BL`/`BLX(imm)` only); the only literal reference in the slice is the producer's pool word (`xhalf.literal_refs` → site `0x405E67BC`, pool `0x405E67D8`, control m10); one raw dword occurrence. So the only static route to this function is the registration literal; any call of it must go through the slot (whose `blx` target is a runtime load). |
@@ -292,7 +292,7 @@ out of scope and not a static claim.
 | N1 | No direct call site passes a runtime ID | all **53** B/BL sites, local CFG + backward reaching definitions, entry hints for 53/53 | a branch into the window from outside at a non-leader address; a window > `0x2000` back (none needed: all defs were local) |
 | N2 | Exactly one direct site passes ID `0x200` | same census; raw mask + Capstone agreement on all 53 | indirect/computed calls, other cores, other images |
 | N3 | `0x405E67CC`'s `r1` is `0x405E6688` | `LDR`-literal pool word, single dominating def | self-modifying code (not observed); runtime write to the pool (not modelled) |
-| N4 | S2+8 receives the caller's `r1` value, not `[r1]` | dispatcher prologue/slot arithmetic from raw register lists (m1–m4), the compare path's `r3` liveness (m5), the single entry to the writer block (m8), no indirect jumps (m9) | none for these instructions; the claim is instruction-local |
+| N4 | S2+8 receives the caller's `r1` value, not `[r1]` | dispatcher prologue/slot arithmetic from raw register lists (m1–m4), the compare path's `r3` liveness (m5), the single B/BL entry to the writer block (m8, m11), no indirect jumps (m9) | none for these instructions; the claim is instruction-local |
 | N5 | Within the dispatcher, the only store with displacement 8 is `0x4038E0E8` | dispatcher `[0x4038DDB0,0x4038E204)` | register-indexed stores with displacement 0 that compute +8 at runtime (none observed); stores in callees that receive S2 (T-192's escape check found none — cited, not re-derived) |
 | N6 | No static pointer to the dispatcher exists | whole slice: LDR-literal census, raw dword scan, adjacent MOVW/MOVT pairs | a target computed by arithmetic from another base (e.g. `add rX,rY,#imm`); a table built at runtime; other images |
 | N7 | The only static reference to `0x405E6688` is the producer's pool word | `xhalf.literal_refs` + raw dword scan | computed references; references from other images |
@@ -356,7 +356,7 @@ interpretation, and it is 10 instructions.
 ## 11. Reproduction
 
 ```sh
-python3 scripts/disassembly/t195_id200_producer_sweep.py            # 29 PASS, 0 FAIL, exit 0
+python3 scripts/disassembly/t195_id200_producer_sweep.py            # 30 PASS, 0 FAIL, exit 0
 python3 scripts/disassembly/t195_id200_producer_sweep.py --markdown # the §4 table
 python3 scripts/disassembly/t195_id200_producer_sweep.py --dump     # ID/payload provenance
 ```

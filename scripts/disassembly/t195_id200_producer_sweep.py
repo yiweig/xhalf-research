@@ -852,6 +852,20 @@ def main(argv):
     ctl("m10 single literal reference to 0x405E6688",
         [(h["va"], h["pool_va"]) for h in lit6688], [(0x405E67BC, 0x405E67D8)])
 
+    # no jump-table dword or BLX-immediate also enters the writer block
+    raw_e0 = sum(1 for va in range(VA_BASE, SLICE_END, 4) if img.word(va) == 0x4038E0E0)
+    blx_e0 = 0
+    for va in range(VA_BASE, SLICE_END, 4):
+        w = img.word(va)
+        if w is None or not is_blx_imm(w):
+            continue
+        imm = ((w & 0xFFFFFF) << 2) | (((w >> 24) & 1) << 1)
+        if imm & 0x2000000:
+            imm -= 0x4000000
+        if ((va + 8 + imm) & 0xFFFFFFFF) == 0x4038E0E0:
+            blx_e0 += 1
+    ctl("m11 no dword/BLX-imm entry to the writer block", [raw_e0, blx_e0], [0, 0])
+
     hist = defaultdict(int)
     for r in rows:
         hist[fmt(r["id"])] += 1
