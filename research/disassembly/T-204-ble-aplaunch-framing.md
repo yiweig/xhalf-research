@@ -30,9 +30,16 @@ u32 against the same location (`SetFromAPP_DeviceIDNumber`, `bConnectWithPairKey
 auth-state read exists on either side of the launch path.
 
 **Status:** investigative, pending independent validation. Reproduction:
-`python3 scripts/disassembly/t204_ble_aplaunch_framing.py` → **85 PASS, 0 FAIL, 0 SKIP**,
+`python3 scripts/disassembly/t204_ble_aplaunch_framing.py` → **108 PASS, 0 FAIL, 0 SKIP**,
 exit 0, deterministic, no writes. The Linux-side sections SKIP cleanly (exit 0) when the
 uncommitted `AbilityWiFi` extraction is unavailable.
+
+**Follow-up (2026-11-23 12:43 live run):** the write crossed the chain and was rejected
+inside the APP core. **§11** names the rejection condition
+(`0x404C9CC8(mode) != 1` → `"TurnOn WifiAp FAILED !!"` → `MSG 0xFC000104`
+`MSG_UI_WIFI_APCMD_DEVICE_LOST`), the alternative deferral condition, resolves 3/5 to the
+image-view / firmware-update PTP functions, shows that **no auth/pairing state is read on
+this path** (echo-first cannot change the outcome), and gives the ordered retry variant.
 
 ---
 
@@ -488,10 +495,10 @@ trace `bsa_server`'s BLE-server write event into `AbilityWiFi`'s
 | Artifact | Path |
 |---|---|
 | This report | `research/disassembly/T-204-ble-aplaunch-framing.md` |
-| Assertions (85 checks, exit 0, deterministic, ~0.6 s) | `scripts/disassembly/t204_ble_aplaunch_framing.py` |
+| Assertions (108 checks, exit 0, deterministic, ~0.6 s) | `scripts/disassembly/t204_ble_aplaunch_framing.py` |
 
 ```sh
-python3 scripts/disassembly/t204_ble_aplaunch_framing.py        # 85 PASS, 0 FAIL
+python3 scripts/disassembly/t204_ble_aplaunch_framing.py        # 108 PASS, 0 FAIL
 python3 scripts/disassembly/t204_ble_aplaunch_framing.py -v     # per-check detail
 ```
 
@@ -499,3 +506,231 @@ No file under `firmware/` was written or executed; no extraction was performed (
 uncommitted `AbilityWiFi` was read from the existing T-202 temp extraction after
 re-hashing it against T-146's pin and is not copied into the repository); no Linear/Notion
 record was modified.
+
+---
+
+# 11. Follow-up (2026-11-23 12:43 live run): the launch tail and the named rejection
+
+**Live result being explained.** BLE connect OK (fresh Just Works bond, MTU 515). Read of
+`f557d96b` returned `a8 b0 1c 31` (this morning `70 27 d6 19` — the RAM word rotated, as
+expected for `0x413CA5C8`). An ATT Write Request of `03 00` to `600655e6` was **accepted at
+the ATT level**, no indication arrived on `ab835737`, **no AP came up**, and the camera's
+screen showed *"not found please check the app and select the function again."* The camera
+stayed in its pairing/"searching" screen context.
+
+So the write demonstrably crossed BSA → `AbilityWiFi` → DualosIpc → APP core (§5.1 link 2–3
+is now live-confirmed, not merely PROVISIONAL), and the request was rejected **inside the
+APP slice**, downstream of the dispatch. The new checks are section **E** of the script
+(`E1.1`–`E8.2`).
+
+## 11.1 (i) What the case body does with the argument after the gates
+
+The gates themselves are unchanged (T-155 §3.2–3.3). Past them, the argument `r4` has
+exactly four consumers, in this order:
+
+| # | Site | What happens | Grade |
+|---|---|---|---|
+| 1 | `0x404DD4DC`–`0x404DD4F0` | if bit 0x20 of `[0x40DF22B4]` is set, posts `0xF100000B` to the UI dispatcher with `r1=1` and seeds `r7=1` (a UI busy/notify message; not on the reject path) | DIRECT |
+| 2 | `0x404DD770`–`0x404DD784` | saves the current `gsUI.uwMode` to `0x413CB570` and **writes `gsUI.uwMode := 0x6000`** (`mov r3,#0x6000 ; strh r3,[r6,r5]`) — i.e. the command itself switches the camera out of whatever screen it was on | DIRECT |
+| 3 | `0x404DD79C`–`0x404DD7A0` | `mov r0,r4 ; bl 0x40583C74` — the request becomes the **thread argument** | DIRECT |
+| 4 | `0x40583E9C` → `0x40583B40` | thread entry `uxtb r0,r4 ; bl 0x40583B40` → `TurnOn WifiAp(mode)`; `r5` = mode is passed to `0x404CA3E8(mode)` (PTP/IP bring-up) and to `0x404C9CC8(mode)` (the resolver) | DIRECT |
+
+**The resolver is `0x404C9CC8(mode)`** (called only from `TurnOn WifiAp`), and it is *not*
+a table lookup on the request value. It:
+
+1. reads the "already enabled" byte `[0x413CA05E]`; if **0** it posts the WiFi-enable burst
+   `HCE_RemoteDevice_SendMsg(0xF106)`, `(0xF107)`, `(0xF10B)`, `(0xF10A)`, `(0xF105)`
+   (`0x404C9CE4`–`0x404C9D38`, each bracketed by the `0x404C9A78`/`0x404C9A94` mutex pair);
+2. **returns 1 only if the AP-state byte `[0x413CA05A]` is already 1** at that instant
+   (`0x404C9D44` `ldrb r1,[+0xA]`; `0x404C9D4C` `cmp r1,#1`; `moveq r0,#1`). On success it
+   also stores `mode` at `[0x413CA05C]`;
+3. otherwise returns 0.
+
+`TurnOn WifiAp` treats anything but 1 as failure: `0x40583BA0 cmp r0,#1 ; bne
+0x40583BF0`, which logs **`"TurnOn WifiAp FAILED !!"`** (`0x40BDB9B6`, loaded at
+`0x40583BA4`) and returns 0. On success it selects the PTP-IP *function* mode:
+
+```
+40583BAC  bl 0x404C9DC4 (get apmode)      ; 0x404C9DC4 = ldrh r0,[0x413CA050+0xC]
+40583BB0  cmp r0,#3 ; moveq r0,#6         ;   mode 3 -> func 6
+40583BBC  cmp r0,#5 ; moveq r0,#0x13      ;   mode 5 -> func 0x13
+40583BCC  bl 0x40577960                   ; PTPIPInterface_SetFuncMode
+40583BD0  mov r0,#0 ; bl 0x405779F0       ; PTPIPInterface_SetCameraState(0)
+```
+
+**What 3 and 5 name.** They are carried as `FunctionLaunchRequest` values all the way into
+`PTPIPInterface_SetFuncMode`, and the PTP-IP property resolver names the two functions
+explicitly (`Hce_PTP_SetDevicePropValue`, `0x4057FD9C`–`0x4057FE88`):
+
+```
+4057FDF8  cmp r3,#0x13          ; requested function
+4057FE00  cmp r3,#0x14
+4057FDD0  bl 0x404C9DC4          ; apmode
+4057FDD4  r2 = (apmode == 5)     ; IS_LAUNCH_AP_FW_UPDATE
+4057FDE0  r1 = (apmode == 3)     ; IS_LAUNCH_AP_IMAGE_VIEW
+4057FDEC  log "-- IS_LAUNCH_AP_IMAGE_VIEW=%d IS_LAUNCH_AP_FW_UPDATE=%d"
+4057FE0C  func 0x13 accepted only if apmode == 5   -> post 0xFC000114
+4057FE28  func 0x14 accepted only if apmode == 3   -> post 0xFC000110
+4057FE54/80/88  otherwise: response bytes 0x05,0x20  (0x2005 = Access Denied)
+4057FE7C/80/88  unrecognised function mode: 0x1D,0x20 (0x201D)
+```
+
+So **3 = the AP-launch mode for the image-view/transfer function** (`IS_LAUNCH_AP_IMAGE_VIEW`)
+and **5 = the AP-launch mode for the firmware-update function**
+(`IS_LAUNCH_AP_FW_UPDATE`). The mapping in `TurnOn WifiAp` (3→6, 5→0x13) and the resolver's
+accept set (0x14 needs apmode 3; 0x13 needs apmode 5) are the same two functions.
+
+**The failure chain.** The AP thread reports completion with
+`MSG 0xFC000101` (`0x40583EE0`), argument **0 = success, 1 = failed** (`0x40583ED4`–
+`0x40583EF8`). Its case body (`0x404DD7B8`) then:
+
+```
+404DD7C8  bl 0x40583CE0            ; delete the thread handle
+404DD7CC  ldrb r6,[0x413DCA19]     ; "AP thread still alive" flag
+404DD7D4  ldrne r0,=0xFC000104 ; bne post   ; still alive -> DEVICE_LOST
+404DD7DC  cmp r4,#0                ; message argument
+404DD7E0  bne 0x404DD7F0           ; arg != 0  -> failure
+404DD7E4  movw r0,#0x4001 ; bl 0x404CED80   ; success -> AP status 0x4001
+404DD7F0  mov r0,#3 ; bl 0x404CD764         ; failure -> DscErrorDetails = 3
+404DD7F8  ldr r0,=0xFC000104 ; b 0x404DE5B8 ; failure -> post 0xFC000104
+```
+
+`0xFC000104` is **`MSG_UI_WIFI_APCMD_DEVICE_LOST`** (`0x404DDB88`, log `0x40BBB45C`). Its
+case either waits (`0x4006A074(3, 250)` between re-posts while the AP thread handle is
+non-null, `0x404DDB90`–`0x404DDBB0`) or gives up: AP status `0x4000`
+(`0x404DDBEC`), `PTPIPInterface_SetCameraState` family calls, then either the
+"enter browse mode" branch when `PTPIPInterface_GetFuncMode() == 0x14`
+(`0x404DDBF4` `cmp r0,#0x14`) or `0x4055D2A8(0)` + **`MSG 0xF0000069`**
+(`0x404DDC78`–`0x404DDC88`, passed to the UI-message dispatcher entry `0x404D57A0`), followed by the UI-mode restore.
+
+## 11.2 The named rejection condition
+
+Three code conditions on this path produce a rejection; they are mutually exclusive and
+distinguishable by what the screen does.
+
+| ID | Condition (raw) | Immediate effect | Evidence | Grade |
+|---|---|---|---|---|
+| **R1 deferral** | `gsUI.uwMode == 0x2000` exactly (`0x404DD358`), **or** `[0x40E06590+0xA0] != 0` (`0x404DD36C`), **or** `gsUI.uwMode == 0x1010` (`0x404DD39C`) | **no thread, no AP**; `[0x413CB569] := 1` and `[0x413CB56C] := r4` (the request is parked for the UI re-posters); the camera stays on its current screen | `0x404DD384`–`0x404DD394` | CONFIRMED (words) |
+| **R2 AP-enable failure** | `0x404C9CC8(mode) != 1`, i.e. `[0x413CA05A] != 1` after the `0xF105`–`0xF10B` burst, or `bIsLinuxOn == 0` (`0x40583B50`) | **no AP**; `"TurnOn WifiAp FAILED !!"`; `MSG 0xFC000101(1)` → `DscErrorDetails=3` → `MSG 0xFC000104` (`DEVICE_LOST`) → wait/retry → give up (status `0x4000`, `MSG 0xF0000069`) | `0x40583BA0`–`0x40583BF0`, `0x404DD7DC`–`0x404DD7F8`, `0x404DDB88`+ | CONFIRMED (words) |
+| **R3 PTP function mismatch** | app requests func `0x13` while `apmode != 5`, or `0x14` while `apmode != 3` | PTP response `0x2005` (Access Denied); needs the AP up and a PTP-IP session | `0x4057FDF8`–`0x4057FE88` | CONFIRMED (words) / field meaning PROVISIONAL |
+
+**Which one the live run hit.** R3 is excluded (no AP, no PTP session). R1 vs R2 is decided
+by whether the camera *left the pairing screen*: R1 leaves `gsUI.uwMode` untouched, while
+R2's path has already executed `gsUI.uwMode := 0x6000` (`0x404DD780`). The lead reports an
+**error page appeared**, i.e. the screen changed → most consistent with **R2**, with the
+page being the `0x6000`-mode / `DEVICE_LOST` rendering. This is a PROVISIONAL conclusion
+because two facts are outside the slice:
+
+1. **the dialogue text** is a UI-resource string (`A:\RO_RES\…`), not in the 14.9 MB APP
+   slice — no ASCII match for "not found", "check the app" or "select the function" exists
+   (searched); the *text↔message-id* mapping is **UNKNOWN**;
+2. **why the WiFi core did not bring the AP up**. `0x404C9CC8` demands the AP-state byte be
+   1 *synchronously*, so a first attempt in a fresh session is expected to fail this test
+   unless the AP is already up — which is exactly the shape of a "first try fails, the retry
+   loop recovers" design. The state byte's producer is in the WiFi core; the only writers of
+   `[0x413CA050+0xA]` in this image are `0x404C9D8C` (clear) and `0x404C9DAC` (set), and
+   `0x404C9DAC` has **no direct caller and no data pointer** (scoped negative) — the setter
+   is reached by an unresolved route (inlined/aliased/another module). **UNKNOWN.**
+
+Also worth recording: R1's tail is the **writer of `0x413CB569`** that T-155 could not find.
+`0x413CA9F8+0xB71 = 0x413CB569` and `0x413CA9F8+0xB74 = 0x413CB56C`; the case body writes
+both (`strb r0,[r3,#0xB71]` with `r0=1` at `0x404DD38C`, `str r4,[r3,#0xB74]` at
+`0x404DD390`; also the `0x1010` branch at `0x404DD3BC`/`0x404DD3C0`). So the "pending launch
+flag" is set by the launch case itself when it defers, and consumed by the five UI handlers
+T-155 already enumerated. That closes T-155-C8's open item.
+
+## 11.3 (ii) Does anything on the consumer path read pairing/app-auth state? — **No**
+
+Mechanical scan (`E8.1`/`E8.2`) over the whole consumer path — case body, `0xFC000101` case,
+thread creator, thread entry, `TurnOn WifiAp`, resolver, installer — for the auth seed
+`0x413CA5C8`, the PTP-IP init flag `0x413E7C08`, the pending-launch flag/request, and for any
+call to `BTInterface_ConnectedDevice_PairingKeyStatus_Get` (`0x404CC0A0`):
+
+| Range | auth/seed literals | status-getter calls |
+|---|---|---|
+| `[0x404DD1A8,0x404DD7A8)` case body | none | none |
+| `[0x404DD7B8,0x404DD804)` case `0xFC000101` | none (reads only `0x413DCA19`, the AP-thread-alive flag) | none |
+| `[0x40583C74,0x40583CD0)` creator | none | none |
+| `[0x40583E9C,0x40583EFC)` thread | none | none |
+| `[0x40583B40,0x40583C00)` TurnOn WifiAp | none | none |
+| `[0x404C9CC8,0x404C9D68)` resolver | none | none |
+| `[0x404CA3E8,0x404CA468)` installer | none | none |
+
+`0x413CA5C8` is read only by the echo lane itself (`0x404CD8C8` reply builder and
+`0x404CECCC` compare, §4.1). **Writing the echo first (cmd `0x01004134`) cannot change the
+launch outcome** — it only sets `bConnectWithPairKey`, which is read by the auth-complete /
+device-info UI paths, not by this one. It remains useful only as a lane-liveness proof and to
+keep the camera's app state consistent (and a *wrong* echo posts `MSG 0xFC000013`, so it must
+be read-then-written, never guessed).
+
+## 11.4 (iii) Does the resolver depend on the current UI mode?
+
+* The **resolver** `0x404C9CC8` does **not** read `gsUI.uwMode` at all — it reads only the
+  WiFi struct. So 3/5 are equally resolvable in any UI mode.
+* The **case body** is mode-dependent in two places: the deferral gates (§11.2 R1) and the
+  `0xF000`-masked prep branches (`0x404DD54C` `== 0x2000` family → clears `0x40E06590`
+  fields + `0x4049F690`; `0x404DD57C` `== 0x1000` family; `0x404DD59C` `== 0x8000` → DPS
+  "leave DPS first"). Only the exact `== 0x2000` comparison defers; the masked ones just
+  prepare.
+* The deferral therefore needs `uwMode` **exactly `0x2000`** ("UI_MODE_VIEW_CREATE" per the
+  firmware's own log string). The many UI-mode writers in the slice store `0x2100`, `0x2010`,
+  `0x2101`… for menu/view screens (`mov r2,#0x2100 ; strh r2,[r4,r3]`, e.g. `0x4020964C`,
+  `0x402097E8`, `0x4020986C`, `0x4020CB6C`), and `0x2100 & 0xF000 == 0x2000` but `!= 0x2000`, so a menu
+  mode does **not** trip the exact-match deferral gate. **Pairing mode's exact `uwMode` value
+  is UNKNOWN here** (no mode→name table in the slice); the balance of evidence is that the
+  launch was *not* deferred and did create the thread (**PROVISIONAL**).
+* One more mode fact: the case body itself sets `uwMode := 0x6000` *before* creating the
+  thread, so the host does **not** need to leave pairing mode for the request to be
+  processed — but it does need the request to arrive when `uwMode != 0x2000`.
+
+## 11.5 Single best live retry variant
+
+Ordered by expected information gain per attempt, all cheap and reversible:
+
+1. **Retry the same `03 00` write 2–3 s later, twice.** The resolver tests the AP-state byte
+   *synchronously*; its own retry structure (`DEVICE_LOST` → sleep 250 ms → re-post; give up
+   only after the handle clears) shows the design tolerates a first-pass miss. A second
+   attempt in the same session is the highest-value single test: if attempt 2 succeeds, R2's
+   synchronous-check race is confirmed and the AP comes up.
+2. **Do it from the normal shooting screen, not the pairing screen** (leave the pairing view
+   first). This removes the only exact-match deferral (`uwMode == 0x2000`) and any pairing
+   screen state machine, at zero cost. (The command switches to `0x6000` itself.)
+3. **If 1–2 fail, send `05 00`.** That is the *other* AP mode (firmware-update function,
+   func mode `0x13`). It exercises the same resolver with a different mode value; if it also
+   fails identically, the fault is common (WiFi core / `bIsLinuxOn` / AP-state producer), not
+   mode-specific.
+4. **Echo-first: not recommended as a gate**, but harmless as step 0 if a lane-liveness proof
+   is wanted (read `f557d96b`, write the same 4 bytes). It cannot change the launch outcome
+   (§11.3).
+5. **Record the discriminators**: (a) does the screen leave pairing and show the error page
+   *immediately* (R2) or does nothing change (R1)? (b) does the SSID appear at all
+   (`FUJIFILM-X-HF1-0976`)? (c) does an indication arrive on `ab835737`? (d) does a second
+   `03 00` produce a different screen? Those four answers separate R1 / R2 / "AP up but app
+   never connected" without any firmware change.
+
+If the retries fail identically, the next *static* step is the WiFi core side of
+`[0x413CA05A]`: find the unresolved producer of the AP-state byte (the setter `0x404C9DAC`
+has no caller/data pointer in this image) and which `HCE_RemoteDevice_SendMsg(0xF10x)` path
+is supposed to reach it — that is the missing link between "API 0x404C9CC8 posted the enable
+burst" and "the AP is up".
+
+## 11.6 Follow-up claims
+
+| ID | Claim | Result | Grade |
+|---|---|---|---|
+| **T204-C16** | The case body sets `gsUI.uwMode := 0x6000` and passes the request value as the AP thread argument | **PASS** | CONFIRMED |
+| **T204-C17** | `TurnOn WifiAp` succeeds only if `0x404C9CC8(mode) == 1`; failure logs `"TurnOn WifiAp FAILED !!"` and the thread reports `MSG 0xFC000101(1)` | **PASS** | CONFIRMED |
+| **T204-C18** | The failure then posts `DscErrorDetails=3` and `MSG 0xFC000104` = `MSG_UI_WIFI_APCMD_DEVICE_LOST`, which waits and then gives up with AP status `0x4000` | **PASS** | CONFIRMED |
+| **T204-C19** | 3 and 5 are the AP modes for the image-view and firmware-update functions (`IS_LAUNCH_AP_IMAGE_VIEW` / `IS_LAUNCH_AP_FW_UPDATE`), resolved to PTP function modes 6 / `0x13`; the PTP resolver accepts `0x14` only with apmode 3 and `0x13` only with apmode 5, else answers `0x2005` | **PASS** (bytes) / field meaning PROVISIONAL | CONFIRMED / PROVISIONAL |
+| **T204-C20** | The deferral tail writes `0x413CB569 := 1` and `0x413CB56C := request` — the writer T-155 left UNKNOWN | **PASS** | CONFIRMED |
+| **T204-C21** | No pairing/auth state (`0x413CA5C8`, `0x413E7C08`, `PairingKeyStatus_Get`) is read anywhere on the launch consumer path | **PASS** | CONFIRMED (scoped scan) |
+| **T204-C22** | The resolver is UI-mode independent; only the exact `uwMode == 0x2000` gate defers | **PASS** | CONFIRMED |
+| **T204-C23** | Which of R1/R2 produced the observed page | **PROVISIONAL (R2)** | not provable from the slice |
+| **T204-C24** | The dialogue text ↔ code mapping | **INCONCLUSIVE** | UI resource not in the slice |
+| **T204-C25** | The producer of the AP-state byte `0x413CA05A` | **INCONCLUSIVE** | setter has no caller/pointer in this image |
+
+**Stop condition:** the rejection condition **is named with raw evidence**
+(`0x404C9CC8 != 1` → `"TurnOn WifiAp FAILED !!"` → `MSG 0xFC000104`), and the alternative
+deferral condition is named with its flag writes. The residual `INCONCLUSIVE` items are the
+UI-resource text and the WiFi-core-side AP-state producer; the analysis stops there rather
+than speculating past the code.

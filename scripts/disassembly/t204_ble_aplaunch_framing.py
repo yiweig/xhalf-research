@@ -326,6 +326,119 @@ def ble_uuid_bytes(uuid: str) -> bytes:
             bytes.fromhex(f[4]))
 
 
+def section_followup(c: Checks, sl) -> None:
+    """T-204 follow-up (2026-11-23 live result): what the launch tail resolves.
+
+    The 2026-11-23 12:43 live write was ATT-accepted but the AP never came up
+    and the camera showed an error page.  These checks pin the consumer-side
+    tail that can produce that outcome (see report section 11).
+    """
+
+    # -- E1: the case body rewrites gsUI.uwMode to 0x6000, then creates ----
+    c.check("E1.1", u32(sl, 0x404DD780) == 0xE3A03A06 and
+                    u32(sl, 0x404DD784) == 0xE18630B5,
+            "0x404DD780 mov r3,#0x6000 ; strh r3,[r6,r5] (gsUI.uwMode := 0x6000)")
+    c.check("E1.2", u32(sl, 0x404DD79C) == 0xE1A00004 and
+                    btarget(sl, 0x404DD7A0) == 0x40583C74,
+            "0x404DD79C mov r0,r4 ; bl 0x40583C74 (thread arg = the request)")
+
+    # -- E2: the AP thread resolves the argument --------------------------
+    c.check("E2.1", u32(sl, 0x40583EB8) == 0xE6EF0074 and
+                    btarget(sl, 0x40583EBC) == 0x40583B40,
+            "thread entry: uxtb r0,r4 ; bl 0x40583B40 (TurnOn WifiAp(mode))")
+    c.check("E2.2", btarget(sl, 0x40583B9C) == 0x404C9CC8,
+            "TurnOn WifiAp: 0x404C9CC8(mode) is the success test")
+    c.check("E2.3", u32(sl, 0x40583BA0) == 0xE3500001 and
+                    u32(sl, 0x40583BA4) == 0x159F0064 and
+                    u32(sl, 0x40583BA8) == 0x1A000010,
+            "0x40583BA0 cmp r0,#1 ; ldrne ; bne 0x40583BF0 (failure tail)")
+    c.check("E2.4", pool_word(sl, 0x40583BA4) == 0x40BDB9B6,
+            "failure tail logs 'TurnOn WifiAp FAILED !!' (0x40BDB9B6)")
+
+    # -- E3: the resolver (AP-enable burst + synchronous AP-state test) ---
+    c.check("E3.1", u32(sl, 0x404C9CD4) == 0xE5D3300E,
+            "0x404C9CD4 ldrb r3,[r3,#0xE] (0x413CA05E, the 'already enabled' flag)")
+    c.check("E3.2", u32(sl, 0x404C9D44) == 0xE5D3100A and
+                    u32(sl, 0x404C9D4C) == 0xE3510001 and
+                    u32(sl, 0x404C9D50) == 0x01A00001,
+            "returns 1 only when the AP-state byte [0x413CA05A] == 1")
+    c.check("E3.3", u32(sl, 0x404C9CE4) == 0xE30F0106 and
+                    btarget(sl, 0x404C9CE8) == 0x405B860C and
+                    u32(sl, 0x404C9D30) == 0xE30F0105,
+            "resolver posts HCE 0xF106 .. 0xF105 (HCE_RemoteDevice_SendMsg)")
+
+    # -- E4: 3/5 are AP modes for PTP-IP function modes 6 / 0x13 ----------
+    c.check("E4.1", u32(sl, 0x40583BB0) == 0xE3500003 and
+                    u32(sl, 0x40583BB4) == 0x03A00006 and
+                    u32(sl, 0x40583BC0) == 0xE3500005 and
+                    u32(sl, 0x40583BC4) == 0x03A00013,
+            "mode 3 -> func 6 ; mode 5 -> func 0x13")
+    c.check("E4.2", btarget(sl, 0x40583BCC) == 0x40577960 and
+                    pool_word(sl, 0x40577968) == 0x40BD8D87,
+            "0x40577960 = PTPIPInterface_SetFuncMode")
+    c.check("E4.3", u32(sl, 0x40583BD0) == 0xE3A00000 and
+                    btarget(sl, 0x40583BD4) == 0x405779F0,
+            "0x405779F0 = PTPIPInterface_SetCameraState (called with 0)")
+
+    # -- E5: the thread reports success/failure to the UI -----------------
+    c.check("E5.1", pool_word(sl, 0x40583EE0) == 0xFC000101,
+            "thread posts MSG 0xFC000101 (arg 0 = ok, 1 = failed)")
+    c.check("E5.2", u32(sl, 0x404DD7DC) == 0xE3540000 and
+                    btarget(sl, 0x404DD7E0) == 0x404DD7F0,
+            "case 0xFC000101: arg != 0 takes the failure branch")
+    c.check("E5.3", btarget(sl, 0x404DD7F4) == 0x404CD764 and
+                    pool_word(sl, 0x404DD7F8) == 0xFC000104,
+            "failure: SetErrorDetails(3) then post MSG 0xFC000104")
+    c.check("E5.4", pool_word(sl, 0x404DDB88) == 0x40BBB45C,
+            "MSG 0xFC000104 case logs MSG_UI_WIFI_APCMD_DEVICE_LOST")
+
+    # -- E6: the deferred-launch flag writer (answers T-155's open item) --
+    c.check("E6.1", u32(sl, 0x404DD388) == 0xE3A00001 and
+                    u32(sl, 0x404DD38C) == 0xE5C30B71 and
+                    u32(sl, 0x404DD390) == 0xE5834B74,
+            "deferral tail: [flag] := 1 ; [request] := r4")
+    c.check("E6.2", (0x413CA9F8 + 0xB71) == 0x413CB569 and
+                    (0x413CA9F8 + 0xB74) == 0x413CB56C,
+            "0x413CA9F8+0xB71 = 0x413CB569 (T-155's flag) and +0xB74 = 0x413CB56C")
+
+    # -- E7: the PTP-IP function resolver names 3/5 -----------------------
+    c.check("E7.1", u32(sl, 0x4057FDF8) == 0xE3530013 and
+                    u32(sl, 0x4057FE00) == 0xE3530014,
+            "PTP property resolver: func 0x13 vs 0x14")
+    c.check("E7.2", pool_word(sl, 0x4057FDEC) == 0x40BDA9D0,
+            "logs '-- IS_LAUNCH_AP_IMAGE_VIEW=%d IS_LAUNCH_AP_FW_UPDATE=%d'")
+    c.check("E7.3", u32(sl, 0x4057FE80) == 0xE5C43006 and
+                    u32(sl, 0x4057FE84) == 0xE3A03020 and
+                    u32(sl, 0x4057FE88) == 0xE5C43007,
+            "mismatch answers response bytes 0x05/0x20 (PTP 0x2005 Access Denied)")
+
+    # -- E8: nothing on the consumer path reads pairing/auth state --------
+    path = {
+        "case 0xFC000090": (0x404DD1A8, 0x404DD7A8),
+        "case 0xFC000101": (0x404DD7B8, 0x404DD804),
+        "thread creator": (0x40583C74, 0x40583CD0),
+        "AP thread entry": (0x40583E9C, 0x40583EFC),
+        "TurnOn WifiAp": (0x40583B40, 0x40583C00),
+        "resolver": (0x404C9CC8, 0x404C9D68),
+        "installer": (0x404CA3E8, 0x404CA468),
+    }
+    watch = {0x413CA5C8: "auth seed", 0x413E7C08: "PTPIP init flag",
+             0x413CB569: "pending-launch flag", 0x413CB56C: "pending request"}
+    auth_reads = []
+    auth_calls = []
+    for name, (a, b) in path.items():
+        for va in range(a, b, 4):
+            d = sl.decode_word(va)
+            if d.kind == "ldr_literal" and d.pool_value in watch:
+                auth_reads.append((name, hex(va), watch[d.pool_value]))
+            if d.kind in ("bl", "b", "blx_imm") and d.target == 0x404CC0A0:
+                auth_calls.append((name, hex(va)))
+    c.check("E8.1", auth_reads == [],
+            "no auth/pairing-state literal on the launch consumer path: %s" % auth_reads)
+    c.check("E8.2", auth_calls == [],
+            "no PairingKeyStatus_Get call on the path: %s" % auth_calls)
+
+
 def section_linux(c: Checks, path: str | None, explicit: bool = False) -> bool:
     if path is None:
         for cand in TMP_CANDIDATES:
@@ -494,6 +607,7 @@ def main(argv=None) -> int:
     print("APP slice %s (%d B) verified, sha256 %s"
           % (os.path.basename(sl.path), sl.size, sl.sha256))
     section_app(c, sl)
+    section_followup(c, sl)
     if not section_linux(c, args.abilitywifi, args.abilitywifi is not None):
         return 2
 
