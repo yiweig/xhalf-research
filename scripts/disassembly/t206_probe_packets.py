@@ -79,7 +79,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--host-ip", default="192.168.0.2",
                     help="the Mac's leased address on the camera AP")
-    ap.add_argument("--name", default="Mac", help="hostname string (ASCII, no shell punctuation)")
+    ap.add_argument("--name", default="iPhone", help="hostname string (ASCII, no shell punctuation; must look app-like)")
+    ap.add_argument("--mode", default="view", choices=("view", "fw"),
+                    help="function mode value: view = 0x14 (needs current mode 3), fw = 0x13 (needs current mode 5)")
     args = ap.parse_args()
 
     p1, host_val = build_init(args.host_ip, args.name)
@@ -114,24 +116,36 @@ def main():
     print("#   A 12-byte 0x2019 (DeviceBusy) or 0x201E (SessionAlreadyOpen) reply instead")
     print("#   means the packet was accepted but the slot/session was already in use.")
 
-    print("\n# P2  CONTINGENT: a normal PTP command container, forwarded to ThreadX")
-    print("#     (any opcode not in the local switch is tunnelled verbatim)")
-    p2 = container(1, 0x1002, 1)  # OpenSession
+    print("\n# P2  CONTINGENT: OpenSession (only accepted AFTER the function-mode exchange)")
+    print("#     len 16 | type 1 | opcode 0x1002 | tid | param u32 = 1")
+    p2 = container(1, 0x1002, 1, struct.pack("<I", 1))
     assert struct.unpack_from("<H", p2, 4)[0] == 1 and struct.unpack_from("<H", p2, 6)[0] == 0x1002
+    assert len(p2) == 16
     hx(p2)
+    print("#     (live 2026-11-23: 0x201D + echoed tid before the function mode,")
+    print("#      0x2001 after it — the interlock is T-206 §9.2)")
 
-    print("\n# P3  CONTINGENT: function mode = opcode 0x1016 + Data container (T-204 §11)")
-    print("#     the command container is staged (no reply), then the Data container's")
-    print("#     12 bytes are stripped and the payload is tunnelled with the command.")
-    p3a = container(1, 0x1016, 2)
-    p3b = container(2, 0, 2, struct.pack("<H", 3))  # apmode 3 -> image view
+    print("\n# P3  CORRECTED function mode: opcode 0x1016 with the property id INLINE")
+    print("#     The APP reads the property id from the command container's first inline")
+    print("#     parameter ([req+0xC], 0x4057FA8C) and the VALUE from the Data payload")
+    print("#     ([req+0x24] = the tunnel payload start, 0x4057FDB0).")
+    print("#     The 2026-11-23 packet put the value in the data phase and NOTHING inline")
+    print("#     -> property id 0 -> the unknown-property ACK 0xA103.")
+    pm = args.mode
+    p3a = container(1, 0x1016, 2, struct.pack("<I", 0x0000DF00))  # property id 0xDF00
+    p3b = container(2, 0, 2, struct.pack("<H", 0x0014 if pm == "view" else 0x0013))
+    assert len(p3a) == 16 and struct.unpack_from("<I", p3a, 12)[0] == 0xDF00
     hx(p3a)
     hx(p3b)
-    print("#     (apmode 5 -> fw update; use payload <H 5> in the same Data container)")
+    print("#     value 0x0014 = launch image view (requires the camera's current mode == 3)")
+    print("#     value 0x0013 = launch fw update (requires current mode == 5)")
+    print("#     EXPECT 0x2001 OK.  0xA103 = property id not recognised (inline param wrong);")
+    print("#     0x2005 = recognised id but the current-mode precondition failed;")
+    print("#     0x201D = a value that is neither 0x13 nor 0x14.")
 
     print("\n# P4  CONTINGENT: object name for the network write lane, opcode 0x9040")
     print("#     Linux only stashes this command; the APP-side 0x9040 handler reads a")
-    print("#     length byte and a UTF-16LE name (T-141 §2.4).")
+    print("#     length byte and a UTF-16LE name (T-141 §2.4).  OWNER-GATED (writes).")
     nm = args.name.upper()
     payload = struct.pack("<B", len(nm) * 2 + 2) + nm.encode("utf-16-le") + b"\0\0"
     p4 = container(1, 0x9040, 3, payload)
@@ -149,6 +163,16 @@ def main():
     assert struct.unpack_from("<I", p5, 0x14)[0] == len(data) + 12
     hx(p5)
     print("#     expected reply: 16-byte Response, code 0x2001, tid, and (payload len) @+0x0C")
+
+    print("\n# P6  READ-ONLY op-surface probe: GetDevicePropValue, opcode 0x1015")
+    print("#     Inline property id 0xDF00, same convention as P3a (no data phase).")
+    print("#     This reads the function-mode state back, so it verifies P3 without")
+    print("#     writing anything.  Expect a Data container carrying the value.")
+    p6 = container(1, 0x1015, 4, struct.pack("<I", 0x0000DF00))
+    assert len(p6) == 16
+    hx(p6)
+    print("#     Control: 0x1001 GetDeviceInfo is dispatched but has no body in this")
+    print("#     dialect (T-206 §9.3) - repeating it only costs a read timeout.")
 
     print("\n# NOTES FOR THE LIVE SESSION")
     print("#  1. One packet per send(): the listener hands each recv() chunk straight to")

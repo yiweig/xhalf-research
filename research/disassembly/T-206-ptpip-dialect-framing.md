@@ -469,3 +469,284 @@ every later link (L5–L7, P4/P5) becomes testable without further static work; 
 *Scripts:* `scripts/disassembly/t206_aw_ptpip.py` (assertions over the binary;
 `# all assertions PASS`), `scripts/disassembly/t206_probe_packets.py` (offline byte
 recipes).
+
+---
+
+# 9. Live follow-up — 2026-11-23 14:00–14:25 (the session opened)
+
+**Status change.** The §8 experiment was run and **P1 passed**: the camera answered
+with the exact 68-byte `44 00 00 00 02 00 … "Finepix XP170"` container predicted in
+§2.3. OpenSession then succeeded (`0x2001`) *after* a `0x1016` exchange that produced
+`0xA103`. GetDeviceInfo (`0x1001`) produced silence. This section answers (i)–(iii)
+from the APP bytes and re-grades the earlier checklist against the live facts.
+
+**Provenance for this section.** APP slice `main-app_0x8FE3D20-0x9E1C120.bin`,
+14,910,464 B, sha256 `80350bd2bc37b4ce…62f1d923` (re-verified by `xhalf.load_slice`).
+Script: `scripts/disassembly/t206_app_ptp_dispatch.py` — every instruction word and
+branch target cited below is asserted there (`# all assertions PASS`). APP VAs use the
+same PROVISIONAL `VA = 0x40000000 + file_offset` convention.
+
+---
+
+## 9.1 The two live corrections, re-derived from the bytes
+
+### 9.1.1 The IPv4 field — **CONFIRMED** (as §2.1 already said)
+
+The validator compares `*(u32*)(p+0x18)` with `ntohl(sin_addr)` (a host-order word,
+`0x855D4`/`0x855E0`), so the wire bytes must be the **little-endian encoding of the
+dotted-quad integer** — `192.168.0.2` → `02 00 a8 c0`. `socket.inet_aton`'s
+network-order bytes are the reversed form and fail check C. §2.1 and the P1 recipe in
+`t206_probe_packets.py` were already correct; the live result confirms them.
+
+### 9.1.2 The hostname — **the code imposes only two rules; the `"Mac"` refusal is NOT explained by them**
+
+`PTPIP_FujiInitCommandValidation` `[0x7213C, 0x72218)` implements exactly two hostname
+conditions:
+
+| # | Condition | Instruction |
+|---|---|---|
+| D1 | `p[0x1C] != 0` (non-empty) | `0x72178` `add r3,r3,#0x1C`, `0x7217C` `ldrb`, `0x72180` `cmp #0` |
+| D2 | `strpbrk(p+0x1C, "!\"#$%&'();<>?[\\]{|}") == NULL` | `0x721A4`, `0x721B0` `bl strpbrk` |
+
+`"Mac"` satisfies **both** (non-empty, no rejected character) exactly as `"iPhone"`
+does, and the init path reads no length field (`p[0..4)` is never loaded on this path).
+So the bytes do **not** support an "app-style hostname" rule. Two candidate
+explanations for the live `"Mac"` → `0x201D`:
+
+1. **Collateral of the same batch's IP-order error.** The live note records that the
+   network-order-IP attempts were refused in the same round; a `"Mac"` packet with
+   `c0 a8 00 02` fails check C, which yields the same `0x201D`.
+2. **A rule in the APP's permission consumer** — ruled out as the *source of
+   `0x201D`*: the 60-byte permission record `{6 uninitialised bytes, hostname[54]}` is
+   shipped to ThreadX (`0xE100`), and a refusal there sets the result word to 4, which
+   the Linux side answers with **`0x201E`**, not `0x201D` (`0x72454` → send branch 4).
+
+The **empty-hostname reset** is a second divergence from the bytes: D1 failing sets the
+result word to 3 and would produce the same 12-byte `0x201D`, not a TCP reset
+(`0x72188`/`0x724A0`). Neither live hostname datum matches the code, which points at a
+difference in the *packets* (length/coalescing/IP) rather than in the name.
+
+*Grade:* D1/D2 **CONFIRMED**; "app-style hostname required" **not supported**
+(the discriminating experiment is one `"Mac"` packet with a verified
+`02 00 a8 c0` IP — 10 s of work).
+
+### 9.1.3 What the live evidence *does* settle
+
+* The `0x201D` refusal of OpenSession **echoed the tid**, whereas the Linux init
+  validator never writes reply bytes `+8..+12` (§2.1). Two different producers share
+  the code value: the Linux init validator (`tid` stays 0) and the APP request
+  validator, which **does** copy the request tid (`0x40582AA8`–`0x40582AC4`). §2.1's
+  explanation stands for the *init* case and is now explicitly scoped away from the
+  *command* case.
+* `0x1016` followed immediately by its Data container produced **exactly one** reply,
+  confirming the Linux-side "keep recv / no reply for the command" behaviour of §3 L7.
+
+---
+
+## 9.2 (i) What `0xA103` is — **PASS**
+
+`0xA103` is a **vendor "understood, nothing applicable / not supported here" code**.
+It is never a `movw` immediate: it is the 32-bit pool word **`0xFFFFA103`** at
+`0x40580290`, stored as a halfword, which is why both a `movw #0xA103` instruction scan
+and a `03 a1 00 00` byte scan miss it. Two producers in the APP use it:
+
+**Producer A — `Hce_PTP_CheckRequestCommandValid` `[0x4058010C, 0x405802A0)`**
+(`__func__` = `"Hce_PTP_CheckRequestCommandValid"` @ `0x40BD9021`). It pre-loads the
+reply code with `0x2001` (`0x4058010C` `movw r3,#0x2001`; `0x40580114` `strh r3,[r1]`)
+and then validates each opcode's **container length and type**:
+
+| opcode | expected length | expected type | on mismatch |
+|---|---|---|---|
+| `0x1002` | `0x10` | 1 | `0x201D` (`0x405801DC`) |
+| `0x1003` | `0x0C` | 1 | `0x201D` |
+| `0x1008`, `0x1009`, `0x100A`, `0x1015` | `0x10` | 1 | **`0xA103`** (`0x40580214`→`0x40580218`) |
+| `0x101B` | `0x18` | 1 | **`0xA103`** |
+| `0x9050`, `0x9052` | `0x0C` | 1 | `0xA103` |
+| `0x9053` | `0x14` | 1 | `0xA103` |
+| `0x9054` | `0x10` | 1 | `0xA103` |
+| `0x9056` | `0x1C` | 1 | `0xA103` |
+| anything else (incl. `0x1016`) | — | — | returns "valid", no code written |
+
+**Producer B — the device-property dispatcher `Hce_PTP_SetDevicePropValue`-family,
+`[0x4057FA88, 0x40580018)`**, reached from the `0x1016` arm (`0x405822E0` `bl
+0x4057FA88`). It switches on the request's **first inline parameter** `*(u32*)(req+0xC)`
+(`0x4057FA8C`) over the device-property ids `0xD001…0xD250`, `0xD604…0xD621`,
+`0xDF00/0xDF01`, `0xDF27/0xDF28`; **recognised → `0x2001`**, **anything else → the
+`0xA103` exit** (`0x4057FF5C` `mvn r2,#0x5e` = high byte `0xA1`; `0x4057FF68`
+`mov r0,#3` = low byte `3`; six "not in the set" branches feed it at `0x4057FAE0`,
+`0x4057FAFC`, `0x4057FB28`, `0x4057FB3C`, `0x4057FB80`, `0x4057FBC0`). The same exit also
+sets the small `0x2005`/`0x200A`/`0x201D` variants on other arms (`0x4057FF3C`
+`0x200A`, `0x4057FE54` `0x2005`, `0x4057FE7C` `0x201D`).
+
+**Producer C — the `0x9803…0x9805` band** answers `0xA103` as well
+(`0x405829F0` `mvn r3,#0x5e`, same low byte 3).
+
+**Reading.** `0xA103` = "opcode/property recognised at the transport level, but there is
+nothing to return / this request is not applicable". It is **not** an error that aborts
+the session (the live session opened right after it) and **not** `0x2001`.
+
+**Which producer fired on 2026-11-23.** The live `0x1016` had `len 12` (no inline
+parameter) and a 2-byte Data payload, so:
+
+* Producer A does not apply — `0x1016` is not in its table (it takes the "valid" default);
+* Producer B applies exactly: `*(u32*)(req+0xC)` reads 4 bytes where the *command*
+  carried no parameter (stale staging bytes → not a known `0xD0xx`/`0xDFxx` id) →
+  unknown property → `0xA103`.
+
+⇒ **the function mode was not set by that exchange.** The OpenSession interlock
+therefore has a different cause than "the function mode was applied" (see §9.4), and the
+0x1016 packet must be reshaped (§9.5, P3).
+
+---
+
+## 9.3 (ii) The APP command dispatch the tunnel feeds — **PASS**
+
+### 9.3.1 Route
+
+```
+Linux AbilityWiFi                   DualosIpc (type 4)              APP (ThreadX)
+PTPIP_Data_OSIPC_SendMessage  ──►  channel 1  ──►  0x4061898C  HceWiFi PTPIP recv CB
+  A = {1, len, container}                           └─► dispatcher 0x405802A0
+                                                         ├─ 0x4058010C  Hce_PTP_CheckRequestCommandValid
+                                                         ├─ opcode switch 0x405803E8
+                                                         └─ default → 0x405829F8 → Customer_Opration_Handle
+```
+(The descriptor route 0x40618928 → 0x405E5CE0 → 0x405FB7EC → 0x405B7404 is the *other*
+channel, index 0, used by HCE-level messages such as the `0x5152` name fetch; the PTP
+container path is channel index 1 — `0x710D0(A, B, 2)` indexes the channel handle table
+at `0x1D3638[arg2]` (`0x71164`–`0x71178`), and `PTPIP_Data_OSIPC_SendMessage` passes
+`r2 = 1`, the permission query passes `r2 = 0`.)
+
+The dispatcher receives the tunnelled buffer
+`{container[0..32), u32 payload_len @32, payload @36}` — the Linux side builds it with
+`[staging+0x20] = payload_len` and total `= payload_len + 36`
+(`0x728D8`/`0x72918`), which is why the APP reads the *value* at `req+0x24` (= 36).
+
+### 9.3.2 The opcode table (switch on `ldrh [req+6]`, `0x405803E8`)
+
+| opcode | target | role evidence |
+|---|---|---|
+| `0x1001` | `0x40582AC8` | shares the generic case with `0x1004`–`0x1007`, `0x100C`–`0x100E`, `0x1014` (`0x40580410` `bhs`, `0x40580420` `movls r2,#0x1001` + `0x40580424` `bls`, `0x4058046C` `bls`, `0x4058047C`) |
+| `0x1002` | `0x405804B4` | OpenSession handler |
+| `0x1003` | `0x405805E4` | session-close arm: logs, calls `0x405B97F8`/`0x405B96E8`, clears the reply name area, replies with a 4-byte value |
+| `0x1004`–`0x1007` | `0x40582AC8` | generic |
+| `0x1008` | `0x40580690` | |
+| `0x1009` | `0x40582118` | |
+| `0x100A` | `0x40580690` | |
+| `0x100B`, `0x100F`–`0x1013` | — | **not in the switch** (fall through to the default) |
+| `0x100C`–`0x100E` | `0x40582AC8` | generic |
+| `0x1014` | `0x40582AC8` | generic |
+| `0x1015` | `0x40582284` | calls the property getter `0x4057EEA0` |
+| `0x1016` | `0x405822AC` | calls the property setter `0x4057FA88` (§9.2 B) |
+| `0x101B` | `0x405822E8` | partial-object path |
+| `0x9803`–`0x9805` | `0x405829AC` | answers `0xA103` |
+| everything else | `0x405829F8` | → `Customer_Opration_Handle` `0x4057AE4C`; if that returns 0, a 12-byte **`0x2005`** reply (`0x40582A2C` `#5`, `0x40582A58` `#0x20`) |
+
+The **vendor (`0x90xx`) space** is only reached through that default
+(`0x4057AE4C`): `0x902B`→`0x4057AF0C`, **`0x9040`** (`= 0x902B+0x15`, `0x4057AE94`)→
+`0x4057E9E0`, **`0x9041`**→`0x4057ED90`, `0x9042` (`0x4057AEA4`)→…, `0x9051`→
+`0x4057C2BC`. So `0x9040/0x9041/0x9042` are *not* in the standard switch at all.
+
+### 9.3.3 Is `0x1001` handled? — **no body; that is the silence**
+
+`0x1001` is accepted (validated by default → "valid"), dispatched to the **generic case**
+`0x40582AC8`, and that case contains no device-info producer: it reads the reply's
+length/type from the caller's buffer and, for a request that produced nothing, the
+length is 0 → the transport sends a zero-length write, i.e. **silence**, which then
+costs the client a read timeout (`SO_RCVTIMEO` 8 s) and can wedge the single slot.
+
+*Grade:* "no GetDeviceInfo body exists in the network dispatch" **CONFIRMED**
+(the opcode shares the generic arm; the arm has no per-opcode branch); the exact
+zero-length-send mechanism is **PROVISIONAL** (it is the only consistent reading, but
+the send path itself was not single-stepped).
+
+### 9.3.4 Then is the 68-byte init reply the device-info? — **yes, for this dialect**
+
+* The 68-byte `Finepix XP170` container is delivered by the Linux responder at session
+  open (§2.3) and is the only identity blob on this path.
+* The APP *does* carry `PTPIP_MANUFACTURER`, `PTPIP_MODEL`, `PTPIP_DEVICE_VERSION`,
+  `PTPIP_SERIALNUMBER`, `PTPIP_VENDOREXT_DESC` (`0x40B0DAB0`–`0x40B0DAF7`), but their
+  **only** literal-pool references in the whole slice are at `0x4018D5D8`–`0x4018D5F0`,
+  consumed by the code around `0x4018D384`–`0x4018D534` that reads
+  `"A:\RO_RES\PTPIPSTR.TXT"`. **No network-dispatch function references them.**
+* There is no `0x9xxx` op that returns a device-info container: the `0x90xx` space the
+  tunnel can reach (`Customer_Opration_Handle`) has `0x902B/0x9040/0x9041/0x9042/0x9051…`
+  and no GetDeviceInfo.
+
+⇒ The dialect's op-surface answer is: **identity arrives once, in the session-open Data
+container; `0x1001` is a dead opcode; the useful reads are the property ops
+(`0x1014`/`0x1015`) and the object ops (`0x101B`) which the switch does implement.**
+
+---
+
+## 9.4 (iii) The write lane's minimal preamble — **PASS (no extra arming)**
+
+**Nothing needs to be armed between a successful OpenSession and `0x9040`:**
+
+| candidate requirement | verdict | evidence |
+|---|---|---|
+| a storage-select op (`GetStorageIDs`/`GetStorageInfo`) | **not needed** | the destination is a hard-coded template `/media/diskh/%s` (`0x165154`), not a storage id; nothing in `Network_TCPServer_PartialData_Process` reads a storage handle |
+| a mount op | **not needed — the server mounts itself** | `0x71B14` runs `system("mountdisk start diskh")` (string `0x16513C`) on the first partial-object packet |
+| an event channel / second TCP connection | **not needed** | the listener has one slot (`n = 1`, §1.1) and the APP-side name fetch (`0x5152`) is a synchronous request/reply on the already-open DualosIpc pair (`0x710D0` with a 5000-unit wait, `0x71128`). No second socket, no event port. |
+| a PTP session state check before the vendor opcode | **UNKNOWN** | the vendor path is reached from the dispatcher default without an obvious session test; the live OpenSession interlock (§9.4.1) hints at one, but the check was not located |
+| the `0x9040` name registration | **required** | the name that `PartialData_Process` formats into the path comes from ThreadX (`0x5152` reply + 4, `0x71BC8`), and ThreadX's copy is written only by the `0x9040` handler (`0x4057E9E0`, T-141 §2.4). Without it the path is `/media/diskh/` + stale bytes. |
+
+### 9.4.1 What the live interlock probably was
+
+`0x1016` did **not** set a function mode (§9.2). The OpenSession refusal before it and
+acceptance after it therefore track something else on the APP side — most plausibly a
+"the PTPIP client has spoken at least one command" state, or the reply/state bytes that
+`0x405822AC` clears (`reply+0x21…0x24`) and `0x4057FA88` writes. *This is a live
+observation looking for its mechanism*: the discriminating experiment is a single
+OpenSession **without** any preceding `0x1016` on a fresh connection (already done: it
+fails) versus OpenSession **after** a deliberately malformed `0x1016` that provably
+returns `0xA103` and sets nothing (the 2026-11-23 run — it succeeded). If a malformed
+`0x1016` also unlocks OpenSession, the gate is "one prior container", not the mode.
+
+**Practical consequence:** the write lane needs the *sequence*, not the semantics —
+`0x9040` → `0x9041` on the same connection, after OpenSession.
+
+---
+
+## 9.5 The next live packet plan (one clean round, STOP before any write)
+
+Generator: `python3 scripts/disassembly/t206_probe_packets.py --name iPhone --mode view`.
+Every packet is one `send()`; read after each.
+
+| step | bytes | expected | meaning if it differs |
+|---|---|---|---|
+| **P1** | `20 00 00 00 01 00 00 00 f2e4…ded0 02 00 a8 c0 4d 61 63 00` (name `Mac`) | 68-byte blob | `0x201D` ⇒ §9.1.2 experiment: the hostname rule is real after all; anything else ⇒ IP/length |
+| **P1'** | same with the ASCII name `"iPhone"` (`49 70 68 6f 6e 65 00`) | 68-byte blob | control for P1 |
+| **F** | `10 00 00 00 01 00 16 10 02 00 00 00 00 df 00 00` then `0e 00 00 00 02 00 00 00 02 00 00 00 14 00` | `0x2001` (12-byte Response, tid 2) | `0xA103` ⇒ inline param still not seen (property id wrong); `0x2005` ⇒ id seen but current mode ≠ 3 (retry with `13 00`); `0x201D` ⇒ value not `0x13/0x14` |
+| **OS** | `10 00 00 00 01 00 02 10 01 00 00 00 01 00 00 00` | `0x2001` | `0x201D` ⇒ the interlock needs something else (§9.4.1) |
+| **G** | `10 00 00 00 01 00 15 10 04 00 00 00 00 df 00 00` (GetDevicePropValue, read-only) | Data container with the property value | silence ⇒ 0x1015 has no body either; a value ≠ 0x14 ⇒ F did not stick |
+| **stop** | — | — | do **not** send `0x9040`/`0x9041` in this round (writes to volume H; owner-gated) |
+
+Why this order: P1/P1' settles the hostname question with one variable changed; F is the
+corrected function-mode packet (the 2026-11-23 form could never work — §9.2); OS
+re-tests the interlock; G is a **read-only** verification of F, so the round needs no
+write permission at all.
+
+---
+
+## 9.6 Claims added or revised
+
+| ID | Claim | Grade |
+|---|---|---|
+| T206-C13 | `0xA103` is the vendor "recognised but not applicable / nothing to return" reply code; it exists only as the pool word `0xFFFFA103` at `0x40580290` | **CONFIRMED** |
+| T206-C14 | The 2026-11-23 `0x1016` exchange produced `0xA103` because the property id was absent (read from `req+0xC`); the function mode was **not** set | **CONFIRMED** (code) / **PROVISIONAL** (that no other side-effect occurred) |
+| T206-C15 | The APP network dispatch handles `0x1001,0x1002,0x1003,0x1004–0x100A,0x100C–0x100E,0x1014,0x1015,0x1016,0x101B,0x9803–0x9805`; everything else goes to the vendor dispatcher and then `0x2005` | **CONFIRMED** |
+| T206-C16 | `0x1001` has no GetDeviceInfo body; the dialect's identity blob is the 68-byte session-open container | **CONFIRMED** (code) / **PROVISIONAL** (zero-length-send mechanism) |
+| T206-C17 | The APP's `PTPIP_MANUFACTURER/MODEL/…` strings are not reachable from the network dispatch (one pool, `A:\RO_RES\PTPIPSTR.TXT` loader) | **CONFIRMED** (scoped negative over literal-pool references) |
+| T206-C18 | The write lane needs no storage op, no mount op and no second connection; `0x9040` must precede `0x9041` | **CONFIRMED** (Linux side) / **UNKNOWN** (APP-side session gating) |
+| T206-C19 | The hostname rule is (non-empty, charset); an "app-style name" requirement is **not** in the code | **CONFIRMED**; the `"Mac"` refusal is **UNRESOLVED** |
+
+**Single unresolved link that a live capture settles:** whether the `"Mac"` refusal is a
+real hostname rule or the IP-order error of the same batch (§9.1.2) — one packet, one
+variable.
+
+---
+
+*Scripts for this section:* `scripts/disassembly/t206_app_ptp_dispatch.py` (APP
+assertions; `# all assertions PASS`), `scripts/disassembly/t206_probe_packets.py`
+(updated P1/P2/P3/P6 recipes).
