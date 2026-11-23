@@ -53,7 +53,7 @@ T-198's named mailbox/doorbell lane: it is a full-RAM mapping, not a data-only f
 | Decompressed Image | gzip at slice `0x3193`; 3,486,368 B (`0x3532A0`), SHA-256 `d3e1cfb1fb3810fa386e1281b30df98f7cf21a404e2afb1c1e65bd4b7ac28a87` — decompressed **in memory only**, never committed |
 | Function index | `research/tooling/firmware-2.00-app-index.json`, SHA-256 `323f6ed04818b07226d69912e5a008dab27c1e7365acc9f19bbcf806cdb322a5` (checked; orientation only — no claim relies on it) |
 | Tools | Python **3.14.6**; Capstone **5.0.7** (cross-check of quoted Thumb-2 forms only); `scripts/analysis/xhalf.py` (SHA-256 `b7aa7570390a06a845384fa96434dd9842c91ff5260a0964c15e5eeecc2b0362`); `scripts/disassembly/t130_zimage_common.py` (SHA-256 `2469d81beee319a74d8255d83c557ee1a9a7a25a8fee60b4345b8ada83255a2a`); task script `scripts/disassembly/t201_s2_shared_window.py` |
-| Command | `python3 scripts/disassembly/t201_s2_shared_window.py` → **93 PASS, 0 FAIL, exit 0**; two runs byte-identical |
+| Command | `python3 scripts/disassembly/t201_s2_shared_window.py` → **95 PASS, 0 FAIL, exit 0**; two runs byte-identical |
 | REA / Ghidra | Not used: the Ghidra provider is unconfigured (T-157/160/164/180/185/186/190). Bounded A32/Thumb-2 decoding with independent raw-word/mask checks and Capstone cross-checks; recorded as the limitation. |
 | Cited (validated) context | T-198 @ `15a9873` (the `0x401` producer trace; S2 role); T-197 @ `fa852f9` (`S2+0x20` chain); T-161 @ (F64, `0x5615`/section descriptor forms, `PRRR`/`NMRR` context); T-051/T-052 (`TTBR0=0x3F00404A`, reset path, descriptor bits); T-134 (map_desc field order, `0xF1000000`→PA `0x3F000000`); T-130/T-125 (kernel ipc driver, `/dev/icatmem`, `/dev/sharemem`); T-018 (ATAG/cmdline path); T-169 (zImage decompression precedent); T-196 @ `8920352` (peer local-SGI lane). |
 
@@ -120,11 +120,17 @@ For index `0x413` (VA `0x41300000`): slot address `0x3F004000 + 4·0x413 = 0x3F0
 
 The same builder also writes the hand-coded peripheral words `0x10010417..0x10410417` (VA
 `0x10000000..0x104FFFFF`): base bits `[31:20]` are identity, but **bits `[1:0]=0b11` are not a valid
-ARMv7 section encoding** (at L1 that is a deprecated fine page table) — an additional dead-template defect that does not affect the generated
-`0x15406` RAM sections (bits `[1:0]=0b10`). It then clears the rest of L1. It is **self-inconsistent as a
-CPU0 runtime table** (it zeroes L1 `0x400`, including the code it is executing, before enabling the
-MMU), which is consistent with T-051/T-134's "unreferenced" finding: it is the image's *intent*
-encoding, not the runtime table.
+ARMv7 section encoding** (at L1 that is a deprecated fine page table) — a dead-template defect that
+does not affect the generated `0x15406` RAM sections (bits `[1:0]=0b10`).
+
+The layout is otherwise **coherent and self-consistent**. The trailing zero loop of `0x40001240`
+(`0x40001280..0x400012A0`) runs from index `0x400+N` to `0x7FF` (the top of the 2 GB TTBR0 range;
+scripts asserts the pool end `0x3F005FFC` = index `0x7FF`). With `N = 896` (the effective `icatmem`),
+the identity span is exactly `0x400..0x77F` (VA `0x40000000..0x77FFFFFF`, the iCatos 896 MB) and the
+zero span is exactly `0x780..0x7FF` (the Linux/sharemem VA range) — the builder maps the iCatos
+partition identity and clears the rest. It is **unreferenced in-slice** (T-051/T-134), so it is the
+image's intent encoding rather than the runtime table, but unlike a broken template it is internally
+consistent with the effective partition.
 
 ### 3.3 Descriptor census table (APP)
 
@@ -276,7 +282,7 @@ maps the sharemem window (`0x9001F828` computes `0x40000000+icatos+linux`).
 |---|---|---|
 | **T201-C0** | Provenance: APP/zImage/Image hashes, index hash, decompression, determinism, exit status | **PASS** |
 | **T201-C1** | APP partition block: static `{252,256,4}` MB, overwritten on CPU0 boot by `{124,896,4}` MB (`0x4000103C` → setters `0x40002B24/54/84`); cmdline order `mem/icatmem/sharemem` | **PASS** |
-| **T201-C2** | APP descriptor census: the reachable reset builder maps only VA 0/`0x3F000000`; the image's only `0x40000000`-region encoding is the identity sections `0x41315406` (`AP=001`, `XN=0`, `TEX5/C0/B1/S1`) from the unreferenced full builder; S2 VA → PA `0x4138E5C4` | **PASS (bits) / PROVISIONAL (runtime table)** |
+| **T201-C2** | APP descriptor census: the reachable reset builder maps only VA 0/`0x3F000000`; the image's only `0x40000000`-region encoding is the identity sections `0x41315406` (`AP=001`, `XN=0`, `TEX5/C0/B1/S1`) from the unreferenced full builder; its N=896 span (`0x400..0x77F` identity, `0x780..0x7FF` zero) matches the effective partition; S2 VA → PA `0x4138E5C4` | **PASS (bits) / PROVISIONAL (runtime table)** |
 | **T201-C3** | Identity/partition corroboration from the statically reached sibling writer: `desc=(index<<20)\|attr`; APP computes sharemem at `0x7FC00000` from the `mem+icatmem` sum | **PASS** |
 | **T201-C4** | Kernel window census: `spca6500_amp_map` (3), `spca6500_internal_map` (2), `__setup` handlers, `mem_types[0x0A/0x0B]`, `create_mapping` section path, `vmalloc_min` | **PASS** |
 | **T201-C5** | Coverage: iCatos window PA `0x40000000..` (≥124 MB) covers S2; peer VA `0xA138E5C4`; kernel descriptor `0x40000002` is PL1 RW | **PASS** (conditional on identity, T201-C2) |
@@ -366,7 +372,7 @@ it is a device step and out of this task's scope.
 ## 10. Reproduction
 
 ```sh
-python3 scripts/disassembly/t201_s2_shared_window.py            # 93 PASS, 0 FAIL, exit 0
+python3 scripts/disassembly/t201_s2_shared_window.py            # 95 PASS, 0 FAIL, exit 0
 python3 scripts/disassembly/t201_s2_shared_window.py -v         # per-claim evidence
 python3 scripts/disassembly/t201_s2_shared_window.py --json     # machine-readable check list
 ```
@@ -375,7 +381,7 @@ The script re-hashes the APP slice, the function index, the zImage and the decom
 the first query; it decompresses the Image **in memory only**, writes nothing, exits **2** on any
 artifact/hash/tool failure and **1** on any failed assertion. Two runs are byte-identical.
 
-**Script SHA-256:** `581b18461e9b3ec426b9986f4fdaa6b442d017eb9021e331359f1e19d4f2ca71`
+**Script SHA-256:** `d645b436d13c74862596e0bc063899b8d60b4d17ae89ae1d782bddf24b627af8`
 (re-check with `shasum -a 256 scripts/disassembly/t201_s2_shared_window.py`).
 
 ---

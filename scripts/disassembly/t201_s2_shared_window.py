@@ -329,6 +329,18 @@ def main() -> int:
           a32(0x40001240) == 0xE3500B01 and a32(0x400012C4) == 0x0FC013FF
           and a32(0x400012C8) == 0x3F004FFC and a32(0x400012CC) == 0x3F005FFC,
           "0x40001240 bound cmp #0x400 and pools encode L1 base 0x3F004FFC / end 0x3F005FFC")
+    # The trailing zero loop runs from 0x400+N to index 0x7FF (top of the 2 GB
+    # TTBR0 range).  With N=896 (the effective icatmem) the identity span is
+    # 0x400..0x77F and the zero span is exactly 0x780..0x7FF (Linux+sharemem).
+    check("T201-C2",
+          (0x3F004FFC - 0x3F004000) // 4 == 0x3FF
+          and (0x3F005FFC - 0x3F004000) // 4 == 0x7FF,
+          "zero-loop end 0x3F005FFC = L1 index 0x7FF (top of the 2 GB TTBR0 range)")
+    check("T201-C2",
+          0x400 + BOOT_ICATOS_MB == 0x780
+          and 0x400 + BOOT_ICATOS_MB + BOOT_MEM_MB == 0x7FC,
+          "N=896 makes the identity span 0x400..0x77F and the zero span 0x780..0x7FF "
+          "(aligning exactly with iCatos / Linux+sharemem)")
     check("T201-C2",
           a32(0x40001268) == 0xE1A01903 and a32(0x4000126C) == 0xE3811B55
           and a32(0x40001270) == 0xE3811006 and a32(0x40001274) == 0xE5831000,
