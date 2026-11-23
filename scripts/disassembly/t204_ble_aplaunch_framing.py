@@ -391,6 +391,12 @@ def section_followup(c: Checks, sl) -> None:
             "failure: SetErrorDetails(3) then post MSG 0xFC000104")
     c.check("E5.4", pool_word(sl, 0x404DDB88) == 0x40BBB45C,
             "MSG 0xFC000104 case logs MSG_UI_WIFI_APCMD_DEVICE_LOST")
+    c.check("E5.5", btarget(sl, 0x404DDBB8) == 0x404C9D98 and
+                     u32(sl, 0x404DDBC0) == 0x059F0B20 and
+                     u32(sl, 0x404DDBC8) == 0x0302242D and
+                     btarget(sl, 0x404DDBCC) == 0x404DE0E0 and
+                     u32(sl, 0x404DE6E8) == 0x40BBB10B,
+            "give-up with AP state 0 logs 'WIFI AP already OFF !!' (0x40BBB10B)")
 
     # -- E6: the deferred-launch flag writer (answers T-155's open item) --
     c.check("E6.1", u32(sl, 0x404DD388) == 0xE3A00001 and

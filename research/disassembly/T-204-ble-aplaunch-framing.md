@@ -30,7 +30,7 @@ u32 against the same location (`SetFromAPP_DeviceIDNumber`, `bConnectWithPairKey
 auth-state read exists on either side of the launch path.
 
 **Status:** investigative, pending independent validation. Reproduction:
-`python3 scripts/disassembly/t204_ble_aplaunch_framing.py` → **108 PASS, 0 FAIL, 0 SKIP**,
+`python3 scripts/disassembly/t204_ble_aplaunch_framing.py` → **109 PASS, 0 FAIL, 0 SKIP**,
 exit 0, deterministic, no writes. The Linux-side sections SKIP cleanly (exit 0) when the
 uncommitted `AbilityWiFi` extraction is unavailable.
 
@@ -495,10 +495,10 @@ trace `bsa_server`'s BLE-server write event into `AbilityWiFi`'s
 | Artifact | Path |
 |---|---|
 | This report | `research/disassembly/T-204-ble-aplaunch-framing.md` |
-| Assertions (108 checks, exit 0, deterministic, ~0.6 s) | `scripts/disassembly/t204_ble_aplaunch_framing.py` |
+| Assertions (109 checks, exit 0, deterministic, ~0.6 s) | `scripts/disassembly/t204_ble_aplaunch_framing.py` |
 
 ```sh
-python3 scripts/disassembly/t204_ble_aplaunch_framing.py        # 108 PASS, 0 FAIL
+python3 scripts/disassembly/t204_ble_aplaunch_framing.py        # 109 PASS, 0 FAIL
 python3 scripts/disassembly/t204_ble_aplaunch_framing.py -v     # per-check detail
 ```
 
@@ -597,11 +597,20 @@ accept set (0x14 needs apmode 3; 0x13 needs apmode 5) are the same two functions
 
 `0xFC000104` is **`MSG_UI_WIFI_APCMD_DEVICE_LOST`** (`0x404DDB88`, log `0x40BBB45C`). Its
 case either waits (`0x4006A074(3, 250)` between re-posts while the AP thread handle is
-non-null, `0x404DDB90`–`0x404DDBB0`) or gives up: AP status `0x4000`
-(`0x404DDBEC`), `PTPIPInterface_SetCameraState` family calls, then either the
-"enter browse mode" branch when `PTPIPInterface_GetFuncMode() == 0x14`
-(`0x404DDBF4` `cmp r0,#0x14`) or `0x4055D2A8(0)` + **`MSG 0xF0000069`**
-(`0x404DDC78`–`0x404DDC88`, passed to the UI-message dispatcher entry `0x404D57A0`), followed by the UI-mode restore.
+non-null — but the handle was just deleted at `0x404DD7C8`, so in the failure case this
+never happens) or gives up. The give-up then splits on the *actual* AP state
+(`0x404DDBB8` `bl 0x404C9D98`):
+
+* **AP state == 0** → `0x404DE0E0` with the log **`"== [%s:%d] WIFI AP already OFF !! =="`**
+  (`0x40BBB10B`, `ProcessHCEWifiMessage`; `0x404DDBC0`–`0x404DDBCC`) and straight to the
+  epilogue. The AP was never up; `TurnOff WifiAp` (`0x40583C18`) is **not** called, so a
+  late-arriving enable burst is not actively undone by this path.
+* **AP state != 0** → `0x404DDBD0`–`0x404DDBE8`: clear a flag, `bl 0x40583C18`
+  (**`TurnOff WifiAp`**, which calls `0x404C9D6C` — the AP-state clear), AP status `0x4000`
+  (`0x404DDBEC`), then either the "enter browse mode" branch when
+  `PTPIPInterface_GetFuncMode() == 0x14` (`0x404DDBF4` `cmp r0,#0x14`) or `0x4055D2A8(0)` +
+  **`MSG 0xF0000069`** (`0x404DDC78`–`0x404DDC88`, passed to the UI-message dispatcher entry
+  `0x404D57A0`), followed by the UI-mode restore.
 
 ## 11.2 The named rejection condition
 
@@ -611,7 +620,7 @@ distinguishable by what the screen does.
 | ID | Condition (raw) | Immediate effect | Evidence | Grade |
 |---|---|---|---|---|
 | **R1 deferral** | `gsUI.uwMode == 0x2000` exactly (`0x404DD358`), **or** `[0x40E06590+0xA0] != 0` (`0x404DD36C`), **or** `gsUI.uwMode == 0x1010` (`0x404DD39C`) | **no thread, no AP**; `[0x413CB569] := 1` and `[0x413CB56C] := r4` (the request is parked for the UI re-posters); the camera stays on its current screen | `0x404DD384`–`0x404DD394` | CONFIRMED (words) |
-| **R2 AP-enable failure** | `0x404C9CC8(mode) != 1`, i.e. `[0x413CA05A] != 1` after the `0xF105`–`0xF10B` burst, or `bIsLinuxOn == 0` (`0x40583B50`) | **no AP**; `"TurnOn WifiAp FAILED !!"`; `MSG 0xFC000101(1)` → `DscErrorDetails=3` → `MSG 0xFC000104` (`DEVICE_LOST`) → wait/retry → give up (status `0x4000`, `MSG 0xF0000069`) | `0x40583BA0`–`0x40583BF0`, `0x404DD7DC`–`0x404DD7F8`, `0x404DDB88`+ | CONFIRMED (words) |
+| **R2 AP-enable failure** | `0x404C9CC8(mode) != 1`, i.e. `[0x413CA05A] != 1` after the `0xF105`–`0xF10B` burst, or `bIsLinuxOn == 0` (`0x40583B50`) | **no AP**; `"TurnOn WifiAp FAILED !!"` → `MSG 0xFC000101(1)` → `DscErrorDetails=3` → `MSG 0xFC000104` (`DEVICE_LOST`) → **`"WIFI AP already OFF !!"`** if the state is still 0, else `TurnOff WifiAp` + status `0x4000` + `MSG 0xF0000069` | `0x40583BA0`–`0x40583BF0`, `0x404DD7DC`–`0x404DD7F8`, `0x404DDB88`–`0x404DDC88` | CONFIRMED (words) |
 | **R3 PTP function mismatch** | app requests func `0x13` while `apmode != 5`, or `0x14` while `apmode != 3` | PTP response `0x2005` (Access Denied); needs the AP up and a PTP-IP session | `0x4057FDF8`–`0x4057FE88` | CONFIRMED (words) / field meaning PROVISIONAL |
 
 **Which one the live run hit.** R3 is excluded (no AP, no PTP session). R1 vs R2 is decided
@@ -687,14 +696,20 @@ be read-then-written, never guessed).
 
 Ordered by expected information gain per attempt, all cheap and reversible:
 
-1. **Retry the same `03 00` write 2–3 s later, twice.** The resolver tests the AP-state byte
-   *synchronously*; its own retry structure (`DEVICE_LOST` → sleep 250 ms → re-post; give up
-   only after the handle clears) shows the design tolerates a first-pass miss. A second
-   attempt in the same session is the highest-value single test: if attempt 2 succeeds, R2's
-   synchronous-check race is confirmed and the AP comes up.
+1. **Write `03 00`, wait ~2–4 s, then write `03 00` again.** The resolver tests the AP-state
+   byte *synchronously*, so the first attempt is expected to fail while the queued
+   `0xF106`–`0xF105` enable burst is still in flight; crucially, the state-0 give-up path
+   (`0x404DE0E0`) does **not** call `TurnOff WifiAp`, so the burst is not undone. If the WiFi
+   core brings the AP up a second or two later, the second write takes the `"*** bApStarted"`
+   early return (`0x40583B6C`) → `TurnOn WifiAp` returns 1 → `MSG 0xFC000101(0)` → AP status
+   `0x4001` and the 9 s connection timer, i.e. the camera settles into the "app may connect"
+   state. This is the highest-value single test: it separates "synchronous-check race" from
+   "the WiFi core never started the AP".
 2. **Do it from the normal shooting screen, not the pairing screen** (leave the pairing view
-   first). This removes the only exact-match deferral (`uwMode == 0x2000`) and any pairing
-   screen state machine, at zero cost. (The command switches to `0x6000` itself.)
+   first). Cheap insurance rather than the expected cause: it removes the exact-match
+   deferral (`uwMode == 0x2000`) and any pairing-screen state machine, and §11.4 already
+   suggests pairing runs at a `0x2100`-family mode that would not defer. (The command
+   switches to `0x6000` itself, so the host does not otherwise need to leave pairing.)
 3. **If 1–2 fail, send `05 00`.** That is the *other* AP mode (firmware-update function,
    func mode `0x13`). It exercises the same resolver with a different mode value; if it also
    fails identically, the fault is common (WiFi core / `bIsLinuxOn` / AP-state producer), not
