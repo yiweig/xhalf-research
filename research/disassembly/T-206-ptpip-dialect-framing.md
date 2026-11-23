@@ -1,0 +1,471 @@
+# T-206 — the vendor PTP-over-TCP dialect on live port 55740: listener, byte framing, session open, and the 0x9040 surface
+
+**Task:** T-206 (Linear XHF-364) · **Agent:** `disassembly-analyst` · **Date:** 2026-11-23
+**Scope:** offline, read-only static analysis. No device action, no extraction, no
+writes outside this report and `scripts/disassembly/t206_*.py`.
+
+---
+
+## 0. Provenance and method
+
+| Item | Value |
+|---|---|
+| Linux component | `usr/sbin/AbilityWiFi`, 1,718,936 B, sha256 `d9770f5c8142a539f5c9f7311f09f871c76696335b570883d008816117219dbf` — **matches the T-202/T-146 pin** |
+| Location | temp decompressed rootfs `/private/var/folders/6v/…/h12-session/rootfs/sq` (T-202 approval); nothing committed from it |
+| Binary format | ELF32 little-endian, ARM EABI5, dynamically linked, uClibc, **stripped** |
+| Address convention | `VA = file_offset + 0x10000` across `.text` (`addr 0x163C8` / `off 0x63C8`) and `.rodata` (`addr 0x14B358` / `off 0x13B358`); mechanically asserted in the script |
+| APP slice | `firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin`, 14,910,464 B, sha256 `80350bd2bc37b4ce…62f1d923` (verified by `scripts/analysis/locate.py` on every run) |
+| Tools | Apple LLVM `objdump` 21.0.0 (reading), **capstone 5.0.7** (scripted decode of every instruction this report cites) |
+| Scripts | `scripts/disassembly/t206_aw_ptpip.py` (all assertions PASS), `scripts/disassembly/t206_probe_packets.py` |
+
+Every instruction asserted below is re-decoded from the hash-verified bytes and its
+**operands recomputed** (branch targets from `PC+8+imm`, `movw`/`movt` halves
+reassembled, `[start,end)` ranges end-exclusive). Disassembler-supplied function
+names are not used as evidence; the `__func__` strings compiled into the binary are.
+
+Names in `code font` inside AbilityWiFi are my labels derived from those `__func__`
+strings; they are **not** symbol-table entries (the binary is stripped).
+
+---
+
+## 1. (a) The listener's identity — **PASS**
+
+### 1.1 The binary and the function
+
+**`HceWiFi_PTPIP_Init`, `[0x73E04, 0x740C8)`** in `usr/sbin/AbilityWiFi`, is the only
+code that creates the port-55740 socket. `__func__` = `"HceWiFi_PTPIP_Init"`
+(`.rodata 0x165B7C`).
+
+The port is an **immediate**, not a table entry and not a string:
+
+```
+0x73EE0  E30D09BC   movw  r0, #0xD9BC          ; 0xD9BC = 55740
+0x73EE4  E3A01001   mov   r1, #1               ; connection slots        = 1
+0x73EE8  E3A02A01   mov   r2, #4096            ; per-connection buffer   = 4096
+0x73EEC  E3A03C71 / E3403002  movw r3,#0x71C4 / movt r3,#0x2   ; = 0x271C4 (send chunk cap)
+0x73EF4  EB00479F   bl    0x85D78              ; Network_TCPServer_Init
+```
+
+* `0xE30D09BC` is the **single** `movw rX,#0xD9BC` in `.text` (full scan of
+  `.text`, asserted by the script).
+* No ASCII `"55740"` and no ASCII `"15740"` occurs anywhere in the file (asserted) —
+  which is why the rootfs string census could not find the port.
+* No `movt` follows into `r0`, so the port really is 16-bit (`0xD9BC`), not part of a
+  32-bit constant.
+
+`Network_TCPServer_Init`, `[0x85D78, 0x8680C)`, `__func__` = `"Network_TCPServer_Init"`
+(`0x16B0C8`) is a generic TCP server:
+
+| Step | Evidence |
+|---|---|
+| `getprotobyname("tcp")` | `0x860AC` loads `0x16AD94`; the string there is `"tcp"` |
+| `getaddrinfo(host, "%u" port, hints)` | `0x86124` loads `.rodata 0x16ADBC` = `"%u"`; hints at `0x86148/50/58` = `{5, AF_INET=2, SOCK_STREAM=1}` (AI_PASSIVE\|AI_NUMERICSERV) |
+| `socket(AF_INET, SOCK_STREAM, tcp)` | `0x861D4` → `socket@plt` |
+| `setsockopt(SO_REUSEADDR)` | `0x8624C`, level 1, opt 2 |
+| `fcntl(O_NONBLOCK)` | `0x862B0/0x862D4` |
+| `bind()` | `0x8634C` → `bind@plt` (`0x16290`) |
+| `listen(16)` | `0x863AC` backlog `#16`, `0x863B0` → `listen@plt` (`0x15D68`) |
+| 3 callbacks from the caller's struct | copied to `conn+0x34/0x38/0x3C` at `0x86488/…/0x864A8` |
+| one 92-byte connection object per slot | `0x86404`–`0x865D8`, stride 92 (`#0x5C`) |
+| accept thread + per-connection thread | `0x8661C` entry `0x852F0`, `0x866D0` entry `0x84DC0` |
+
+**Bind address:** the address comes from `getaddrinfo(host_string, port_string, …)`
+with `AI_PASSIVE`, i.e. **`INADDR_ANY`** for the `0.0.0.0`/NULL host (the host string is
+produced by `0x76C9C`; the live evidence — 55740 reachable on the AP interface while 53
+is the only other listening port — is consistent). *PROVISIONAL:* that the host string
+resolves to the wildcard; the code path that supplies it was not fully traced.
+
+### 1.2 The callback trio (installed by `HceWiFi_PTPIP_Init`)
+
+| conn field | value | `__func__` | role |
+|---|---|---|---|
+| `+0x34` (recv) | **`0x72218`** | `PTPIP_FujiFilm_RecvDataProcess` (`0x165AF0`) | parses every received packet |
+| `+0x38` (send) | `0x729DC` | `PTPIP_Command_SendDataProcess` (`0x165B10`) | builds/sends the reply |
+| `+0x3C` (event) | `0x73C64` | `PTPIPResponder_ErrorProcess` (`0x165B30`) | disconnect/state notification |
+
+All three are ARM function prologues (`push {…,lr}`) — asserted.
+
+### 1.3 Lifecycle — why the port is only open while the AP is up
+
+`HceWiFi_PTPIP_Init` is reached from a **WiFi IPC message dispatcher**:
+
+```
+0x70F0C  bl 0x73E04        ; word == 0x5001  -> start PTPIP service
+0x70F28  bl 0x73D50        ; word == 0x5000  -> stop  PTPIP service
+```
+(`0x70E7C`–`0x70F48`, `__func__` = `"LinuxIPC_WiFiMessageDispatchCore"`, `0x1659E8`).
+A second dispatcher at `0x74764` (`"HceWiFi_PTPIP_WiFiCore"`, `0x165C7C`) does the same
+for message ids 2/3/4 including `0x5010`, and `0x73CB8` (`"PTPIPResponder_DeInit"`)
+tears the server down.
+
+*CONFIRMED (code):* the 55740 listener is created by IPC message `0x5001` and destroyed
+by `0x5000`. *PROVISIONAL:* that ThreadX emits `0x5001` exactly when the AP is started
+(consistent with the live observation that 55740 appeared only on the AP network); the
+producer on the APP side was not traced here.
+
+### 1.4 Transport behaviour that constrains every probe (CONFIRMED)
+
+* **One packet per `recv()`.** `0x84AFC` is a plain `recv(fd, buf, bufsize, 0)`
+  (`EAGAIN`/`EWOULDBLOCK` → treated as "no data", length 0). Its single return value is
+  handed straight to `PTPIP_FujiFilm_RecvDataProcess(buf, len, ctx)` — there is **no
+  stream reassembly at the container level** (`0x84F1C`–`0x84FD4`). A packet split
+  across two TCP segments is misparsed.
+* **`SO_RCVTIMEO = 8 s`, `SO_SNDTIMEO = 16 s`** on the accepted socket
+  (`0x85560` opt 20 with `timeval{8,0}`; `0x85590` opt 21 with `{16,0}`).
+* **Three read timeouts in a row** make the handler `sleep(2000)` and call
+  `0x71748(0xE301)` (responder reset): `0x7227C`–`0x722B8`.
+* **One connection slot** (`n = 1`); the accept thread `accept()`s, works the
+  connection to completion (`SemaphoreToGet(conn+0x8, -1)`), then accepts again
+  (`0x854F0`–`0x856FC`). The phone must be gone before a new connect() can be served.
+* Receive buffer 4096 B; a `len > 0x5B4` (1460) packet only logs a warning
+  (`0x72230`).
+
+---
+
+## 2. (b) The exact byte framing — **PASS**
+
+The wire format is **PTP containers, little-endian, with no PTP-IP wrapper**. There is
+no 8-byte PTP-IP `{length, type}` header: byte 0 is the PTP container length.
+
+```
+offset  size  field
++0x00   u32   container length, LE (includes the 12-byte header)
++0x04   u16   container type: 1 = command, 2 = data, 3 = response
++0x06   u16   operation code (commands) / response code (responses) / 0 (data)
++0x08   u32   transaction id  (LE)
++0x0C   ...   payload
+```
+
+Evidence: `PTPIP_PacketType` (`0x7438C`, `__func__` `"PTPIP_PacketType"` at
+`0x165C30`) builds the type by `ldrb [p+5] << 8 | ldrb [p+4]` (`0x743A0`/`0x743B4`) →
+type is the **u16 at +4**. `PTPIP_FujiFilm_RecvDataProcess` reads the opcode with
+`ldrh r3,[r3,#6]` (`0x725E0`) and the data-packet payload as `data+12` with length
+`*(u32*)data - 12` (`0x728D0`–`0x728F8`).
+
+Length and code values are written back byte-by-byte on the response side, which pins
+the endianness exactly: `0x72ACC` `orr r2,r2,#12` + `0x72AD0` `strb r2,[r3]` → the low
+byte of the length is `0x0C`; `0x72AFC` `orr r2,r2,#3` + `0x72B00` `strb r2,[r3,#4]`
+→ type 3; `0x72B1C/0x72B28` → code bytes `19 20` = **`0x2019`**; `0x72C00/0x72C0C` →
+`1D 20` = **`0x201D`**; `0x72CE4/0x72CF0` → `1E 20` = **`0x201E`**.
+
+### 2.1 The initial ("session open") packet — the thing that was blocking the session
+
+`PTPIP_FujiFilm_RecvDataProcess` starts in state `g_state = 0`. The **first** packet
+must satisfy four checks (`0x722D4`–`0x7242C`):
+
+| # | Check | Instruction | Meaning |
+|---|---|---|---|
+| A | `*(u32*)(p+4) == 1` | `PTPIP_PacketType`-style helper `0x743D8`–`0x74434`; called at `0x722EC`, compared at `0x722F4` | **type u16 @+4 = 1 and code u16 @+6 = 0** (one 32-bit compare covers both halfwords) |
+| B | `memcmp(p+8, magic, 16) == 0` | `0x72308` (`add r3,r3,#8`) → `0x718A4`–`0x718C4`; magic at `.rodata 0x164F44` | a fixed **16-byte cookie** at +8 |
+| C | `*(u32*)(p+0x18) == peer IPv4` | `0x7215C` `ldr r2,[r3,#0x18]`, compared with the `ntohl`-converted socket peer address stored at `conn+0x54` (`0x855D4`) | the client's IPv4, **host order** |
+| D | `p[0x1C] != 0` and `strpbrk(p+0x1C, "!\"#$%&'();<>?[\\]{|}") == NULL` | `0x72178`, `0x721A4`–`0x721C4`; reject set `.rodata 0x1651F8` | a NUL-terminated **hostname** |
+
+The magic is:
+
+```
+f2 e4 53 8f ad a5 48 5d 87 b2 7f 0b d3 d5 de d0
+```
+
+(`.rodata 0x164F44`, 16 bytes, asserted against the binary.)
+
+So the first packet is:
+
+```
++0x00  u32  total length
++0x04  u16  1                 (container type = command)
++0x06  u16  0
++0x08  16B  f2e4538fada5485d87b27f0bd3d5ded0     <- overwrites the tid field
++0x18  u32  client IPv4, host order (LE on the wire: 192.168.0.2 -> 02 00 a8 c0)
++0x1C  ...  hostname, NUL-terminated ASCII, <= 54 bytes (incl. NUL)
+```
+
+Nothing on this path reads `p[0..4)`, so the length field is **free** (the script writes
+the self-consistent total).
+
+**This explains the one live answer exactly.** A standard PTP-IP
+`Init_Command_Request` is `{u32 len=32, u32 type=1, u32 tid, GUID[16]}`: its bytes
+`+4..+8` are `01 00 00 00` → check A **passes** (type 1, code 0), and then check B
+compares `tid‖GUID[0..12]` with the cookie → **fails** → the handler logs
+`"Unknown Initial Command..."` (`0x1652A4`, `0x724B8`) and returns status 3, which the
+send path turns into a **12-byte Response with code `0x201D`**
+(`0x72B84`–`0x72C64`). The live capture
+`0c000000 0300 1d20 00000000` is that byte sequence. Two consequences:
+
+1. The `0x201D` the live session saw came from the **initial-command path in
+   AbilityWiFi**, not from `Hce_PTP_SetDevicePropValue` in the APP. The coincidence of
+   the code value is the shared `PTP_InvalidParameter` enum, not a shared code path.
+2. The response's `tid` is **not** echoed on the failure path (bytes `+8..+12` of the
+   reply are never written for `0x201D`; the buffer is zero at init) — so a
+   non-zero request tid will still get `tid = 0`. Do not use it as a correlator.
+
+### 2.2 Cross-check: the cookie occurs exactly once in all held material
+
+A byte search for `f2e4538fada5485d87b27f0bd3d5ded0` over every held artifact finds
+**one** occurrence:
+
+| Artifact | Result |
+|---|---|
+| `usr/sbin/AbilityWiFi` | present at file offset **1,396,548** (`0x154F44` → VA `0x164F44`) |
+| every other file in the decompressed rootfs (all sizes ≤ 8 MB) | absent |
+| APP slice (14,910,464 B) | absent |
+| `updater_…bin` (666,112 B) | absent |
+| `zimage_…bin` (2,084,976 B) | absent |
+| `squashfs_…bin` | absent (as expected: it is the container the rootfs came from) |
+
+So the initial-command handshake exists **only** in AbilityWiFi; ThreadX never sees it,
+and no other camera component shares the cookie. That is consistent with the APP-side
+PTPIP entry point (T-141: `0x4061898C` `PTPIP_FujiFilm_DataProcess`) being a *raw
+container* processor fed by the IPC tunnel.
+
+### 2.3 Reply shapes
+
+| Situation | Bytes | Evidence |
+|---|---|---|
+| Init accepted | **68-byte Data container**: `44 00 00 00 | 02 00 | 00 00 | 00 00 00 00`, payload = `08 70 b0 61 0a 8b 45 93 b2 e7 93 57 dd 36 e0 50` + UTF-16LE `"Finepix XP170"` + padding | canned in `.rodata 0x164F54`, copied by `0x72A54`–`0x72A88` (len 68) |
+| Init refused | 12-byte Response `0x201D` | `0x72B84`–`0x72C64` (log `…_INIT_FAIL_INVALIDPARAMETER`) |
+| Session already open / permission refused | 12-byte Response `0x201E` | `0x72C68`–`0x72D48` (log `…_SESSIONALREADYOPEN`); reached with result word 4, which `0x72454` sets when the permission query returns 0 |
+| (unreachable) | 12-byte Response `0x2019` DeviceBusy | `0x72AA0`–`0x72B7C`, log `…_INIT_FAIL_DEVICEBUSY`. **No writer of the result word `2` exists in this binary** — every store to `0x1D3E5C` in `[0x70F00,0x75000)` writes 0, 1, 3, 4, 5 or 6 (scoped negative). Treat `0x2019` as dead code here: a busy slot manifests as "connection never accepted", not as a reply. |
+
+(The log strings are `HCE_WIFI_PTPIP_RESPONDER_RESPONSE_STATUS_INIT*` at
+`0x16547C/0x1654AC/0x1654EC/0x165534`. `PTPIPResponder_ServiceReset` `0x715F0` zeroes
+the result word at `0x71620` between sessions.)
+
+---
+
+## 3. (c) The session-open + function-mode sequence, link by link
+
+Legend: **CONFIRMED** = read from the bytes and mechanically checked; **PROVISIONAL** =
+code-supported but one link rests on prior work or on behaviour not exercised; **UNKNOWN**.
+
+| # | Link | Grade | Evidence / gap |
+|---|---|---|---|
+| L1 | TCP connect to 192.168.0.1:55740 | **CONFIRMED** | live; and `Network_TCPServer_Init(0xD9BC, …)` |
+| L2 | First write = the cookie packet (§2.1) | **CONFIRMED** (code) | `0x722D4`–`0x7242C`; the script builds it |
+| L3 | Camera answers the 68-byte DeviceInfo-style Data container | **CONFIRMED** (code) | `0x72A54` branch, source `.rodata 0x164F54` |
+| L4 | Permission query to ThreadX with a 60-byte record `{6 bytes (uninitialised), hostname[54]}` | **PROVISIONAL** | `PTPIP_GetConnectionPermission` `0x718DC`: builds a 60-byte record and sends IPC command `0xE100` (57600 at `0x718F4`) via `0x710D0`; reply word 0 = permission. The 6-byte prefix is written by `0x76890`, which is an **empty stub** (`str r11`/`mov r3,#0`/`mov r0,r3`, no store) — so the prefix is stack garbage on every call. The APP-side `0xE100` handler and its accept policy are **UNKNOWN here** (not in this task's bounds). |
+| L5 | Subsequent containers are either handled locally or tunnelled to ThreadX | **CONFIRMED** (code) | `PTPIP_FujiFilm_RecvDataProcess` opcode switch at `0x725DC`–`0x72648`; anything not listed falls through `0x729A4` → send branch 5 (`0x72D4C`) → `PTPIP_Data_OSIPC_SendMessage` (`0x7197C`) |
+| L6 | The tunnel is the DualosIpc PTPIP pair **type 4, ids 0/1** | **CONFIRMED** | `NetworkLinux_IPC_PTPIP_Init` `0x713D0`: channel name `"RTOS PTPIP IPC channel"` (`0x165090`, formatted `"%s_%d"`), `mov r0,#4` at `0x71548`, id = loop index → 0 then 1. This is the **same pair T-141 found on the APP side** (`HceWiFi_PTPIP_OSIPC_Init`, type 4, ids 0/1). Independent confirmation from the opposite bank. |
+| L7 | Function mode carried by opcode **`0x1016`** (`SetDevicePropValue`) + a Data container | **PROVISIONAL** | `0x1016` → branch `0x7264C` logs `PTPIP_OPCODE_SETDEVICEPROPVALUE, keep recv`, memcpy's the command to the staging buffer `0x1D3E88`, forces its type to 2, and returns "keep receiving" (rc 0). The following type-2 packet is stripped of its 12-byte header, its payload copied to `0x1D0EAC`, and the pair is tunnelled with length `payload + 36`. The *specific* property id and the apmode values 3/5 come from T-204 §11, not re-derived here. |
+| L8 | Responses `0x2005` (AccessDenied) / `0x201D` (InvalidParameter) for a bad function mode | **PROVISIONAL** | `0x201D` as a *response from ThreadX* is not visible in this binary; the camera-side function-mode rejection seen live at §11 is consistent but the mapping response-code ⇒ cause is T-204's, not mine. |
+
+### 3.1 What the phone app sends first (the answer the live session needed)
+
+```
+1. connect(192.168.0.1:55740)
+2. write(P1)                     # 32+N bytes, §2.1 — ONE write()
+3. read()  ->  68-byte Data container "Finepix XP170"
+4. write(command containers 1 per write(), each answered or tunnelled)
+```
+
+### 3.2 The local opcode switch (`0x725DC`–`0x72648`), decoded
+
+| opcode | destination | log string at that branch | behaviour |
+|---|---|---|---|
+| `0x1016` | `0x7264C` | `PTPIP_OPCODE_SETDEVICEPROPVALUE, keep recv` | stash, wait for the Data packet |
+| `0x9040` | `0x7275C` | `PTPIP_OPCODE_FMSENDOBJECTINFO, keep recv` | stash, wait for the Data packet |
+| `0x9051` | `0x72690` | `PTPIP_OPCODE_SETSEARCHMODEALL, keep recv` | stash |
+| `0x9060` | `0x726D4` | `PTPIP_OPCODE_SETCAMERAEVENT, keep recv` | stash |
+| `0x9804` | `0x72718` | `PTPIP_OPCODE_SETOBJECTPROPVALUE, keep recv` | stash |
+| `0x101B` | `0x72830` | `get partial object start at %lu ms` | `GetPartialObject`, timing log |
+| `0x9041`,`0x9042` | `0x727B0` | `PTPIP_OPCODE_FMSENDPARTIALOBJECT, keep recv size:%u` | → `Network_TCPServer_PartialData_Process`; on success result 6, state 2, send |
+| anything else | `0x729A4` | `Unsupported PTP packet type [0x%4x]` | result 5 → tunnel to ThreadX |
+
+(The log strings are at `0x1652DC/0x165308/0x165334/0x16535C/0x165388/0x1653B4/0x1653EC`;
+notes: the `0x9051` branch reuses the `SETSEARCHMODEALL` text, so treat the *opcode*
+side as authoritative and the log text as approximate.)
+
+---
+
+## 4. (d) Where `0x9040` surfaces, and what it actually does — **PASS, with a correction**
+
+### 4.1 The 0x9040 hop on the Linux side
+
+`0x9040` is a **type-1 command** whose branch (`0x7275C`–`0x727A8`) only *stages* it:
+
+```
+0x7275C  log "PTPIP_OPCODE_FMSENDOBJECTINFO, keep recv"
+0x72778  memcpy(0x1D3E88, pkt, len)      ; staging buffer
+0x72788  *(u16*)(0x1D3E88+4) = 2         ; re-label it as a Data container
+0x72798  memset(0x1CD4F8, 0, 256)        ; clear the *file path* buffer
+0x727A8  return 0                        ; "keep receiving", send nothing
+```
+
+`0x1CD4F8` is the path buffer that `Network_TCPServer_PartialData_Process` later fills
+with `snprintf(dst, 256, "/media/diskh/%s", ...)` (`0x71BC8`, template `0x165154`).
+So `0x9040` is the **name/Prepare step** of the network object write: it clears the
+destination path and stages the command; the payload phase follows as opcode
+`0x9041`/`0x9042`.
+
+### 4.2 The byte-moving lane: `Network_TCPServer_PartialData_Process`, `[0x71A74, 0x72138)`
+
+`__func__` = `"Network_TCPServer_PartialData_Process"` (`0x165AA8`). On the first
+partial-object packet it:
+
+1. runs a shell command `"mountdisk start diskh"` (`0x71B14`, `.rodata 0x16513C`) —
+   this is a **`system()`-class call**, run once per transfer;
+2. asks ThreadX for the object name with IPC command **`0x5152`** (`0x71B50`:
+   `movw r3,#0x5152`, len 4, payload 0), then
+   `snprintf(path, 256, "/media/diskh/%s", reply+4)` (`0x71BC8`) and logs
+   `"[FF537] FW file path:%s\n"` (`0x165164`). *PROVISIONAL:* that `reply+4` is the
+   name. It interlocks with T-141 §2.3, where the APP answers `0x5152` with 4 zero
+   bytes followed by the 0x25-byte name slice — and with the `0x9040` handler that
+   wrote `"H:\<name>"` into the same state block, so `reply+4` is the name *after* the
+   `"H:\"` prefix;
+3. accumulates bytes into a static buffer (`0x1CD5F8` = cursor, total at `0x1CD4F0`),
+   and once ≥ 32 bytes are present parses the **32-byte extended header**;
+4. shifts the payload down by 32 (`0x71EA4` `sub r3,r3,#32`), and when
+   `total ≥ containerLength − 12` writes it:
+   `fopen(path, "a")` (`0x71C2C`, mode `.rodata 0x165180` = `"a"`) →
+   `fwrite(buf, len, 1, f)` (`0x72030`) → `fclose` (`0x72044`);
+5. replies with a 16-byte container `len=16, type=3, code=0x2001`, `tid` from the
+   header, and `containerLength − 12` at `+0x0C` (`0x71F3C`–`0x71FE8`).
+
+The header layout, from the log call at `0x71D00`–`0x71D64`
+(`"[FF537]OperationCode:%04x TransactionID:%u Offset:%u TotalSize:%u ContainerLength:%u\n"`,
+`.rodata 0x165184`) and the 20+12 byte split at `0x71CCC`/`0x71CF0`:
+
+```
++0x00  u32  (not read by the parser; 0 works)
++0x04  u16  1
++0x06  u16  opcode (0x9041 / 0x9042)
++0x08  u32  transactionID
++0x0C  u32  offset
++0x10  u32  totalSize      (0 => treated as "transfer cancelled" -> 0x201F reply)
++0x14  u32  containerLength = payload length + 12
++0x18  u32  (not read)
++0x1C  u32  (not read)
++0x20  ...  payload
+```
+
+### 4.3 The correction to the map's wording
+
+The validated claim in the H12 map says *"0x9040 is the NETWORK edge's file-write
+lane"*. On the bytes, `0x9040` is the **object-name (Send-Object-Info) step**: its
+handler writes only the name. The **bytes** travel under `0x9041`/`0x9042`
+(`FM SendPartialObject`), which `Network_TCPServer_PartialData_Process` reassembles and
+appends to `/media/diskh/<name>`.
+
+This does not weaken the H12 route-1 story — it sharpens it: an object write over the
+network is a **three-packet sequence** (`0x9040` name → `0x9041` data → optional
+`0x9042` continuation), and a probe that sends only `0x9040` will register a name and
+write no bytes. Proposed canonical wording: *"`0x9040`+`0x9041/0x9042` is the network
+edge's object-write lane; `0x9040` carries the name, `0x9041/0x9042` the payload."*
+
+**Scope caveat (important for H12):** the destination is `/media/diskh/<name>`, opened
+in append mode after `mountdisk start diskh` — i.e. **volume `H`** (`/etc/config/ampmount`:
+`diskh volume 'H' mount_point /tmp/diskh`, `enabled 1`), the ampfsd-backed user volume,
+**not** the firmware/rootfs partition. Any ingress claim built on this lane must say
+which volume it lands on.
+
+---
+
+## 5. (e) The single best live probe sequence
+
+Recipe generator: `python3 scripts/disassembly/t206_probe_packets.py --host-ip 192.168.0.2 --name Mac`
+(prints hexdumps; it never opens a socket).
+
+**P1 — the decisive 32-byte write** (one `send()`, then read):
+
+```
+20 00 00 00  01 00  00 00  f2e4538fada5485d87b27f0bd3d5ded0
+02 00 a8 c0  4d 61 63 00
+```
+
+Read the reply:
+
+* **68 bytes starting `44 00 00 00 02 00 00 00 00 00 00 00`** → **PASS**: the dialect is
+  open. Capture the 68 bytes verbatim (first protocol-level proof).
+* `0c 00 00 00 03 00 1d 20 …` → **FAIL**: the cookie or the IPv4/hostname check refused
+  it. Same answer as before ⇒ the write was split, the IP word is in the wrong byte
+  order, or the hostname hit the reject set.
+* `… 1e 20 …` (0x201E) → accepted, but ThreadX refused the connection permission
+  (`0xE100`).
+* **Silence / no accept** (connection stays in the backlog or resets) → the single slot is
+  still held by the phone or a previous socket; a busy slot does **not** produce a
+  `0x2019` reply in this build (§2.3).
+
+**P2 — only after P1 passes:** a normal command container on one write, e.g.
+`0c 00 00 00 01 00 02 10 01 00 00 00` (OpenSession), and record what comes back
+(forwarded to ThreadX ⇒ a real ThreadX response proves L5/L6 end to end).
+
+**P3 — function mode:** `0c 00 00 00 01 00 16 10 t t 00 00` then, in a **separate
+write**, the Data container `0e 00 00 00 02 00 00 00 t t 00 00 03 00` (apmode 3;
+`05 00` for fw-update per T-204 §11).
+
+**P4/P5 — the object-write lane:** `0x9040` with the UTF-16 name, then a `0x9041`
+packet with the 32-byte header of §4.2 and a short payload; expect a 16-byte
+`0x2001` response.
+
+Operational rules: one packet per write; expect the 8 s read timeout; wait for the
+previous socket to die before reconnecting; each relaunch costs a fresh pairing cycle.
+
+---
+
+## 6. Negative evidence, alternatives, blind spots
+
+* **No PTP-IP 8-byte wrapper.** Checked for and absent: every length read on the path
+  is `*(u32*)data` and every type read is the u16 at `+4`; the reply builders write the
+  length as a bare little-endian u32 at `+0`. Alternative considered: the vendor could
+  be wrapping PTP containers in a PTP-IP header that starts *after* a 4-byte
+  handshake — contradicted by `0x728D0` (`payload = *(u32*)data − 12`) and by the
+  68-byte reply being a naked container.
+* **The cookie is not a UUID in the standard PTP-IP sense** (that one sits at +16 of
+  `Init_Command_Request`); putting it at +8 is what makes a standard init fail check B.
+* **`0x201D` is not diagnostic of the function-mode path** — it is produced locally by
+  the init validator. This corrects the working assumption in the live-session log.
+* **Scope of the negative searches:** "55740 appears nowhere as a string" covers this
+  binary only (the port is an immediate); it does not cover the APP slice, other rootfs
+  binaries, or a runtime config. The cookie search covers *all* held artifacts (one hit,
+  §2.2). The type-4 id 0/1 channel name search covers this binary; T-141 covered the APP.
+* **Not established:** (i) whether the APP's `0xE100` permission handler grants an
+  arbitrary hostname (the live test answers it); (ii) the exact host string passed to
+  `getaddrinfo` (so "binds INADDR_ANY" is PROVISIONAL); (iii) whether the app in fact
+  uses container length = 32+N or 36+N for P1 (the camera never reads it);
+  (iv) the semantics of the 4 payload words in the 68-byte reply (static constants, so
+  almost certainly a fixed identity blob, not a per-session token).
+* **Latent bug worth knowing:** the 6-byte prefix of the 60-byte permission record is
+  never written (`0x76890` is a stub). Anything the APP might do with it is undefined.
+* **Dead reply branch:** the `0x2019` DeviceBusy response builder has no producer of its
+  dispatch key (result word 2) in this binary. A "busy" slot therefore looks like an
+  unaccepted connection, which is exactly the symptom the live session saw when the phone
+  held the AP. Anyone diagnosing a silent connect() should not wait for a reply.
+* **Not executed:** no firmware, no emulation, no network. All statements above are
+  read from bytes; none is an on-device observation.
+
+---
+
+## 7. Claims
+
+| ID | Claim | Grade |
+|---|---|---|
+| T206-C1 | `usr/sbin/AbilityWiFi` (sha256 `d9770f5c…9dbf`) contains the port-55740 listener | **CONFIRMED** |
+| T206-C2 | `HceWiFi_PTPIP_Init` `[0x73E04,0x740C8)` calls `Network_TCPServer_Init` with port `0xD9BC`, 1 slot, 4096 buffer | **CONFIRMED** |
+| T206-C3 | The port exists only as a `movw` immediate; no `"55740"`/`"15740"` string in the binary | **CONFIRMED** |
+| T206-C4 | The service is started by WiFi IPC message `0x5001`, stopped by `0x5000` | **CONFIRMED** (code) |
+| T206-C5 | The wire format is naked little-endian PTP containers; one packet per `recv()` | **CONFIRMED** |
+| T206-C6 | The first packet must be `type=1, code=0`, carry the 16-byte cookie at +8, the client IPv4 at +0x18, a hostname at +0x1C | **CONFIRMED** |
+| T206-C7 | The live `0x201D` reply is the init validator refusing a standard PTP-IP init | **CONFIRMED** (the reply bytes and the validator both match) |
+| T206-C8 | A passing init is answered with the 68-byte `"Finepix XP170"` Data container | **CONFIRMED** |
+| T206-C9 | Containers not in the local switch are tunnelled to ThreadX on DualosIpc type 4 ids 0/1 | **CONFIRMED** |
+| T206-C10 | `0x9040` stages the object *name* and clears the destination path; `0x9041`/`0x9042` carry the payload | **CONFIRMED** |
+| T206-C11 | The payload is appended to `/media/diskh/<name>` (volume `H`) after `mountdisk start diskh` | **CONFIRMED** (code); the name source via `0x5152` is **PROVISIONAL** |
+| T206-C12 | The tunnel's ThreadX side and the `0xE100` permission policy | **UNKNOWN** (out of this task's bounds) |
+
+---
+
+## 8. The single best next experiment
+
+**Send P1 alone** (the 32 bytes above, one write, then read) on the next approved
+hardware round, with the phone's BLE released and the AP host-launched exactly as in
+the T-204 run. It costs one connection and one packet, needs no ThreadX cooperation,
+and its reply discriminates three states at once (dialect open / validator refusal /
+slot busy). If the 68-byte blob comes back, the session-open question is closed and
+every later link (L5–L7, P4/P5) becomes testable without further static work; if
+`0x201D` returns again, the remaining variable is the IPv4 word order, which the
+`--host-ip` flag of the generator can vary in one re-run.
+
+---
+
+*Scripts:* `scripts/disassembly/t206_aw_ptpip.py` (assertions over the binary;
+`# all assertions PASS`), `scripts/disassembly/t206_probe_packets.py` (offline byte
+recipes).
