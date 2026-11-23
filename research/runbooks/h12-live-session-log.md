@@ -297,3 +297,25 @@ settle (the camera's server needs ~5–15 s after pairing-mode entry before read
 - **Next read-only round:** P1("Mac") → P1'("iPhone") → corrected F (property id inline,
   value 3) → OS (len 16) → G (`0x1015` GetDevicePropValue, verifies F) → stop before
   `0x9040`. Packets: `t206_probe_packets.py --name iPhone --mode view`.
+
+### 11. The read-only lane completes (2026-11-23; live, one clean connection)
+
+One connection, one pass (camera pairing mode → BLE launch → associate → the
+conversation, ~2 minutes):
+1. **P1 pass** — and the hostname rule is settled: **`P1("Mac")` PASSES** with a clean
+   cookie and the host-order IP (the earlier refusals were collateral byte-order/cookie
+   defects in the same packets). The rule is exactly: non-empty + charset.
+2. **OpenSession-first returns `0x2001 OK`** — **the "function-mode interlock" is
+   REFUTED live**: the earlier refusal was the missing session param (len 12 vs 16).
+3. **The corrected function-mode property set works:** command `0x1016` with the
+   property id `0xDF00` INLINE (len 16) + Data container value `0x14` (image view,
+   matching the `03` launch) → **`0x2001 OK`**.
+4. **The read-back verifies:** `0x1015` GetDevicePropValue(0xDF00) → Data container
+   carrying `14 00` → response `0x2001`. The state reads back exactly as set.
+
+**The Mac now holds a complete session on the camera's remote-control dialect:**
+init → OpenSession → vendor property set/read-back. The remaining step is the
+**write gate** (owner-gated): P4 (`0x9040`, the object name) + P5 (`0x9041`, the
+partial-data payload) → a small text file on volume H via the app's own object-write
+lane (`/media/diskh/<name>`, `mountdisk start diskh` at staging). No firmware
+partitions involved.
