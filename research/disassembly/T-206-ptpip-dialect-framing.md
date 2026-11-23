@@ -913,3 +913,152 @@ file list: 0-byte vs 10-byte vs absent) — there is no read-back opcode on this
 (`0x9042` is a send continuation).
 
 *Script for this section:* `scripts/disassembly/t206_partial_reply_param.py`.
+
+---
+
+## 13. Addendum (2026-11-23) — the storage ops: why `0x1004` is silent, and is there a read-back of volume H?
+
+**Trigger.** Live, clean session: `0x1004` GetStorageIDs (len 12, no params) produced
+**no bytes** (8 s read timeout). The next probe (`0x1007`, store `0x00010001`, len 24)
+never ran because the slot wedged. Both written files are still INDETERMINATE (§12).
+
+**Reproduction:** `python3 scripts/disassembly/t206_storage_reply_paths.py` — 41
+assertions, all PASS (Linux `AbilityWiFi` hash-pinned; APP slice via `xhalf`). Branch
+targets are recomputed; APP code is A32.
+
+### 13.1 The plumbing: request on IPC channel 1, reply in a descriptor, zero length = no bytes
+
+A PTP command container that is not special-cased on the Linux side is forwarded and
+answered on the **same TCP connection**:
+
+| step | VA | what happens |
+|---|---|---|
+| recv dispatcher default | `0x729A4`–`0x729B0` | status `5` = "forward"; reply-state `[0x1D0E64] = 0` |
+| send callback, status 5 | `0x72D4C`–`0x72D5C` | if the reply-state is still 0 → forward |
+| **descriptor reset** | `0x72D6C`–`0x72D88` | zero `[reply+0x21..0x24]` (data length) |
+| | `0x72D9C`–`0x72DB4` | zero `[reply+0x25..0x28]` (data pointer) |
+| | `0x72DC4`–`0x72DE0` | zero the container's own length field `[reply+0..3]` |
+| **forward** | `0x72DE4`–`0x72E14` | `0x7197C(pkt, len, reply)` → `0x710D0(…, ch=1)` at `0x71A30` |
+| read back | `0x71A38` / `0x71A48` | `len = [reply+0x21]`, `payload = [reply+0x25]` (APP-filled) |
+| len == 0 | `0x72E94` → `0x72F48` | state `4` |
+| state 4 | `0x738F0`–`0x73A4C` | queues `*(u32*)reply` bytes and returns 0 at `0x73B30` |
+
+So the APP writes its answer **into the shared reply buffer** (no separate APP→Linux
+message), and the Linux side queues exactly `*(u32*)reply` bytes on the same socket
+(`0x71824` at `0x73A4C`). A **zero-length container is the "no reply" idiom**: a
+0-byte queue and a `0` return — exactly what the client sees as silence.
+
+When the APP does return data, the descriptor `{len@+0x21, ptr@+0x25}` points at the
+APP's shared-memory container; the Linux side maps the pointer
+(`DualosTunnel_Phy2VirtMmap`, `0x15A50`) and, in states 2/3 (`0x730A0`, `0x735D4`),
+copies the container header + payload into the 1 MiB staging buffer `[0x1CD624]` and
+queues it — same socket again. (State 1, `0x72F88`, holds a 20-byte type-9
+"START_DATA" lead packet, but no store of `1` to `[0x1D0E64]` exists in this function,
+so it is not on the observed path.)
+
+### 13.2 The arm map (APP dispatcher `0x405802A0`, switch at `0x405803E8`)
+
+| opcode | validator `0x4058010C` | arm | does it write the reply descriptor? |
+|---|---|---|---|
+| `0x1001` | not listed → default **accept** (`0x40580260` `mov r0,#1`) | `0x40582AC8` | **no** — pass-through |
+| `0x1004` GetStorageIDs | not listed → accept | `0x40582AC8` | **no** (`0x40580410` `bhs`) |
+| `0x1005` GetStorageInfo | not listed → accept | `0x40582AC8` | **no** |
+| `0x1006` | not listed → accept | `0x40582AC8` | **no** |
+| `0x1007` GetObjectHandles | not listed → accept | `0x40582AC8` | **no** |
+| `0x1008` GetObjectInfo | len `0x10`, type `1` (`0x405801F0`/`0x4058020C`) | `0x40580690` | **yes** — `0x40580C60` len, `0x40580C68` ptr |
+| `0x1009` GetObject | len `0x10`, type `1` | `0x40582118` | **yes** — `0x405821A4` len, `0x405821B0` ptr |
+| `0x100C`–`0x100E`, `0x1014` | not listed → accept | `0x40582AC8` | **no** |
+| `0x101B` GetPartialObject | len `0x18`, type `1` (`0x405801FC`) | `0x405822E8` | yes (partial-object arm) |
+
+`0x40582AC8` is not a handler: it loads a byte flag, and only if that flag is 1 does it
+`printf` the reply fields and a timestamp (`0x40004064`, `0x4000CD00`) before the shared
+epilogue at `0x40582BD4`. It contains **no store to the reply buffer** — no
+`[r4,#0x21]`/`[r4,#0x25]` write in the whole block (script-scanned); its only stores
+are made through `sp` for the log call. The "generic case" is an accept-and-return.
+
+### 13.3 Why `0x1004` produced nothing
+
+1. `0x1004` is not in the validator's list, and the default returns "accepted"
+   (`0x40580260`), so it is **not** rejected with `0xA103`.
+2. The dispatcher routes `0x1004..0x1007` with one `bhs` to `0x40582AC8`
+   (`0x40580408`/`0x40580410`).
+3. That block never writes the reply descriptor, so `[reply+0x21]` stays at the zero
+   the Linux side wrote at `0x72D6C`–`0x72DB4`.
+4. `[reply+0x21] == 0` → state 4 (`0x72F48`) → `0x738F0` → queues
+   `*(u32*)reply` = 0 bytes → returns 0 (`0x73B30`).
+
+**Silence is the designed answer for an unimplemented opcode**, not a transport fault.
+`0x1005` and `0x1007` are in the same bucket: had the `0x1007` probe run, it would have
+timed out identically. (`0x1008`/`0x1009`/`0x101B` instead return real containers —
+`0x1009`'s failure branch builds a 12-byte type-3 `0x2013`, `0x40582150`–`0x40582164`.)
+
+*Alternatives excluded:* a validator rejection would have produced a 12-byte `0xA103`
+reply (`0x40580214`/`0x40582A60`), not silence; and a forwarding/transport fault would
+also have broken the `0x1015`/`0x1016` exchanges that succeeded in the same session.
+The observed zero bytes are the zero-length container of §13.1.
+
+### 13.4 Is there a packet sequence that reads `/media/diskh/<name>` back?
+
+**No — not by name, and not for these files.** The mechanics exist but the chain is
+broken at the handle:
+
+* The data-returning ops are **handle-based**. `0x1009` hands the 16-byte request to
+  the APP's object worker (`0x405B97F8` copies it into the worker block, `0x405B9720`
+  waits), and the worker fills the data descriptor; `0x1008`/`0x101B` are the same
+  family. None of them takes a path or a name.
+* The two ops that would yield a handle — `0x1004` (storage IDs) and `0x1007` (object
+  handles) — are **unimplemented pass-throughs** (§13.3). There is no enumeration.
+* The files were written by the **Linux** responder: `0x9040` returns 0 at `0x727A8`
+  and `0x9041` returns 1 at `0x727E0`/`0x72814`, and **neither branch forwards the
+  container to the APP** (no `0x7197C`/channel-1 call; the only IPC on this path is the
+  `0x5152` name query and the `0x5153` size notify, both on channel 0). The APP never
+  sees the name or the bytes, so it cannot have registered an object handle for them.
+
+**What remains as evidence about volume H (all out-of-band):**
+
+1. **In-camera file list / playback.** A file of exactly 10 bytes proves the append;
+   a **0-byte** file means `fopen` succeeded and `fwrite` did not; an **absent** file
+   means `fopen` failed (mount or path). All three are consistent with the live reply.
+2. **Camera log lines.** `"[FF537] FW file path:%s"` (`0x71BEC`, `.rodata 0x165164`)
+   records the path actually used, and `"[FF537] write data size:%d"` (`0x72080`,
+   `.rodata 0x1651DC`) is printed only inside the non-NULL-`FILE*` branch — so that
+   line would prove `fopen` succeeded (it prints the *intended* size, not `fwrite`'s
+   return — §12).
+3. **USB / MTP.** The camera's USB PTP interface is a different ingress (it bypasses
+   the Linux PTPIP responder); enumerating the media volume there would show H: if
+   the volume is exposed. Not a held interface — owner action only.
+4. **No IPC query is reachable.** The only storage-adjacent IPC verbs on this path are
+   Linux→APP `0x5152` (name) and `0x5153` (size notify, `0x720C0`/`0x72124`), both
+   *outbound* from the Linux side and not exposed as TCP opcodes.
+
+**Caveat worth flagging (adjacent, not settled here):** the path the Linux side opens
+comes from the APP's `0x5152` answer (`reply+4`), **not** from the `0x9040` packet we
+send (`0x71B50`–`0x71BC8`). Since `0x9040` is not forwarded to the APP on this lane,
+the name used for the live writes is whatever the APP already held. That is one more
+reason the file state is INDETERMINATE, and the `FW file path` log line is the only
+witness.
+
+### 13.5 Verdict, claims and the smallest next probe
+
+**PASS (route named): no same-connection read-back exists for a file written on this
+lane.** The dialect has a working data-phase return (`0x1008`/`0x1009`/`0x101B`) but it
+is handle-gated, the handle discovery ops (`0x1004`/`0x1005`/`0x1007`) are accept-only
+no-ops, and the write lane never reaches the APP's object model. `0x1004`'s silence is
+the unimplemented-op idiom (§13.3), not a framing error.
+
+| ID | Claim | Grade |
+|---|---|---|
+| T206-C24 | `0x1004`/`0x1005`/`0x1006`/`0x1007` (and `0x1001`, `0x100C`–`0x100E`, `0x1014`) dispatch to the pass-through `0x40582AC8`, which never writes the reply descriptor; the reply length stays 0 and the Linux side queues 0 bytes | **CONFIRMED** (code) + live `0x1004` silence |
+| T206-C25 | The APP's answer rides the shared reply buffer on IPC channel 1 and is sent by the Linux side on the same TCP connection (`0x71824` from state 2/4) | **CONFIRMED** |
+| T206-C26 | `0x1008`, `0x1009`, `0x101B` are the only data-returning arms; all are object-handle based | **CONFIRMED** (arms); handle semantics per-request **PROVISIONAL** |
+| T206-C27 | The `0x9040`/`0x9041` write lane is Linux-only (no channel-1 forward of the container), so the APP cannot index the written files | **CONFIRMED** (scoped: this function) / the object worker's index source **UNKNOWN** |
+
+**Smallest next probe (read-only, safe):** one `0x1009` GetObject with a deliberately
+unknown handle — `10 00 00 00 01 00 09 10 <tid> 01 00 01 00` (16 bytes, handle
+`0x00010001`). Expect a 12-byte `0x2013` (proves the arm is live and the framing is
+right) or silence (arm not reached). It cannot read anything back, but it converts the
+"handle-gated" claim into wire evidence at the cost of one round, with no write. Do it
+**after** a successful `0x1015` read-back in the same session, and stop on the first
+timeout (three consecutive 8 s timeouts reset the responder, §5).
+
+*Script for this section:* `scripts/disassembly/t206_storage_reply_paths.py`.
