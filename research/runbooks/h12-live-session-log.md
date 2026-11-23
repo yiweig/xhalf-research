@@ -147,3 +147,29 @@ New decode today (lead, `scripts/analysis/xhalf.py`, deterministic):
 
 Phone: app open, BLE-connected, WiFi off. Camera: normal mode (pairing screen exited),
 AP down. Mac: on home XFINITY (10.0.0.44). No owner action needed while T-204/T-205 run.
+
+### 6. T-204/T-205 integrated (2026-11-23; corrections to §2–4 above)
+
+- **T-204 sealed** (XHF-362, commits `72891cd`/`fe7b0c9`): the launch lane is a 2-byte
+  GATT write **`03 00` (or `05 00`) to `600655e6-…`** (service `6514eb81-…`). The GATT
+  table lives in Linux `usr/sbin/AbilityWiFi` (not the APP slice, not the module); the
+  write delivers cmd `0x01004131` over the DualosIpc WiFiMain channel → APP
+  `0x405FA6B0` → `0x405E5CE0` → mapper → `0xE60F` → `0x404CE7B4` → `MSG 0xFC000090`.
+  **Auth does NOT gate the lane** — `f557d96b` is a 4-byte echo (read returns the u32 at
+  RAM `0x413CA5C8`; writing it back sets `bConnectWithPairKey=1`). Tool ready:
+  `tools/h12/ble-launch.py` (commit `cf7f89d`).
+- **T-205 sealed** (XHF-363, commit `2a32562`): **the AP is one-client by design** —
+  `AbilityWiFi`'s `NetworkWiFi_SetMaxAssociationNum` (`0x7c8f0`) runs **`wl maxassoc 1`**,
+  issued by WiFiMain msg `0x001` after init. **CORRECTION to §4 above:** `wifi_ap.sh` is
+  dead code in this image (hostapd and iwlist are absent; the script exits its guards;
+  its `wpa=3` block never runs) — the runtime security comes from a token path
+  (`wpa2` → WPA2-PSK CCMP+TKIP; `wpa2aes` → CCMP-only), not from the script.
+- **No local idle/disconnect teardown**: `AP-STA-DISCONNECTED` (event `0x16`) is
+  forwarded to ThreadX as HCE msg `0xA501` (callback `0x1a4fc`) — so the live-observed
+  phone-leave teardown is decided ThreadX-side, not by Linux.
+- **(e) verdict: the `-3913` storm was most likely max-clients contention**
+  (PROVISIONAL) — the phone held the only slot during all ~50 attempts.
+- **The converged next experiment:** T-204 host launch (the `03 00` write) with the
+  phone's BLE released → the AP comes up with no phone associated → one Mac association
+  attempt. Success ⇒ `-3913` was contention; failure ⇒ security mode (record the AP's
+  advertised security/ciphers as the companion datum).
