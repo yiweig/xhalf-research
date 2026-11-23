@@ -326,7 +326,7 @@ evidence; the call graph to those two addresses is re-derived here (T181-C4e/f).
 **The word is not a factory constant.** The census resolves **25** static store sites into
 `0x40E4AE64` (T181-C5d), of which the load-bearing examples are:
 
-* `0x40523EF4` / `0x40523F34` (inside the `clbt` handler family, row 124 — T-179 L10) — three of
+* `0x40523EF4` / `0x40523F34` (inside the `clbt` handler family, row 124 — T-179 §2.2) — three of
   its four cases set `E` to `0x20` / `0x40` / `0x60` (the fourth sets bit 9 and leaves `E`), then
   every case `bic #3` (C := 0) and `bfc #11,#1` (D := 0) and persists via `0x40041BE8`
   (`0x40523F38`). **Software-writable from the shell.**
