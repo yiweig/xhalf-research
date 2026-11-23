@@ -491,7 +491,7 @@ trace `bsa_server`'s BLE-server write event into `AbilityWiFi`'s
 | Assertions (85 checks, exit 0, deterministic, ~0.6 s) | `scripts/disassembly/t204_ble_aplaunch_framing.py` |
 
 ```sh
-python3 scripts/disassembly/t204_ble_aplaunch_framing.py        # 84 PASS, 0 FAIL
+python3 scripts/disassembly/t204_ble_aplaunch_framing.py        # 85 PASS, 0 FAIL
 python3 scripts/disassembly/t204_ble_aplaunch_framing.py -v     # per-check detail
 ```
 
