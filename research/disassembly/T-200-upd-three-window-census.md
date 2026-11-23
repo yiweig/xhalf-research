@@ -80,7 +80,7 @@ copy of the B24 boot gate in the **early stub at `0x40000200`**, and its escape 
 | Size / SHA-256 | **666,112 B** (`0x0A2A00`) / `4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976` — **recomputed** by `xhalf.load_slice` *and* independently with `hashlib` (both in-script) |
 | Pinned hash sources | `scripts/analysis/xhalf.py` line 106 (`UPD_SHA256`); `tests/t162-validate.py` line 31; also `tests/t014/t016/t023/t035/t042` per T-182 §1 |
 | Tools | Python **3.14.6**; Capstone **5.0.7** (ARM/LE, detail on) for operand/CFG walking; `scripts/analysis/xhalf.py` for the hash gate, branch targets and literal xrefs. Every asserted word and every raw candidate is re-derived from raw little-endian masks; `xhalf.branch_target` is cross-checked against this task's own branch decoder. |
-| Script | `scripts/disassembly/t200_upd_three_window_census.py` — **136 checks, 0 FAIL**, exit 0, ~2.7 s; two consecutive runs byte-identical. Script SHA-256 `25a3cbf5dc83507211817d76eee2dd88d658dba9b543dc0e3085112ebbe48712`. Fails closed (exit 2) on slice size/hash mismatch before decoding a word. |
+| Script | `scripts/disassembly/t200_upd_three_window_census.py` — **137 checks, 0 FAIL**, exit 0, ~2.7 s; two consecutive runs byte-identical. Script SHA-256 `3f7b88d1e603b27acfcc6e93fbb7d2ad32a21aecd1ba003f3298858b157d5eb6`. Fails closed (exit 2) on slice size/hash mismatch before decoding a word. |
 | APP context | T-184 @ `aff72f8` (`research/disassembly/T-184-b15b24-nature.md`), validated by T-188 @ `35f8606` (`research/validation/T-188.md`). The APP slice was **not** reopened. |
 | UPD context | T-182 @ `ca2e71a` (`research/disassembly/T-182-upd-entry-word.md`) — the census methodology, the vector/MPIDR/VBAR picture, the GLOB block table. |
 
@@ -413,9 +413,14 @@ whether the pre-UPD Boot ROM or a DMA engine writes B24; whether a NAND-loaded s
 
 **Blind spots, explicitly:** (i) the pre-UPD Boot ROM (not in the container); (ii) runtime
 NAND-loaded stages, which the updater's `boot <file>` command can start; (iii) DMA/other bus
-masters writing the GIC-hole register; (iv) bases loaded from memory (opaque), computed
-indices outside the eight resolved GIC sites, and `VFP` multi-register stores; (v) execution —
-nothing here proves the stub runs on a device.
+masters writing the GIC-hole register; (iv) bases loaded from memory (opaque) and `VFP`
+multi-register stores; (v) execution — nothing here proves the stub runs on a device.
+
+**Register-offset closure:** the walk cannot resolve an index in exactly **11** accesses, and the
+set is complete and benign (`T200-C10c`): `0x40072B48`/`0x40072B5C` (`0x10000108`),
+`0x40075F04` (`0x10000324`), `0x40075F48` (`0x10000314`) — the same GLOB halfwords T-182 §3.2
+resolved — plus the seven GIC driver stores whose index arithmetic is bounded in §4.5 (`EA ≤
+0x104012FC`). None reaches a window.
 
 **Runtime facts deliberately not claimed:** the values of `0x10401D18`, `0x10001304`,
 `0x100003A2`, `0x100003A0`; whether the trampoline path executes; whether the pre-UPD ROM writes
@@ -436,7 +441,7 @@ B24.
 | **T200-C7** | Positive control: the walk and the backward pass both find the T-182 `0x400003F8 → 0x100002F4` store of `0x40000000` | **PASS** |
 | **T200-C8** | Materialised base set M has 100 `0x10xxxxxx` values, including `0x10000000`, `0x10001000`, `0x10400000`, `0x10401000`, `0x10402000`, `0x10403000` | **PASS** |
 | **T200-C9** | Backward/forward agreement: 69 raw candidates; 8 locally confirmed (all `0x3A0`); zero raw B24 candidates; zero confirmed B15/ESC candidates; mask-only SDT census identical; extra load/store cannot reach any window | **PASS** |
-| **T200-C10** | Walk coverage: 292 seeds, 271 `bl`-arg seeds, 13,626 steps, not capped; conditional path splitting and write-back modelling enabled | **PASS** |
+| **T200-C10** | Walk coverage: 292 seeds, 271 `bl`-arg seeds, 13,626 steps, not capped; conditional path splitting and write-back modelling enabled; the 11 register-offset accesses with an unresolved index are the exact known set (3 GLOB halfwords → `0x10000108`/`0x10000324`/`0x10000314`, matching T-182 §3.2; 8 GIC sites bounded) | **PASS** |
 | **T200-C11** | B24: exactly one access (`0x40000210`, byte load), zero stores, raw `0xD18` census = one site | **PASS** |
 | **T200-C12** | `0x10001304`: exactly one access (`0x4000021C`, byte load), zero stores; `0x304` family resolved to `0x10005000`/objects | **PASS** |
 | **T200-C13** | `0x100003A2`: exactly one access (`0x40073EBC`, byte load/AND mask), zero stores; raw `0x3A2` census = one site | **PASS** |
@@ -451,7 +456,7 @@ B24.
 ## 9. Reproduction
 
 ```sh
-python3 scripts/disassembly/t200_upd_three_window_census.py            # 136 PASS, 0 FAIL, exit 0
+python3 scripts/disassembly/t200_upd_three_window_census.py            # 137 PASS, 0 FAIL, exit 0
 python3 scripts/disassembly/t200_upd_three_window_census.py --tables   # raw candidates + walk hits
 python3 scripts/disassembly/t200_upd_three_window_census.py --json     # machine-readable summary
 ```
@@ -459,7 +464,7 @@ python3 scripts/disassembly/t200_upd_three_window_census.py --json     # machine
 The script verifies the slice size and SHA-256 (twice) before decoding, re-reads every cited
 word, recomputes every branch target (and cross-checks `xhalf.branch_target`), runs the
 two-direction census and writes nothing. Two consecutive runs are byte-identical; script SHA-256
-`25a3cbf5dc83507211817d76eee2dd88d658dba9b543dc0e3085112ebbe48712`.
+`3f7b88d1e603b27acfcc6e93fbb7d2ad32a21aecd1ba003f3298858b157d5eb6`.
 
 Observed bytes (file offsets, `xxd -g4`):
 
@@ -511,7 +516,7 @@ offline-only permission; it is named as the decisive check, not recommended as t
   (`CPU` block) and the absence of any compressed region.
 * **Remaining uncertainty:** whether the pre-UPD Boot ROM (or a DMA master, or a NAND-loaded
   stage) writes B24; whether the stub executes on a device; all runtime values.
-* **Reproducible artifacts:** `scripts/disassembly/t200_upd_three_window_census.py` (136 checks),
+* **Reproducible artifacts:** `scripts/disassembly/t200_upd_three_window_census.py` (137 checks),
   this report. Commit URL in the task handoff message.
 * **Failures/corrections (mine, fixed before handoff):** (i) my first draft used a single
   linear Capstone sweep, which desynchronises at data islands and decoded only 1,104 words — the

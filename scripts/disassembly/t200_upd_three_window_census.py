@@ -911,6 +911,7 @@ def main() -> int:
         return st
 
     hits: dict[str, set[tuple[int, str, str, int]]] = {}
+    unresolved_index: dict[tuple[int, int], tuple[str, str]] = {}
     seen: set[tuple[int, tuple[tuple[str, int], ...]]] = set()
     steps = 0
     capped = False
@@ -943,7 +944,9 @@ def main() -> int:
                 iname = md.reg_name(mem.index)
                 iv = state.get(iname)
                 if iv is None:
-                    continue  # unresolved index: GIC-block sites are bounded below
+                    unresolved_index.setdefault((cur, state[bn]),
+                                                (ins.mnemonic, ins.op_str))
+                    continue  # resolved separately below (GIC block bounds)
                 ea += shift_index(iv, op.shift.type, op.shift.value)
             ea &= 0xFFFFFFFF
             for name, (lo, hi) in ALL_WATCH.items():
@@ -1001,6 +1004,30 @@ def main() -> int:
 
     check("T200-C10b walk-not-capped", not capped, "%d steps, %d bl-arg seeds"
           % (steps, blarg_seeds))
+    # Register-offset accesses whose index the walk could not resolve: the
+    # complete set must be the 11 known sites (3 GLOB halfwords T-182 §3.2
+    # already resolved + 8 GIC driver primitives bounded in §4.5).
+    gic_sites = {0x4007F2CC, 0x4007F318, 0x4007F350, 0x4007F374,
+                 0x4007F398, 0x4007F5B4, 0x4007F5C4}
+    expected_unresolved = ({(0x40072B48, 0x10000000), (0x40072B5C, 0x10000000),
+                            (0x40075F04, 0x10000000), (0x40075F48, 0x10000000)}
+                           | {(s, 0x10401000) for s in gic_sites})
+    glob_eas = {}
+    for site, idx in ((0x40072B48, None), (0x40075F04, None), (0x40075F48, None)):
+        ins = insns[site]
+        mem = next(o.mem for o in ins.operands if o.type == 3)
+        iv = local_const(site, mem.index)
+        glob_eas[site] = None if iv is None else (mem.disp + iv) & 0xFFFFFFFF
+    check("T200-C10c unresolved-index-complete",
+          set(unresolved_index) == expected_unresolved
+          and glob_eas == {0x40072B48: 0x108, 0x40075F04: 0x324, 0x40075F48: 0x314},
+          "11 unresolved-index accesses, all outside the windows: GLOB EAs "
+          "0x10000108/0x10000324/0x10000314 (matches T-182 §3.2), GIC offsets "
+          "bounded in §4.5")
+    if args.tables and unresolved_index:
+        print("\n-- register-offset accesses with an unresolved index --")
+        for (site, base), (mnem, ops) in sorted(unresolved_index.items()):
+            print("  0x%08X base=0x%X %s %s" % (site, base, mnem, ops))
 
     def sites(name: str) -> list[tuple[int, str, str, int]]:
         return sorted(hits.get(name, ()))
