@@ -230,11 +230,12 @@ There is **no store** of any width to the window:
 * no `ADD/SUB/ORR` immediate in `0x2F0..0x2F3`;
 * no Thumb-2 pair materialises the window.
 
-Rare store classes: the forward walk records any instruction with a memory operand,
-including `SWP`/`STREX` and coprocessor/VFP stores (`STC`/`VSTR`), when the base is
-tracked; none reaches the window. `SWP`/`STREX` have no immediate offset and would need
-a base of exactly `0x100002F0`; no instruction materialises that base. A base outside
-the tracked range remains a blind spot (§6.2).
+Rare store classes: the forward walk records single-memory-operand instructions
+(`STC`/`VSTR`; `SWP`/`STREX` when Capstone exposes the operand) through tracked bases;
+none reaches the window. VFP multi-register stores (`VSTM`/`VLDM`) are not covered by
+the ARM `LDM`/`STM` decoder; they would need a base in `0x10000200..0x100002F0`, and no
+instruction materialises such a base. A computed base in these classes remains a blind
+spot (§6.2).
 
 The four raw SDT **candidates** with offset `0x2F0..0x2F7` are classified in §3.2; only
 one is a real SoC store, and it targets the neighbour.
@@ -567,9 +568,11 @@ an image address (T-178). The UPD adds no supplier and no influenceable path.
    are not static facts.
 8. **Data-region false positives.** The forward walk may enter data regions; it
    over-approximates. No walk produced a window store.
-9. **Rare store classes.** `SWP`/`STREX` and coprocessor/VFP stores are covered by the
-   forward walk when their base is tracked; none reaches the window. A computed base
-   outside the tracked range in one of these classes is not excluded.
+9. **Rare store classes.** Single-memory-operand classes (`STC`/`VSTR`, `SWP`/`STREX`)
+   are covered by the forward walk when their base is tracked; none reaches the window.
+   VFP multi-register stores (`VSTM`/`VLDM`) are not covered by the ARM `LDM`/`STM`
+   decoder and would need a nearby base materialisation, which the census does not find.
+   A computed base in these classes is not excluded.
 
 ---
 
