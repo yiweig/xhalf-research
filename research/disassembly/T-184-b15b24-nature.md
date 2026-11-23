@@ -58,7 +58,7 @@ Three results carry the verdict:
 | Slice | `firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin` |
 | Provenance | `[0x8FE3D20, 0x9E1C120)` of `firmware/original/2.00/FPUPDATE.DAT`; 14,910,464 B (`0xE38400`) |
 | Slice SHA-256 | `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923` — re-hashed on every run (`xhalf.load_slice`, fail-closed) |
-| Function index | `research/tooling/firmware-2.00-app-index.json` (38.5 % coverage) — used only for orientation; **no claim depends on it** (the regions analysed here are outside its extents) |
+| Function index | `research/tooling/firmware-2.00-app-index.json` (38.5 % coverage) — used only for orientation; **no claim depends on it**. It has no extent covering the consumer `0x4000219C` or the B24 getter `0x400471C4`; two other regions (the dispatcher, the GIC helpers) are inside `[disassembler]` boundaries, which this task did not use |
 | Tools | Python **3.14.6**; `scripts/analysis/xhalf.py` (slice pin, address translation); this task's own independent A32 decoders (masks documented in §2); Capstone **5.0.7** used only to read instruction text while drafting, with every asserted word re-derived from raw masks by the script |
 | Command | `python3 scripts/disassembly/t184_b15b24_nature.py` → **44 checks, 0 FAIL, exit 0**; `--tables` prints the censuses; `--json` for machine-readable output. Two consecutive runs are byte-identical; census digest `0c6c17f2…` |
 | Census | one linear pass over 3,727,616 aligned words with same-block constant propagation; **317** resolved hits into the watched addresses, windows and the two context pages; scope and blind spots in §9 |
