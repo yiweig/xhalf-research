@@ -84,6 +84,12 @@ async def run(args: argparse.Namespace) -> int:
         await client.write_gatt_char(CHR_LAUNCH, payload, response=(args.op == "req"))
         print(f"[{ts()}] write returned without error ({op}).")
 
+        if args.double:
+            await asyncio.sleep(3.0)
+            print(f"[{ts()}] second write (the §11 bApStarted catch) ...")
+            await client.write_gatt_char(CHR_LAUNCH, payload, response=(args.op == "req"))
+            print(f"[{ts()}] second write returned without error.")
+
         # 3. watch the response lane while the camera processes the launch
         for i in range(args.watch):
             await asyncio.sleep(1.0)
@@ -102,6 +108,9 @@ def main() -> int:
                    help="also write the read-back echo value to f557d96b first")
     p.add_argument("--op", default="req", choices=["req", "cmd"],
                    help="ATT operation: req = Write Request, cmd = Write Command")
+    p.add_argument("--double", action="store_true",
+                   help="T-204 §11 refined variant: write, wait ~3s, write again "
+                        "(the second write catches the bApStarted early return)")
     p.add_argument("--watch", type=int, default=30,
                    help="seconds to watch indications after the write")
     args = p.parse_args()
