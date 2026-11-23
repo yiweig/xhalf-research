@@ -211,3 +211,33 @@ in the rootfs bin/sbin census — the listener's identity and framing go to the 
 **Next:** T-206 (XHF-364, disassembly-analyst, running): the listener's identity, byte
 framing, session-open sequence, and the `0x9040` AMPFS-write surface on this dialect.
 No owner action needed while it runs.
+
+### 8. The dialect answered (T-206 sealed @ 8ce2e4b; 2026-11-23)
+
+**The listener:** `usr/sbin/AbilityWiFi`'s `HceWiFi_PTPIP_Init` `[0x73E04,0x740C8)` —
+port 55740 (`movw #0xD9BC`), ONE connection slot, one packet per recv (no stream
+reassembly), 8s/16s timeouts, started by WiFi IPC msg `0x5001` (hence: exists only
+while the AP is up).
+
+**The framing:** naked little-endian PTP containers — `u32 total @0, u16 type @4,
+u16 opcode @6, u32 tid @8, payload @12` — **no PTP-IP wrapper**. The init packet:
+32 B, type 1, opcode 0, the **fixed 16-byte cookie `f2e4538fada5485d87b27f0bd3d5ded0`**
+(once in all held material — ThreadX never sees the handshake), the client IPv4 in
+HOST byte order, then a NUL-terminated hostname (≤54 B, restricted charset). A passing
+init is answered with a canned 68-byte Data container ("Finepix XP170").
+
+**Corrections:** the live `0x201D` came from AbilityWiFi's init validator (the cookie
+compare), not the §11 property resolver — same enum, different path. And the map's
+`0x9040` wording: **`0x9040` carries the object NAME (SendObjectInfo); the bytes go
+under `0x9041`/`0x9042`** — 32-byte partial-data header (opcode@+6, tid@+8,
+offset@+0xC, totalSize@+0x10, containerLength@+0x14, payload@+0x20), reassembled by
+`Network_TCPServer_PartialData_Process` `[0x71A74,0x72138)` and appended (fopen "a")
+to **`/media/diskh/<name>` (volume H)** after `mountdisk start diskh`. H12 scope
+caveat: the destination is the user volume, not the firmware partition.
+
+**The adopted live probe (next round):** P1 as ONE write —
+`20 00 00 00 01 00 00 00 f2e4538fada5485d87b27f0bd3d5ded0 02 00 a8 c0 4d 61 63 00`
+→ the 68-byte reply closes the session-open question. Then the function-mode exchange
+(`0x1016`, PROVISIONAL). The `0x9040/0x9041/0x9042` write test is owner-gated: it
+writes a small file to the camera's user volume H — the same lane the phone app uses
+to store images on the camera.
