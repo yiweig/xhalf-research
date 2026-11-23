@@ -251,7 +251,7 @@ are `0x10000024` (bank A) and `0x10000025` (bank B); the dispatcher computes
 | `0x4006A448` | `strb` | `0x10000021` | `1 << bit`, `bit ≤ 4` | shift_bit |
 | `0x4006A488` | `strb` | `0x10000020` | `0xFF` | const 0xFF |
 | `0x4006A48C` | `strb` | `0x10000021` | `0xFF` | const 0xFF |
-| `0x40329B84` | `strb` | `0x10000020` | `0xFF` — suspend init (`hal_glob_suspend.c`) | const 0xFF |
+| `0x40329B84` | `strb` | `0x10000020` | `0xFF` — register-image clear routine called from the suspend path (`0x4032A470`; the caller references `hal_glob/hal_glob_suspend.c`) | const 0xFF |
 | `0x40329B88` | `strb` | `0x10000021` | `0xFF` | const 0xFF |
 | `0x4032A520` | `strb` | `0x10000020` | `0xFF` — resume path, before wake-source enables | const 0xFF |
 | `0x4032A524` | `strb` | `0x10000021` | `0xFF` | const 0xFF |
@@ -285,7 +285,8 @@ base+offset, which is why a literal-only xref scan misses them.
 
 ### 4.4 The enable-byte context (`0x10000024/25`, 38 accesses)
 
-The enable masks are cleared at init (`0x40003854/58`, `0x40329538/53C`), set/cleared by the
+The enable masks are cleared at init (`0x40003854/58`, inside the boot function's conditional
+cold-init block guarded by `[0x10000838] != 0` at `0x40003838–40`; and `0x40329538/53C`), set/cleared by the
 handler registration path (`and`/`orr` with `1<<bit`, bits 0–4), saved/restored across suspend
 (`0x40329148/150`, `0x40329310/18`, `0x40329904/0C`, `0x40329AD0/D4`, `0x40329C84/8C`,
 `0x40329E8C/94`, `0x4032A16C/174`, `0x4032A4F8/FC`), and finally programmed from the wake-source
