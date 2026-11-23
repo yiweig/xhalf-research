@@ -241,3 +241,35 @@ caveat: the destination is the user volume, not the firmware partition.
 (`0x1016`, PROVISIONAL). The `0x9040/0x9041/0x9042` write test is owner-gated: it
 writes a small file to the camera's user volume H — the same lane the phone app uses
 to store images on the camera.
+
+### 9. The dialect session OPENS (2026-11-23 ~14:00–14:25; live)
+
+**The proven sequence (all on ONE connection, no idle gaps):**
+1. **P1 init passes** — with two live corrections to T-206's checklist: the IPv4 field is
+   the **host-order u32 stored little-endian** (`0xC0A80002` → `02 00 a8 c0`;
+   `socket.inet_aton`'s network-order bytes are refused), and the hostname must be
+   **app-style** — `"iPhone"` accepted (the exact 68-byte canned reply, byte-for-byte
+   T-206's prediction: len 0x44, type 2, "Finepix XP170"); `"Mac"` refused; empty →
+   connection reset.
+2. **OpenSession BEFORE the function-mode exchange is refused `0x201D` WITH the tid
+   echoed** — a downstream container-parsing handler, not the init validator (which
+   never echoes the tid). The §11 "unrecognised function mode" reading fits exactly.
+3. **The function-mode exchange works:** command (opcode `0x1016`, tid 1 — staged,
+   NO reply per the P3 note) immediately followed by the Data container (type 2,
+   tid 1, payload u16 = 3, image-view) → response `0xA103` (vendor ACK, producer
+   pending the follow-up).
+4. **THEN OpenSession (opcode `0x1002`, tid 2, param 1) returns `0x2001 OK`.**
+   **The PTP session opens only after the function-mode exchange — the interlock is
+   live-confirmed.**
+5. **GetDeviceInfo (`0x1001`) is SILENT** (no reply; connection drops) — the dialect's
+   op surface is not vanilla PTP's; the op-dispatch question goes back to T-206.
+
+**Operational notes:** each refused/wedged connection can wedge the listener's single
+slot (then the AP cycle must relaunch: pairing-mode check → BLE forget dance if the
+pairing session ended → echo+double-write launch → associate); the AP also tears down
+after a few minutes without a live session. The launch retry loop handles the GATT
+settle (the camera's server needs ~5–15 s after pairing-mode entry before reads work).
+
+**Next (T-206 follow-up, running):** the `0xA103` producer, the dialect's op dispatch
+(which opcode serves op-surface/device-info), and the write lane's minimal preamble
+(the 0x9040/0x9041/0x9042 test remains owner-gated: it writes to volume H).
