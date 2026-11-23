@@ -125,7 +125,7 @@ does not affect the generated `0x15406` RAM sections (bits `[1:0]=0b10`).
 
 The layout is otherwise **coherent and self-consistent**. The trailing zero loop of `0x40001240`
 (`0x40001280..0x400012A0`) runs from index `0x400+N` to `0x7FF` (the top of the 2 GB TTBR0 range;
-scripts asserts the pool end `0x3F005FFC` = index `0x7FF`). With `N = 896` (the effective `icatmem`),
+the script asserts the pool end `0x3F005FFC` = index `0x7FF`). With `N = 896` (the effective `icatmem`),
 the identity span is exactly `0x400..0x77F` (VA `0x40000000..0x77FFFFFF`, the iCatos 896 MB) and the
 zero span is exactly `0x780..0x7FF` (the Linux/sharemem VA range) — the builder maps the iCatos
 partition identity and clears the rest. It is **unreferenced in-slice** (T-051/T-134), so it is the
@@ -138,7 +138,7 @@ consistent with the effective partition.
 |---|---|---|---|---|---|---|
 | `0x00000000..0x0000FFFF` | L2 64 KB large page `0x00005615` | `0` | `101` (PL1 RO) | 0 | 5/0/1/1 | `0x400010A4`, `0x400010E4` |
 | `0x3F000000..0x3F00FFFF` | L2 64 KB large page `0x3F005415` | `0x3F000000` | `001` (PL1 RW) | 0 | 5/0/1/1 | `0x4000113C`, `0x40001124` |
-| `0x10000000..0x104FFFFF` | intended peripheral section words `0x10010417..0x10410417` — **bits[1:0]=0b11 (at L1 a deprecated fine page table, not a section)** | identity | n/a | 1 | n/a | `0x40001314..0x40001334` (dead-template defect) |
+| `0x10000000..0x104FFFFF` | intended peripheral section words `0x10010417..0x10410417` — **bits[1:0]=0b11 (at L1 a deprecated fine page table, not a section)** | identity | n/a | n/a | n/a | `0x40001314..0x40001334` (dead-template defect) |
 | `0x40000000..0x40000000+N·1MB` | L1 sections `(index<<20)\|0x15406` | identity | `001` (PL1 RW) | 0 | 5/0/1/1 | `0x40001240` (dead builder) |
 | **`0x41300000..0x413FFFFF`** | **`0x41315406`** | **`0x41300000`** | **`001` (PL1 RW)** | **0** | **5/0/1/1** | **S2's section** |
 | `0x78000000..0x80000000` (effective) | L1 sections `(index<<20)\|0x1D406` (0x780..0x7FB) and `\|0x15406` (0x7FC..0x7FF) | identity | `101` (PL1 RO) / `001` (RW) | 0 | 5/0/1/1 | `0x400013B0` (statically reached) |
