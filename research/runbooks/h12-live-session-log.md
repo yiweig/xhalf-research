@@ -384,3 +384,32 @@ mechanics (mount + fopen "a" on /media/diskh/<name>) are static-confirmed; the l
   second connection — the browse lane's reply path is unmapped.)
 - The files' landing remains INDETERMINATE pending the read-back (or another lane's
   view of volume H).
+
+### 15. Owner-reported live observations (2026-11-23; two significant facts)
+
+1. **The WiFi association is WPS-mediated, owner-confirmed every round.** When the Mac
+   joins the camera's AP, the CAMERA DISPLAYS A 6-DIGIT CODE and the Mac shows the
+   same code in a popup; both must be confirmed before the association proceeds. The
+   owner confirms this happened on **every** connection round today (the scripted
+   associates included). Implications:
+   - The camera's AP runs a **WPS registrar with display** — a second, PIN-mediated
+     enrollment path that does NOT need the BLE credential flow (a new network-side
+     fact; the arming lives somewhere in the bcmdhd/AbilityWiFi AP-start sequence —
+     a queued bounded question).
+   - **Correction to the "-3913 = pure slot contention, sealed" note above:** the
+     uncontended associations succeeded *with the owner completing the WPS
+     confirmation pair each time*. The contention verdict for the original -3913
+     storm (the phone held the single slot; T-205's `wl maxassoc 1`) still stands,
+     but the association gate is TWO-layered (slot + WPS confirmation), and the
+     unattended racer attempts never had a confirmation path at all — a previously
+     unmodeled failure contributor.
+2. **The camera displayed a transfer-progress bar DURING the 0x9041 write** (a
+   grey/black bar with a green chunk, appearing at the payload transfer, per the
+   owner's timing). This is live visual evidence that the write's transfer events
+   engaged the camera's object-receive UI — consistent with the §12 map (the 0x5153
+   size notification to ThreadX driving the APP-side receive UI). It does NOT by
+   itself prove the file append (the UI can render progress from the size
+   notification regardless of `fopen`/`fwrite` success), but it upgrades the write
+   picture: the full transfer event chain reached the camera's UI layer.
+
+Both facts are owner-observed primary evidence, recorded verbatim.
