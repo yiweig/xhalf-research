@@ -318,19 +318,21 @@ partial-object packet it:
    `fopen(path, "a")` (`0x71C2C`, mode `.rodata 0x165180` = `"a"`) →
    `fwrite(buf, len, 1, f)` (`0x72030`) → `fclose` (`0x72044`);
 5. replies with a 16-byte container `len=16, type=3, code=0x2001`, `tid` from the
-   header, and `containerLength − 12` at `+0x0C` (`0x71F3C`–`0x71FE8`).
+   header, and `header[+0x00] − 12` at `+0x0C` (`0x71F3C`–`0x71FE8`) — **corrected in
+   §12**: the parameter is *not* `containerLength − 12` and is not derived from any
+   I/O result.
 
 The header layout, from the log call at `0x71D00`–`0x71D64`
 (`"[FF537]OperationCode:%04x TransactionID:%u Offset:%u TotalSize:%u ContainerLength:%u\n"`,
 `.rodata 0x165184`) and the 20+12 byte split at `0x71CCC`/`0x71CF0`:
 
 ```
-+0x00  u32  (not read by the parser; 0 works)
++0x00  u32  (not read by the parser/log; **echoed by the reply builder** — §12)
 +0x04  u16  1
 +0x06  u16  opcode (0x9041 / 0x9042)
 +0x08  u32  transactionID
 +0x0C  u32  offset
-+0x10  u32  totalSize      (0 => treated as "transfer cancelled" -> 0x201F reply)
++0x10  u32  totalSize      (0 => "transfer cancelled" path -> 0x201D reply)
 +0x14  u32  containerLength = payload length + 12
 +0x18  u32  (not read)
 +0x1C  u32  (not read)
@@ -750,3 +752,164 @@ variable.
 *Scripts for this section:* `scripts/disassembly/t206_app_ptp_dispatch.py` (APP
 assertions; `# all assertions PASS`), `scripts/disassembly/t206_probe_packets.py`
 (updated P1/P2/P3/P6 recipes).
+
+---
+
+## 12. Addendum (2026-11-23) — the live `0x2001` reply: the parameter's producer, and what it does *not* prove
+
+**Trigger.** The owner-approved write test (§ live log §12) returned
+`len=16 type=3 code=0x2001 tid=3 body=f4ffffff` — one Response parameter reading
+`0xFFFFFFF4` (−12), where §4.2 predicted the payload length (10). Two questions: what
+does the builder actually write there, and does `0x2001` mean the append succeeded?
+
+**Reproduction:** `python3 scripts/disassembly/t206_partial_reply_param.py` — 70
+assertions, all PASS, fail-closed on the T-202/T-146 hash pin. Every instruction below
+is re-decoded from the bytes; branch targets are recomputed as `PC+8+imm<<2`, never
+taken from the disassembler.
+
+### 12.1 An address correction first: `0x165B10` is a string, not a function
+
+`0x165B10` lies in `.rodata` (file offset `0x155B10`) and holds
+`"PTPIP_Command_SendDataProcess"`. The callback the earlier table meant is
+**`0x729DC`** (`push {r4,r5,fp,lr}`), which loads that string as its log tag at
+`0x72A58`/`0x72A5C` (`movw r1,#0x5B10`; `movt r1,#0x16`). Its status switch is on
+`[0x1D0E5C] − 1` (`0x72A28`–`0x72A34`, `ldrls pc,[pc,r3,lsl#2]`), table at `0x72A3C`;
+**entry 5 (status 6) → `0x73A9C`**, which sends `*(u32*)[0x1D2EAC]` bytes from the
+container buffer `0x1D2EAC` (`0x73AC4`/`0x73AD4`, `bl 0x71824`). Status 6 is set by the
+partial-data function's return-1 arm (`0x727F0`–`0x7280C`), i.e. only when a container
+was built.
+
+### 12.2 The producer — one store, `str r3,[r2,#0xC]` at `0x71FE8`
+
+`Network_TCPServer_PartialData_Process` `[0x71A74, 0x72138)` keeps two header copies
+made on the first complete packet:
+
+```
+0x71CD0  memcpy(0x1CD5FC, cursor, 20)        ; header bytes +0x00 .. +0x13
+0x71CF4  memcpy(0x1CD610, cursor+0x14, 12)   ; header bytes +0x14 .. +0x1F
+```
+
+The success builder (reached only after the gates in §12.3) writes:
+
+| VA | instruction | effect on the reply container `[0x1D2EAC]` |
+|---|---|---|
+| `0x71F3C`–`0x71F44` | `movw/movt r3,#0x1D2EAC` / `ldr r3,[r3]` | `r3` = container pointer; the byte stores below use `[r3,#n]`, and `0x71FB8` (`ldr r2,[r3]`) reloads it into `r2` for the word stores |
+| `0x71F4C`/`0x71F50` | `orr r2,r2,#0x10` / `strb r2,[r3]` | length byte `+0x0` = **16** |
+| `0x71F7C`/`0x71F80` | `orr r2,r2,#3` / `strb r2,[r3,#4]` | type `+0x4` = **3** |
+| `0x71F9C`/`0x71FA0` | `orr r2,r2,#1` / `strb r2,[r3,#6]` | code low byte = `0x01` |
+| `0x71FA8`/`0x71FAC` | `orr r2,r2,#0x20` / `strb r2,[r3,#7]` | code high byte = `0x20` ⇒ **`0x2001`** |
+| `0x71FC4`/`0x71FC8` | `ldr r3,[r3,#8]` / `str r3,[r2,#8]` | transaction ID = header `+0x8` |
+| `0x71FD8`/`0x71FDC` | `movw r3,#0xD5FC` / `movt r3,#0x1C` | `r3` = `0x1CD5FC` (header copy base) |
+| `0x71FE0` | `ldr r3,[r3]` | `r3` = **`*(u32*)(0x1CD5FC)` = the received packet's `+0x00` word** |
+| `0x71FE4` | `sub r3,r3,#0xC` | subtract the 12-byte PTPIP header |
+| `0x71FE8` | `str r3,[r2,#0xC]` | **Response parameter 1** |
+
+So `param1 = LE32(packet[+0x00]) − 12`, modulo 2³². For the live packet the probe
+generator itself put **0** in `+0x00` (`t206_probe_packets.py`, `struct.pack("<IHHIIII",
+0, 1, 0x9041, 3, 0, 10, 22)`), so `0 − 12 = 0xFFFFFFF4`. The live value is an artifact of
+*our* zero in that field, not a vendor error code. (`[0x1D2EAC]` is a pointer to the
+container; the send path dereferences it at `0x73AD4`, and the live 16-byte reply proves
+it was valid in that session.)
+
+| `packet[+0x00]` | param |
+|---|---|
+| `0` (what the probe sent) | `0xFFFFFFF4` (−12) ← **live** |
+| `10` (totalSize) | `0xFFFFFFFE` (−2) |
+| `22` (containerLength) | `10` (the §4.2 prediction) |
+| `42` (12 + 20 + 10, the packet's own length) | `30` (the bytes kept after the PTPIP header) |
+
+**Discriminating the candidates:**
+
+* **(a) `totalSize − containerLength`** — numerically `10 − 22 = −12` for this packet,
+  i.e. a genuine coincidence, but **refuted as the mechanism**: the data path at
+  `0x71FE0` loads `0x1CD5FC` (header `+0x00`), never `[0x1CD5FC+0x10]` (totalSize) or
+  `0x1CD610` (containerLength), and the only immediate subtracted is `12`.
+* **(b) a byte count that includes/derives the 12-byte inner header** — **close, and
+  the right reading**: the field is the packet's declared length minus the 12-byte
+  PTPIP header, i.e. *what the receiver keeps* (Fuji extension + payload). Whether the
+  vendor's own client fills `+0x00` with `12+20+payload` is **UNKNOWN** (no real-client
+  `0x9041` capture exists); the arithmetic is CONFIRMED, the intended semantics
+  PROVISIONAL.
+* **(c) something else** — nothing else writes `reply+0xC` on this path; the only other
+  builder (the `totalSize == 0` "cancelled" branch, `0x71E7C`–`0x71E8C`) uses the very
+  same `header[+0] − 12` operand chain.
+
+### 12.3 The reply-code branch — and the append's status is not part of it
+
+Gates on the live path, in order (each recomputed branch target):
+
+| VA | test | taken ⇒ |
+|---|---|---|
+| `0x71BFC`/`0x71C00` | cursor `[0x1CD5F8] != 0` | else return 0, **no reply** |
+| `0x71D74`/`0x71D78` | `header[+0x10] != 0` (totalSize) | `≠0` ⇒ branch to `0x71E98` (payload shift); `0` falls through to `0x71D7C`… **`0x201D`** cancelled reply |
+| `0x71F10`/`0x71F14` | parsed-flag `[0x1CD620] == 1` | `≠1` ⇒ `0x720AC` (no reply) |
+| `0x71F34`/`0x71F38` | `total >= [0x1CD610] − 12` | `<` ⇒ `0x720AC` (keep receiving) |
+| — | fall-through | **`0x71F3C`–`0x71FE8`: reply built (code `0x2001`)** |
+| `0x71FF4`/`0x71FF8`/`0x71FFC` | `FILE* [0x1CD4F4] == 0` | `0` ⇒ **`0x72084`**: skip `fwrite`/`fclose` |
+
+* `0x71FF4`–`0x71FFC` decomposes as `E5933004` (`ldr r3,[r3,#4]`), `E3530000`
+  (`cmp r3,#0`), `0A000020` (`beq 0x72084`).
+* There is **no branch of any kind in `[0x71F3C, 0x71FEC)`**, so the 16-byte reply —
+  code *and* parameter — is complete before the file is touched.
+* `fwrite(cursor, total, 1, f)` at `0x72030` → `0x15EDC`; the next instruction
+  (`0x72034`) reloads `0x1CD4F0` and never tests `r0`. `fclose` at `0x72044` →
+  `0x1611C`, result also ignored. `fopen(path, "a")` at `0x71C2C` → `0x15F24`, and its
+  result (NULL included) is stored verbatim at `0x71C3C`.
+* The last log on the write arm, `"[FF537] write data size:%d\n"` (`0x1651DC`, at
+  `0x72080`), prints `total` — the *intended* size, not `fwrite`'s return. It is inside
+  the non-NULL-`FILE*` path, so such a line would prove `fopen` succeeded and 10 bytes
+  were *handed to* `fwrite`; it still would not prove they were written.
+* Upstream, the mount is equally unguarded: `WirelessUtility_LinuxSingleSysCallCore(
+  "mountdisk start diskh")` at `0x71B2C` → `0x16158` has its return value dropped, and
+  the `0x5152` name reply's status is tested only to decide whether to `snprintf` the
+  path (`0x71BA4`/`0x71BAC`) — a failure leaves `/media/diskh/` empty and `fopen`
+  fails, with no effect on the reply.
+
+**Attribution.** The 16-byte shape with a body can only be this builder. The APP-side
+`0x9041` arm (`0x4057ED90`, Thumb-free A32 in the signed slice) builds a **12-byte**
+Response instead: length byte `0x0C` at `0x4057EDA8`, type `3` at `0x4057EDB0`, code
+bytes `0x01`/`0x20` at `0x4057EE00`–`0x4057EE0C`, no `str …, [r4,#0xC]` anywhere in
+`[0x4057ED90, 0x4057EE38)`. The live `len=16` therefore identifies the Linux builder.
+
+### 12.4 Verdict
+
+* **Param producer: PASS.** `str r3,[r2,#0xC]` at `0x71FE8`, `r3 = *(u32*)0x1CD5FC − 12`
+  = the received packet's `+0x00` word minus 12. Header `+0x00` was 0, hence −12.
+* **"Does `0x2001` mean the file was appended?" — NO / INDETERMINATE.** The code is
+  built and stored before the `FILE*` test; `fopen`, `fwrite` and the mount all have
+  their statuses discarded, and a NULL `FILE*` skips the write while leaving the reply
+  byte-identical. `0x2001` is a **reassembly-complete** acknowledgement
+  (`totalSize ≠ 0`, `total ≥ containerLength − 12`, header parsed), not a write ack.
+* What the live result *does* establish: the 32-byte header parsed (20+12 split), the
+  payload threshold was met with `total = 10`, the builder ran, and the `0x5153`
+  notification carrying 4-byte value `10` (`containerLength − 12`) was sent to the APP
+  (`0x720C0`/`0x720D0`, `0x72124`).
+* What it does **not** establish: that `mountdisk` mounted volume H, that
+  `fopen("/media/diskh/IPHONE","a")` succeeded, or that "T206-PROOF" is on the card.
+  Because `fopen` is attempted first and its NULL is detected only after the reply is
+  built, a 10-byte file, a **0-byte** file (opened, then `fwrite` failed — result
+  unread) and an **absent** file (`fopen` failed) are *all* consistent with the live
+  reply.
+
+### 12.5 Claims added or revised
+
+| ID | Claim | Grade |
+|---|---|---|
+| T206-C20 | The `0x9041`/`0x9042` Response parameter is `LE32(packet[+0x00]) − 12`, written at `0x71FE8`; it is not `totalSize − containerLength` (numeric coincidence for the live packet) and not `containerLength − 12` | **CONFIRMED** (arithmetic/operands) |
+| T206-C21 | `0x2001` is emitted on the reassembly-complete branch before any file I/O; `fopen`/`fwrite`/mount statuses are unread, so the reply cannot evidence a successful append | **CONFIRMED** (code) |
+| T206-C22 | The live 16-byte `0x2001` with one 4-byte parameter is the Linux builder's container, not the APP `0x9041` arm's 12-byte ack | **CONFIRMED** (shape difference, both builders read) |
+| T206-C23 | §4.2 item 5 and the header table's `+0x00` note were wrong/typo'd (`0x201F` → `0x201D`); corrected in place | **CORRECTION** |
+
+### 12.6 Smallest next experiment
+
+One A/B on a single field, still inside the owner-approved write shape: send a second
+`0x9041` with a different object name and **`+0x00 = 22`** (everything else identical,
+`totalSize = 10`, `containerLength = 22`). Mechanism (b) predicts `param = 10`;
+hypothesis (a) predicts −12 again. That settles the field's semantics with no new
+permission, and changing `+0x00` is safe on this path: inside the two functions that
+touch the header, the word is loaded **only** at `0x71E84` and `0x71FE0` (both reply
+builders — script-checked), never for validation or dispatch. The append outcome needs an *out-of-band* look at volume H (in-camera
+file list: 0-byte vs 10-byte vs absent) — there is no read-back opcode on this lane
+(`0x9042` is a send continuation).
+
+*Script for this section:* `scripts/disassembly/t206_partial_reply_param.py`.
