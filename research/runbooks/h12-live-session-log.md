@@ -319,3 +319,29 @@ init → OpenSession → vendor property set/read-back. The remaining step is th
 partial-data payload) → a small text file on volume H via the app's own object-write
 lane (`/media/diskh/<name>`, `mountdisk start diskh` at staging). No firmware
 partitions involved.
+
+### 12. The owner-approved write test (2026-11-23; live)
+
+**Approval:** the owner gave the write its explicit go ("Go — run the write test")
+after the full framing: the app's own object-write lane, a small text file
+('IPHONE' / 'T206-PROOF') on the user-data volume H, no firmware partitions,
+deletable from the camera.
+
+**The round (one connection, clean):** P1 pass → OpenSession `0x2001` → **P4 (the
+`0x9040` name packet: 'IPHONE', tid 3)** → **P5 (the `0x9041` partial-data packet:
+'T206-PROOF', 32-byte header + 10-byte payload, tid 3)**.
+
+**The camera's reply: `len=16 type=3 code=0x2001 tid=3 body=f4ffffff` — the
+transaction-level OK.** The reply's first param slot reads `-12` (0xFFFFFFF4) where
+the static prediction was the payload length (10) — flagged UNKNOWN: the
+response-builder's (`PTPIP_Command_SendDataProcess` `0x165B10`) param semantics need
+the analyst's reading (one hypothesis: a signed `totalSize − containerLength` residual,
+10 − 22 = −12). Whether `0x2001` implies the append succeeded is exactly what the
+builder reading must confirm; no other read-back exists on the lane (0x9042 is a
+send-continuation, not a get).
+
+**The H12 route-1 ingress demonstration is one field-reading away from
+live-proven end-to-end:** host-launched AP → dialect session → the vendor's
+object-write lane → the camera accepted a host-composed file write. The append-path
+mechanics (mount + fopen "a" on /media/diskh/<name>) are static-confirmed; the live
+`0x2001` is the vendor's success code; the `-12` param is the remaining caveat.
