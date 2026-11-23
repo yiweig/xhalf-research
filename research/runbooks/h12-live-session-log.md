@@ -413,3 +413,30 @@ mechanics (mount + fopen "a" on /media/diskh/<name>) are static-confirmed; the l
    picture: the full transfer event chain reached the camera's UI layer.
 
 Both facts are owner-observed primary evidence, recorded verbatim.
+
+### 16. The read-back route: closed by the map (T-206 §13 @ 133ea38; 2026-11-23)
+
+- **`0x1004`'s silence is the "unimplemented opcode" idiom:** `0x1004..0x1007` route to
+  the generic pass-through arm (`0x40582AC8`) which never writes the reply buffer; the
+  Linux side then forwards on IPC channel 1 and reads back `len == 0` → a zero-length
+  container → no bytes on the wire. `0x1005/0x1006/0x1007` are the same bucket.
+- **No same-connection read-back exists:** the only data-returning arms (`0x1008`
+  GetObjectInfo, `0x1009` GetObject, `0x101B`) are handle-based, and both
+  handle-yielding ops are no-ops. Worse: **the write lane never enters the APP's
+  object model** — `0x9040` is not forwarded (returns 0 at `0x727A8`) and `0x9041`
+  returns 1 with no channel-1 forward, so the APP cannot hold a handle for our files.
+- **The destination-name caveat (a §4.2 correction):** the path opened comes from the
+  APP's `0x5152` answer (ThreadX's name buffer) — **not from the `0x9040` name we
+  send**. Since our `0x9040` never reached ThreadX, the two live writes' destination
+  names are UNVERIFIED (stale buffer content — empty, or bytes from an earlier
+  session). The APP did receive the `0x5153` size notification (10 bytes) — which is
+  exactly the chain that drove the owner-observed progress bar.
+- **The write test's honest final grade:** the dialect's write opcodes are
+  live-proven to accept host-composed writes (two rounds, the reply-param mechanism
+  confirmed), and the APP-side UI engages — but the file landing is INDETERMINATE and
+  now the destination NAME is unknown too. Out-of-band verification remains: the
+  camera's serial log lines (`[FF537] FW file path:%s` / `write data size:%d`), an
+  in-camera file list, or USB/MTP.
+- **The one queued wire probe** (deferred to any future live round, read-only):
+  a single `0x1009` with an unknown handle — expected `0x2013` or silence — turns the
+  "handle-gated" reading into wire evidence.
