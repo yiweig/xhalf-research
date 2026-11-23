@@ -345,3 +345,23 @@ live-proven end-to-end:** host-launched AP → dialect session → the vendor's
 object-write lane → the camera accepted a host-composed file write. The append-path
 mechanics (mount + fopen "a" on /media/diskh/<name>) are static-confirmed; the live
 `0x2001` is the vendor's success code; the `-12` param is the remaining caveat.
+
+### 13. The −12 param decoded; the write's landing INDETERMINATE (T-206 §12 @ c517cdb)
+
+- **The reply param is `packet[+0x00] − 12`** (built at `0x71FE0–0x71FE8` from the
+  received header's +0x00, minus the 12-byte PTPIP header). Our P5 put `+0x00 = 0`
+  → `0 − 12 = 0xFFFFFFF4`. The `totalSize − containerLength` hypothesis is refuted
+  as mechanism (numerically coincidental).
+- **`0x2001` is a REASSEMBLY-COMPLETE ack, not an append confirmation.** The 16-byte
+  reply is built straight-line BEFORE the file block; `fopen` NULL skips
+  `fwrite`/`fclose`; `fwrite`'s return is discarded; `mountdisk`'s status is dropped.
+  A 10-byte, 0-byte, or absent `/media/diskh/IPHONE` are all consistent with the live
+  reply. **The §12 grade above is downgraded: the write's protocol semantics are
+  CONFIRMED (accepted, reassembled, 0x5153 size notification to ThreadX); the file's
+  landing is INDETERMINATE pending out-of-band verification.**
+- The read-back route (read-only, no new approvals needed): the dialect's dispatch
+  handles `0x1004–0x100A` — GetStorageIDs/GetStorageInfo/GetObjectHandles/GetObject.
+  If volume H is exposed as a PTP store in this function mode, the file is readable
+  back over the same lane — full round-trip proof. The param discriminator (a resend
+  with `+0x00 = 22`, predicted param 10) is a second small write — owner-gated with
+  the verification round.
