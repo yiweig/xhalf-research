@@ -173,3 +173,41 @@ AP down. Mac: on home XFINITY (10.0.0.44). No owner action needed while T-204/T-
   phone's BLE released → the AP comes up with no phone associated → one Mac association
   attempt. Success ⇒ `-3913` was contention; failure ⇒ security mode (record the AP's
   advertised security/ciphers as the companion datum).
+
+### 7. The network side reached (2026-11-23 ~13:00–13:40; live, host-launched)
+
+**The host-driven AP launch is proven (3 successful rounds).** Sequence: camera pairing
+mode → BLE connect → read `f557d96b` (per-session rotating token) → echo it back
+(`bConnectWithPairKey=1`) → write `03 00` to `600655e6` (×2, the §11 double-write).
+The AP comes up every time with no phone involved. **The `-3913` verdict is sealed:
+max-clients contention** — uncontended, the Mac associates on the first try (lease
+`192.168.0.2`, camera `192.168.0.1`, /24).
+
+**Session continuity workaround (owner-assisted):** the Mac's internet rides the
+owner's iPhone USB tether (`en9`); the network service order was moved so iPhone USB
+outranks Wi-Fi (`networksetup -ordernetworkservices "iPhone USB" … "Wi-Fi"`), keeping
+the default route on the tether while `en0` rides the camera's AP. Full live control on
+the camera's network achieved.
+
+**The camera's entire TCP surface (full 65535 sweep):** port **53** (dnsmasq — the AP's
+DNS/DHCP) and port **55740**. No HTTP/HTTPS. Standard PTP-IP **15740 is NOT open**.
+
+**Port 55740 speaks a vendor PTP-over-TCP dialect.** A standard PTP-IP
+Init-Command-Request (corrected total-length convention) was answered once with a bare
+12-byte PTP response container: `0c 00 00 00 03 00 1d 20 00 00 00 00` — len 12,
+container type 3 (Response), code **`0x201D`**, tid 0 — the same code the §11 property
+resolver returns for an unrecognised function mode. Raw PTP command containers
+(OpenSession/GetDeviceInfo, no wrapper) got silence/reset. **No further blind probing:**
+the listener/AP is fragile — the AP dropped after the port sweep and again after the
+probe round; the pairing screen's ~10-min session clock also ends each launch cycle
+(each relaunch costs: re-enter pairing mode + forget the stale Mac BT bond — the camera
+drops its bond record at pairing-session exit).
+
+**The PTP-IP test client** (Init-Command/Event + OpenSession + GetDeviceInfo with the
+length-includes-itself convention): written and length-fixed; it awaits the dialect
+answer (T-206) before its next live use. No literal 55740/15740 string exists anywhere
+in the rootfs bin/sbin census — the listener's identity and framing go to the static map.
+
+**Next:** T-206 (XHF-364, disassembly-analyst, running): the listener's identity, byte
+framing, session-open sequence, and the `0x9040` AMPFS-write surface on this dialect.
+No owner action needed while it runs.
