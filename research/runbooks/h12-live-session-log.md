@@ -365,3 +365,22 @@ mechanics (mount + fopen "a" on /media/diskh/<name>) are static-confirmed; the l
   back over the same lane — full round-trip proof. The param discriminator (a resend
   with `+0x00 = 22`, predicted param 10) is a second small write — owner-gated with
   the verification round.
+
+### 14. The verification round (2026-11-23; live; owner-approved)
+
+- **The reply-param mechanism is CONFIRMED live:** the second write ('IPHONE2' with the
+  corrected header field `+0x00 = 22`) returned `len=16 type=3 code=0x2001 tid=3
+  body=0a000000` — **param = 10**, exactly `header[+0x00] − 12` as T-206 §12 predicted
+  (the −12 of the first write was our own zeroed field). Two files now staged through
+  the lane: 'IPHONE' (first round) and 'IPHONE2' (this round).
+- **GetStorageIDs (`0x1004`, len 12, no params) is SILENT** on the same session (the
+  read times out; the responder then wedges the slot — consistent with a no-body arm
+  like `0x1001`). The direct GetObjectHandles probe (store `0x00010001`) never got a
+  connection (the slot stayed wedged from the timeout; the AP then dropped and the
+  pairing session lapsed).
+- **The read-back route question goes static:** does the dialect's storage-op arm reply
+  on the same connection at all, does it need the second IPC channel (the PTPIP pair
+  type=4 ids 0/1), or is the browse lane simply not exposed? (The write lane needs no
+  second connection — the browse lane's reply path is unmapped.)
+- The files' landing remains INDETERMINATE pending the read-back (or another lane's
+  view of volume H).
