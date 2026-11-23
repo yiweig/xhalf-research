@@ -273,3 +273,27 @@ settle (the camera's server needs ~5–15 s after pairing-mode entry before read
 **Next (T-206 follow-up, running):** the `0xA103` producer, the dialect's op dispatch
 (which opcode serves op-surface/device-info), and the write lane's minimal preamble
 (the 0x9040/0x9041/0x9042 test remains owner-gated: it writes to volume H).
+
+### 10. Corrections from the T-206 §9 follow-up (2026-11-23; commit 3723254)
+
+- **The "function-mode interlock" reading in §9 above is WRONG.** OpenSession-first was
+  refused `0x201D` because the first OpenSession container was `len 12` (missing the
+  session-id param; the dispatch's length arm gives `0x1002` exactly `0x201D`). The
+  successful round used `len 16` + param 1. No preceding exchange is required.
+- The live `0x1016` hit the property dispatcher's unknown-id path (`0xA103` =
+  "recognised, nothing applicable"): the property id rides the command's FIRST INLINE
+  parameter (`req+0xC`), the value the tunnel payload (`req+0x24`) — the live packet
+  had neither inline param nor correct placement, so **no function mode was set**.
+- The op dispatch (mapped): `0x1001` generic arm — NO body → the observed silence;
+  `0x1002/0x1003/0x1004–0x100A/0x100C–0x100E/0x1014/0x1015/0x1016/0x101B/0x9803–0x9805`
+  in the standard switch; everything else → `Customer_Opration_Handle`, else `0x2005`.
+  **The 68-byte init reply IS the dialect's device-info.** `0x9040/41/42` live only in
+  the vendor default path.
+- **The write lane needs NO preamble** (no storage/mount/event/second connection);
+  `mountdisk start diskh` runs inside the Linux partial-data handler.
+- The "app-style hostname" observation is unsettled: the code enforces only non-empty +
+  charset; every refused "Mac" packet carried a second defect in the same batch
+  (IP order or swapped cookie). A clean `P1("Mac")` is queued to settle it.
+- **Next read-only round:** P1("Mac") → P1'("iPhone") → corrected F (property id inline,
+  value 3) → OS (len 16) → G (`0x1015` GetDevicePropValue, verifies F) → stop before
+  `0x9040`. Packets: `t206_probe_packets.py --name iPhone --mode view`.
