@@ -300,8 +300,10 @@ dispatcher and by the boot getter.
 `0x10000020/21 := 0x1F`, `0x10005104 := 0x30`, `0x10001300 := 0x12345678`, then branches to
 `0x40000338`. It has **no direct branch target**, but it is **not dead**: the launcher at
 `0x401ED14C` does `ldr r3,[pc,#0x1c]` (pool `0x401ED170` = `0x40000200`) and `blx r3` at
-`0x401ED150`, guarded by `cmp r4,#0x40000000` (the load address of the DRAM-code blob). So the
-`0x1F` clear of bits 0–4 may well execute on a cold boot, and bits 5–7 survive it either way.
+`0x401ED150`, guarded by `cmp r4,#0x40000000` (the load address of the DRAM-code blob). Grade:
+**INDIRECT-RESOLVED** (pool word `0x401ED170` = `0x40000200`, consumed by the `ldr` at
+`0x401ED14C`; single consumer). So the `0x1F` clear of bits 0–4 may well execute on a cold boot,
+and bits 5–7 survive it either way.
 
 ---
 
