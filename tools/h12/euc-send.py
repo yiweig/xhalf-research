@@ -106,8 +106,23 @@ def send_command(dev, cmd: str, dry: bool):
         dev.set_configuration()
     except Exception as e:
         print(f"note: set_configuration skipped ({e})")
-    nbytes = dev.ctrl_transfer(BM_REQUEST_TYPE, B_REQUEST,
-                               W_VALUE, W_INDEX, payload, timeout=5000)
+    try:
+        nbytes = dev.ctrl_transfer(BM_REQUEST_TYPE, B_REQUEST,
+                                   W_VALUE, W_INDEX, payload, timeout=5000)
+    except Exception as e:
+        # pyusb auto-claims the wIndex interface for class requests (core.py:
+        # 'we need to claim the recipient interface'). If that interface does
+        # not exist in the device's CURRENT configuration (e.g. the PTP
+        # personality has only interface 0), skip the claim and drive the
+        # backend directly so the CAMERA itself gets to answer the request.
+        print(f"note: managed claim failed ({e}); trying the claim-free path")
+        from usb import _interop
+        ctx = dev._ctx
+        ctx.managed_open()
+        buff = _interop.as_array(payload)
+        nbytes = ctx.backend.ctrl_transfer(ctx.handle, BM_REQUEST_TYPE,
+                                           B_REQUEST, W_VALUE, W_INDEX,
+                                           buff, 5000)
     print(f"sent ({nbytes} bytes). The command now executes at the camera's "
           f"shell; its output goes to the camera's UART console.")
 
