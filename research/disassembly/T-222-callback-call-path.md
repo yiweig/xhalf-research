@@ -1,7 +1,12 @@
 # T-222 — Are the F79-window function-pointer slots reachable and armed? (vulnerability triage)
 
 **Task:** T-222 (`disassembly-analyst`). Static, read-only, offline, under the owner's offline-analysis permission. No device, no firmware writes, no network. **This is a triage finding. It constructs and emits no payload.**
-**Script:** `python3 -I scripts/disassembly/t222_call_path.py` gives **96 PASS, 0 FAIL**, exit 0. Exit 1 means a self-check failed; exit 2 means a slice hash/size mismatch or a missing dependency. Two runs produce byte-identical output. `--check` prints only the checks. The script SHA-256 is `d0b9ccd662dcdac274099ead459efa6b7f24c813823a4277a36bf12e18df74af`.
+
+> **Correction notice (2026-11-25).** Two items below are superseded; the original text is kept, marked inline.
+> 1. **VFS lane:** T-223 (`research/disassembly/T-223-vfs-hook-reach.md`) pins the missing V4 edge. The VFS-hook verdict is now **PASS (static, scoped)**, with device-state gates listed there. The INCONCLUSIVE verdicts in §1 and §6 are historical.
+> 2. **B8 was wrong** (§3). `0x40535E80 bne` goes to `0x40535EA0` (the `0x10002` remove literal) when bit 5 is *set*, i.e. no card. With a card present, whether the card is re-initialised on op 0x1025 is UNKNOWN (runtime), not DIRECT. The SD-slot conclusion is unchanged, because MountMedia's re-arm precedes any init.
+
+**Script:** `python3 -I scripts/disassembly/t222_call_path.py` gives **98 PASS, 0 FAIL**, exit 0 (96 at the original commit `de57fb8`; two checks added for the B8 correction). Exit 1 means a self-check failed; exit 2 means a slice hash/size mismatch or a missing dependency. Two runs produce byte-identical output. `--check` prints only the checks. The script SHA-256 is `0d64a9684c46090484e6742eb7f544a1000ba67043a5f3b3a86640f27b2f756a` (was `d0b9ccd662dcdac274099ead459efa6b7f24c813823a4277a36bf12e18df74af`).
 **Slice:** `firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin`, 14,910,464 B, SHA-256 `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923`. `xhalf.load_slice("app")` verifies it on every run, and the script re-pins it. `VA = 0x40000000 + file offset` (**PROVISIONAL**).
 **Inputs:** T-214/T-215 (F79 activation and ops), T-216/T-217 (window map), T-221 (consumer acceptance), T-213 and T-166 (the HCE router is shell-only).
 
@@ -16,11 +21,11 @@
 | Slot | (a) armed in USB-PTP | (b) consumer reached post-attach | (c) re-installed between write and use | Exposure |
 |---|---|---|---|---|
 | SD/MMC callback `0x40E4E3F4` | **YES**: PASS, DIRECT (one link INDIRECT TARGET RESOLVED) | **Only by SD card (re)initialisation**: physical card-out → card-in. Ordinary PTP object I/O does not reach it (scoped). | **YES**: every USB-PTP-reachable path into card init goes through `MountMedia`, which re-arms the slot straight-line first | **FAIL / not exposed (scoped)**, with one runtime residual (§5) |
-| VFS hook `0x40E4F12C (+0x20·k)` | **YES**: once per boot, PASS, DIRECT | Consumer = node allocation inside the FAT/exFAT ops (INDIRECT TARGET RESOLVED). The edge from a USB-PTP file op into the FS op vector is **UNKNOWN**. | **NO**: never re-installed after boot (scoped) | **INCONCLUSIVE**. This is the open item. |
+| VFS hook `0x40E4F12C (+0x20·k)` | **YES**: once per boot, PASS, DIRECT | Consumer = node allocation inside the FAT/exFAT ops (INDIRECT TARGET RESOLVED). ~~The edge from a USB-PTP file op into the FS op vector is **UNKNOWN**.~~ **T-223: PASS** — op 0x1025 → MountMedia → `0x4004B9DC` unmount+mount → `[desc+0x68]`/`[desc+0x5C]` → AllocNode. | **NO**: never re-installed after boot (scoped) | ~~**INCONCLUSIVE**~~ → **PASS (static, scoped)** per T-223. This is the exposure. |
 
-**Overall: INCONCLUSIVE.**
+**Overall: ~~INCONCLUSIVE~~ → see T-223.** *(Original §1 verdict kept; superseded 2026-11-25.)*
 * The SD lane is closed as **not exposed** in the USB-PTP personality, within the stated scope.
-* The VFS lane is armed and never re-installed. Its consumer is reached by ordinary file-system work. It lacks one pinned edge: the vfs → FS-descriptor dispatch site. If that edge is shown, the VFS lane becomes a PASS candidate. That would make it the real exposure of F79. The SD slot is not.
+* The VFS lane is armed and never re-installed. Its consumer is reached by ordinary file-system work. ~~It lacks one pinned edge: the vfs → FS-descriptor dispatch site.~~ **T-223 pins that edge: the VFS lane is PASS (static, scoped), and is the real F79 exposure.** The SD slot is not.
 
 ## 2. (a) Is the SD slot armed? — PASS
 
@@ -97,11 +102,11 @@ USB attach into the PTP group re-mounts the card. The path is: `EnterUIDpsGroup 
 * The Card-IN arm (`gsUI.uwMode 0x8000`, T-214 §4.5) calls `MountStoreMemory` at `0x404D6A68` and `0x404D6ACC`.
 * The path from there is: `MountMedia` re-arm (`0x40536040`) → mount (`0x40536058`) → `0x400C671C` → `0x40021CA4` (the disk is inactive after card-out) → `pdiskIns` → `0x4004E9DC` → C1..C3.
 
-**B8 (DIRECT): op 0x1025 P1=1 (save path).** This path does not re-initialise the card.
+**B8 — op 0x1025 P1=1 (save path). CORRECTED 2026-11-25 (see T-223).**
 * After the COLDDATA save it calls DisMount(1) `0x405CABB4`, then MountMedia(1) and MountMedia(2). These calls run when `[0x1000904C]` bit 5 is 0, which is the card-present state (`IS_SD_CARD_EXIST = !bit5` in DisMount's log).
-* With the card present, DisMount calls `0x400BD1FC(2)` **without** flag `0x10000` (`0x40535E80 bne → 0x40535E98 mov r0,#2`). So the remove step `0x400BD3A0` (pdiskRmv plus a state reset through `0x40021DDC`) is skipped, and the disk stays active.
-* `0x40021CA4` therefore returns at its state test, and the card is not re-initialised.
-* Even if it were, MountMedia's re-arm would come first.
+* ~~With the card present, DisMount calls `0x400BD1FC(2)` **without** flag `0x10000` (`0x40535E80 bne → 0x40535E98 mov r0,#2`), so the remove step is skipped and the disk stays active; the card is not re-initialised.~~ **This was wrong.** `0x40535E80 bne` targets `0x40535EA0`, which loads the `0x10002` (remove) literal, and it is taken when bit 5 is **set** (no card). With a card present, DisMount is flagless (disk stays active) only if `r5 = 0x405E915C(2, 0xA, …) != 0` or `[0x40F129A2] != 0` (`0x40535E84..0x40535E94`); otherwise it takes the `0x10002` remove path and the next mount re-initialises the card.
+* So whether card init runs on this path is **UNKNOWN (runtime)**, not DIRECT. Deciding it needs `0x405E915C` and the writers of `[0x40F129A2]` (T-222 §9 / T-223 next step).
+* Either way, MountMedia's re-arm (`0x40536040`) precedes any init, so finding (c) and the SD-slot verdict are unchanged.
 
 **B9 (scoped negative): ordinary PTP object I/O does not reach `0x4004E9DC`.** This covers GetObject, GetPartialObject, SendObject and DCF.
 * No direct edge into `0x4004E9DC` exists besides the B2 sites.
@@ -141,7 +146,7 @@ On B7 the re-arm (`0x40536040`) and the slot loads in C1–C3 run in the same mo
 **Grade (d):**
 * Armed: PASS.
 * Re-installed: NO, so this slot differs from the SD slot.
-* Consumer reached from a USB-PTP trigger: **INCONCLUSIVE.** The missing edge is V4.
+* Consumer reached from a USB-PTP trigger: ~~**INCONCLUSIVE.** The missing edge is V4.~~ **Superseded by T-223: PASS (static, scoped).** The V4 edge is pinned there (op 0x1025 → MountMedia → `0x4004B9DC` unmount+mount → FS `[desc+0x68]`/`[desc+0x5C]` → AllocNode → C4); device-state gates G1–G7 are listed in T-223.
 * Runtime also matters. Free-list occupancy and dentry-cache hits decide whether a given PTP op allocates a node at all.
 
 ## 7. Negatives and blind spots (scoped)

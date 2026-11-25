@@ -478,12 +478,18 @@ def sec_bc() -> None:
                                       0x40535EA4: 0xEBEE1CD4, 0x400BD210: 0xE3150801, 0x400BD21C: 0xEB00005F})
     check("0x400BD3A0 (disk remove) resets state via 0x40021DDC", W(0x400BD418) == 0xEBFD926F
           and xhalf.branch_target(W(0x400BD418), 0x400BD418) == 0x40021DDC)
-    emit("  B8 DIRECT  op 0x1025 P1=1 (after the COLDDATA save 0x405CAB48), when [0x1000904C] bit5 == 0 (card present,")
-    emit("             'IS_SD_CARD_EXIST' = !bit5 in DisMount's log): DisMount(1) 0x405CABB4, MountMedia(1) 0x405CABBC,")
-    emit("             MountMedia(2) 0x405CABE4.  DisMount with the card present calls 0x400BD1FC(2) WITHOUT bit 0x10000")
-    emit("             (0x40535E80 bne -> 0x40535E98 mov r0,#2), so 0x400BD3A0 (pdiskRmv + state reset) is skipped:")
-    emit("             the disk stays active, 0x40021CA4 returns at its state test, card init does not run.  If it did,")
-    emit("             MountMedia's re-arm still precedes it.")
+    check("CORRECTION: 0x40535E80 bne (bit5 set = no card) -> 0x40535EA0, the 0x10002 (remove) literal",
+          xhalf.branch_target(W(0x40535E80), 0x40535E80) == 0x40535EA0 and resolve(0x40535EA4, 0) == (0x00010002, "lit"))
+    pin("DisMount card-present selector", {0x40535E84: 0xE3550000, 0x40535E88: 0x1A000002, 0x40535E8C: 0xE5D43002,
+                                           0x40535E90: 0xE3530000, 0x40535E94: 0x0A000001})
+    emit("  B8 DIRECT (corrected 2026-11-25, see T-223)  op 0x1025 P1=1 (after the COLDDATA save 0x405CAB48), when")
+    emit("             [0x1000904C] bit5 == 0 (card present, 'IS_SD_CARD_EXIST' = !bit5 in DisMount's log): DisMount(1)")
+    emit("             0x405CABB4, MountMedia(1) 0x405CABBC, MountMedia(2) 0x405CABE4.  0x40535E80 bne goes to 0x40535EA0")
+    emit("             (0x10002 = remove) when bit5 is SET (no card).  With the card present, DisMount is flagless")
+    emit("             (0x400BD1FC(2), disk stays active) only if r5 = 0x405E915C(2,0xA,..) != 0 or [0x40F129A2] != 0")
+    emit("             (0x40535E84..0x40535E94); otherwise it takes the 0x10002 remove path and the next mount")
+    emit("             re-initialises the card.  So whether card init runs on this path is UNKNOWN (runtime), not")
+    emit("             DIRECT.  Either way MountMedia's re-arm (0x40536040) precedes any init, so (c) is unchanged.")
     emit("  B9 Normal PTP object I/O (GetObject/GetPartialObject/SendObject, DCF): no direct edge into 0x4004E9DC")
     emit("             exists other than B2; the indirect entries are pdiskIns (+0x38, reached only via 0x40021CA4) and")
     emit("             pdiskMisc code 8 (no issuer found: dispatcher cases resolve to misc codes 0xB/0x11/0x13/0x15/0xE/0xC,")
@@ -495,8 +501,8 @@ def sec_bc() -> None:
           resolve(0x401E980C, 4)[0] == 0x40FD0FBC and resolve(0x405EEEA4, 4)[0] == 0x413E4684)
     emit("")
     emit("  => (b) REACHED only by SD card (re)initialization.  In the USB-PTP personality after attach the found")
-    emit("     triggers are: physical card-out -> card-in (B7) and, theoretically, op 0x1025 P1=1 (B8, but the disk")
-    emit("     stays active).  Not by ordinary PTP object reads/writes (scoped, B9).  Grade: PASS for 'a trigger")
+    emit("     triggers are: physical card-out -> card-in (B7) and op 0x1025 P1=1 (B8; card re-init conditional,")
+    emit("     UNKNOWN).  Not by ordinary PTP object reads/writes (scoped, B9).  Grade: PASS for 'a trigger")
     emit("     exists' (DIRECT + INDIRECT TARGET RESOLVED), runtime gates at C1 ([r4+0x84]<0), C2 ([desc+0x18] low byte / bit 0x2000)")
     emit("     and C3 (r8 > 0x31 path) are card-dependent (UNKNOWN).")
     emit("  => (c) YES, re-installed: every consumer-reaching path found in the USB-PTP personality enters through")
@@ -587,7 +593,9 @@ def sec_d() -> None:
     emit("             vector), which was not pinned.  Expected but unproven: open/lookup -> [fs+0x38]/[fs+0x3C].")
     emit("")
     emit("  => (d) ARMED: PASS (DIRECT).  RE-INSTALLED between write and use: NO (scoped, V1) -- unlike the SD slot.")
-    emit("     CONSUMER REACHED from a USB-PTP trigger: INCONCLUSIVE -- missing edge = the vfs dispatch site into the")
+    emit("     CONSUMER REACHED from a USB-PTP trigger: INCONCLUSIVE here; SUPERSEDED by T-223 (PASS, static, scoped):")
+    emit("     op 0x1025 -> MountMedia -> 0x4004B9DC unmount+mount -> [desc+0x68]/[desc+0x5C] -> AllocNode -> C4.")
+    emit("     Original T-222 text: missing edge = the vfs dispatch site into the")
     emit("     FAT/exFAT op vector (V4); also runtime: free-list occupancy and dentry-cache hits decide whether a given")
     emit("     PTP op allocates a node.  This slot is the open item of the finding.")
 
@@ -601,6 +609,7 @@ def summary() -> list[str]:
         "VFS slot 0x40E4F12C  (d) armed once at boot PASS, never re-installed (scoped), consumer = node allocation",
         "                     in FAT/exFAT ops; USB-PTP -> FS-op dispatch edge UNKNOWN => INCONCLUSIVE.",
         "OVERALL: INCONCLUSIVE (SD lane closed as not-exposed; VFS lane open on one named edge).",
+        "SUPERSEDED (2026-11-25): T-223 closes the VFS edge -> VFS lane PASS (static, scoped); B8 corrected.",
     ]
 
 
