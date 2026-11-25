@@ -270,3 +270,133 @@ proposed for it.
 
 **Single best next check:** obtain the SoC TRM page for `ACTLR` and any CP15 c15 "TEX remap enable"
 control; if the core exposes none, T226-4 becomes unconditional for this firmware path.
+
+---
+
+## Addendum — 2026-11-25 — T-227 (XHF-397): public iCatch documentation for the B3.8.3 TEX-remap opt-in
+
+**Question.** T-226 left one caveat: DDI0406C `B3.8.3` allows an IMPLEMENTATION DEFINED opt-in
+("a control bit in the `ACTLR`, or in a CP15 c15 register", or non-reset `PRRR`/`NMRR`) to enable TEX
+remapping with `SCTLR.TRE = 0`. Does public iCatch V50-class documentation define such a control?
+**Scope:** external documentation only; no device, no firmware, no Linear/Notion writes. Retrieval
+date 2026-11-25. All web sources are untrusted evidence.
+
+**Answer.** No public iCatch document defines such a bit, and there is no public V50 TRM: the SoC data
+sheet is customer-gated and shipped with the licensed development platform. But the mechanism lives in
+the **ARM core**, not the SoC, and iCatch's own public V50M product brief names the V50 series CPU as
+**dual-core ARM Cortex-A7**. The public, Non-Confidential Cortex-A7 MPCore TRM (ARM DDI 0464F, r0p5)
+enumerates *every* `ACTLR` bit and *every* CP15 c15 register: none is a TEX-remap control, and every
+unassigned `ACTLR` bit is Reserved RAZ/WI (§3 below). For the documented A7 core the opt-in therefore
+does not exist. The only open link is the X-half-level identity "V50A = the documented V50-series A7",
+which remains **PROVISIONAL**; the iCatch-specific residue is **UNKNOWN (documentation-gated)**.
+
+### 1. Public iCatch documentation — what exists and at what access level
+
+| # | Source (retrieved 2026-11-25) | Content relevant here | Access level / grade |
+|---|---|---|---|
+| I1 | iCatch official **V50** product page, `https://www.icatchtek.com/ProductContent/821b81be3f454b7d99c831dec5664ba9` (live host unreachable from this network; read from Wayback capture 2023-10-01, `https://web.archive.org/web/20231001223706/https://www.icatchtek.com/ProductContent/821b81be3f454b7d99c831dec5664ba9`) | "V50 Series offers two different packages, **V50A** and **V50M**, where V50M has an embedded DRAM"; feature list says "Dual 32-bit RISC CPU"; Download: "V50M product brief_v1.0.pdf" | Public web page. **Primary vendor** (marketing level) |
+| I2 | iCatch **V50M Product Brief**, file `V50M-Product-Brief-20190308`, 2 pp., `https://www.icatchtek.com/Upload/201906130908416276171.pdf` (archived: `https://web.archive.org/web/20231001223706id_/https://www.icatchtek.com/Upload/201906130908416276171.pdf`) | p1 "**Processor Cores: Dual-Core ARM Cortex-A7 processors up to 800MHz**"; p2, under DEVELOPMENT PLATFORM → "Documentation: … **SoC data sheet**, schematics and layout files" | Public PDF. **Primary vendor**; no registers defined |
+| I3 | iCatch **DataSheet Download Center**, `https://dsdoc.icatchtek.com/` | "This is a download website for our customer to download product datasheet." "Login information is application by our Sales, please ask our Sales to create an account." Login wall; no anonymous downloads | **Gated** (customer/Sales account). Primary vendor |
+| I4 | Wasintek (distributor) **V50M** page, `https://www.wasintek.com/h-pd-60.html` | Same feature list (reseller text: "双核ARM cortex-A7"), republished "iCatch V50M 芯片规格书.pdf" link | Public. Third-party reseller; marketing level |
+| I5 | FCC W2Z-02100008 exhibits | Block diagram, schematics, operational description, software security info are **not public** (baseline: `hardware/fcc-notes.md` §2) | Public photos only; no register documentation |
+
+**Negative scope for "public TRM":** web searches on iCatch V50/V50A/V50M + datasheet/TRM, Sunplus
+SPCA6500 datasheet/technical reference, plus the official iCatch site and its Wayback captures, the
+gated datasheet portal, and distributor pages. No TRM, reference manual or programming guide was found
+in public. The vendor's own product brief lists the "SoC data sheet" only under development-platform
+documentation (I2), and the download portal requires a Sales-issued account (I3). This is consistent
+with the earlier external-evidence note (`research/protocol/external-v50-family-boot-evidence.md` §3
+item S10, 2026-11-13).
+
+### 2. The decisive register is a core register, so the core TRM is the right document
+
+`B3.8.3` names only core-side mechanisms: an `ACTLR` bit or a CP15 c15 bit (plus non-reset
+`PRRR`/`NMRR`). A SoC data sheet describes integration; it cannot add bits to core system registers.
+iCatch's public brief supplies the missing identification: dual-core ARM Cortex-A7 (I2), with V50A and
+V50M as package variants of the same V50 series (I1). The applicable public register document is
+therefore ARM DDI 0464F.
+
+### 3. Cortex-A7 MPCore TRM — complete enumeration, no TEX-remap control
+
+**Document:** *Cortex-A7 MPCore Technical Reference Manual*, **ARM DDI 0464F** (ID051113), r0p5,
+marked **Non-Confidential**. `developer.arm.com`/`support.arm.com` return HTTP 403 (Akamai) from this
+network, so the pages were read from Internet Archive captures of ARM's own infocenter HTML
+(`http://infocenter.arm.com/help/topic/com.arm.doc.ddi0464f/…`, capture 2020-01). Section/table numbers
+are the printed ones.
+
+- **§4.3.31, Table 4.60 — `ACTLR` bit assignments:** `[28]` DDI · `[15]` DDVM · `[14:13]` L1PCTL ·
+  `[12]` L1RADIS · `[11]` L2RADIS · `[10]` DODMBS · `[6]` SMP. All remaining bits — `[31:29]`,
+  `[27:16]`, `[9:7]`, `[5:0]` — are "**Reserved, RAZ/WI**". There is no TEX-remap enable and no spare
+  implemented bit in which one could hide.
+- **§4.2.16, Table 4.14 — c15 register summary:** `CDBGDR0/1/2` (op1=3, c0), `CDBGDCT`/`CDBGICT`
+  (c2), `CDBGDCD`/`CDBGICD` (c4), `CDBGTD` (c4, 2), `CBAR` (op1=4, c0, 0). **§4.2.31, Table 4.28**
+  repeats the same implementation-defined register list. None is a TEX-remap control.
+- **Consequence:** on this core, with `SCTLR.TRE = 0`, neither `B3.8.3` trigger 1 (`ACTLR`) nor
+  trigger 2 (CP15 c15) can enable remapping. Trigger 3 (non-reset `PRRR`/`NMRR`) is already removed
+  for the CPU0 path by T-218 §4 / T-051 A3 (CPU0 never programs them; only the CPU1 fastboot restore
+  writes `c10,c2`).
+
+**Corroboration that the fitted code targets this core (not proof of identity):** the APP writes
+`ACTLR = 0x6040` at `0x40001440` (T-218 §2) = `L1PCTL = 0b11` (bits 14:13) + `SMP = 1` (bit 6), exactly
+the A7 field layout, and sets `SMP` before enabling caches/MMU, as the Table 4.60 `SMP` note requires
+("You must ensure this bit is set to 1 before the caches and MMU are enabled"). The ThreadX banner
+"ThreadX Cortex-A7/GNU …" remains a **DETECTED** string only (T-018 / `updater-console-provenance.md`).
+
+### 4. Identity chain, residual grade, and the one-line consequence
+
+Chain: X-half main SoC = iCatch **V50A** (**PROVISIONAL** — `hardware/fcc-notes.md` §3.1/§5 records no
+verified photo page or full marking) → V50 series, V50A and V50M being package variants (I1) → dual
+**Cortex-A7** (I2, same series) → DDI 0464F. Every link is documented except the first.
+
+- **One-line consequence:** on the documented Cortex-A7 core, TEX remap **cannot** be enabled with
+  `TRE = 0` by any `ACTLR` or CP15 c15 bit, so the direct-encoding reading of the F79-window descriptor
+  (`T226-2`) stands as **FINAL** for the H12 record — conditional only on the PROVISIONAL V50A→A7
+  identity. For any non-documented/non-A7 core the iCatch register set is **UNKNOWN
+  (documentation-gated)**; the held evidence points to A7 (I2, ACTLR write shape, ThreadX banner).
+- **Decisive check (read-only, needs authorization):** one `MIDR` read (CP15 `c0,c0,0`); the A7 value
+  is implementer `0x41`, architecture `0xF`, part `0xC07`, revision `n` (TRM §4.3.1, Table 4.29), i.e.
+  `0x410FC07n`. Photo-verification of the V50A marking (the hardware-inventory task) closes the other
+  link. No physical action is authorized by this report.
+
+### 5. Incidental finding — shareability label (does not change the memory type)
+
+A7 TRM §5.2.1, **Table 5.1 footnote a**: "The S bit selects **outer** shareability. It is not possible
+to specify inner shareability when TEX remap is set to 0." T-226 §2 / `T226-2` label the descriptor
+"Shareable (**Inner** Shareable)" from DDI0406C `A3.5.5`. For an A7 the correct label is **Outer
+Shareable**. DDI0406C.c Table B3-10 footnote b only points to `B3.8.2` ("`S==1` … Shareable"), so this
+is an A7-specific statement, not an ARM-ARM rule. The memory type (Normal, Inner+Outer WB-WA) and
+`T226-5` (shareability grants no instruction-cache coherence) are unaffected; this is a scoped wording
+correction, not a grade change.
+
+### 6. Contradictions / proposed corrections (for the lead)
+
+| # | Record | Claim as written | Status after this check |
+|---|---|---|---|
+| 1 | T-226 §5 item 1; T226-4 caveat | "obtain the SoC TRM page for `ACTLR` and any CP15 c15 TEX-remap control" is the open action | **NARROWED**: the register question is answered by the public A7 TRM; the open item is core/SoC identity (MIDR / marking), not a missing iCatch TRM |
+| 2 | T-226 §2, `T226-2` | descriptor shareability = "Inner Shareable" | **CONDITIONALLY CONTRADICTED for Cortex-A7** by TRM Table 5.1 fn a (S ⇒ Outer Shareable). Label only; memory type and H12 consequence unchanged |
+| 3 | T-226 §1a / `T226-1` | opt-in "not excluded by anything held and requires the SoC TRM" | **NARROWED** for the documented A7 core: `ACTLR`/c15 have no such control; nothing held supports a non-A7 core |
+
+### 7. Claims
+
+| ID | Claim | Grade |
+|---|---|---|
+| T227-1 | No public iCatch V50 TRM/data sheet exists; the data sheet is customer-gated (Sales account) and part of the licensed development platform | **PASS** (I2 p2; I3) |
+| T227-2 | iCatch's public V50 documentation identifies the series CPU as dual-core ARM Cortex-A7 and V50A/V50M as package variants | **PASS** (I1, I2) — vendor documentation; X-half fit still PROVISIONAL |
+| T227-3 | Cortex-A7 `ACTLR` has no TEX-remap control; all unassigned bits are Reserved RAZ/WI | **PASS** (DDI 0464F Table 4.60) |
+| T227-4 | Cortex-A7 CP15 c15 has no TEX-remap control | **PASS** (Tables 4.14/4.28) |
+| T227-5 | For a Cortex-A7 core with `TRE=0`, no documented `ACTLR`/c15/PRRR-NMRR path can remap TEX | **PASS** (T227-3/4 + T-218 §4), conditional on core identity |
+| T227-6 | X-half SoC/core identity (V50A = documented V50-series A7) is not yet primary-verified | **PROVISIONAL**; iCatch-specific residue **UNKNOWN (documentation-gated)** |
+| T227-7 | T-226's "Inner Shareable" label is wrong for an A7 (S ⇒ Outer Shareable); memory type unchanged | **PASS (conditional on A7)** |
+
+**Single best next check:** read `MIDR` once (CP15 `c0,c0,0`) under the existing read-only debug gate;
+`0x410FC07n` closes T227-6 and makes `T226-2` unconditional for this firmware path.
+
+### 8. Sources
+
+1. iCatch Technology, *V50* product page — live `https://www.icatchtek.com/ProductContent/821b81be3f454b7d99c831dec5664ba9`; Wayback 2023-10-01 capture as cited in I1.
+2. iCatch Technology, *V50M Product Brief* (V50M-Product-Brief-20190308, 2 pp.) — `https://www.icatchtek.com/Upload/201906130908416276171.pdf`; Wayback 2023-10-01 capture (`…/20231001223706id_/…`).
+3. iCatch Technology, *DataSheet Download Center* — `https://dsdoc.icatchtek.com/` (fetched 2026-11-25; login wall).
+4. Wasintek, *iCatch V50M* — `https://www.wasintek.com/h-pd-60.html` (fetched 2026-11-25).
+5. ARM, *Cortex-A7 MPCore Technical Reference Manual*, ARM DDI 0464F (ID051113), r0p5, Non-Confidential — §4.2.16 Table 4.14, §4.2.31 Table 4.28, §4.3.1 Table 4.29, §4.3.31 Table 4.60, §5.2.1 Table 5.1; read via Internet Archive captures of `http://infocenter.arm.com/help/topic/com.arm.doc.ddi0464f/` (captures 2020-01; e.g. `…/BABGHIBG.html`, `…/BABBAHDA.html`, `…/BABEHIII.html`, `…/CIHJCAAG.html`, `…/BABCBFDF.html`).
+6. ARM, *ARM Architecture Reference Manual, ARMv7-A and ARMv7-R edition*, ARM DDI 0406C.c (ID051414) — B3.8.2, Table B3-10 and footnotes (checked in the same PDF as T-226 §0: no "outer shareability" footnote there).
+7. Baseline: `hardware/fcc-notes.md` §2/§3.1/§5; `research/protocol/external-v50-family-boot-evidence.md` §3 item S10; `research/disassembly/T-218-window-xn-map.md` §2/§4; `research/disassembly/T-018-rtos-amp.md`.
