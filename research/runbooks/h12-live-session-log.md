@@ -601,3 +601,22 @@ language table, triple-anchored) → `SAVE_UpdateSetupPara` writes **`B:\USER_RE
   trigger carries this inventory twice; the options: accept-and-document, the card-event
   trigger (a physical SD reseat drives MountMedia with no vendor-op side effects —
   pending a bounded static check that it reaches the same AllocNode/C4 chain), or park.
+
+**§20 addendum — all threads closed (T-232 §4d @ 6955272):**
+- **The EnablePTPAP attach path: RULED OUT** (a 490-function direct-BL closure of the
+  attach chain — no function body touches the record; the untraced callees all inside
+  with no record access). The first-activation alternative is dead.
+- **`+0xC0`: 0 code writers** (independent 904-site scan with per-function base
+  provenance; only the file load and the host write arm populate it). The field is an
+  inert mirror; the 09:12 value 1 was simply the file's content loaded at boot —
+  **old-unit-history, not an artifact of anything we ran**.
+- **The UI language store is `0x40D7BCE0+0xA`** (a separate RAM block; the record's
+  +0xC4 only selects a JAP/ENG power-on default) — the boot chain `file → REC` exists,
+  but `REC+0xC0 → UI` does not exist.
+- One instruction-accurate near-miss documented (`0x40158CD8` — looks like a REC
+  writer, actually targets `0x40F12A50`) — the kind of trap that makes base-provenance
+  censuses necessary.
+- **The incident is CLOSED on all threads:** the cause (the trigger's
+  `ResetUIDefaultSetting` — byte-proven, live-confirmed by the owner's clock
+  observation), the alternatives all dead, the owner's fixes durable. The composition
+  round remains halted pending the owner's re-scope decision.
