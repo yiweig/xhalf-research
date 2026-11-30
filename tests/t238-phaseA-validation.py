@@ -1,3 +1,5 @@
+# Renumber note (lead, 2026-11-30): this validation task was created in parallel with the owner-created XHF-410 and renumbered T-237 -> T-238 (Linear XHF-411, retitled). Content is unchanged from commit efafc6d. See Failure F65.
+
 #!/usr/bin/env python3
 """T-237 - independent validation of T-236 Phase A payload-round design.
 
