@@ -520,3 +520,34 @@ Capture: `t229-idempotent.log` (temp).
 - **This does NOT yet demonstrate execution of host-chosen code** — the value written
   was the slot's own. The next composition step (a different target) is a new
   owner-gated proposal. The chain's mechanics no longer have any unproven link.
+
+### 19. The language incident (2026-11-30; found by the owner, diagnosed live)
+
+**The owner's report:** after the T-228/T-229 rounds and a power cycle, the camera's UI
+language came up PORTUGUESE. The owner asked directly: did you do that?
+
+**The answer, with proof from our own captures:**
+- **No language command was ever sent** (the language op 0x1021 was never constructed;
+  no 0x1027 write overlapped any language field).
+- **The UI language field is `REC+0xC0` (u16), 0 = English, 1 = Portuguese** — the
+  owner's menu fix (set English) changed exactly that field from 0x0001 to 0x0000, and
+  NOTHING else in the whole record. (T-214's 0x1021 "Process Language Setting" field
+  +0xC4 did NOT move — a different setting; a correction candidate for the sealed map.)
+- **The field had ALREADY drifted to 1 in RAM before any write today**: the 09:12 read
+  (T-228, pre-everything) shows +0xC0 = 01 00 with the UI in English. A pre-existing
+  RAM/UI divergence.
+- **The visible change traces to our trigger's documented save** (09:23): "it saves
+  whatever the RAM record currently holds" (T-214's own wording) — the save persisted
+  the drifted field to A:\RO_RES\COLDDATA.BIN, and the next boot honored it.
+- **The lead's correction to own:** the round's risk framing said "content-identical,
+  benign" — content-identical to RAM, yes; but RAM had silently diverged from the UI,
+  and a save freezes whatever drifted RAM holds. The save semantics were in the sealed
+  record; the RISK-FRAMING gap was the lead's.
+- **The owner's fix is complete and stable** (+0xC0 = 0 now; the next routine save
+  persists it; future boots load English).
+- The drift's ORIGIN is under trace (T-232): the +0xC0 writer census will name it, or
+  the honest verdict is a unit-history artifact (factory/test state) that our save
+  froze.
+
+**The composition round (T-231) remains PAUSED** pending the incident's closure and
+the owner's decision.
