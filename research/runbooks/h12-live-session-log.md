@@ -440,3 +440,39 @@ Both facts are owner-observed primary evidence, recorded verbatim.
 - **The one queued wire probe** (deferred to any future live round, read-only):
   a single `0x1009` with an unknown handle — expected `0x2013` or silence — turns the
   "handle-gated" reading into wire evidence.
+
+### 17. T-228 — the EnablePTPAP live read (2026-11-30 09:12; read-only, owner-directed)
+
+**Setup:** `EnablePTPAP.txt` (2 B, `1\n`) created at the SD root from the Mac (card verified
+FAT32/DCIM, ejected cleanly), camera booted normally with the card in, THEN the USB cable
+(the T-214 §4 activation contract). Tool: `tools/h12/sidc-read.py --record --slots`
+(@ `c08b36b` — the Send arm only, by construction). One session, 66 reads, seconds.
+
+**Results:**
+1. **THE GATE IS ARMED — F79's activation is LIVE-CONFIRMED on the normal cable-in path**
+   (U1's attach-route caveat closes for this flow: the ops registered in this exact
+   USB-PTP session; every read answered `0x2001` with the 5-param reply shape).
+2. **The COLDDATA record (all 0x400 B, this unit's live content):** serial `5F800976`
+   embedded at +0x24 (ASCII, matching the BLE dump); `000808` at +0x12; calibration-ish
+   fields through +0x2xx; two identical 16-B structs at +0x3CC/+0x3DC. **b0=0x00, b1=0x00
+   → byte-1 bit-3 (D) = 0** — under the F71 conjunction (validated T-188: the next-boot
+   consumer arm with the cable attached requires exactly D=1), **this unit's
+   persistence-bridged-route residual is NOT satisfied as-is** (an H13-relevant datum:
+   the record's D field is 0 on this camera).
+3. **The F80/F81 composition prerequisites are LIVE:**
+   - The SD/MMC callback slot `0x40E4E3F4` holds **`0x40535C4C`** — a non-null code
+     pointer (armed in USB-PTP mode, card mounted; the slot's neighbors: +4=0, +8=0x2D6,
+     +0xC=0x40). (T-222's not-exposed verdict for the SD lane stands — the re-arm
+     happens before any use; the value confirms the ARMED half.)
+   - The VFS hook k=0 slot `0x40E4F12C` holds **`0x4005B8E4`** — the installer's own
+     documented value (T-216 §5.1), with the family at +4/+8 = `0x4005B90C`/`0x4005B72C`
+     and `0x40E62C58` at +0xC. **F81's chain prerequisite (the slot armed, non-null,
+     holding the expected code pointer) is live-proven on this unit.**
+4. No write ops were constructed at any point (the tool asserts the Send arm; the
+   session log line confirms). The camera behaved normally throughout; the owner observed
+   nothing unusual on the screen.
+
+**Consequence:** the F81 chain's remaining runtime unknowns on THIS unit narrow to the
+device-state gates (T-225's G6 already collapsed to "0x4004E9DC(2) must not fail") and the
+write-side decision — everything readable-side is now read. The next composition question
+(the Write arm) is Phase-4-class and owner-gated, unchanged.
