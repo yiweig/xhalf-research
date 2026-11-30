@@ -739,3 +739,30 @@ identity + the +0x890 discovery) and T-234 (the contract + the target ranking) a
 investigator-grade; the live round is primary-source confirmation of their joint
 prediction. Validation queued as the next task; the promotion (the card-event
 composition finding) follows it.
+
+### 25. The validation lands; the composition finding PROMOTED (2026-11-30)
+
+**T-235 (@ 28db1e3, 267/267, own decoder):** the composition finding SURVIVES — the
+core claims PASS (the chain identity, the +0x890 hook's universality, the return
+contract with the bge polarity derived from first principles, the chosen target's
+safety, the live round's consistency). **Two investigator claims carried as
+amendments:** T-233 K8's OUT-arm wording (0x404D6C90 does not call DisMount; 5/6
+coverage; the 0xF0000047 pin was a script defect) and **T-234's class-(c) "0
+candidates" WITHDRAWN** (a vacuous-pass defect — `r.get("addr")` vs the key "va";
+the corrected scan: 8 of 20,488 examined, triaged 0 benign, as scoped INCONCLUSIVE).
+**V7's fingerprint: conditional** — the live round's final free head was the LAST node
+in FreeResource's walk (node 32), not the root; the validator's §4 wording governs.
+The auditor's own 3 first-run slips: disclosed, fixed pre-verdict.
+
+**Finding F82 promoted (XHF-406):** the card-out unmount consumes the +0x890 FreeNode
+hook — **a host-chosen, non-installed code address written there via the F79 arm is
+CALLED by the camera. The first host-chosen code execution, live-proven end to end:
+0x4006802C written, freshness-verified, consumed by the owner's card pop, restored
+before the reseat, zero collateral.** The chain F79 (the write) → F80 (the slots) →
+F82 (the consumption) is live-proven on the owner's camera, with the evidence class
+(map necessity + freshness, no unique marker for the returning-1 class) stated in
+the finding itself.
+
+**The parked refinements:** the validator's walk-pair locator (root vs last-freed,
+read-only, a future live session); the unique-marker negative-return variant (MEDIUM
+risk); the in-window payload class (the cache hazard stands).
