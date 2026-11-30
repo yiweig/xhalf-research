@@ -620,3 +620,36 @@ language table, triple-anchored) → `SAVE_UpdateSetupPara` writes **`B:\USER_RE
   `ResetUIDefaultSetting` — byte-proven, live-confirmed by the owner's clock
   observation), the alternatives all dead, the owner's fixes durable. The composition
   round remains halted pending the owner's re-scope decision.
+
+### 21. The live card-event probe (2026-11-30 11:50–11:52; read-only, owner-driven)
+
+**Setup:** the format incident (the owner's own 10:56 menu format — fully diagnosed in
+three steps: the zero object count, the gate failing to arm, the card's fresh state)
+was resolved by rewriting the trigger file (2 B, verified); the boot-then-cable
+sequence re-armed the gate on the first try (11:50). The interim attach failures are
+fully explained by the wiped card (no file) — no camera fault.
+
+**The probe (the card pop + reseat, mid-session, ops armed):**
+- **The camera processes the card event in USB-PTP mode**: the owner observed the
+  LED flashing green/red ~2 s on reseat (the remount working); the screen unchanged.
+- **The measured fingerprint:** free 3 → 4, in-use 14 → 13 (both walks truncate at the
+  same out-of-window node — the readable in-window delta is exactly one node moved
+  in-use → free); the free-list HEAD moved (0x40e596b8 → 0x40e56778) — nodes were
+  pushed/popped through the event. The mount machinery demonstrably ran.
+- **The VFS slot survived the event unchanged** (the original family, byte-identical)
+  — the map's "nothing re-installs the slot" negative, live-confirmed for the
+  CARD-EVENT path (previously only confirmed for the 0x1025 path).
+- **The ops persisted across the event** (registrations within the boot — the 0x1027
+  reads ran throughout).
+- **A design-relevant discovery:** the pool is NEARLY DRAINED at this boot (3-4 free
+  nodes — the post-format mount activity), and T-221's extra consumer — the
+  empty-free-list branch \`blx\` at \`0x4005C664\` consuming the k=1 slot
+  \`0x40E4F134\` (offset 0x1232, installed \`0x4005B72C\`) — becomes LIVE-relevant at
+  this pool state: a mount at a drained pool may take the k=1 path, not C4. The
+  composition's target selection may depend on the pool state at trigger time.
+
+**The probe's verdict:** the card event is a behaviorally-validated trigger: it
+drives the mounts, leaves the slot armed, and the ops read through it. The remaining
+gap for the composition design is the static identity check — now enriched with the
+consumer-selection question (which blx at which pool state: C4/k=0 or
+0x4005C664/k=1).
