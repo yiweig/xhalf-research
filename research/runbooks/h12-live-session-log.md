@@ -564,3 +564,18 @@ proven mechanism); the drift's origin is old-unit-history vs. first-activation �
 now under trace with the EnablePTPAP attach path as the one remaining today-side
 candidate** (its untraced callees ran for the first time at ~09:11, one minute
 before the field read 1).
+
+**§19 closure (2026-11-30 10:48; the owner power-cycled, the UI stayed English):**
+- **The fix is DURABLE: post-power-cycle, `+0xC0` reads `00 00`** — the boot loaded
+  English from the file; the record and the UI are now synchronized. The owner's
+  camera is stable; the practical incident is CLOSED.
+- **The checksum byte 14 is unchanged (`0x4D`)** — the language fix persisted to the
+  file WITHOUT a whole-record re-save (a targeted/partial persist path wrote the
+  field; or the boot itself persisted it) — a new map datum for the trace: the
+  language menu's persist is not the T-211 whole-record save.
+- The full attribution (old-unit-history vs. first-activation artifact) lands with
+  the running traces; the byte-level census already establishes: no in-image writer
+  of +0xC0; the boot reloads the file; the file's 1 pre-dated our save (our save did
+  not change the file's language content — it wrote the same value back); the
+  post-save boot's first-time application of the field remains the open mechanism
+  (the re-stamp 0x32→0x4D and other save-induced bytes are the candidates).
