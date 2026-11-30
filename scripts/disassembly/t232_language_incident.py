@@ -905,6 +905,176 @@ def checks_mounts(sl, md) -> None:
 
 
 # ---------------------------------------------------------------------------
+# C24: the follow-up — the +0xC0 code-writer census (0) and the EnablePTPAP
+# attach closure (no record access).  Added 2026-11-30 (same task, XHF-402).
+# ---------------------------------------------------------------------------
+
+ATTACH = 0x405C8F64          # DPS/PTP attach entry (T-214 §4)
+ATTACH_END = 0x405C9C18
+PTP_INIT = 0x405CA428
+SOUND_INIT = 0x40158AFC      # tentative label: WAV/mutex init called from boot
+SOUND_LOAD = 0x4015D0F0
+BOOT_RECORD_GETTER = 0x405219A0
+FILE_LOADER = 0x4015BA48
+LANGUAGE_HANDLER = 0x40483048
+
+
+def _ldr_literal(word_: int, va: int):
+    """Value of an A32 LDR-literal word, else None."""
+    if (word_ >> 26) & 3 != 1 or (word_ >> 25) & 1 or not ((word_ >> 24) & 1):
+        return None
+    if (word_ >> 22) & 1 or (word_ >> 21) & 1 or not ((word_ >> 20) & 1):
+        return None
+    if ((word_ >> 16) & 0xF) != 0xF:
+        return None
+    imm = word_ & 0xFFF
+    pool = va + 8 + (imm if (word_ >> 23) & 1 else -imm)
+    return pool
+
+
+def checks_attach(sl, md) -> None:
+    print("\n-- C24 follow-up: +0xC0 store census and the EnablePTPAP attach closure --")
+    blob = sl._blob()
+    words = [struct.unpack_from("<I", blob, i)[0] for i in range(0, len(blob) & ~3, 4)]
+
+    def wn(i: int) -> int:
+        return words[i]
+
+    def va_of(i: int) -> int:
+        return 0x40000000 + i * 4
+
+    def is_push_lr(w_: int) -> bool:
+        return ((w_ >> 25) & 7) == 4 and ((w_ >> 20) & 1) == 0 \
+            and ((w_ >> 16) & 0xF) == 13 and ((w_ >> 14) & 1) == 1
+
+    # Pre-indexed store at offset 0xC0: standard STR/STRB and STRH/STRD.
+    sites = []
+    for i, w_ in enumerate(words):
+        if (w_ >> 26) & 3 == 1 and ((w_ >> 25) & 1) == 0 and ((w_ >> 24) & 1) == 1 \
+                and ((w_ >> 20) & 1) == 0 and (w_ & 0xFFF) == 0xC0:
+            sites.append(i)
+        elif (w_ >> 25) & 7 == 0 and ((w_ >> 24) & 1) == 1 and ((w_ >> 22) & 1) == 0 \
+                and ((w_ >> 20) & 1) == 0:
+            off = (((w_ >> 8) & 0xF) << 4) | (w_ & 0xF)
+            if off == 0xC0 and (w_ >> 4) & 0xF in (0xB, 0xF):
+                sites.append(i)
+    eq("C24.1 pre-indexed store-at-+0xC0 sites", len(sites), 904, str)
+
+    rec_hits = []
+    for i in sites:
+        w_ = wn(i)
+        base = (w_ >> 16) & 0xF
+        if base in (12, 13, 15):
+            continue
+        # Enclosing function: nearest preceding push {...lr}.
+        start = max(0, i - 0x800)
+        for j in range(i - 1, max(0, i - 0x800) - 1, -1):
+            if is_push_lr(wn(j)):
+                start = j
+                break
+        value = None
+        for j in range(i - 1, start - 1, -1):
+            w2 = wn(j)
+            if ((w2 >> 25) & 7) == 5 and ((w2 >> 24) & 0xF) == 0xB:  # BL
+                if base in (0, 1, 2, 3, 12):
+                    value = None
+                    break
+                continue
+            if ((w2 >> 26) & 3) == 1 and ((w2 >> 16) & 0xF) != 0xF:
+                if ((w2 >> 12) & 0xF) == base and ((w2 >> 20) & 1) == 1:
+                    pool = _ldr_literal(w2, va_of(j))
+                    value = sl.read_u32(sl.va_to_off(pool)) \
+                        if pool and 0x40000000 <= pool < 0x40000000 + sl.size - 4 else None
+                    break
+            if ((w2 >> 25) & 7) == 0 and ((w2 >> 4) & 0xF) in (0xB, 0xD, 0xF, 0x1):
+                if ((w2 >> 12) & 0xF) == base and ((w2 >> 20) & 1) == 1:
+                    value = None
+                    break
+            if ((w2 >> 24) & 0xF) in (0xD, 0xB) and ((w2 >> 21) & 1) == 0 \
+                    and ((w2 >> 12) & 0xF) == base:
+                value = None
+                break
+        if isinstance(value, int) and REC - 0x40 <= value < REC + 0x400:
+            rec_hits.append((va_of(i), value))
+    eq("C24.2 REC-based +0xC0 stores (per-function backward definition)", rec_hits, [], str)
+
+    # Negative control: the nearest textual `ldr r5,=REC` (0x40158A08) belongs to
+    # the *previous* function; the sound init's r5 is set at 0x40158B00.
+    eq("C24.3 sound-init store word", word(sl, 0x40158CD8), 0xE58500C0)
+    eq("C24.4 sound-init r5 definition", word(sl, 0x40158B00), 0xE59F51E8)
+    eq("C24.5 sound-init r5 pool (not REC)", sl.read_u32(sl.va_to_off(0x40158CF0)),
+       0x40F12990, lambda v: "0x%08X" % v)
+
+    # Direct-BL closure of the attach entry and Ptp_Init.
+    bl_map = {}
+    for i, w_ in enumerate(words):
+        if (w_ >> 24) & 0xF == 0xB:
+            va = va_of(i)
+            bl_map[va] = xhalf.branch_target(w_, va)
+    idx = xhalf.FunctionIndex()
+
+    def extent(start_va: int) -> int:
+        r = idx.by_addr(start_va)
+        if r:
+            return r["end_va"]
+        va = start_va
+        while va < start_va + 0x4000 and va < 0x40000000 + sl.size:
+            w_ = word(sl, va)
+            if va > start_va and (w_ == 0xE12FFF1E or (w_ & 0xFFFF8000) == 0x08BD8000):
+                return va + 4
+            va += 4
+        return min(start_va + 0x4000, 0x40000000 + sl.size)
+
+    def closure(roots):
+        seen = set()
+        frontier = [(r, 0) for r in roots]
+        while frontier:
+            f, d = frontier.pop()
+            if f in seen or d > 8:
+                continue
+            seen.add(f)
+            a, b = f, extent(f)
+            for site, tgt in bl_map.items():
+                if a <= site < b and tgt not in seen:
+                    frontier.append((tgt, d + 1))
+        return seen
+
+    att = closure([ATTACH, PTP_INIT])
+    check("C24.6 attach+Ptp_Init closure size", len(att) >= 400,
+          "%d functions (depth 8)" % len(att))
+
+    rec_lit = []
+    for f in att:
+        a, b = f, extent(f)
+        if any(word(sl, va) == REC for va in range(a, b, 4)):
+            rec_lit.append(f)
+    eq("C24.7 attach-closure functions containing the REC literal", rec_lit, [], str)
+
+    sinks = {
+        COLDDATA_LOAD: "record-load", COLDDATA_SAVE: "record-save",
+        GET_REC_LANGTYPE: "+0xC0-getter", OSD_SET_LANGUAGE: "ui-language-set",
+        LANGUAGE_HANDLER: "language-handler", BOOT_RECORD_GETTER: "boot-getter",
+        SOUND_INIT: "sound-init", SOUND_LOAD: "wav-loader",
+    }
+    reached = sorted(name for t, name in sinks.items() if t in att)
+    eq("C24.8 attach-closure sinks reached", reached, [], str)
+
+    eq("C24.9 attach file predicate", bl_target(sl, 0x405C9030), 0x405219CC,
+       lambda v: "0x%08X" % v)
+    eq("C24.10 attach calls Ptp_Init", bl_target(sl, 0x405C9040), PTP_INIT,
+       lambda v: "0x%08X" % v)
+
+    # Boot population: file -> REC (DIRECT).
+    eq("C24.11 boot getter call (fall-through)", bl_target(sl, 0x405175E4),
+       BOOT_RECORD_GETTER, lambda v: "0x%08X" % v)
+    eq("C24.12 boot getter calls the loader", bl_target(sl, 0x405219B8),
+       COLDDATA_LOAD, lambda v: "0x%08X" % v)
+    eq("C24.13 loader veneer", word(sl, COLDDATA_LOAD), 0xEA00D72B)
+    eq("C24.14 loader target", xhalf.branch_target(word(sl, COLDDATA_LOAD), COLDDATA_LOAD),
+       FILE_LOADER, lambda v: "0x%08X" % v)
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
@@ -932,6 +1102,7 @@ def main() -> int:
     checks_persistence(sl, md)
     checks_census(sl, md)
     checks_langtype(sl, md)
+    checks_attach(sl, md)
     checks_checksum_gate(sl, md)
     checks_mounts(sl, md)
 

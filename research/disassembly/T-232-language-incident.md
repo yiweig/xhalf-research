@@ -1,7 +1,7 @@
 # T-232 — The language incident: what the `0x1025 P1=1` arm does after the save
 
 **Task:** T-232 (`disassembly-analyst`, Linear XHF-402). Static, read-only, offline. **Status:** investigative, **pending independent validation**; the lead owns canonical grades.
-**Script:** `python3 -I scripts/disassembly/t232_language_incident.py` → **149 PASS, 0 FAIL**, exit 0 (exit 2 on slice hash/size mismatch, exit 3 if Capstone is unavailable, exit 1 on any FAIL). Two runs are byte-identical; `--check` prints only failures plus the result line. Script SHA-256 `5888221d54a70543f73e2e97faf1201bacec11d0ef3d7fae088898308128c6b4`.
+**Script:** `python3 -I scripts/disassembly/t232_language_incident.py` → **163 PASS, 0 FAIL**, exit 0 (exit 2 on slice hash/size mismatch, exit 3 if Capstone is unavailable, exit 1 on any FAIL). Two runs are byte-identical; `--check` prints only failures plus the result line. Script SHA-256 `544cea5266381c2300b328d8d48dd0f904b2ed0a6b34aa762c49cee18f922d7e`.
 
 ## 0. Provenance and conventions
 
@@ -185,6 +185,37 @@ The lead's §20 proposes the save's re-stamp (`+0x3FE`: `0x32 → 0x4D`) as a ca
 
 **Consequence.** The stored checksum is *written, never validated* anywhere this census can see. It therefore cannot be the switch that changed the boot's behaviour between the pre-save and post-save power cycles. If the `+0xC0` field really is applied at boot, the gate must be something else (a version/flag byte, or none), and the reader is still unresolved (§4b).
 
+## 4d. Follow-up (2026-11-30): the EnablePTPAP attach path is ruled out; the `+0xC0` writer census is 0
+
+The owner's field note raises one remaining today-side candidate: the **first** EnablePTPAP activation (~09:11, one minute before the 09:12 read) running T-214 §4's untraced attach callees. This section answers that question directly and re-derives the `+0xC0` writer census with a method that does not depend on the literal-anchored CFG walk of C22.
+
+### 4d.1 The attach path cannot touch `REC`
+
+| Fact | Evidence | Grade |
+|---|---|---|
+| attach entry and body | `0x405C8F64`; body `[0x405C8F64, 0x405C9C18)`; `0x405C9030 EBFD6265 -> 0x405219CC` (the `D:\EnablePTPAP.txt` predicate); `0x405C9040 EB0004F8 -> 0x405CA428` (`Ptp_Init`) | DIRECT |
+| direct-BL closure | `{0x405C8F64, 0x405CA428}` over direct BL, depth 8 = **490 functions** (index extents where present, `push {..lr}`/`bx lr` heuristic otherwise) | DIRECT (scoped) |
+| no record base in the closure | **no function body in the closure contains the word `0x40E4DF02`** | DIRECT (scoped) |
+| no record/sound/language sink reached | the closure reaches none of `0x40125D94/98` (load), `0x40125E4C` (save), `0x401252B8` (`+0xC0` getter), `0x40158AFC`/`0x4015D0F0` (sound init/loader), `0x401F86DC` (OSD language set), `0x40483048` (language handler), `0x405219A0` (boot record getter) | DIRECT (scoped) |
+
+**Verdict: the first EnablePTPAP activation is RULED OUT as a writer of `REC+0xC0`** (and as a reader of the record at all). T-214 §4's named untraced callees (`0x405CBC18`, `0x4015C318`, `0x4015BF04`, `0x4038DDB0`, `0x405C6954`, `0x405E6868` code `0x206`, `0x405E6BC4`) are all inside this closure and none contains a record access. Blind spots: indirect `blx`/`ldr pc`, Thumb, and a callee whose extent the heuristic truncates; the whole-slice store census below is independent of dispatch.
+
+### 4d.2 The `+0xC0` writer census (independent method): 0 code writers
+
+Method: every **pre-indexed** store encoding with immediate offset `0xC0` (standard `STR/STRB` and extra `STRH/STRD`; post-indexed `P=0` stores write at offset 0 and are excluded), then a per-function backward definition of the store's base register (nearest `push {...lr}` bounds the function; a prior `BL` clobbers `r0-r3/r12`; `r4-r11` survive).
+
+| Fact | Evidence | Grade |
+|---|---|---|
+| pre-indexed store-at-`+0xC0` sites in the slice | **904** | DIRECT |
+| sites whose base resolves to `REC` (+ any offset) | **0** | DIRECT (scoped to straight-line definitions within the bounded function; a base set on a branch path is a blind spot) |
+| the nearest `ldr r5,=REC` is a **different function** | `0x40158A08 E59F509C` (pool `0x40158AAC = REC`) is inside `0x401589E4`, which ends `0x40158AA4 pop {r4,r5,r6,r7,pc}`. The next function's store `0x40158CD8 E58500C0 str r0,[r5,#0xC0]` sets its own `r5` at `0x40158B00 E59F51E8` (pool `0x40158CF0 = 0x40F12990`), **not** `REC` | DIRECT |
+
+This confirms C22's "0 resolved writers" by a second, independent method, and records the instruction-accurate trap that a naive "nearest literal" heuristic falls into: `0x40158CD8` is a store to `0x40F12A50`, not `REC+0xC0`.
+
+**Boot population of `+0xC0` is therefore the file load only** (`0x405219A0 -> 0x40125D94 -> 0x4015BA48`, copying all 0x400 bytes), plus the host-only `0x1027` Write arm. The 09:12 `+0xC0 = 0x0001` is the **value loaded from `COLDDATA.BIN` at boot**; nothing between boot and 09:12 wrote it. That makes the `+0xC0` drift **old-unit-history / pre-existing file content**, not a first-activation artifact.
+
+**Consequence for the incident.** The attach path is ruled out; the `+0xC0` field is file-loaded and inert (dead reader); the load-bearing language cause remains the `0x1025` arm's `ResetUIDefaultSetting(1)` reading `REC+0xC4 = 1` and setting `nLanguage = 4` (§2.2, §5(ii)). The follow-up therefore **does not change** the verdict: today-side, the trigger is the cause and the attach path is not. The post-cycle `+0xC0 = 0` remains an aliased/parameterless write or a host write (UNKNOWN); it does not affect the language.
+
 ## 5. (d) The verdict, mechanism by mechanism
 
 Live facts used (from the lead / runbook §17–§19): `REC+0xC4` read `0x0001` at 09:12 **before any write**; the 09:23 round sent one idempotent `0x1027` write at window offset `0x122A` (verified byte-identical) and one `0x1025 P1=1`; the post-round read showed the checksum byte at `+0x3FE` recomputed `0x32 → 0x4D`; no `0x1021` was ever sent; the UI was English through 2026-11-23 and Portuguese after today's power cycle; the owner's menu fix then moved `+0xC0` 1 → 0 and the UI returned to English.
@@ -195,6 +226,7 @@ Live facts used (from the lead / runbook §17–§19): `REC+0xC4` read `0x0001` 
 | **(ii)** The post-save housekeeping applying a record field to the UI | **PASS, with a sharper reading.** Call 11 is unconditional: `ResetUIDefaultSetting(1)` → `InitUISetupGroup(1,1)` reset branch → reads `REC+0xC4` → for 1 writes `nLanguage = 4` (Portuguese) + 4 other default bytes → `SAVE_UpdateSetupPara` writes `UISETUPO.BIN` → next boot applies it. No other caller of `ResetUIDefaultSetting` exists in the slice (one direct BL, zero pointer words). `InitUISetupGroup` has three callers, and only this one passes `r0 != 0`. | **PASS** (DIRECT for the chain; DATA FLOW for the file write; the observed Portuguese matches the predicted value exactly) |
 | **(iii)** The drive-1 remount disturbing a settings store | **FAIL / unsupported.** Drive 1 is `C:` (NAND); the settings store is on `B:` (id 7), which is never remounted. `MountMedia` performs no file write. | **FAIL** (as the mechanism) |
 | **(iv)** Unrelated to our ops | **FAIL for the language change.** `ResetUIDefaultSetting` has exactly one caller in the slice — the `0x1025` arm — and the round ran it. The 16-byte write is idempotent and outside the record; the reads cannot change state. The timing (English → trigger → power cycle → Portuguese) and the predicted value (4) match. Residual UNKNOWN: a manual menu change by the owner (cannot be excluded by static evidence) or a non-slice (Linux-side) call. | **PASS for "the trigger explains it"**; manual change **not excluded** |
+| **(v)** The first EnablePTPAP activation (attach path) wrote `+0xC0` | **FAIL.** The attach+Ptp_Init closure (490 functions, depth 8) contains no `REC` literal and reaches no record load/save/getter, sound init, or language set (§4d.1). The whole-slice store census finds 0 `REC`-based `+0xC0` writers (§4d.2). | **FAIL** (as the today-side mechanism) |
 
 **Can the 09:23 trigger + save explain the change?** **Yes** — the trigger, through its own `ResetUIDefaultSetting(1)` call. Whether the *save* also contributed depends on the open `+0xC0` question (§4b): if nothing reads `+0xC0` at boot (the reading the APP supports), the save is incidental to the language and only the reset mattered; if a reader exists outside the resolved census, the save's `+0xC0 = 1` also contributed. Either way the trigger is the cause, and the trigger would have set `nLanguage = 4` even if the 16-byte write had never happened.
 
@@ -262,20 +294,22 @@ Note on the checksum datum: `0x32 → 0x4D` is the low byte of the u16 at `+0x3F
 | T232-6 | `0x0001` in `REC+0xC4` is not "Portuguese"; it is ModelType 1, whose reset bundle is Portuguese | **PASS**, DIRECT |
 | T232-7 | The 09:23 trigger explains the observed language change; the 16-byte write and the COLDDATA save content do not | **PASS** (static chain + timing + unique caller); manual menu change / non-slice caller **not excluded** |
 | T232-8 | Drive-1 remount (`C:`, NAND) does not disturb the settings store (`B:`, id 7) | **PASS**, scoped |
-| T232-9 | `REC+0xC0` is `LanguageType`, tag-provisioned; the APP has 2 resolved readers (a dead accessor and the Clbt dump), 0 resolved writers, and no 32-bit build of the record address | **PASS**, scoped (whole-slice word scan, direct BL/pool scan, literal-anchored A32 dataflow); a parameter-passed reader is not excluded |
+| T232-9 | `REC+0xC0` is `LanguageType`, tag-provisioned; the APP has 2 resolved readers (a dead accessor and the Clbt dump), 0 resolved writers, and no 32-bit build of the record address | **PASS**, scoped (whole-slice word scan, direct BL/pool scan, literal-anchored A32 dataflow; independently re-derived by the 904-site pre-indexed store census, §4d.2); a parameter-passed reader is not excluded |
+| T232-12 | The first EnablePTPAP attach path (and `Ptp_Init`) cannot write `REC+0xC0` or read the record: its 490-function direct-BL closure contains no `REC` literal and reaches no record/sound/language sink | **PASS**, scoped (direct BL depth 8 + whole-slice store census) |
+| T232-13 | `REC+0xC0` at 09:12 is the value loaded from `COLDDATA.BIN` at boot; the drift is old-unit-history / pre-existing file content, not a first-activation artifact | **PASS** for "no today-side code writer" (scoped); the file's pre-09:23 bytes are not in the slice |
 | T232-11 | The record's `+0x3FE` checksum is written and never validated; the boot COLDDATA consumer is a 9-instruction load-and-return with no checksum access | **PASS**, scoped (literal-anchored A32) |
 | T232-10 | On-device execution of the reset | **INCONCLUSIVE** (static); the observation is consistent and no other caller exists in the slice |
 
 ## 11. Reproduction
 
 ```
-python3 -I scripts/disassembly/t232_language_incident.py           # full report, 149 checks
+python3 -I scripts/disassembly/t232_language_incident.py           # full report, 163 checks
 python3 -I scripts/disassembly/t232_language_incident.py --check   # failures + result only
 python3 -I scripts/disassembly/t232_language_incident.py | tail -6 # the chain summary
 ```
 
-Self-check classes (C1-C22): slice hash/size; record/SetupPara arithmetic for both fields; every pinned word of the arm and of the reset chain; branch targets recomputed from the imm24 field; the 15-call order; the absence of any store/record load before the save; the 5-way switch table and per-case language immediate; the 35-entry enum and its three independent anchors; the `UISETUPO.BIN` write path and length; the 16-site `+0xC4` census (each word re-checked as a halfword transfer with immediate 0xC4 and the correct direction); the accessor's 22-caller census; the `+0xC0` accessor, labels and three whole-slice negatives; the boot loader and the "checksum is never validated" negative (C23) (no 4-byte word equals `REC+0xC0`, no `MOVT #0x40E4` builds the record, all 39 halfword stores `#0xC0` are unresolved to a record base); the tag-provisioning words; the mount table by drive id; the NAND driver string; the mount arguments; and the negative controls (write offsets, save length/offset).
+Self-check classes (C1-C24): slice hash/size; record/SetupPara arithmetic for both fields; every pinned word of the arm and of the reset chain; branch targets recomputed from the imm24 field; the 15-call order; the absence of any store/record load before the save; the 5-way switch table and per-case language immediate; the 35-entry enum and its three independent anchors; the `UISETUPO.BIN` write path and length; the 16-site `+0xC4` census (each word re-checked as a halfword transfer with immediate 0xC4 and the correct direction); the accessor's 22-caller census; the `+0xC0` accessor, labels and three whole-slice negatives; the boot loader and the "checksum is never validated" negative (C23) (no 4-byte word equals `REC+0xC0`, no `MOVT #0x40E4` builds the record, all 39 halfword stores `#0xC0` are unresolved to a record base); the tag-provisioning words; the C24 follow-up (the 904-site pre-indexed store-at-+0xC0 census with per-function base provenance, the sound-init negative control, and the 490-function EnablePTPAP attach closure); the mount table by drive id; the NAND driver string; the mount arguments; and the negative controls (write offsets, save length/offset).
 
 **Supersedes `f1fdd42` (same two paths).** A parallel worker committed a different report+script at these paths at 10:43 (`f1fdd42`, "REC+0xC0 is LanguageType…"). This version was produced independently and consolidates both: it keeps that version's `+0xC0` whole-slice negatives (re-derived here as C22) and adds the `ResetUIDefaultSetting` → `nLanguage` chain, which is the load-bearing mechanism for the language change. `f1fdd42`'s content remains in git history (and a copy in the analyst's session temp). The lead should treat this pair as T-232's single deliverable and reconcile the duplicate assignment.
 
-Pre-handoff check: (1) every word and range above was re-decoded by the script, and the errors found during drafting (the `ldr r3,[r6]` dereference in the switch cases, the halfword immediate split `imm4H:imm4L`, and three mis-pinned `ldrh/strh #0xC0/#0xBE` words) were corrected before handoff; (2) the CFG path P1 test → save → mounts → reset → switch → `strb` → flush is followed through the actual branch words, with no branch able to skip the reset; (3) the value flow `[0x40D6541C] → SetupPara → +0x13 → UISETUPO.BIN` is explicit, and the runtime pointer slot is distinguished from its image initialiser; (4) the best alternative (the field is a language mirror, or the owner changed the language) is stated and given discriminating live checks; (5) the PASS/FAIL/INCONCLUSIVE labels match the demonstrated evidence, and the destructive on-device confirmation is explicitly withheld pending owner approval.
+Pre-handoff check: (1) every word and range above was re-decoded by the script, and the errors found during drafting (the `ldr r3,[r6]` dereference in the switch cases, the halfword immediate split `imm4H:imm4L`, and three mis-pinned `ldrh/strh #0xC0/#0xBE` words) were corrected before handoff; (2) the CFG path P1 test → save → mounts → reset → switch → `strb` → flush is followed through the actual branch words, with no branch able to skip the reset; (3) the value flow `[0x40D6541C] → SetupPara → +0x13 → UISETUPO.BIN` is explicit, and the runtime pointer slot is distinguished from its image initialiser; (4) the best alternative (the field is a language mirror, or the owner changed the language) is stated and given discriminating live checks; (4b) the follow-up attach path was ruled out by its own 490-function closure and the independent 904-site store census, and the `0x40158CD8` near-miss was caught (its `r5` is `0x40F12990`, not `REC`); (5) the PASS/FAIL/INCONCLUSIVE labels match the demonstrated evidence, and the destructive on-device confirmation is explicitly withheld pending owner approval.
