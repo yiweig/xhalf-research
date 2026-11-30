@@ -92,8 +92,8 @@ class PtpUsb:
 
     def close_session(self):
         try:
-            self.cmd(0x1014, [])
-            code, tid, _ = self.read_reply()
+            self._cmd_container(0x1014, [])
+            typ, code, tid, _ = self._read_container()
             log(f"CloseSession -> {code:#06x}")
         except Exception as e:
             log(f"CloseSession best-effort failed (ignored): {e}")
