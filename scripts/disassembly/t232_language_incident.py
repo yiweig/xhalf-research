@@ -810,6 +810,45 @@ def checks_langtype(sl, md) -> None:
           repr(cstr(sl, v or 0)))
 
 
+
+# ---------------------------------------------------------------------------
+# C23: is the record's checksum a validity gate? (no)
+# ---------------------------------------------------------------------------
+
+
+def checks_checksum_gate(sl, md) -> None:
+    print("\n-- C23 the record checksum is written, never validated --")
+    eq("C23.1 boot loader is a push", word(sl, 0x405219A0), 0xE92D4010)
+    eq("C23.2 boot loader reads REC", sl.read_u32(sl.va_to_off(0x405219C4)), REC,
+       lambda v: "0x%08X" % v)
+    eq("C23.3 boot loader loads the file", bl_target(sl, 0x405219B8), COLDDATA_LOAD,
+       lambda v: "0x%08X" % v)
+    eq("C23.4 boot loader returns [REC+0x0A] and nothing else", word(sl, 0x405219BC),
+       0xE5D4000A)
+    eq("C23.5 boot loader returns", word(sl, 0x405219C0), 0xE8BD8010)
+    # no access to the checksum field anywhere in that function
+    body = dis(sl, md, 0x405219A0, 0x405219C8)
+    check("C23.6 the boot loader never touches REC+0x3FE",
+          not any("0x3fe" in i.op_str.lower() for i in body),
+          ", ".join("%s %s" % (i.mnemonic, i.op_str) for i in body))
+
+    hits = _census(sl, md, REC + 0x3FE)
+    eq("C23.7 resolved accesses to REC+0x3FE in the slice", sorted(hits.items()), [],
+       lambda v: str(v))
+
+    print("        the only writer is the save routine's unconditional re-stamp:")
+    eq("C23.8 movw r5,#0x3FE", word(sl, 0x40125E98), 0xE30053FE)
+    eq("C23.9 checksum call", bl_target(sl, 0x40125EA4), 0x4015BD58,
+       lambda v: "0x%08X" % v)
+    eq("C23.10 checksum store", word(sl, 0x40125EC8), 0xE184A0B5)
+    between = dis(sl, md, 0x40125EA8, 0x40125EC8)
+    imports = [i for i in between if i.mnemonic.startswith("b")]
+    check("C23.11 the store is unconditional (only the log call between)",
+          len(imports) == 1 and imports[0].mnemonic == "bl"
+          and bl_target(sl, imports[0].address) == 0x40004064,
+          ", ".join("%s %s" % (i.mnemonic, i.op_str) for i in between))
+
+
 # ---------------------------------------------------------------------------
 # C18-C21: mount, volumes, and the negative controls
 # ---------------------------------------------------------------------------
@@ -893,6 +932,7 @@ def main() -> int:
     checks_persistence(sl, md)
     checks_census(sl, md)
     checks_langtype(sl, md)
+    checks_checksum_gate(sl, md)
     checks_mounts(sl, md)
 
     print("\n-- result --")

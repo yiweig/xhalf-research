@@ -1,7 +1,7 @@
 # T-232 — The language incident: what the `0x1025 P1=1` arm does after the save
 
 **Task:** T-232 (`disassembly-analyst`, Linear XHF-402). Static, read-only, offline. **Status:** investigative, **pending independent validation**; the lead owns canonical grades.
-**Script:** `python3 -I scripts/disassembly/t232_language_incident.py` → **138 PASS, 0 FAIL**, exit 0 (exit 2 on slice hash/size mismatch, exit 3 if Capstone is unavailable, exit 1 on any FAIL). Two runs are byte-identical; `--check` prints only failures plus the result line. Script SHA-256 `8e6388bc0a15918d74b7037f9b4995667ae6f42ec881fdb3f5412770d95a62a4`.
+**Script:** `python3 -I scripts/disassembly/t232_language_incident.py` → **149 PASS, 0 FAIL**, exit 0 (exit 2 on slice hash/size mismatch, exit 3 if Capstone is unavailable, exit 1 on any FAIL). Two runs are byte-identical; `--check` prints only failures plus the result line. Script SHA-256 `5888221d54a70543f73e2e97faf1201bacec11d0ef3d7fae088898308128c6b4`.
 
 ## 0. Provenance and conventions
 
@@ -173,6 +173,18 @@ What this does and does not settle:
 
 If `+0xC0` is a **mirror** written by the language setter (the simplest reading consistent with both the dead reader and the owner's 1 → 0 fix), then the boot language comes from `SetupPara.nLanguage`, the 09:23 save's `+0xC0 = 1` is inert, and the trigger's reset is the sole cause. If instead a reader exists outside the resolved census, both mechanisms contributed. Either way the trigger is the cause; the only open question is *which of its two effects* is load-bearing.
 
+## 4c. Is the record checksum a validity gate? No
+
+The lead's §20 proposes the save's re-stamp (`+0x3FE`: `0x32 → 0x4D`) as a candidate that made the next boot apply a field for the first time. The APP does not support a checksum gate:
+
+| Fact | Evidence | Grade |
+|---|---|---|
+| the boot's COLDDATA consumer is 9 instructions: load 0x400 B, return `[REC+0x0A]` | `0x405219A0 push {r4,lr}`; `ldr r4,=REC`; `mov r1,#0`; `mov r2,#0x400`; `mov r3,r4`; `ldr r0,=A:\RO_RES\COLDDATA.BIN`; `bl 0x40125D94`; `ldrb r0,[r4,#0x0A]`; `pop {r4,pc}` | DIRECT |
+| that function never touches `+0x3FE` | no `ldr/ldrh/strh` with an immediate `0x3FE` in its body | DIRECT |
+| nothing in the slice *reads* `REC+0x3FE` with a resolved base | the `+0x3FE` census returns 0 sites. The only writer is the save routine itself: `movw r5,#0x3FE` (`0x40125E98`), `bl 0x4015BD58` (`0x40125EA4`), the `Cold Data CheckSum re-conut` log, then `strh sl,[r4,r5]` (`0x40125EC8`) unconditionally | DIRECT (scoped to literal-anchored A32; a reader through a buffer parameter is not excluded) |
+
+**Consequence.** The stored checksum is *written, never validated* anywhere this census can see. It therefore cannot be the switch that changed the boot's behaviour between the pre-save and post-save power cycles. If the `+0xC0` field really is applied at boot, the gate must be something else (a version/flag byte, or none), and the reader is still unresolved (§4b).
+
 ## 5. (d) The verdict, mechanism by mechanism
 
 Live facts used (from the lead / runbook §17–§19): `REC+0xC4` read `0x0001` at 09:12 **before any write**; the 09:23 round sent one idempotent `0x1027` write at window offset `0x122A` (verified byte-identical) and one `0x1025 P1=1`; the post-round read showed the checksum byte at `+0x3FE` recomputed `0x32 → 0x4D`; no `0x1021` was ever sent; the UI was English through 2026-11-23 and Portuguese after today's power cycle; the owner's menu fix then moved `+0xC0` 1 → 0 and the UI returned to English.
@@ -200,6 +212,7 @@ Note on the checksum datum: `0x32 → 0x4D` is the low byte of the u16 at `+0x3F
 | T-213 §3 (row `0x405CAB48`) | "SFR (writes whatever the RAM record holds)" | Correct for the save; the arm's *other* effects (reset, RTC, remounts) were out of its scope and are now recorded. |
 | T-223 §7 | "the side effects before C4 … the COLDDATA save and the DisMount/MountMedia(1) mounts … all run first" | Add: after the mounts the arm also calls `ResetUIDefaultSetting(1)` (UI defaults + RTC) before replying. |
 | runbook §19 | "the trigger's save persisted a pre-diverged RAM field [and the next boot honoured it]" | The save did persist the diverged record, but for the **language** the corroborated link is the same trigger's `ResetUIDefaultSetting` → `nLanguage = 4`. For `+0xC0` the save-persist link is unproven (no APP reader). |
+| runbook §20 | "the post-save boot's first-time application of the field … (the re-stamp 0x32→0x4D and other save-induced bytes are the candidates)" | §4c: the checksum is never validated and the boot consumer does not read it, so the re-stamp cannot be the gate. The unresolved link remains the `+0xC0` reader (§4b). The post-cycle `+0xC0 = 0` implies a targeted persist or a boot-side write — UNKNOWN, not in the APP. |
 
 ## 7. Scoped negatives, blind spots, unknowns
 
@@ -250,17 +263,18 @@ Note on the checksum datum: `0x32 → 0x4D` is the low byte of the u16 at `+0x3F
 | T232-7 | The 09:23 trigger explains the observed language change; the 16-byte write and the COLDDATA save content do not | **PASS** (static chain + timing + unique caller); manual menu change / non-slice caller **not excluded** |
 | T232-8 | Drive-1 remount (`C:`, NAND) does not disturb the settings store (`B:`, id 7) | **PASS**, scoped |
 | T232-9 | `REC+0xC0` is `LanguageType`, tag-provisioned; the APP has 2 resolved readers (a dead accessor and the Clbt dump), 0 resolved writers, and no 32-bit build of the record address | **PASS**, scoped (whole-slice word scan, direct BL/pool scan, literal-anchored A32 dataflow); a parameter-passed reader is not excluded |
+| T232-11 | The record's `+0x3FE` checksum is written and never validated; the boot COLDDATA consumer is a 9-instruction load-and-return with no checksum access | **PASS**, scoped (literal-anchored A32) |
 | T232-10 | On-device execution of the reset | **INCONCLUSIVE** (static); the observation is consistent and no other caller exists in the slice |
 
 ## 11. Reproduction
 
 ```
-python3 -I scripts/disassembly/t232_language_incident.py           # full report, 138 checks
+python3 -I scripts/disassembly/t232_language_incident.py           # full report, 149 checks
 python3 -I scripts/disassembly/t232_language_incident.py --check   # failures + result only
 python3 -I scripts/disassembly/t232_language_incident.py | tail -6 # the chain summary
 ```
 
-Self-check classes (C1-C22): slice hash/size; record/SetupPara arithmetic for both fields; every pinned word of the arm and of the reset chain; branch targets recomputed from the imm24 field; the 15-call order; the absence of any store/record load before the save; the 5-way switch table and per-case language immediate; the 35-entry enum and its three independent anchors; the `UISETUPO.BIN` write path and length; the 16-site `+0xC4` census (each word re-checked as a halfword transfer with immediate 0xC4 and the correct direction); the accessor's 22-caller census; the `+0xC0` accessor, labels and three whole-slice negatives (no 4-byte word equals `REC+0xC0`, no `MOVT #0x40E4` builds the record, all 39 halfword stores `#0xC0` are unresolved to a record base); the tag-provisioning words; the mount table by drive id; the NAND driver string; the mount arguments; and the negative controls (write offsets, save length/offset).
+Self-check classes (C1-C22): slice hash/size; record/SetupPara arithmetic for both fields; every pinned word of the arm and of the reset chain; branch targets recomputed from the imm24 field; the 15-call order; the absence of any store/record load before the save; the 5-way switch table and per-case language immediate; the 35-entry enum and its three independent anchors; the `UISETUPO.BIN` write path and length; the 16-site `+0xC4` census (each word re-checked as a halfword transfer with immediate 0xC4 and the correct direction); the accessor's 22-caller census; the `+0xC0` accessor, labels and three whole-slice negatives; the boot loader and the "checksum is never validated" negative (C23) (no 4-byte word equals `REC+0xC0`, no `MOVT #0x40E4` builds the record, all 39 halfword stores `#0xC0` are unresolved to a record base); the tag-provisioning words; the mount table by drive id; the NAND driver string; the mount arguments; and the negative controls (write offsets, save length/offset).
 
 **Supersedes `f1fdd42` (same two paths).** A parallel worker committed a different report+script at these paths at 10:43 (`f1fdd42`, "REC+0xC0 is LanguageType…"). This version was produced independently and consolidates both: it keeps that version's `+0xC0` whole-slice negatives (re-derived here as C22) and adds the `ResetUIDefaultSetting` → `nLanguage` chain, which is the load-bearing mechanism for the language change. `f1fdd42`'s content remains in git history (and a copy in the analyst's session temp). The lead should treat this pair as T-232's single deliverable and reconcile the duplicate assignment.
 
