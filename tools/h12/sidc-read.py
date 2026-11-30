@@ -101,26 +101,30 @@ def hexrow(off, data):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="read-only EnablePTPAP probe (op 0x1027 Send arm)")
-    g = ap.add_mutually_exclusive_group(required=True)
-    g.add_argument("--record", action="store_true", help="read the whole 0x400 B COLDDATA record")
-    g.add_argument("--slots", action="store_true", help="read the named F80/F81 window slots")
-    g.add_argument("--offset", type=lambda x: int(x, 0), help="read 16 B at this window offset")
-    ap.add_argument("--save", help="optional: write raw bytes to this local file")
+    ap.add_argument("--record", action="store_true", help="read the whole 0x400 B COLDDATA record")
+    ap.add_argument("--slots", action="store_true", help="read the named F80/F81 window slots")
+    ap.add_argument("--offset", type=lambda x: int(x, 0), help="read 16 B at this window offset")
+    ap.add_argument("--save", help="optional: write the --record bytes to this local file")
     args = ap.parse_args()
+    if not (args.record or args.slots or args.offset is not None):
+        ap.error("nothing to do: pass --record and/or --slots, or --offset")
 
     p = PtpUsb()
     try:
         p.open_session()
         reads: list[tuple[int, bytes]] = []
+        offsets = []
         if args.record:
-            offsets = list(range(0, 0x400, 0x10))
-            log(f"reading the COLDDATA record: {len(offsets)} x 16 B ...")
-        elif args.slots:
-            offsets = [SLOTS[k] for k in sorted(SLOTS, key=lambda k: SLOTS[k])]
-            log(f"reading named slots: {offsets}")
-        else:
-            offsets = [args.offset]
+            rec_offsets = list(range(0, 0x400, 0x10))
+            log(f"reading the COLDDATA record: {len(rec_offsets)} x 16 B ...")
+            offsets += rec_offsets
+        if args.slots:
+            slot_offsets = [SLOTS[k] for k in sorted(SLOTS, key=lambda k: SLOTS[k])]
+            log(f"reading named slots: {slot_offsets}")
+            offsets += slot_offsets
+        if args.offset is not None:
             log(f"reading offset {args.offset:#x}")
+            offsets += [args.offset]
         for off in offsets:
             code, tid, params = p.read16(off)
             if code != 0x2001 or len(params) != 5:
