@@ -313,3 +313,86 @@ Self-check classes (C1-C24): slice hash/size; record/SetupPara arithmetic for bo
 **Supersedes `f1fdd42` (same two paths).** A parallel worker committed a different report+script at these paths at 10:43 (`f1fdd42`, "REC+0xC0 is LanguageType…"). This version was produced independently and consolidates both: it keeps that version's `+0xC0` whole-slice negatives (re-derived here as C22) and adds the `ResetUIDefaultSetting` → `nLanguage` chain, which is the load-bearing mechanism for the language change. `f1fdd42`'s content remains in git history (and a copy in the analyst's session temp). The lead should treat this pair as T-232's single deliverable and reconcile the duplicate assignment.
 
 Pre-handoff check: (1) every word and range above was re-decoded by the script, and the errors found during drafting (the `ldr r3,[r6]` dereference in the switch cases, the halfword immediate split `imm4H:imm4L`, and three mis-pinned `ldrh/strh #0xC0/#0xBE` words) were corrected before handoff; (2) the CFG path P1 test → save → mounts → reset → switch → `strb` → flush is followed through the actual branch words, with no branch able to skip the reset; (3) the value flow `[0x40D6541C] → SetupPara → +0x13 → UISETUPO.BIN` is explicit, and the runtime pointer slot is distinguished from its image initialiser; (4) the best alternative (the field is a language mirror, or the owner changed the language) is stated and given discriminating live checks; (4b) the follow-up attach path was ruled out by its own 490-function closure and the independent 904-site store census, and the `0x40158CD8` near-miss was caught (its `r5` is `0x40F12990`, not `REC`); (5) the PASS/FAIL/INCONCLUSIVE labels match the demonstrated evidence, and the destructive on-device confirmation is explicitly withheld pending owner approval.
+
+## 12. Addendum (2026-11-30, close-out): the attach path cannot reach the UI-language store
+
+**Scope.** One question only — the last alternative left standing after §1–§5: did the EnablePTPAP attach path (`0x405C8F64` → `Ptp_Init` and their callees) itself write `SetupPara.nLanguage`, `B:\USER_RES\UISETUPO.BIN`, or anything else that could carry a language? **Answer: no, and not by omission — the path contains no instruction that can obtain the SetupPara address.** The `0x1025 P1=1` arm's `ResetUIDefaultSetting(1)` (§2.2) is therefore the *only* resolved mechanism, and the "first-activation artifact" alternative is closed.
+
+**Script.** `scripts/disassembly/t232_language_incident.py` gains section **C25** (59 checks) and is re-run end to end: **222 checks, 0 failures**, exit 0, two runs byte-identical; SHA-256 `89b83338035cd87c8794c299e2978d816ed0bc2ba49bbad84f98e80b8cc6b0ff`. §0 and §11 still describe the 163-check state (C1-C24); C25 is described only here, so the script is the current check inventory. This section is the counterpart of §4d: §4d ruled the attach path out for **`REC`** (no record literal, no record sink, 904-store `+0xC0` census); §12 rules it out for the **UI-language store** itself (`SetupPara.nLanguage` / `UISETUPO.BIN`) — §4d's sink list named `OSD_SetLanguage` and the power-on language handler, but not the SetupPara pointer slot, the `UISETUPO.BIN` string, or the `SAVE_*SetupPara` writers. Note also that §4d's closure was 490 functions from `{0x405C8F64, 0x405CA428}`; the 673 here adds the 16 `0x405E6BC4` case targets (that registrar's indexed extent is 0x20 B, so its cases are otherwise unreachable in a call graph) at the same depth.
+
+*Collision note (one line):* the parallel worker's `f1fdd42` copy of these two paths was superseded by `568ff35`/`29f4504`; this addendum appends to the surviving version and closes the question `568ff35` left open, not a re-derivation of anything it proved.
+
+### 12.1 The named callees, by raw word
+
+Attach entry `0x405C8F64` = `E92D41F3` (`push {r0,r1,r4,r5,r6,r7,r8,lr}`), body `0x405C8F64..0x405C9278`.
+
+| Callee | Call site | Word | What the body actually does (complete direct-BL set) |
+|---|---|---|---|
+| `0x405CBC18` (DPS DCF init) | `0x405C9044` | `EB000AF3` | 29 insns; BL → `0x405362B0`, `0x405362A0`, `0x40536230` + `printf`, tail B `0x4053573C` (C25.14) |
+| `0x4015C318` (media-control flag) | `0x405C9050`, `r0=1,r1=8` (`E3A00001`/`E3A01008`) | `EBEE4CB0` | 25 insns; BL → `0x40185F9C` ×2 + `printf` |
+| `0x4015BF04` (idle-mode set) | `0x405C9068` | `EBEE4BA5` | 25 insns; BL → `0x4015BE34`, `0x4015BBD8`, `0x40184DE4`, `0x4018381C`, `0x40183768`, `0x400410CC` ×2 + `printf` |
+| `0x4038DDB0` (LUN map) | `0x405C90A0` | `EBF71342` | 277 insns; **44 `BL` (37 distinct targets)** — `0x401B9xxx`/`0x401Bxxxx` (media/PTP helpers), `0x4000Cxxx`/`0x40007xxx` (VFS/lock/lists), `0x4038D6D0`/`0x4038E644`/`0x4039Fxxx` (same module) |
+| `0x405C6954` | `0x405C9090` | `EBFFF62F` | **`E3A00000` `E12FFF1E` = `mov r0,#0; bx lr`** — no work at all (C25.7) |
+| `0x405E6868` code `0x206` | `0x405C90D4`, code word `E3000206` at `0x405C90D0` | `EB0075E3` | dispatches (`0x405E68D0`) to `0x405E6980` → `BL 0x40335130` (`EBF539E8`, C25.10/11) |
+| `0x405E6BC4` codes 9/7/8/0xC | `0x405CA4FC`/`0x405CA514`/`0x405CA52C`/`0x405CA5B0` | `EB0071B0` … | 16-entry jump table at `0x405E6BE4`; codes 9,7 → `0x403341F8`; 8 → `0x402E68F0`; 0xC → `0x402E68E0`+`0x402ED564` |
+| `0x405E6868` groups `0x101/0x203/0x209/0x20C/0x208` | `0x405CA53C`…`0x405CA598` | — | registrar arms → `0x402E7xxx` / `0x40335xxx` (PTP callback registration) |
+
+Not one of them contains a literal pool word for the SetupPara pointer slot or for the `UISETUPO.BIN` string, and none calls a `SAVE_*SetupPara`, `InitUISetupGroup` or `ResetUIDefaultSetting` site (C25.18–C25.20). `0x4038DDB0`'s 44 `BL` sites are the only sizeable body; they were not read one by one — they are covered by the closure test below instead.
+
+### 12.2 The closure negative (673 functions, 0 contacts)
+
+Roots `{0x405C8F64, 0x405CA428}` plus the 16 `0x405E6BC4` case targets (its indexed extent, 0x20 B, covers only the dispatch), transitive over every direct `BL` in the slice, depth ≤ 8: **673 functions** (C25.16). All eight named callees are members (C25.17).
+
+| Check | Result | Grade |
+|---|---|---|
+| closure functions containing a pool word `== 0x40D6541C` (the SetupPara pointer slot) | **0** (C25.18) | PASS, DIRECT |
+| closure functions containing a pool word for `"B:\USER_RES\UISETUPO.BIN"` | **0** (C25.19) | PASS, DIRECT |
+| closure `BL` sites into `0x40127D00` / `0x40126F2C` / `0x404D95EC` / `0x40492368` | **0** (C25.20) | PASS, DIRECT |
+| the 10 resolved `nLanguage` writer sites inside the closure | **0** (C25.21) | PASS |
+
+Slice-wide context that makes the first row decisive:
+
+* **`SetupPara` is only ever reached through `[0x40D6541C]`.** No `MOVW`/`MOVT` pair anywhere in the 14,910,464-byte slice builds an address in `[0x40E667A8, 0x40E668C8)` or the slot itself (C25.26) — 3.7 M words scanned. The slot is image-initialised (`[0x40D6541C] = 0x40E667A8`, C2.6) and none of its 684 literal anchors is followed by a store that re-points it (C25.41, ±40 B window).
+* **The file name exists in exactly three pool words**, all inside the two `SAVE_*SetupPara` functions: `0x40126F3C` (load) and `0x40127D74`, `0x40127D9C` (update) (C25.22/C25.23). Neither function is in the closure (C25.24).
+* **`SAVE_UpdateSetupPara` has 19 direct `BL` sites and 2 tail-`B` sites in the slice; `SAVE_LoadSetupPara` 3; `ResetUIDefaultSetting` 1 (`0x405CABF0`); `InitUISetupGroup` 3.** All 24 `B`/`BL` sites into the two file functions are outside the closure (C25.25), as are the four `ResetUIDefaultSetting`/`InitUISetupGroup` sites (C25.20). The nearest to `Ptp_Init` is the tail branch `0x405CA014` (`EAED7739`); it lies in the function candidate `0x405C9F04` (`push {r4,lr}`), which has **no direct `BL` caller and no pool word** in the slice, i.e. it is not on the attach path.
+
+**Why this is stronger than a call-graph scan.** The load-bearing fact is address provenance, not reachability: to write `SetupPara+0x13` a function must *possess* the SetupPara address, and in this image the only producers are (a) a load of the slot, (b) a `MOVW`/`MOVT` build, or (c) an argument from such a function. The closure is downward-closed over direct `BL`, so every callee of every named callee is a member; none of the 673 can produce the address, and the slice contains no other producer. Hence *no* callee of the attach path — including any unfollowed switch case inside one of them — can write the field.
+
+### 12.3 The complete `nLanguage` (+0x13) writer set — and the two paths that produce Portuguese
+
+Census over all 684 slot anchors with the C16 dataflow extended by (i) slot-dereference → `0x40E667A8` and (ii) PC-relative jump-table following **and** fall-through: **32 resolved access sites = 10 writes + 22 reads** (C25.27/C25.28).
+
+| Writer | Word | Enclosing function | Role |
+|---|---|---|---|
+| `0x40483160` | `E5C60013` | `0x40483048` | `SetupMenuPowerOnLanguageHandler` (value from `0x40482FEC`) |
+| `0x40483254` | `E5C21013` | `0x40483048` | same handler, no-file fallback (`REC+0xC4==0` → 0x0C else 0) — §3 |
+| `0x40492528` | `E5C32013` | `0x40492368` | `InitUISetupGroup` reset, **default** → `0x1B` (C25.34) |
+| `0x40492548` | `E5C32013` | `0x40492368` | reset, `ModelType==2` → `0x18` (C25.30) |
+| `0x40492564` | `E5C32013` | `0x40492368` | reset, `ModelType==3` → **4** |
+| `0x4049258C` | `E5C32013` | `0x40492368` | reset, `ModelType==4` → **4** |
+| **`0x404925A8`** | `E5C32013` | `0x40492368` | reset, **`ModelType==1` → 4 (the incident's write)** |
+| `0x404994B0` | `E5C40013` | `0x4049936C` | `SetupMenuLanguageHandler` |
+| `0x405C8544` | `E5C60013` | `0x405C8498` | unreferenced 0..0x14 handler, case 3/4 → **4** |
+| `0x405C86B0` | `E5C50013` | `0x405C8498` | same handler, second case → **4** |
+
+Two code paths can put language 4 into `SetupPara` **without any user choice**: the reset branch (the §2.2 chain, `ModelType 1/3/4/5` → 4) and the handler at `0x405C8498`, whose case 3/4 unconditionally writes 4 — it calls `0x404D2478` and then `0x404D2468`, which is `mov r0,#4; bx lr` (`E3A00004`, C25.38), so the mapped value is overwritten by a constant 4 before the `strb` (C25.39/C25.40). **That handler cannot have fired:** no direct `BL` caller, no pool word for its entry, and it is outside the closure (C25.35–C25.37). The two remaining writers (`0x40483160` in `SetupMenuPowerOnLanguageHandler`, `0x404994B0` in `SetupMenuLanguageHandler`) store a **menu-selected** value remapped by `0x40482FEC` (which reads `SetupPara+0x13` and indexes a table at `[0x40D6541C]+0x5EC`), so 4 there means the user chose Portuguese — that is §8's manual-change alternative, not a code-determined default, and it is untouched by this addendum.
+
+### 12.4 What this closes, and the residual blind spots
+
+* **Closes:** the "first-activation artifact" — i.e. the proposal that the attach/activation path itself set the language. It is mechanically excluded, not merely unsupported. Combined with §2.2 (unconditional call 11, unique caller) and §5, the incident's language change is attributed to `ResetUIDefaultSetting(1)` alone; the `+0xC0` re-save is inert (§4b) and the checksum is not a gate (§4c).
+* **Does not close** (unchanged from §7, plus two new ones): the owner's own menu action and any Linux-side writer are outside the APP slice (N4/N7 remain). New, scoped to this addendum: **(i)** the closure follows direct `BL` only — a handler reached through a pointer table or a computed `BLX` would be outside it, so "0 of 673" is a statement about BL-reachable code; **(ii)** functions absent from the index use a terminator-bounded extent, which can only make an extent *longer* (over-approximation, safe direction for a negative); **(iii)** the "no store to the slot" check is windowed (±40 B around its 684 anchors), not a whole-slice store census; **(iv)** no instruction mode other than A32 is modelled (the whole slice is analysed as A32 little-endian, §0); an access through a buffer parameter is closed indirectly by the provenance argument in §12.2.
+* **Also note:** this addendum does not evaluate the `0x405C8498` handler's *own* reachability beyond the static tests above; if a future task needs to exclude a ROM-table dispatch to it, that is the next bounded question, not an open link in the language attribution.
+
+### 12.5 Claims
+
+| ID | Claim | Grade |
+|---|---|---|
+| T232-12 | The named callees and registrars of `0x405C8F64`/`Ptp_Init` (table §12.1) are transcribed by raw word; none references the SetupPara slot, the `UISETUPO.BIN` path, or a `SAVE_*SetupPara`/UI-default entry point | **PASS**, DIRECT |
+| T232-13 | Over the 673-function direct-`BL` closure of the attach path (+ the `0x405E6BC4` case targets), **0** functions can obtain the SetupPara address: no slot literal, no `MOVW`/`MOVT` build (slice-wide), no store to the slot | **PASS**, DIRECT (scoped: BL edges, A32, image bytes) |
+| T232-14 | The `nLanguage` writer set is exactly 10 sites (22 further reads); none is in the closure | **PASS**, DIRECT (scoped: literal-anchored A32 + one documented deref/jump-table model) |
+| T232-15 | The one other code-determined path that writes language 4 (`0x405C8498`) has no caller, no pointer word and is outside the closure; the two menu handlers can store 4 only from a user selection | **PASS**, scoped (direct `BL` + pool words; a table dispatch is not excluded) |
+| T232-16 | The language change is attributable to `ResetUIDefaultSetting(1)` with no attach-path contribution | **PASS** for the static chain; on-device execution remains **INCONCLUSIVE** (N4) and a manual menu change is **not excluded** |
+
+**Next smallest experiment: none for this question** — it is closed statically. If the lead wants an independent live confirmation, §8's menu-change sample (read-only `0x1021 P1=0` before/after) is sufficient and already specified; no new device action is proposed here.
+
+Pre-handoff check for this addendum: (1) every site/word above was re-decoded by the script, and two errors found while writing it were fixed before this text (a 4× address-scaling error in the BL scan, and treating plain `B` as a call, both of which had inflated the first closure to 23,506); (2) the negative is grounded in address provenance (slot literal / `MOVW`-`MOVT` / store census), not in the call graph alone; (3) the closure is downward-closed, so "no callee of the attach path" is supported for `BL`-reachable code, with the unmodelled-edge gap stated; (4) the credible alternative (a button-handler path, `0x405C8498`) was found and separately excluded; (5) PASS/INCONCLUSIVE labels match the demonstrated evidence.

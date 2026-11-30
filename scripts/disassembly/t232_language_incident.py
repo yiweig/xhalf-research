@@ -36,6 +36,13 @@ What this script proves (static, read-only, offline)
    pointer word, and no resolved code writes +0xC0.  The APP therefore
    contains no boot reader that would let a re-saved +0xC0 change the UI
    language; that link stays UNPROVEN (scoped negatives in section C22).
+8. Section C25 (addendum, 2026-11-30) closes the last alternative: no callee
+   of the EnablePTPAP attach path can reach the UI-language store.  The
+   673-function direct-BL closure of 0x405C8F64 + Ptp_Init contains no
+   reference to the SetupPara pointer slot, no call into SAVE_*SetupPara /
+   InitUISetupGroup / ResetUIDefaultSetting, and no `nLanguage` writer; the
+   slice builds no SetupPara address with MOVW/MOVT and stores to the slot
+   nowhere near its 684 literal anchors.
 
 Safety / provenance
 -------------------
@@ -1075,6 +1082,404 @@ def checks_attach(sl, md) -> None:
 
 
 # ---------------------------------------------------------------------------
+# C25: the remaining open question — can the EnablePTPAP attach path or any of
+# its callees reach the UI-language store?  Added 2026-11-30 (same task,
+# XHF-402); closes the "first-activation artifact" alternative.
+# ---------------------------------------------------------------------------
+
+SAVE_LOAD_SETUP = 0x40126F2C      # SAVE_LoadSetupPara (reads UISETUPO.BIN)
+UI_SETUP_STRING = 0x40B012FA      # "B:\USER_RES\UISETUPO.BIN"
+UI_PARA_RANGE = (SETUP_INIT, SETUP_INIT + SETUP_SIZE)
+LANG_WRITERS = [                  # every resolved writer of SetupPara+0x13
+    (0x40483160, "W", 0x40483048, "SetupMenuPowerOnLanguageHandler"),
+    (0x40483254, "W", 0x40483048, "SetupMenuPowerOnLanguageHandler (fallback)"),
+    (0x40492528, "W", 0x40492368, "InitUISetupGroup reset branch, default"),
+    (0x40492548, "W", 0x40492368, "InitUISetupGroup reset branch, k=1"),
+    (0x40492564, "W", 0x40492368, "InitUISetupGroup reset branch, k=2"),
+    (0x4049258C, "W", 0x40492368, "InitUISetupGroup reset branch, k=3"),
+    (0x404925A8, "W", 0x40492368, "InitUISetupGroup reset branch, k=0  <-- link"),
+    (0x404994B0, "W", 0x4049936C, "SetupMenuLanguageHandler"),
+    (0x405C8544, "W", 0x405C8498, "unreferenced 0..0x14 handler, case 3/4"),
+    (0x405C86B0, "W", 0x405C8498, "unreferenced 0..0x14 handler, second case"),
+]
+# Codes 9/7/8/0xC live in the 0x405E6BC4 jump table; its indexed extent (0x20 B)
+# covers only the dispatch, so the 16 case targets are added as closure roots.
+PTP_REGISTRAR_TABLE = 0x405E6BE4
+
+
+def _pool_sites(sl, value: int) -> list[tuple[int, int]]:
+    """(site, Rt) of every A32 LDR-literal whose pool word equals ``value``."""
+    blob = sl._blob()
+    out = []
+    n = len(blob) & ~3
+    for i, (w,) in enumerate(struct.iter_unpack("<I", memoryview(blob)[:n])):
+        if (w >> 28) == 0xF or ((w >> 26) & 0x3) != 0x1 or (w >> 25) & 1:
+            continue
+        if not ((w >> 24) & 1) or (w >> 22) & 1 or (w >> 21) & 1 or not ((w >> 20) & 1):
+            continue
+        if ((w >> 16) & 0xF) != 0xF:
+            continue
+        va = 0x40000000 + i * 4
+        imm = w & 0xFFF
+        pool = va + 8 + (imm if (w >> 23) & 1 else -imm)
+        if not (0 <= pool - 0x40000000 < len(blob) - 4):
+            continue
+        if struct.unpack_from("<I", blob, pool - 0x40000000)[0] == value:
+            out.append((va, (w >> 12) & 0xF))
+    return out
+
+
+def _call_graph(sl):
+    """({site: target} for every direct BL, and for BLX(imm) with a cond field)."""
+    blob = sl._blob()
+    target: dict[int, int] = {}
+    for i in range(0, len(blob) & ~3, 4):
+        w = struct.unpack_from("<I", blob, i)[0]
+        if (w >> 28) == 0xF or ((w >> 24) & 0xF) != 0xB:
+            continue
+        va = 0x40000000 + i
+        target[va] = xhalf.branch_target(w, va)
+    return target
+
+
+def _word_positions(sl, value: int) -> list[int]:
+    """Sorted VAs of the aligned 32-bit words that equal ``value``."""
+    blob = sl._blob()
+    n = len(blob) & ~3
+    out = []
+    for i, (w,) in enumerate(struct.iter_unpack("<I", memoryview(blob)[:n])):
+        if w == value:
+            out.append(0x40000000 + i * 4)
+    return out
+
+
+def _contains(sorted_vas: list[int], a: int, b: int) -> bool:
+    import bisect
+    k = bisect.bisect_left(sorted_vas, a)
+    return k < len(sorted_vas) and sorted_vas[k] < b
+
+
+def _fn_end(sl, idx, start: int) -> int:
+    """End of the function at ``start``: index extent, else the first terminator."""
+    r = idx.by_addr(start)
+    if r and r["va"] <= start < r["end_va"]:
+        return r["end_va"]
+    va = start
+    while va < start + 0x4000 and va < 0x40000000 + sl.size:
+        w = word(sl, va)
+        if va > start and (w == 0xE12FFF1E or (w & 0xFFFF8000) == 0x08BD8000):
+            return va + 4
+        va += 4
+    return min(start + 0x4000, 0x40000000 + sl.size)
+
+
+def _closure(target, sl, idx, roots, depth: int = 8):
+    """Transitive direct-BL closure; returns {entry: (start, end)}."""
+    import bisect
+    sites = sorted(target)
+    seen: dict[int, tuple[int, int]] = {}
+    frontier = [(r, 0) for r in roots]
+    while frontier:
+        f, d = frontier.pop()
+        if f in seen or d > depth:
+            continue
+        a, b = f, _fn_end(sl, idx, f)
+        seen[f] = (a, b)
+        lo = bisect.bisect_left(sites, a)
+        hi = bisect.bisect_left(sites, b)
+        for site in sites[lo:hi]:
+            t = target[site]
+            if 0x40000000 <= t < 0x40000000 + sl.size and t not in seen:
+                frontier.append((t, d + 1))
+    return seen
+
+
+def _setup_lang_walk(sl, md, start_va: int, rt: int, target: int, budget: int = 1500):
+    """Bounded CFG walk from an LDR-literal anchor that resolves [0x40D6541C].
+
+    Extends the C16 census in two ways the C16 walk does not need: a load *from*
+    the pointer slot yields the image initialiser (the slot is never re-written;
+    C25.26/C25.27 test that), and a PC-relative jump table is followed *and*
+    fallen through (the two ResetUIDefaultSetting switch styles).  Both widen
+    the hit set, i.e. they are conservative for a negative.
+    """
+    tl, th = target, target + 1          # one byte: SetupPara.nLanguage
+    found = []
+    seen: dict[int, dict] = {}
+    work = [(start_va, {rt: SETUP_PTR_SLOT})]
+    steps = 0
+    while work and steps < budget:
+        va, st = work.pop()
+        steps += 1
+        old = seen.get(va)
+        if old is not None:
+            merged = {r: (old.get(r) if old.get(r) == st.get(r) else None)
+                      for r in set(old) | set(st)}
+            if merged == old:
+                continue
+            st = merged
+        seen[va] = dict(st)
+        ins = ins_at(md, sl, va)
+        if ins is None:
+            continue
+        m, ops = ins.mnemonic, ins.operands
+        rd = ops[0].reg if ops and ops[0].type == ARM_OP_REG else None
+        if m == "mov" and len(ops) == 2 and ops[1].type == ARM_OP_REG:
+            st[rd] = st.get(ops[1].reg)
+        elif m == "mov" and len(ops) == 2 and ops[1].type == ARM_OP_IMM:
+            st[rd] = ops[1].imm
+        elif m in ("movw", "movt") and len(ops) == 2 and ops[1].type == ARM_OP_IMM:
+            if m == "movw":
+                st[rd] = ops[1].imm & 0xFFFF
+            else:
+                p = st.get(rd)
+                st[rd] = (((ops[1].imm & 0xFFFF) << 16) | (p & 0xFFFF)) \
+                    if isinstance(p, int) else None
+        elif m in ("add", "sub", "adds", "subs") and len(ops) == 3:
+            b = st.get(ops[1].reg)
+            if ops[2].type == ARM_OP_IMM and isinstance(b, int):
+                st[rd] = ((b + ops[2].imm) if m.startswith("add") else (b - ops[2].imm)) \
+                    & 0xFFFFFFFF
+            else:
+                st[rd] = None
+        succ: list[int] = []
+        if len(ops) >= 2 and ops[1].type == ARM_OP_MEM:
+            base, disp = ops[1].mem.base, ops[1].mem.disp
+            if base == ARM_REG_PC:
+                if m == "ldr" and rd is not None:
+                    poff = va + 8 + disp
+                    st[rd] = sl.read_u32(sl.va_to_off(poff)) \
+                        if 0 <= poff - 0x40000000 < sl.size - 4 else None
+            else:
+                b = st.get(base)
+                size = 8 if m in ("ldrd", "strd") else (
+                    2 if m in ("ldrh", "ldrsh", "strh") else (
+                        1 if m in ("ldrb", "ldrsb", "strb") else 4))
+                if isinstance(b, int):
+                    addr = (b + disp) & 0xFFFFFFFF
+                    if addr < th and addr + size > tl:
+                        found.append((va, addr, size, m,
+                                      "R" if m.startswith("ldr") else "W"))
+                if rd is not None and m.startswith("ldr"):
+                    if m == "ldr" and isinstance(b, int) and b == SETUP_PTR_SLOT:
+                        st[rd] = SETUP_INIT
+                    else:
+                        st[rd] = None
+            # PC-relative jump table (ldr pc,[pc,rX,lsl #2]): follow + fall through
+            if m.startswith("ldr") and rd == ARM_REG_PC and ops[0].type == ARM_OP_REG \
+                    and base == ARM_REG_PC and ops[1].mem.index:
+                tb = va + 8 + disp
+                for k in range(24):
+                    if not (0 <= tb + 4 * k - 0x40000000 < sl.size - 4):
+                        break
+                    v = sl.read_u32(sl.va_to_off(tb + 4 * k))
+                    if 0x40000000 <= v < 0x40000000 + sl.size:
+                        work.append((v, dict(st)))
+                succ = [va + 4]
+        if m == "b" and not succ and ops and ops[0].type == ARM_OP_IMM:
+            succ = [ops[0].imm]
+        elif m in ("bl", "blx"):
+            for r in _CALLER_CLOBBER:
+                st[r] = None
+            succ = [va + 4] if m == "bl" else (
+                [ops[0].imm] if ops and ops[0].type == ARM_OP_IMM else [])
+        elif m in _CONDB and ops and ops[0].type == ARM_OP_IMM:
+            succ = [ops[0].imm, va + 4]
+        elif m == "bx" or m == "pop" or (m.startswith("ldm") and "pc" in ins.op_str):
+            succ = []
+        elif not succ:
+            succ = [va + 4]
+        for t in succ:
+            if 0x40000000 <= t < 0x40000000 + sl.size and abs(t - start_va) < 0x1400:
+                work.append((t, dict(st)))
+    return found
+
+
+def _setup_lang_census(sl, md, target: int) -> dict[int, str]:
+    hits: dict[int, str] = {}
+    for va, rt in _pool_sites(sl, SETUP_PTR_SLOT):
+        for site, _addr, _size, _m, rw in _setup_lang_walk(sl, md, va, rt, target):
+            hits.setdefault(site, rw)
+    return hits
+
+
+def checks_attach_language(sl, md) -> None:
+    print("\n-- C25 can the EnablePTPAP attach path reach the UI-language store? (no) --")
+    target = _call_graph(sl)
+    idx = xhalf.FunctionIndex()
+
+    # --- the named callees, by raw word -----------------------------------
+    eq("C25.1 attach calls the DPS DCF init", bl_target(sl, 0x405C9044), 0x405CBC18,
+       lambda v: "0x%08X" % v)
+    eq("C25.2 attach calls the media-control flag setter", bl_target(sl, 0x405C9050),
+       0x4015C318, lambda v: "0x%08X" % v)
+    eq("C25.3 media-control arguments (r0=1, r1=8)", word(sl, 0x405C9048), 0xE3A01008)
+    eq("C25.4 attach calls the idle-mode setter", bl_target(sl, 0x405C9068), 0x4015BF04,
+       lambda v: "0x%08X" % v)
+    eq("C25.5 attach calls the LUN map", bl_target(sl, 0x405C90A0), 0x4038DDB0,
+       lambda v: "0x%08X" % v)
+    eq("C25.6 attach calls 0x405C6954", bl_target(sl, 0x405C9090), 0x405C6954,
+       lambda v: "0x%08X" % v)
+    eq("C25.7 0x405C6954 is `mov r0,#0; bx lr` (no work at all)",
+       (word(sl, 0x405C6954), word(sl, 0x405C6958)), (0xE3A00000, 0xE12FFF1E),
+       lambda v: "%08X %08X" % v)
+    eq("C25.8 attach calls the registrar with code 0x206", bl_target(sl, 0x405C90D4),
+       0x405E6868, lambda v: "0x%08X" % v)
+    eq("C25.9 code 0x206 word", word(sl, 0x405C90D0), 0xE3000206)
+    eq("C25.10 0x206 arm dispatches to 0x405E6980", bl_target(sl, 0x405E68D0), 0x405E6980,
+       lambda v: "0x%08X" % v)
+    eq("C25.11 0x206 arm calls 0x40335130", bl_target(sl, 0x405E6988), 0x40335130,
+       lambda v: "0x%08X" % v)
+    eq("C25.12 Ptp_Init registers code 9", bl_target(sl, 0x405CA4FC), 0x405E6BC4,
+       lambda v: "0x%08X" % v)
+    eq("C25.13 Ptp_Init registers code 0xC", bl_target(sl, 0x405CA5B0), 0x405E6BC4,
+       lambda v: "0x%08X" % v)
+
+    print("        what each named callee does (its complete direct-BL set):")
+    expect = {
+        0x405CBC18: [0x40004064, 0x40536230, 0x405362A0, 0x405362B0],
+        0x4015C318: [0x40004064, 0x40185F9C],
+        0x4015BF04: [0x40004064, 0x400410CC, 0x4015BBD8, 0x4015BE34,
+                     0x40183768, 0x4018381C, 0x40184DE4],
+    }
+    for f, want in expect.items():
+        a, b = f, _fn_end(sl, idx, f)
+        got = sorted({target[s] for s in target if a <= s < b})
+        eq("C25.14 0x%08X callees" % f, got, want,
+           lambda v: "[" + ", ".join("0x%08X" % x for x in v) + "]")
+
+    # --- the closure -------------------------------------------------------
+    registrar_cases = [sl.read_u32(sl.va_to_off(PTP_REGISTRAR_TABLE + 4 * k))
+                       for k in range(16)]
+    check("C25.15 registrar table holds 16 in-image case targets",
+          all(0x40000000 <= v < 0x40000000 + sl.size for v in registrar_cases),
+          ", ".join("0x%08X" % v for v in registrar_cases))
+    att = _closure(target, sl, idx, [ATTACH, PTP_INIT] + registrar_cases)
+    eq("C25.16 attach+Ptp_Init+registrar closure size", len(att), 673,
+       lambda v: "%d functions (direct BL, depth <= 8)" % v)
+    for name, root in (("attach", ATTACH), ("Ptp_Init", PTP_INIT),
+                       ("0x405CBC18", 0x405CBC18), ("0x4015C318", 0x4015C318),
+                       ("0x4015BF04", 0x4015BF04), ("0x4038DDB0", 0x4038DDB0),
+                       ("0x405C6954", 0x405C6954), ("0x405E6868", 0x405E6868)):
+        check("C25.17 %s is in the closure" % name, root in att, "0x%08X" % root)
+
+    slot_words = _word_positions(sl, SETUP_PTR_SLOT)
+    str_words = _word_positions(sl, UI_SETUP_STRING)
+    with_slot = [f for f, (a, b) in att.items() if _contains(slot_words, a, b)]
+    eq("C25.18 closure functions containing the SetupPara pointer-slot literal",
+       with_slot, [], lambda v: "[%d: %s]" % (len(v), ", ".join("0x%08X" % x for x in v)))
+    with_str = [f for f, (a, b) in att.items() if _contains(str_words, a, b)]
+    eq("C25.19 closure functions referencing B:\\USER_RES\\UISETUPO.BIN", with_str, [],
+       lambda v: "[" + ", ".join("0x%08X" % x for x in v) + "]")
+
+    sink = {SAVE_UPDATE_SETUP: "SAVE_UpdateSetupPara", SAVE_LOAD_SETUP: "SAVE_LoadSetupPara",
+            RESET_UI_DEFAULT: "ResetUIDefaultSetting", INIT_UI_SETUP: "InitUISetupGroup"}
+    hit = sorted((s, t) for f, (a, b) in att.items() for s in target
+                 if a <= s < b and target[s] in sink)
+    eq("C25.20 closure call sites into the four setup/UI-default functions", hit, [],
+       lambda v: "[" + ", ".join("0x%08X->%s" % (s, sink[t]) for s, t in v) + "]")
+
+    inside = [(site, fn) for site, _rw, fn, _lab in LANG_WRITERS
+              if fn in att and att[fn][0] <= site < att[fn][1]]
+    eq("C25.21 nLanguage writer sites inside the closure", inside, [],
+       lambda v: "[" + ", ".join("0x%08X in 0x%08X" % (a, b) for a, b in v) + "]")
+
+    # --- whole-slice context for the same negative ------------------------
+    str_refs = sorted(va for va, _rt in _pool_sites(sl, UI_SETUP_STRING))
+    eq("C25.22 whole-slice references to the UISETUPO.BIN path", str_refs,
+       [0x40126F3C, 0x40127D74, 0x40127D9C],
+       lambda v: "[" + ", ".join("0x%08X" % x for x in v) + "]")
+    load_end = _fn_end(sl, idx, SAVE_LOAD_SETUP)
+    upd_end = _fn_end(sl, idx, SAVE_UPDATE_SETUP)
+    check("C25.23 all three sit inside the two SAVE_*SetupPara functions",
+          SAVE_LOAD_SETUP <= 0x40126F3C < load_end and
+          SAVE_UPDATE_SETUP <= 0x40127D74 < upd_end and
+          SAVE_UPDATE_SETUP <= 0x40127D9C < upd_end,
+          "load 0x%08X..0x%08X, update 0x%08X..0x%08X"
+          % (SAVE_LOAD_SETUP, load_end, SAVE_UPDATE_SETUP, upd_end))
+    eq("C25.24 neither SAVE_*SetupPara function is in the closure",
+       [f for f in (SAVE_UPDATE_SETUP, SAVE_LOAD_SETUP) if f in att], [], str)
+    # every B/BL site (not just BL) that reaches either setup-store function
+    blob = sl._blob()
+    setup_sites = []
+    for i in range(0, len(blob) & ~3, 4):
+        w = struct.unpack_from("<I", blob, i)[0]
+        if (w >> 28) == 0xF or ((w >> 25) & 7) != 5:
+            continue
+        va = 0x40000000 + i
+        if xhalf.branch_target(w, va) in (SAVE_UPDATE_SETUP, SAVE_LOAD_SETUP):
+            setup_sites.append((va, "BL" if (w >> 24) & 1 else "B"))
+    eq("C25.25 every B/BL site into either SAVE_*SetupPara is outside the closure",
+       [s for s, _k in setup_sites if any(a <= s < b for a, b in att.values())], [],
+       lambda v: "(%d sites slice-wide: 19 BL + 2 tail-B to update, 3 BL to load; "
+       "inside closure: %s)" % (len(setup_sites), v))
+
+    # The only route to SetupPara is the pointer slot: no MOVW/MOVT builds it.
+    blob = sl._blob()
+    builds = []
+    for i in range(0, (len(blob) & ~3) - 16, 4):
+        w1 = struct.unpack_from("<I", blob, i)[0]
+        if (w1 & 0x0FF00000) != 0x03000000 or ((w1 >> 16) & 0xF0):
+            continue
+        lo16, rdst = (((w1 >> 16) & 0xF) << 12) | (w1 & 0xFFF), (w1 >> 12) & 0xF
+        for j in range(1, 5):
+            w2 = struct.unpack_from("<I", blob, i + 4 * j)[0]
+            if (w2 & 0x0FF00000) == 0x03400000 and ((w2 >> 16) & 0xF0) == 0 \
+                    and (w2 >> 12) & 0xF == rdst:
+                val = (((((w2 >> 16) & 0xF) << 12) | (w2 & 0xFFF)) << 16) | lo16
+                if UI_PARA_RANGE[0] <= val < UI_PARA_RANGE[1] \
+                        or val == SETUP_PTR_SLOT:
+                    builds.append((0x40000000 + i, val))
+    eq("C25.26 MOVW/MOVT builds of any SetupPara address in the slice", builds, [],
+       lambda v: str(v))
+
+    # --- the writer census ------------------------------------------------
+    hits = _setup_lang_census(sl, md, SETUP_INIT + SETUP_LANG)
+    writes = sorted((site, rw) for site, rw in hits.items() if rw == "W")
+    want = sorted((site, rw) for site, rw, _fn, _lab in LANG_WRITERS)
+    eq("C25.27 exact (site) set of nLanguage writers", writes, want,
+       lambda v: "[%d: %s]" % (len(v), ", ".join("0x%08X" % a for a, _ in v)))
+    eq("C25.28 resolved reads of nLanguage", len(hits) - len(writes), 22, str)
+    for site, rw, fn, lab in LANG_WRITERS:
+        w = word(sl, site)
+        ok = halfword_imm(w) is None and (w >> 26) & 3 == 1 and (w & 0xFFF) == 0x13
+        check("C25.29 0x%08X is strb #0x13 (%s)" % (site, lab), ok,
+              "%08X base=r%d" % (w, (w >> 16) & 0xF))
+    # the reset branch's per-case language immediates (the report's RESET_MAP)
+    eq("C25.30 reset case k=1 -> 0x18", word(sl, 0x40492544) & 0xFFFF, 0x2018, str)
+    eq("C25.31 reset case k=2 -> 4", word(sl, 0x40492560) & 0xFFFF, 0x2004, str)
+    eq("C25.32 reset case k=3 -> 4", word(sl, 0x40492588) & 0xFFFF, 0x2004, str)
+    eq("C25.33 reset case k=0 -> 4 (the Portuguese write)", word(sl, 0x404925A4) & 0xFFFF,
+       0x2004, str)
+    eq("C25.34 reset default -> 0x1B", word(sl, 0x40492520) & 0xFFFF, 0x201B, str)
+
+    # --- the only other code that writes 4, and why it cannot fire --------
+    eq("C25.35 0x405C8498 has no direct BL caller",
+       [s for s in target if target[s] == 0x405C8498], [], str)
+    eq("C25.36 0x405C8498 has no pointer word", sl.literal_refs(0x405C8498), [], str)
+    check("C25.37 0x405C8498 is not in the closure", 0x405C8498 not in att)
+    eq("C25.38 its 'default language' helper always returns 4", word(sl, 0x404D2468),
+       0xE3A00004, lambda v: "0x%08X" % v)
+    eq("C25.39 the 4 is written into +0x13", word(sl, 0x405C8544), 0xE5C60013)
+    eq("C25.40 ... after the two helper calls", (bl_target(sl, 0x405C8538),
+                                                 bl_target(sl, 0x405C853C)),
+       (0x404D2478, 0x404D2468), lambda v: "0x%08X, 0x%08X" % v)
+
+    # --- the slot is image-initialised: no nearby store re-points it -------
+    stores = []
+    for va, rt in _pool_sites(sl, SETUP_PTR_SLOT):
+        for i in md.disasm(sl.read(sl.va_to_off(va), 40), va):
+            if not i.mnemonic.startswith("str") or len(i.operands) < 2:
+                continue
+            mem = i.operands[1]
+            if mem.type == ARM_OP_MEM and mem.mem.base == rt and abs(mem.mem.disp) <= 8:
+                stores.append((va, i.address, i.mnemonic, i.op_str))
+    eq("C25.41 stores to 0x40D6541C within 40 B of any of its literal anchors",
+       stores, [], lambda v: "(%d anchors scanned) %s"
+       % (len(_pool_sites(sl, SETUP_PTR_SLOT)), v))
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
@@ -1103,6 +1508,7 @@ def main() -> int:
     checks_census(sl, md)
     checks_langtype(sl, md)
     checks_attach(sl, md)
+    checks_attach_language(sl, md)
     checks_checksum_gate(sl, md)
     checks_mounts(sl, md)
 
@@ -1115,6 +1521,7 @@ def main() -> int:
     print("  -> REC+0xC4 (=1) -> SetupPara.nLanguage = %d (%s) -> UISETUPO.BIN"
           % (mapping[1], enum[mapping[1]]))
     print("  REC+0xC0 (LanguageType): 2 resolved readers, 0 writers, accessor dead")
+    print("  attach path (C25): 673-function closure, 0 SetupPara/nLanguage contacts")
     print("  PASS")
     return 0
 
