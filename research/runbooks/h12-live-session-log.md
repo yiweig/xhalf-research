@@ -579,3 +579,25 @@ before the field read 1).
   not change the file's language content — it wrote the same value back); the
   post-save boot's first-time application of the field remains the open mechanism
   (the re-stamp 0x32→0x4D and other save-induced bytes are the candidates).
+
+### 20. The final verdict (T-232 @ ab4f2cf/568ff35) — the runbook's §19 story superseded
+
+**The trigger's 11th unconditional call caused the Portuguese UI directly:**
+`0x1025 P1=1` → call 11 = `ResetUIDefaultSetting(1)` (0x404D95EC) → `InitUISetupGroup(1,1)`
+(the reset-to-defaults branch) → reads `REC+0xC4` (**ModelType = 1 — not a language field**)
+→ switch k=0 → `SetupPara.nLanguage = 4` = **LANG_PORTUGESE** (the firmware's own 35-entry
+language table, triple-anchored) → `SAVE_UpdateSetupPara` writes **`B:\USER_RES\UISETUPO.BIN`**
+— the real UI-language store, applied at boot.
+
+- NOT the COLDDATA save; NOT `+0xC0` (a tag-provisioned mirror with 0 writers); NOT our
+  16-byte write (outside the record). Both earlier mechanism stories in this log are
+  superseded.
+- **The trigger's full inventory (canonical): per firing — the UI-defaults reset
+  (nLanguage and +1/+2/+3/+0x14), an RTC default write (2025-01-01 00:00:00), and the
+  COLDDATA save.** T-214 §9's warning was incomplete. Our 09:23 round therefore reset the
+  clock too (the owner should re-set it from the camera's menu).
+- The owner's fix is durable (UISETUPO.BIN — a targeted store the menu path writes).
+- **T-231 (the composition round) HALTED pending re-scope**: the approved design's
+  trigger carries this inventory twice; the options: accept-and-document, the card-event
+  trigger (a physical SD reseat drives MountMedia with no vendor-op side effects —
+  pending a bounded static check that it reaches the same AllocNode/C4 chain), or park.
