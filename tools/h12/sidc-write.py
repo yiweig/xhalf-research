@@ -69,6 +69,13 @@ class PtpUsb:
     def open_session(self):
         self.cmd(0x1002, [1])
         code, tid, _ = self.read_reply()
+        if code == 0x201E:  # SessionAlreadyOpen — a prior session was never closed
+            log("session already open (a prior round left it open) — sending CloseSession and retrying")
+            self.cmd(0x1014, [])
+            code2, tid2, _ = self.read_reply()
+            log(f"CloseSession -> {code2:#06x}")
+            self.cmd(0x1002, [1])
+            code, tid, _ = self.read_reply()
         if code != 0x2001:
             raise RuntimeError(f"OpenSession failed: {code:#06x}")
         log(f"OpenSession OK (tid {tid})")
