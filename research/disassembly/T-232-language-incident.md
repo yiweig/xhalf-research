@@ -1,182 +1,267 @@
-# T-232 — The language-change incident: the `REC+0xC0` (LanguageType) census, the boot load, and the drift origin
+# T-232 — The language incident: what the `0x1025 P1=1` arm does after the save
 
-**Task:** T-232 (Linear XHF-402), follow-up to the 2026-11-30 live diagnostic. **Analyst:** `disassembly-analyst`. Static, read-only, offline.
-**Script:** `python3 -I scripts/disassembly/t232_language_incident.py` → **37 PASS, 0 FAIL**, exit 0 (exit 2 on slice-hash mismatch, exit 1 on any FAIL).
-**Status:** investigative; the lead owns canonical grades and the incident record.
+**Task:** T-232 (`disassembly-analyst`, Linear XHF-402). Static, read-only, offline. **Status:** investigative, **pending independent validation**; the lead owns canonical grades.
+**Script:** `python3 -I scripts/disassembly/t232_language_incident.py` → **138 PASS, 0 FAIL**, exit 0 (exit 2 on slice hash/size mismatch, exit 3 if Capstone is unavailable, exit 1 on any FAIL). Two runs are byte-identical; `--check` prints only failures plus the result line. Script SHA-256 `8e6388bc0a15918d74b7037f9b4995667ae6f42ec881fdb3f5412770d95a62a4`.
 
 ## 0. Provenance and conventions
 
 | Item | Value |
 |---|---|
-| Slice | `firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin`, 14,910,464 B (0xE38400), SHA-256 `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923` (recomputed by `xhalf.load_slice` every run) |
-| Address model | `VA = 0x40000000 + file_offset` (**PROVISIONAL**; physical load address UNKNOWN) |
-| Record base | `REC = 0x40E4DF02` (halfword-aligned RAM address; **outside** the slice) |
-| Decoding | A32 little-endian. Every assertion decodes the instruction word it cites. Ranges are end-exclusive. |
-| Not used | Linux/ThreadX images, `research/calibration/`, the legacy repo, web, any device or trigger work, Linear writes |
+| APP slice | `firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin`, 14,910,464 B, SHA-256 `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923` (recomputed by `xhalf.load_slice("app")` on every run) |
+| Address model | `VA = 0x40000000 + file offset` (**PROVISIONAL**); physical load address UNKNOWN. The slice ends at `0x40E38400`; the record and SetupPara live **above** it in BSS and are never read as image bytes. All ranges end-exclusive. |
+| Decoding | A32 little-endian; every pinned word is compared with the raw instruction word; every branch target is recomputed with `xhalf.branch_target` (sign-extended `imm24<<2`, PC = site+8). Capstone 5.0.7 is used only for the bounded dataflow census and the switch-case decode; its register numbering has `ARM_REG_PC = 11`, not 15 (a trap this script handles explicitly). |
+| Inputs | T-211, T-213, T-214, T-215, T-216, T-223; `research/runbooks/h12-live-session-log.md` §17–§19; the lead's live facts (`+0xC4 = 01 00` at 09:12; the owner's menu fix moved `+0xC0` 1 → 0). |
+| Not used | Linux rootfs / AbilityWiFi binaries, `research/calibration/`, legacy repo, web, device, Linear/Notion writes. |
 
-Field names below are the firmware's **own** strings, not analyst labels (see §2).
+Link grades: DIRECT / DATA FLOW / INDIRECT TARGET RESOLVED / UNKNOWN. Claim grades: PASS / FAIL / INCONCLUSIVE.
 
-## 1. Headline
+## 1. Verdict (short)
 
-1. **The u16 at `REC+0xC0` is `LanguageType` and the u16 at `+0xC4` is `ModelType`.** Both names come from the record's own dump function, where each `ldrh` is immediately followed by its format string. The 2.00 image has **no static writer of `+0xC0`** under any of three independent whole-slice searches, while it has five writers of `+0xC4`.
-2. **`0x1021` ("Process Language Setting Write") writes `+0xC4`, i.e. `ModelType`, not the UI language field.** Its own log string says "language"; the record's own label table and the console command `shipment set` both call the same field `ModelType`, and the field that the owner's menu changed is `+0xC0`. T-214's row is therefore correct as an address and wrong as a name: `0x1021` is `ModelType`, and it is **excluded** as the drift origin by the live fact that `+0xC4` did not move.
-3. **Every boot reloads `A:\RO_RES\COLDDATA.BIN` into `REC`** (`ProcessPowerOnEvent` → `0x405219A0` → `0x40125D94` → `0x4015BA48`, offset 0, length 0x400). So the `+0xC0` value read at 09:12 is, absent an out-of-census writer, exactly the file's value.
-4. **The record's `LanguageType` has no in-slice consumer that applies it to the UI.** The only two readers are (i) a typed getter with no caller and (ii) the `colddata` console dump. The only record→UI-language maps in the image key on **`+0xC4`** (`InitUISetupGroup` 0x404924F4 and the power-on-language handler 0x4048323C). The "boot applies `+0xC0` to the UI" link is **implied by the live behaviour but not found in the slice** (UNKNOWN; see §6 U1).
-5. **Verdict for the incident record:** the trigger did not write the field. The `0x1025` P1=1 arm contains no read or store of `+0xC0` (only the whole-record save plus housekeeping calls that never receive `REC`). The save persisted a record that was already divergent; the divergence is explained by the record and the UI holding **different stores**, not by a write. The risk-framing gap is the lead's: "a save persists whatever the record currently holds" must be read to include fields that have drifted from the UI.
+**Yes — the 09:23 `0x1025 P1=1` trigger explains the Portuguese UI, but not through the record save and not through the 16-byte write.** The arm runs, unconditionally, `0x404D95EC` = **`ResetUIDefaultSetting(1)`**, which calls `InitUISetupGroup(1,1)`. That function's *reset-to-defaults* branch reads the COLDDATA record's u16 at **+0xC4** through the getter `0x40125D58` and, for the value **1** that this unit had **before any of our ops**, stores **language id 4** into the SetupPara field **+0x13 (`nLanguage`)**. Language id 4 is **PORTUGUESE**. The same branch then calls `SAVE_UpdateSetupPara` (`0x40127D00`), which writes `B:\USER_RES\UISETUPO.BIN` (0x120 B, checksum at +0x11F) when the record differs from the stored copy. The next boot loads that file and applies `nLanguage` through `OSDLib_SetLanguage`.
 
-## 2. Folded-in live facts (given, not re-derived here)
+So the mechanism is the task's candidate **(ii): the post-save "UI/state housekeeping" applying a record field to the UI** — and that housekeeping is not passive: it is a partial **factory reset of the UI setup plus an RTC default write**.
 
-Owner-established by full-record re-read at 2026-11-30 10:18:
+Two corrections fall out of the same evidence:
+* `REC+0xC4` is **not** the UI-language store and `0x0001` does **not** mean "Portuguese". The firmware's own labels call the field **`CalibData.ColdVal.ModelType`** (shell `shipment lang set/get`) and **`ModelType`** (Clbt dump `4051C06C`). The vendor PTP op `0x1021` exposes it under the name "Language Setting" because the factory tool uses it to select a market/model bundle. The UI language lives in `B:\USER_RES\UISETUPO.BIN` at `SetupPara+0x13`.
+* The `0x1027` write at window offset `0x122A` landed at `0x40E4F12C`, far outside the 0x400-byte record, and the save wrote the RAM record as-is; neither can move `+0xC4`.
 
-* L1 — the UI-language menu (English) moved **`+0xC0`** `0x0001 → 0x0000` and nothing else in the 0x400-byte record; `+0xC4` stayed `0x0001`. The fix is stable.
-* L2 — the 09:12 read (T-228, before any write) already had `+0xC0 = 0x0001` while the UI showed English.
-* L3 — the 09:23 `0x1025 P1=1` save persisted the RAM record to `COLDDATA.BIN`; the next boot showed Portuguese.
-* L4 — enum: **0 = English, 1 = Portuguese** for `+0xC0`.
+**The lead's newer live datum (`REC+0xC0`, see §4b).** The runbook's §19 records that the owner's menu fix changed `REC+0xC0` (u16) from `0x0001` to `0x0000` and nothing else, and reads that as "the save persisted a pre-diverged field". For `+0xC0` the slice shows: the firmware labels it **`LanguageType`** (Clbt dump `0x4051C054`; `+0xBE` = `LanguageVersion`), it is provisioned from a cold-data tag (`0xA40A` → `+0xC0`, `0x40526318`), its dedicated accessor `0x401252B8` has **no caller and no pointer word** in the APP, and the only resolved reader is the debug dump. **No APP path reads `+0xC0` at boot**, so "the next boot honoured the drifted `+0xC0`" is **not corroborated by the APP slice** (it would need a reader outside my resolved census). The mechanism that *is* corroborated end-to-end is the `ResetUIDefaultSetting` → `nLanguage = 4` → `UISETUPO.BIN` path below. Both were set to Portuguese at 09:23, so the observation alone cannot separate them; §4b and §8 state the checks that can.
 
-This report tests L1–L4 against the bytes and does not restate them as static findings.
+**Consequential side finding:** any future `0x1025 P1=1` round re-runs `ResetUIDefaultSetting(1)` — it resets UI settings (language and a small bundle of other defaults) from the record's ModelType and writes a default RTC time (2025-01-01 00:00:00). T-214 §9 lists `0x1025 P1=1` as "rewrites COLDDATA.BIN"; that warning is incomplete.
 
-## 3. (a) Census of `REC+0xC0`
+## 2. (a) Everything the `0x1025 P1=1` arm does after the save
 
-### 3.1 Field identity (DIRECT)
+### 2.1 The case body
 
-`FUN_4051bc14` is the `colddata` console dump. It loads `REC` into `r4` (`0x4051BF58 E59F4AFC` → pool `0x4051CA5C = 0x40E4DF02`) and, for each field, executes `ldrh r1,[r4,#off]` then `ldr r0,=<label>` then `bl 0x40004064` (printf). The label therefore belongs to the load immediately before it:
+Jump-table entry 4 = `0x405CAB14` (T-223 T2). The body is `0x405CAB20` (`ldr r1,[r4,#4]`) through `0x405CAC20` (`b 0x405CAD64`), where `0x405CAD64` replies `0x2001` with 0 params. There are **two printf logs** (`0x40004064`) and **15 real calls**, in this order:
 
-| Offset | Load word | Label (own string) |
-|---|---|---|
-| `+0x00A` | `0x4051BCC0 E1D410BA` | `DisableTest: %x\n` (`0x40BC6445`) |
-| `+0x00C` | `0x4051BCCC E284100C` (`add r1,r4,#0xc`) | `BarCode: %s\n` (`0x40C0419C`) |
-| `+0x0BE` | `0x4051C048 E1D41BBE` | `LanguageVersion: %x\n` (`0x40BC68C4`) |
-| **`+0x0C0`** | **`0x4051C054 E1D41CB0`** | **`LanguageType: %x\n` (`0x40BC68D9`)** |
-| `+0x0C2` | `0x4051C060 E1D41CB2` | `ModelStatus: %x\n` (`0x40BC68EB`) |
-| **`+0x0C4`** | **`0x4051C06C E1D41CB4`** | **`ModelType: %x\n` (`0x40BC68FC`)** |
-| `+0x0F6` | `0x4051C1B8 E1D41FB6` | `LangMap[0]: %x\n` (`0x40BC6A8F`) |
-
-Two independent anchors confirm the alignment of this table rather than a one-off: `+0x00A` is T-211's `DisableTest` byte (`ldrb [rec,#0xa]` at 0x405219BC), and `+0xC4` is named `ModelType` again by the console command in §5.2. (`REC-2 = 0x40E4DF00` is a separate **byte** flag, not a struct base: five code families do `ldrb`/`strb` on it, e.g. `0x4052DD5C E5C35000`, `0x4052E13C E5C34000`; it is not part of the record.)
-
-### 3.2 Readers (DIRECT; two, both scoped)
-
-| # | Site | Words | Role | Reachability |
+| # | Site | Target | What it touches | Touches REC? |
 |---|---|---|---|---|
-| R1 | `0x401252B8` | `0x401252B8 E59F3004` (`ldr r3,[pc,#4]` → `0x401252C4 = 0x40E4DF02`); `0x401252BC E1D30CB0` (`ldrh r0,[r3,#0xc0]`); `0x401252C0 E12FFF1E` (`bx lr`) | typed getter `GetLanguageType()` in the CalibData accessor block (`0x401251DC`..`0x401252D8`) | **0 direct B/BL, 0 pointer words** in the whole slice (a computed/Thumb caller is not excluded) |
-| R2 | `0x4051C054` | `ldrh r1,[r4,#0xc0]`; label `LanguageType: %x`; printf | prints the field in the `colddata` dump | exactly **one** BL: `0x40523190`, inside the console command handler that matches `argv[1] == "colddata"` (`0x4052317C` → `0x40BC901F`) |
+| — | `0x405CAB1C` | `0x40004064` | log `pDataSet->ulParam1 :%d` | no |
+| 1 | `0x405CAB48` | `0x40125E4C` | **save `A:\RO_RES\COLDDATA.BIN`** (0x400 B from REC; recomputes the u16 at +0x3FE) | arg only |
+| 2 | `0x405CAB50` | `0x40041C44` | validate/repack a 6-byte block at `0x40E4AE64` (via `0x400414C4`; stores the packed dword back) | no |
+| 3 | `0x405CAB60` | `0x40041BE8` | second half of the same 6-byte block helper | no |
+| 4 | `0x405CAB78` | `0x40127D00` | `SAVE_UpdateSetupPara(Setup)`: checksum 0x11F bytes → `+0x11F`, compare with shadow `0x40E80D18`, write `B:\USER_RES\UISETUPO.BIN` (0x120 B) if dirty | **no** |
+| 5 | `0x405CAB84` | `0x40127BFC` | `SAVE_UpdateBootPara(0x40E6BC10)`: same pattern → `B:\USER_RES\UIBOOT00.BIN` | no |
+| 6 | `0x405CAB90` | `0x40127174` | `memset`+defaults of the 0x20-byte block at `0x40E6592C` | no |
+| 7 | `0x405CABB4` | `0x40535DE4` | `DisMountStoreMemory(1)` — **card-present only** | no |
+| 8 | `0x405CABBC` | `0x40535FBC` | `MountMedia(1)` — **card-present only** | no |
+| 9 | `0x405CABC8` | `0x405AEE70` | `strb 0` + media code into `Setup+0x134` (`0x40E668DC`) | no |
+| 10 | `0x405CABE4` | `0x40535FBC` | `MountMedia(2)` — **card-present only** | no |
+| **11** | **`0x405CABF0`** | **`0x404D95EC`** | **`ResetUIDefaultSetting(1)`** — resets UI setup defaults; **reads `REC+0xC4`** (via `0x40492368` → `0x40125D58`); flushes `UISETUPO.BIN` | **READS `+0xC4`** |
+| 12 | `0x405CABFC` | `0x40041E5C` | RTC poll helper (tail `0x40041754` → `0x40028294`) | no |
+| 13 | `0x405CAC08` | `0x40041EB4` | logs `[RTC_DefaultTime] RTC time = …`, then writes 2025/01/01 00:00:00 into `Setup+0x2A..+0x35` | no |
+| 14 | `0x405CAC14` | `0x40041AB4` | writes those six u16 to the RTC (`0x40E4CCD8` + `0x40041550`; logs `rtc set error!` on failure) | no |
+| 15 | `0x405CAC1C` | `0x405CA5DC` | `DpsLib_BackLightCrl(FALSE)` | no |
+| — | `0x405CAB34` | `0x40004064` | log `Process ColdData Write` | no |
 
-Whole-slice census: 33 `LDRH #0xC0` instructions exist; within 220 instructions of every `REC` literal load, only these two use a `REC` base (a reader whose base is a parameter is outside this window — see U2). The getter is **latent/dead API** (the index's `0x4012525C`/`0x4012526C`/`0x40125284` siblings have callers; `0x401252B8` has none). The dump is a **service-console** path, not a normal UI path.
+Raw words (selected): `405CAB20 E5944004`, `405CAB24 E3540001`, `405CAB28 1A00003D` → `0x405CAC24`; `405CAB48 EBED6CBF` → `0x40125E4C`; `405CABF0 EBFC3A7D` → `0x404D95EC`; `405CABEC E3A00001` (`mov r0,#1`); `405CAC1C EBFFFE6E` → `0x405CA5DC`.
 
-### 3.3 Writers (scoped negative: none in the slice)
+**No branch can skip call 11.** The only branch targets inside the case are `0x405CABC0`, `0x405CABE8`, `0x405CAC24`, `0x405CAD64`; none lands between `0x405CABE8` and `0x405CABF0` (check C3.9). The two card tests gate only calls 7, 8 and 10.
 
-Three independent searches, each failing on its own terms:
+**No record access before the save.** Between the P1 test (`0x405CAB20`) and the save's argument setup (`0x405CAB38`), there is no store of any kind and no load of the REC literal (C4.1/C4.2). The case bodies (`0x405CAB14..0x405CAD84`) load REC at exactly four sites, one per arm: `0x405CAB40` (save), `0x405CAC3C` (read), `0x405CACB0` (Send), `0x405CAD44` (Write..) (C4.3).
 
-1. **No address constant.** The 4-byte pattern `0x40E4DFC2` does not occur anywhere in the 14,910,464 bytes (any byte alignment). No `MOVT #0x40E4` exists, so no code builds `REC+0xC0` as a 32-bit constant either.
-2. **No direct store.** All 30 `STRH #0xC0` instructions in the image were checked; **none** stores through a register holding `REC` in a 160-instruction window. (The 56 raw halfword-store-pattern hits include unaligned data; the 30 AL/P=1/W=0 form is the code subset.)
-3. **No rec-relative store.** A register-constant tracker over every code run that loads `REC` as a literal resolves **109** stores into the record (`+0x000, +0x004/6/8, +0x00A, +0x04A/4C, +0x068/6A, +0x072/74/76/78, +0x08A, +0x090, +0x098..0xA6, +0xA8/AA/AC, +0xAE, +0xC2, +0xC4, +0xD8/DA, +0xE4..0xEE, +0xF0..0xF4, +0xFC..0x100, +0x104, +0x134/136, +0x16C..172, +0x1C0..0x1D6, +0x240/244, +0x35C..0x370, +0x3B4/3B8). **Zero at `+0xC0`.**
-4. **No block copy over it.** Every `memcpy`/`memset`-class call that receives a record pointer as a destination was enumerated; the destinations are `+0x00C`, `+0x024`, `+0x03E/40/42/44`, `+0x0DC..E2`, `+0x108/10A`, `+0x244`, `+0x288`. **None covers `[0xC0,0xC2)`.** The one `memcpy` that touches `+0x240` is a *source* (`0x40687C0C`, `r1 = rec+0x240`).
+### 2.2 From `ResetUIDefaultSetting` to the language write
 
-By contrast the same census resolves the **adjacent** `+0xC4` writers, which is the method's positive control (A3.5): `0x40523128`, `0x405CA840`, `0x405E3E58`, `0x40673E7C`, `0x40682F44`.
-
-**Consequence.** The `+0xC0` write that L1 observed is **not reachable as a direct `REC` store** in this image. It must go through a shape the three searches cannot see: a pointer passed in as an argument (`set_field(void *rec, u16 off, u16 val)`), an inline copy whose base comes from an argument, the Linux/ThreadX side, or a computed/indirect entry into unindexed code (the persisted index covers 38.5 % of bytes). This is recorded as **U2**, not as a contradiction: the live observation stands; the static route to it is missing.
-
-### 3.4 The `0x1025` P1=1 arm (the round's op) does not touch `+0xC0`
-
-`0x405CAB14`..`0x405CAC20`:
-
-| Address | Word | Meaning |
+| Step | Evidence | Grade |
 |---|---|---|
-| `0x405CAB38` | `E3A02B01` | `mov r2,#0x400` |
-| `0x405CAB3C` | `E3A01000` | `mov r1,#0` |
-| `0x405CAB40` | `E59F325C` → `0x405CADA4 = 0x40E4DF02` | `r3 = REC` |
-| `0x405CAB44` | `E59F02F8` → `0x40C0366E` | `r0 = "A:\RO_RES\COLDDATA.BIN"` |
-| `0x405CAB48` | `EB..` | `bl 0x40125E4C` (the save) |
+| `0x404D95EC` is `ResetUIDefaultSetting` | entry `push {r4,lr}`; logs `"ResetUIDefaultSetting "` (`0x40BBA30F`) | DIRECT |
+| calls `0x40492368(1,1)` | `404D95FC E3A00001` (`mov r0,#1`), `404D9600 E1A01000` (`mov r1,r0`), `404D9604 EBFEE357` → `0x40492368` | DIRECT |
+| `0x40492368` = `InitUISetupGroup`; `r0 != 0` takes the reset branch | `4049236C E2507000` (`subs r7,r0,#0`), `40492378 1A00002D` → `0x40492434`; the `r0 == 0` branch is the *load* path (`0x40126F2C`, `B:\USER_RES\UISETUPO.BIN`) | DIRECT |
+| the reset branch reads `REC+0xC4` | `404924F4 EBF24E17` (`bl 0x40125D58`); that accessor is `ldr r3,=REC` (`0x40125D64 = 0x40E4DF02`), `ldrh r0,[r3,#0xC4]` (`E1D30CB4`), `bx lr` | DIRECT |
+| it switches on `value - 1` for 1..5 | `404924F8 E2400001`, `404924FC E3500004`, `40492500 979FF100`, table at `0x40492508` = `{0x404925A0, 0x40492540, 0x4049255C, 0x40492584, 0x404925A0}` | DIRECT |
+| for value 1 (k=0) it writes language 4 | `404925A0 E5963000` (`ldr r3,[r6]`), `404925A4 E3A02004` (`mov r2,#4`), `404925A8 E5C32013` (`strb r2,[r3,#0x13]`); `r6 = [0x40D6541C]`, whose image initialiser is `0x40E667A8` — the SetupPara base | DIRECT |
+| the field is `nLanguage` | firmware dump `0x40680664` loads `"nLanguage: [%u]"`, `0x40680668 E5D31013` reads `[r3,#0x13]`, `r3 = [0x40D6541C]` | DIRECT |
 
-After the save the arm calls `0x40041C44`, `0x40041BE8`, `0x40127D00`, `0x40127BFC`, `0x40127174`, `0x40535DE4`, `0x40535FBC`, `0x405AEE70`, `0x404D95EC`, `0x40041E5C`, `0x40041EB4`, `0x40041AB4`, `0x405CA5DC`, and touches only non-record globals (`0x40E4AE64` bit 0x200, `0x40E65950+0xE6F/0xE90`, `0x40E667A8`, `0x40E6BC10+0x18`, `0x40E6592C`). **No call receives `REC`; no store targets `+0xC0`; nothing in the arm reads `+0xC0`.** The save itself (`0x40125E4C`, T-211) only recomputes `+0x3FE` (`strh sl,[r4,r5]` at `0x40125EC8`) — it does not re-stamp `+0xC0`.
+Computing the reset map for all inputs (`v` = `REC+0xC4`):
 
-## 4. (b) The drift origin: candidates, each graded
+| `v` | 0 / other / >5 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| language id written | 0x1B (27) | **4** | 0x18 (24) | 4 | 4 | 4 |
 
-The question is what could put `1` into `REC+0xC0` in RAM while the file said `0` (or while the UI showed English). Candidates, in order of static support:
+`v = 1` is this unit (live read at 09:12 = `0x0001`). The write targets `SetupPara+0x13` = `0x40E667BB`.
 
-| # | Candidate | Evidence | Grade |
+Persistence: the reset branch ends with `404925FC EBF255BF` → `0x40127D00`, with `r0` still the SetupPara pointer (`ldr r3,=0x40D6541C; ldr r0,[r3]` at `0x404925C8`/`0x404925D0`; the intervening instructions only read `r0`). `0x40127D00` recomputes the checksum over 0x11F bytes (`E300111F`), compares with the shadow at `0x40E80D18`, logs `SetupPara update due to dirty!!`, and writes **`B:\USER_RES\UISETUPO.BIN`** with length `0x120` (`E3A06E12`) through `0x4015B928` (create path `0x4015B92C`). Grade: **DIRECT** for the call, arguments and file path; **DATA FLOW** for the conditional write (it proceeds when the checksum differs — which it does, because `+0x13` changed).
+
+`InitUISetupGroup` has exactly three callers: `0x404D4F74` and `0x40676144` pass `(0,0)` (the load path); only `0x404D9604` (this reset) passes `r0 = 1`. `ResetUIDefaultSetting` itself has exactly **one** direct caller in the slice: `0x405CABF0` — this arm — and **no** pointer word (C5, N1).
+
+### 2.3 Census of `REC+0xC4` (`0x40E4DFC6`) over the slice
+
+Method: 487 LDR-literal anchors whose pool value is in `[REC-0x100, REC+0x500)`, each walked with a bounded CFG dataflow (merged constant states per address, caller-saved registers clobbered at `bl`, ±0x1200 bytes). Result: **16 direct u16 sites (11 reads, 5 writes)** in 10 indexed functions plus one unindexed one; every recorded word is a halfword transfer with immediate 0xC4 (checked by field).
+
+| Site | R/W | Function (role label) | What it does with the field |
 |---|---|---|---|
-| C1 | **No writer needed — the value is the file's.** Every boot reloads the file into `REC` (§5). If the file held `1`, RAM held `1` with no writer involved, and the UI's "English" came from its own store. | `0x40517454` → `0x405219A0` → `0x40125D94` (A6.1–A6.3); the `colddata` dump names the field | **Most parsimonious; PROVISIONAL** (the file's content is not in hand) |
-| C2 | **Vendor op `0x1021`** (T-214's "Process Language Setting") | `0x405CA83C` prints `******** Process Language Setting Write *********`; `0x405CA840 E1C430B4` = `strh r3,[r4,#0xc4]` → **`+0xC4`** | **Excluded** — wrong offset, and L1 shows `+0xC4` did not move |
-| C3 | **Other vendor ops** (`0x1022/0x1024/0x1027`) | write `+0x03E..0x045`, `+0x00C..0x01F`, and arbitrary `REC+off` (T-214 §2: a 16-byte `memcpy` into `REC+offset`) | **Excluded for `+0xC0`** unless a host sent `0x1027` with `off=0xC0` and mode "Write.." (`param1 = 0x10000|0xC0`) — the lead's construction says no such op was sent |
-| C4 | **Console command `shipment set`** (`0x40682F44`) | `strh r1,[r6,#0xc4]`; logs `CalibData.ColdVal.ModelType = %u` | **Excluded** — writes `+0xC4` |
-| C5 | **Console commands `lang_set` / `lang_get`** (`0x40682E30` block) | `strh r2,[r3,#0xf6]` with `r3 = REC + 2*index` (`0x40682E5C E0843083` (`add r3,r4,r3,lsl #1`) / `0x40682E60 E1C32FB6` (`strh r2,[r3,#0xf6]`)); logs `[CALI_LANG] LangMap[%u]` | **Excluded** — writes `LangMap` (`+0xF6..0xFA`), not `+0xC0` |
-| C6 | **Factory reset / shipment block** (`0x405E3DF0`) | writes `+0xC2=1` (`0x405E3E18`), `+0xC4` from the board model (`0x405E3E58`, `Current Model type is : %d`), `+0x0A`, `+0x68/6A=0x18`, `+0x3C`, `+0x72/74` | **Excluded** — no `+0xC0` store |
-| C7 | **PTP property `0xA40A` (LanguageType) set by a host** | the GetDevicePropDesc builder copies `0xA40A` into `struct+0xC0` (`0x40526320 E30A240A` (`movw r2,#0xa40a`); `0x40526318 E1C32CB0 → strh r2,[r3,#0xc0]`), but `r3 = [0x40E06678]`, a separate 0x140-byte property block, not `REC` | **UNKNOWN, plausible** — the property mirrors the record layout; the *set* handler that would write back to the record is not in the record-writing census |
-| C8 | **Wi-Fi/BLE name-fetch ops `0x5152/0x5153`** | no reference to `REC` in any function that loads `REC` (A3.4); those ops live in the Wi-Fi/PTP-IP module (T-206) | **Not supported** (scoped to the `REC`-literal census) |
-| C9 | **The UI menu itself wrote RAM directly** (L1) | no static writer found | **Observed but unexplained statically (U2)** |
+| `0x40125720` | R | `0x401256EC` (`%s%s%s`, `Y-0576`, `Y-Code: %s`) | maps `{5,4,3,2,1}` → digits `'1'..'5'`, else `' '`; also maps `+0x3C` `{0xF,1,2,9}` → `'6'..'9'`. A **Y-code / unit-ID string builder** |
+| `0x40125A04` | R | `0x40125970` (`Final USB ID: %s (%d)`, `Y-Code size`, `=== ShipArea: %d`) | logs the value; part of the same ID/Y-code construction |
+| `0x40125BF8` | R | `0x40125970` | second mapping, `{5,4,3,2,1}` → `'1'..'5'`, else `'0'` |
+| `0x40125D5C` | R | `0x40125D58` | **the accessor** (`ldrh` + `bx lr`); 22 call sites in 9 functions |
+| `0x4051C06C` | R | Clbt debug dump | prints `ModelType: %x` (the field's Clbt name) |
+| `0x40523128` | W | shell `clbt` row `0x40522BA8` | writes then logs the field (T-213 W8) |
+| `0x40523144` | R | same | read-back/log |
+| `0x405861C0` | R | `0x4058610C` | version banner `Ver:%x.%02x%02x MODE:%x` — the field is shown as **MODE** |
+| `0x405CA840` | W | PTP op `0x1021` P1=1 | `u16 REC+0xC4 = low16(P2)`; logs `### Write Language Setting Data` |
+| `0x405CA848` | R | PTP op `0x1021` P1=1 | log-back after the write |
+| `0x405CA86C` | R | PTP op `0x1021` P1=0 | read arm |
+| `0x405E3E58` | W | HCE msg `0x1003` arm (`dm 0xC2 0x1003 n`) | shell/HCE write (T-213 H7) |
+| `0x40673E7C` | W | shell `ltype <n>` (`0x40673E40`) | write (T-213 W8) |
+| `0x40673E94` | R | same | read-back |
+| `0x40682F44` | W | shell `shipment lang set` (`0x40682D08`) | loads COLDDATA, writes the field, logs **`CalibData.ColdVal.ModelType = %u`**, saves the record |
+| `0x40682F74` | R | shell `shipment lang get` | logs **`CalibData.ColdVal.ModelType : %0u`** |
 
-**Verdict for (b).** With the bytes available, **C1 is the only candidate that needs no missing code**: the `+0xC0=1` read at 09:12 is what the boot load produces from a file that holds `1`. `0x1021` is definitively excluded (it writes `+0xC4`), so the lead's "the `0x1021` op is not the culprit" is confirmed by instruction, not just by the live offsets. The one thing the static image cannot do is *prove* the file held `1`; that is C1's single missing datum, and it is directly obtainable read-only (§7).
+Cross-check: the independent T-216 `--full` census lists the same 15 sites (it misses `0x4051C06C`); its per-address summary counters (`r=36 w=43 funcs=28`) do not match its own deduplicated site list, so the site list is what both implementations agree on and what is used here.
 
-## 5. (c) The boot chain: what is demonstrated
+The **dominant read path is the accessor**, not the 16 direct sites: `0x40125D58` has **22 direct BL callers in 9 functions** (C17):
 
-**DIRECT:** `ProcessPowerOnEvent` (`0x40517454`, string `*** ProcessPowerOnEvent: %d ***`) calls `0x405219A0` at `0x4051755C` (`EB00290F` → `0x405219A0`). `0x405219A0` is:
+`0x4047D518` (UI text buffer), `0x4048323C` (**SetupMenuPowerOnLanguageHandler**, the Japan/English selector), `0x40487990…0x40487A84` (×10, SetupMenuCertificationCreator), `0x404924F4` (**InitUISetupGroup reset branch**), `0x404C9F28` (UI text buffer, 5-way switch), `0x404E5F38`, `0x404E5FFC`, `0x404E604C`, `0x404E65B8`, `0x404E6600` (BT menu creators), `0x405C7AD8`, `0x405C7EB8`, `0x405C8788` (USB/PTP personality setup).
 
-```
-0x405219A0  push {r4,lr}
-0x405219A4  ldr  r4,[pc,#0x18]      ; pool 0x405219C4 = 0x40E4DF02
-0x405219A8  mov  r1,#0
-0x405219AC  mov  r2,#0x400
-0x405219B0  mov  r3,r4
-0x405219B4  ldr  r0,[pc,#0xc]       ; "A:\RO_RES\COLDDATA.BIN"
-0x405219B8  bl   0x40125D94         ; thunk: 0x40125D94 EA00D72B -> b 0x4015BA48
-0x405219BC  ldrb r0,[r4,#0xa]       ; DisableTest
-0x405219C0  pop  {r4,pc}
-```
+### 2.4 Answer to (a)
 
-So **every power-on reloads the 0x400-byte record from the file into RAM**, and the same function is called again inside the same handler at `0x405175E4`. The `0x1025` P1=0 arm uses the same loader (`0x405CAC44`).
+* **Does any post-save path apply record fields to the UI?** **Yes.** Exactly one: call 11 (`ResetUIDefaultSetting(1)`) → `InitUISetupGroup(1,1)` → `REC+0xC4` → `SetupPara.nLanguage` (+ three further default bytes `+1/+2/+3` and `+0x14`) → `UISETUPO.BIN`. No other callee touches REC (all 15 were inspected; none loads a record literal), and nothing writes the record after the save.
+* **Is `REC+0xC4` the UI-language store?** **No.** It is the calibration record's `ModelType`. It is *an input to a default-language selection*, not the language itself. If it tracked the UI language, a menu change would rewrite it — the firmware's own `nLanguage` is elsewhere (+0x13 of SetupPara).
 
-**What the boot then does with the record is field-specific and does not include `+0xC0`:**
+## 3. (b) Where the UI language actually lives, and what the enum is
 
-* `InitUISetupGroup` (`0x40492368`) reads **`+0xC4`** via `0x40125D58` (`ldrh r0,[r3,#0xc4]`) at `0x404924F4` and maps model values to a default UI language (`strb r2,[r3,#0x13]` with `r2 ∈ {0x18, 0x1B, 4}`; jump table at `0x40492500`).
-* The power-on-language "Set" handler (`0x4048323C`) reads **`+0xC4`** the same way and maps `0 → OSD language 0xC`, `≠0 → 0`.
-* No code path reads `+0xC0` except R1 and R2 above.
+* **Store:** `B:\USER_RES\UISETUPO.BIN`, a 0x120-byte record loaded at boot by `0x40126F2C` and written by `0x40127D00`. Language field: **`SetupPara+0x13`** (`nLanguage`, firmware label). Checksum: byte `+0x11F`. RAM copy: `0x40E667A8` (the pointer slot `0x40D6541C` holds it). Sibling files on the same volume: `UIBOOT00.BIN`, `UIVIEW.BIN`, `UIOPEN.BIN`, `UIGENERA.BIN`, `UIPLAYBZ.BIN` (UI resources + user settings; volume `B:` = mount id 7).
+* **Boot read:** `InitUISetupGroup(0,0)` (call sites `0x404D4F74`, `0x40676144`) → `SAVE_LoadSetupPara` (`0x40126F2C`: read `B:\USER_RES\UISETUPO.BIN`, 0x120 B, into the SetupPara pointer). On a unit where the file is absent, the power-on-language handler (`0x4048323C`, message `F1000038`) falls back to a two-way vendor default: `REC+0xC4 == 0` → language 0x0C (JAPAN), otherwise 0 (ENGLISH).
+* **Enum:** the firmware's own `[LANG]` dump (`0x404833C0`) prints 35 languages, each paired with an **8-byte table offset**; `offset/8` is the language id. Recovered order:
 
-**Therefore:** "the boot loads the record from the file" is **PASS/DIRECT**. "The boot applies `+0xC0` (LanguageType) to the UI" is **NOT FOUND** (UNKNOWN). The live behaviour (English before the save, Portuguese after the next boot) implies such an applier exists, but it is not in the `REC`-literal code of this slice. Two readings remain open:
+| id | language | id | language | id | language |
+|---|---|---|---|---|---|
+| 0 | ENGLISH | 12 | JAPAN | 24 | GREEK |
+| 1 | FRENCH | 13 | TURKISH | 25 | THAI |
+| 2 | GERMAN | 14 | DANISH | 26 | PERSIAN |
+| 3 | SPANISH | 15 | NORWEGIAN | 27 | INDONESIA |
+| **4** | **PORTUGESE** | 16 | SWEDISH | 28 | ROMANIA |
+| 5 | ITALIAN | 17 | FINNISH | 29 | VIETNAM |
+| 6 | DUTCH | 18 | POLISH | 30 | HEBREW |
+| 7 | RUSSIAN | 19 | HUNGARIAN | 31 | LATVIA |
+| 8 | ARABIC | 20 | CZECH | 32 | BULGARIA |
+| 9 | S_CHINESE | 21 | SLOVAK | 33 | SERBIA |
+| 10 | T_CHINESE | 22 | UKRAINIAN | 34 | KAZAKH |
+| 11 | KOREAN | 23 | LITHUANIAN | | |
 
-* **U1a** — the applier lives in a store we did not trace (UI library / Linux side), reading `+0xC0` through a pointer argument.
-* **U1b** — the UI language at boot is decided by a *different* store (the `0xD6541C` UI-setup block / `B:\USER_RES\UISETUPO.BIN`), and L3's Portuguese came from that block being re-derived from the record at first-load (`InitUISetupGroup` is called with a "first load" flag, `gbFirstLoadOpenPara`). This would still be `+0xC4`-keyed, which the live facts exclude — so U1b is weak, but it is the alternative that must be ruled out before the record→UI link is called established.
+  Three independent anchors fix the ordering (each is a separate function, not a repeat of the dump): (1) the power-on handler special-cases `0x0C` and the table's id 12 is JAPAN; (2) `OSDLib_SetLanguage`'s wrapper treats exactly `{8, 0x1A, 0x1E}` as right-to-left (`0x401F8724/28/3C`), and the table's 8/26/30 are ARABIC/PERSIAN/HEBREW; (3) the reset maps a non-zero ModelType to language 0 = ENGLISH. The `"LANG JA/EN/FR/…"` label strings at `0x40B1BCD0` are **not** in enum order (they are JA, EN, FR, DE, ES, IT, ZHCN, KR, NE, PT, …) — do not read the enum from them. Grade: **DIRECT / PASS**.
+* **What `0x0001` means:** `ModelType = 1`. As a *language id* `1` would be FRENCH; that is not what the firmware does with it. Value 1 selects the reset bundle whose language is **4 = PORTUGUESE**. (Other fields in that bundle: `+1 = 1`, `+2 = 6`, `+3 = 6`, `+0x14 = 0`.) Grade: **DIRECT / PASS**.
 
-## 6. (d) Verdict line for the incident record
+The vendor-tool pairing now makes sense: `0x1021 P1=1` sets `ModelType`, and `0x1025 P1=1` saves the record and re-initialises the UI defaults from it. We ran only the second half, so the camera re-initialised its defaults for the ModelType already in the record (1) — changing the language from the owner's English to Portuguese.
 
-> **The trigger did not write `REC+0xC0`.** The `0x1025` P1=1 arm's only record-touching action is the whole-record save; it contains no read and no store of `LanguageType`, and its post-save housekeeping calls never receive the record pointer. The save persisted a record whose `+0xC0` was **already** `0x0001`; the field's divergence from the UI is a property of the record-vs-UI two-store design (the UI language has its own store and the record field is only surfaced by the `colddata` dump and the PTP `0xA40A` mirror), not evidence of a write by the round.
+## 4. (c) `MountMedia(1)`: which volume, and could it disturb the settings store?
 
-> **Risk-framing correction (lead's).** The round's side-effect description must say: "a `0x1025` P1=1 save persists *whatever the record currently holds* — including fields that have diverged from what the UI displays — and rewrites `+0x3FE` and (on the Clbt wrapper) `+4/+6/+8`." "Saves the settings" is not an accurate description of a whole-record write.
+* Mount table `0x40D6418C` (13 × 8: letter pointer, drive id): `A:→0`, `B:→7`, `C:→1`, `D:→2`, `E:→3`, `F:→4`, `G:→5`, `H:→6`, `I:→0xB`, `J:→8`, `K:→0xC`, `L:→0xD`, `M:→0xE` (C18). **Drive 1 is `C:`.** Drive 2, mounted second, is `D:` (the SD card).
+* `C:`'s device driver is the NAND driver: the open function `0x400C8918` (driver struct `+0x3C`, `diskDrvId = 1`) references `libnand/nand.c` (`0x40AF1000`), then `vfsUnmount(1)` / `vfsMount(1)` (`0x4000FFA4` / `0x4000FE24`), i.e. the POSIX mount → FAT/exFAT probe chain of T-223. Grade: **DIRECT** for the table and driver; the volume's filesystem is runtime (FAT or exFAT, T-223 U2).
+* **The settings volume is `B:` (id 7), and the arm never mounts, unmounts or writes `B:` directly.** The two `MountMedia` calls pass `r4` (= P1 = 1) and the literal `2`; there is no other mount in the arm. `MountMedia` is an unmount+mount of the VFS volume; it does not rewrite any file. The reset's `UISETUPO.BIN` write happens *after* both mounts, on a volume that was never remounted. So candidate (iii) is **not supported**: there is no mechanism by which the C:/D: remount changes `UISETUPO.BIN`.
+  * Scoped caveat: `C:` and `B:` are both NAND-backed; the remount re-enters the NAND driver. If that driver were to fail and leave `B:` inaccessible, the later `SAVE_UpdateSetupPara` would log `Update SetupPara fail!!` and the language would not have persisted. The observed persistence therefore says the write succeeded; the remount's role in it is at most "did not break `B:`".
 
-## 7. Scoped negatives, unknowns, and the next smallest experiment
+## 4b. `REC+0xC0` — the field the owner's menu fix moved
 
-| ID | Statement | Scope / blind spot |
+The lead's §19 datum makes this field part of the incident, so it is assessed here on the same footing. It is a **different field** from the task's `+0xC4`, and the two must not be conflated.
+
+| Fact | Evidence | Grade |
 |---|---|---|
-| N1 | No 4-byte constant `0x40E4DFC2`, no `MOVT #0x40E4` | whole slice, any byte alignment; a value built by arithmetic from another constant is not excluded |
-| N2 | No `STRH #0xC0` through a `REC` base | all 30 AL/P=1/W=0 sites; register-offset stores (`strh rX,[rY,rZ]`) were covered by the tracker (N3) but not by this pattern |
-| N3 | 109 record-relative stores, none at `+0xC0` | 220-instruction windows from every `REC` literal site; a store > 880 bytes after the base load is outside the window; pointer-argument bases are invisible |
-| N4 | `0x1025` P1=1 arm has no record store and no `+0xC0` read | full arm `0x405CAB14..0x405CAC20` decoded; indirect calls inside the housekeeping not traced |
-| N5 | `0x5152/0x5153` do not touch `REC` | scoped to the `REC`-literal census; the Wi-Fi module's own buffers were not opened |
-| U1 | The `+0xC0` → UI-language applier at boot | **UNKNOWN**; see §5 |
-| U2 | The writer that produced the observed `+0xC0` change (L1) | **UNKNOWN in this slice**; shapes: pointer-argument API, Linux/ThreadX, computed entry |
-| U3 | Whether `A:\RO_RES\COLDDATA.BIN` held `0` or `1` at the 09:12 boot | **UNKNOWN**; needs a read-only file copy (no route demonstrated in T-212) or the next power-on read |
+| `+0xC0` is labelled `LanguageType`; `+0xBE` is `LanguageVersion` | Clbt dump `0x4051C048` (`ldrh [r4,#0xbe]` → `LanguageVersion: %x`), `0x4051C054` (`ldrh [r4,#0xc0]` → `LanguageType: %x`); the dump also prints `ModelStatus` at `+0xC2` and `ModelType` at `+0xC4` | DIRECT |
+| `+0xC0` has a dedicated accessor `0x401252B8` | `401252B8 E59F3004 ldr r3,=REC`; `401252BC E1D30CB0 ldrh r0,[r3,#0xC0]`; `bx lr` | DIRECT |
+| that accessor is **dead in the APP** | zero direct B/BL callers in the whole slice; `literal_refs(0x401252B8)` = ∅ (no pointer word) | DIRECT (scoped: direct BL + pool words only) |
+| the only resolved reader of `+0xC0` is the Clbt dump | the `+0xC0` census (same method as §2.3) returns exactly two sites: `0x401252BC` (the dead getter) and `0x4051C054` (the dump) | DIRECT (scoped to literal-anchored A32) |
+| no resolved writer of `+0xC0` | same census: zero write sites. Whole-slice negatives: no 4-byte word anywhere equals `REC+0xC0`; the only two `MOVT #0x40E4` sites build `0x40E48EB0`, not the record; of the 39 halfword stores with immediate `#0xC0`, none is resolved to a record base | DIRECT (scoped) |
+| `+0xBE`/`+0xC0` are provisioned from cold-data tags | `0x405262F0 strh r2,[r3,#0xbe]` after `movw r2,#0xA407` + `bl 0x40538BEC`; `0x40526318 strh r2,[r3,#0xc0]` after `movw r2,#0xA40A` + the same call. `0x40538BEC` is the tag reader ("TagId 0x%x size over!!") | DIRECT |
 
-**Single best next experiment (read-only, no writes):** after the next power cycle with **no** `0x1025`/`0x1027`-write/`0x1021` op sent, read `REC+0xC0` once through the already-validated `0x1027` Send arm (offset `0xC0`) and record the UI language.
+What this does and does not settle:
 
-* If it reads **`0x0001`** → the file still holds `1`; the menu fix was RAM-only, the boot re-loads `1`, and (given L3) the UI will return to Portuguese. That would **confirm C1** and prove the boot applies `+0xC0`, and it tells the owner the file needs a legitimate save *after* the menu fix.
-* If it reads **`0x0000`** → something persisted the fix; the save path (not the boot) is then the only writer, and U2 becomes a search for the persist step, not for a RAM writer.
+* It **does** support `+0xC0 = LanguageType` being language-related and consistent with the owner's 1 → 0 menu fix. It also shows the field is not a plain UI setting: it is part of the tag-provisioned cold-data block alongside `LanguageVersion`, `ModelStatus` and `ModelType`.
+* It **does not** support "the boot re-read the re-saved `+0xC0` and honoured it": within the APP, nothing reads `+0xC0` at boot (the accessor is dead, and no literal-anchored access exists). A reader could still hide behind the known blind spot — a callee that receives the record pointer as an argument, or a Linux-side reader — but that is unproven.
+* Because the `ResetUIDefaultSetting` path (§2.2) also set Portuguese at 09:23 and is corroborated through `SAVE_LoadSetupPara` → `nLanguage` → `OSDLib_SetLanguage`, the observation cannot, on its own, tell which of the two produced the Portuguese UI. The discriminating checks are in §8.
 
-Either outcome is decisive for the incident record and costs one read, and the second outcome is also the check that the owner's fix is durable.
+If `+0xC0` is a **mirror** written by the language setter (the simplest reading consistent with both the dead reader and the owner's 1 → 0 fix), then the boot language comes from `SetupPara.nLanguage`, the 09:23 save's `+0xC0 = 1` is inert, and the trigger's reset is the sole cause. If instead a reader exists outside the resolved census, both mechanisms contributed. Either way the trigger is the cause; the only open question is *which of its two effects* is load-bearing.
 
-## 8. Corrections to earlier reports
+## 5. (d) The verdict, mechanism by mechanism
+
+Live facts used (from the lead / runbook §17–§19): `REC+0xC4` read `0x0001` at 09:12 **before any write**; the 09:23 round sent one idempotent `0x1027` write at window offset `0x122A` (verified byte-identical) and one `0x1025 P1=1`; the post-round read showed the checksum byte at `+0x3FE` recomputed `0x32 → 0x4D`; no `0x1021` was ever sent; the UI was English through 2026-11-23 and Portuguese after today's power cycle; the owner's menu fix then moved `+0xC0` 1 → 0 and the UI returned to English.
+
+| Candidate | Evidence | Grade |
+|---|---|---|
+| **(i)** A stale record field surfaced by the boot re-reading the re-saved file | **For `+0xC4`: FAIL.** (1) `+0xC4` is not the language store. (2) `0x0001` is not a language id that means Portuguese (as a language id it would be FRENCH). (3) The save wrote the RAM record as-is; `+0xC4` was 1 in RAM at 09:12 and nothing between then and the save writes it (the write was at `+0x122A`; the arm has no record store before the save). (4) At boot the record had been loaded from the same file, so the file's `+0xC4` was already 1. **For `+0xC0`: INCONCLUSIVE, leaning unsupported.** The save did persist `+0xC0 = 1`, but no APP path reads `+0xC0` at boot (§4b), so the "boot honoured it" link is unproven. | (i) **FAIL** as the explanation for `+0xC4`; **INCONCLUSIVE** for `+0xC0` (a reader outside the resolved census is not excluded) |
+| **(ii)** The post-save housekeeping applying a record field to the UI | **PASS, with a sharper reading.** Call 11 is unconditional: `ResetUIDefaultSetting(1)` → `InitUISetupGroup(1,1)` reset branch → reads `REC+0xC4` → for 1 writes `nLanguage = 4` (Portuguese) + 4 other default bytes → `SAVE_UpdateSetupPara` writes `UISETUPO.BIN` → next boot applies it. No other caller of `ResetUIDefaultSetting` exists in the slice (one direct BL, zero pointer words). `InitUISetupGroup` has three callers, and only this one passes `r0 != 0`. | **PASS** (DIRECT for the chain; DATA FLOW for the file write; the observed Portuguese matches the predicted value exactly) |
+| **(iii)** The drive-1 remount disturbing a settings store | **FAIL / unsupported.** Drive 1 is `C:` (NAND); the settings store is on `B:` (id 7), which is never remounted. `MountMedia` performs no file write. | **FAIL** (as the mechanism) |
+| **(iv)** Unrelated to our ops | **FAIL for the language change.** `ResetUIDefaultSetting` has exactly one caller in the slice — the `0x1025` arm — and the round ran it. The 16-byte write is idempotent and outside the record; the reads cannot change state. The timing (English → trigger → power cycle → Portuguese) and the predicted value (4) match. Residual UNKNOWN: a manual menu change by the owner (cannot be excluded by static evidence) or a non-slice (Linux-side) call. | **PASS for "the trigger explains it"**; manual change **not excluded** |
+
+**Can the 09:23 trigger + save explain the change?** **Yes** — the trigger, through its own `ResetUIDefaultSetting(1)` call. Whether the *save* also contributed depends on the open `+0xC0` question (§4b): if nothing reads `+0xC0` at boot (the reading the APP supports), the save is incidental to the language and only the reset mattered; if a reader exists outside the resolved census, the save's `+0xC0 = 1` also contributed. Either way the trigger is the cause, and the trigger would have set `nLanguage = 4` even if the 16-byte write had never happened.
+
+Note on the checksum datum: `0x32 → 0x4D` is the low byte of the u16 at `+0x3FE` (the last 16-byte chunk's byte 14), recomputed from the *current* RAM bytes. It shows the RAM record's byte sum differed from the stored checksum before the save — i.e. some record field had been modified in RAM since boot by normal firmware activity (T-216 lists many such writers). That is a pre-existing condition, not something our ops did, and it cannot move `+0xC4`.
+
+## 6. Corrections to earlier reports (their files are unchanged)
 
 | Report | Statement | Correction |
 |---|---|---|
-| T-214 §2 | `0x1021` P1=1 writes "the language" at `REC+0xC4` | The address is right; the field is **`ModelType`** by the firmware's own labels (`ModelType: %x` at `+0xC4` in the record dump; `CalibData.ColdVal.ModelType = %u` in the `shipment` console command). The UI-language field is `+0xC0 = LanguageType`. |
-| T-214 §7 | "`0x1021` Language: RAM u16 `REC+0xC4`" (implying the language store) | Same correction; keep the op-name quote, but do not treat `0xC4` as the UI language. |
-| T-232 brief L2 wording | "the RAM field had drifted with the UI unaware" | The bytes show **two stores**, not a drift event: the record field and the UI language are separate, and `+0xC0`'s only consumers are the `colddata` dump and a dead getter. "Divergence" is the accurate word; "drift" implies a writer that the slice does not contain. |
-| T-212 §4.7 | the record dump / `colddata` is a generic debug path | It is a **console command**: `0x4052317C` compares with `"colddata"` and calls `0x4051BC14`. |
+| T-214 §2, §6 | `0x1025` P1=1 = "save RAM record, then **UI/state housekeeping**, reply" | The housekeeping is enumerated here: 15 calls, including a **UI defaults reset** (`ResetUIDefaultSetting(1)`) and an **RTC default write**. It is not passive. |
+| T-214 §7 | "`0x1021` Language: RAM u16 `REC+0xC4`" | `REC+0xC4` is the record's `ModelType` (firmware labels: `CalibData.ColdVal.ModelType`, `ModelType: %x`, `MODE`). It is *not* the UI-language store; the vendor tool's "Language Setting" name is a market/language-bundle selector. |
+| T-214 §9 step 9 | "Do not send `0x1025` P1=1 (**rewrites COLDDATA.BIN**)" | It also **resets UI setup defaults from ModelType and writes a default RTC time**. The warning must say so. |
+| T-216 §3, §4.4 | "`+0xC4` (language)" | Same as above: `ModelType`; the enumeration's labels (`LANG_*`) are the *default-language* selection, not this field. |
+| T-216 §3 | `+0xC0` not discussed | It is `LanguageType`; two readers (one dead accessor), no resolved writer, tag-provisioned (§4b). |
+| T-213 §3 (row `0x405CAB48`) | "SFR (writes whatever the RAM record holds)" | Correct for the save; the arm's *other* effects (reset, RTC, remounts) were out of its scope and are now recorded. |
+| T-223 §7 | "the side effects before C4 … the COLDDATA save and the DisMount/MountMedia(1) mounts … all run first" | Add: after the mounts the arm also calls `ResetUIDefaultSetting(1)` (UI defaults + RTC) before replying. |
+| runbook §19 | "the trigger's save persisted a pre-diverged RAM field [and the next boot honoured it]" | The save did persist the diverged record, but for the **language** the corroborated link is the same trigger's `ResetUIDefaultSetting` → `nLanguage = 4`. For `+0xC0` the save-persist link is unproven (no APP reader). |
 
-## 9. Reproduction
+## 7. Scoped negatives, blind spots, unknowns
+
+| ID | Statement | Scope / blind spot |
+|---|---|---|
+| N1 | `ResetUIDefaultSetting` has exactly one direct caller (`0x405CABF0`) and no pointer word | Whole-slice B/BL scan (all conditions) and LDR-literal scan; a computed/indirect call is not excluded |
+| N2 | The 16-site `+0xC4` census is complete | Anchored literal scan + bounded CFG walk; misses accesses through a **function parameter** (a callee receiving REC), through a pointer loaded from another global, Thumb, and computed addresses >±0x1200 from an anchor. The accessor's 22 call sites are enumerated separately, so the dominant read path is covered |
+| N3 | The reset branch's other writes (`+1/+2/+3/+0x14`) are not identified by name | Only the values are proven; their semantics and user-visible effects are UNKNOWN |
+| N4 | On-device execution of the reset | Static only. It is inferred from (a) the unconditional call in a handler that demonstrably ran (≈2 s, checksum rewrite), (b) the predicted language matching the observation, (c) no other caller. **INCONCLUSIVE** as a direct observation |
+| N5 | Whether the RTC default write landed | The path is DIRECT (`0x40041AB4` → `0x40041550`, error only logged); whether the hardware accepted it is UNKNOWN. The owner's clock reading is the check |
+| N6 | `UISETUPO.BIN` contents before/after | Device state; not in the APP slice. The write path and the pre-write value of `REC+0xC4` are proven; the file's pre/post bytes are UNKNOWN |
+| N7 | `REC+0xC0`: whether a boot reader exists outside the resolved census | The accessor is dead and no literal-anchored reader exists; a callee that receives the record pointer, a Linux-side reader, or Thumb code would be missed. This is the one open link that could change the attribution |
+| N8 | Which writer changed the record's RAM byte sum before the save | Not traced (out of scope); it does not affect `+0xC4` |
+
+## 8. The named live checks that would discriminate
+
+**Primary, read-only, minimal (recommended).** With the camera in its current state, have the owner change the UI language in the menu (English → French → back to English) while a read-only session samples the record with `0x1021 P1=0` (one command, read-only; returns `u16 REC+0xC4`) and, if convenient, a `0x1027` Send dump of `+0xB8..+0xCF` for `+0xC0`/`+0xC2`/`+0xC4`.
+
+* **Prediction under this report:** `REC+0xC4` stays `0x0001` through both changes (it is `ModelType`, not the language). That falsifies mechanism (i) for `+0xC4` on-device and confirms that no COLDDATA content can carry a language choice.
+* **If it instead tracks the menu** (`0x0001 → 0x0002 → 0x0001`), then `+0xC4` would be a language mirror and mechanism (i) needs re-examination before the verdict stands.
+
+**Second, and the decisive one for the `+0xC0` question.** Sample the same fields before and after a menu language change.
+
+* If the menu change moves **`+0xC0`** (as the lead's fix did) but a fresh power cycle follows the *SetupPara* language, `+0xC0` is a mirror and the trigger's reset is the sole cause.
+* If `+0xC0` tracks the menu **and** a fresh power cycle reproduces the menu's language with `nLanguage` unchanged, a boot reader of `+0xC0` exists outside the resolved census and mechanism (i) contributes.
+* If neither field tracks the menu, the lead's field attribution needs re-checking against the capture.
+
+**Corroborating, owner-side, non-destructive.** Ask the owner (a) whether other UI settings also reverted to defaults, and (b) what the camera's clock reads. The reset bundle also writes `+1 = 1`, `+2 = 6`, `+3 = 6`, `+0x14 = 0`, and attempts to set the RTC to **2025-01-01 00:00:00**; either observation is independent evidence that the arm's housekeeping executed.
+
+**Confirmatory, owner-gated, destructive (do not run casually).** Set the language back to English, then send a single `0x1025 P1=1` and power-cycle. Prediction: Portuguese returns. This reproduces the incident deterministically, but it also resets the other defaults and the RTC, so it needs a fresh approval and a note of the current settings.
+
+## 9. Implications for the H12 / F81 programme
+
+1. **The trigger is destructive to user settings.** Every `0x1025 P1=1` runs `ResetUIDefaultSetting(1)`. Future rounds that use the trigger (F81's mount chain) will keep resetting the UI defaults from the record's ModelType and re-writing the RTC default. This does not invalidate the chain (T-223's reachability is unchanged), but it is a persistent-effect hazard that belongs in the procedure warnings next to the COLDDATA rewrite.
+2. **The write and the save remain benign in content terms.** The 16-byte `0x1027` write at `0x122A` lands at `0x40E4F12C` (outside the record) and was idempotent; the save writes the RAM record as-is (plus the checksum). The language came from the *code path*, not from our bytes.
+3. **A useful side fact:** `REC+0xC4 = 1` on this unit marks a Portuguese-language model bundle. A future owner-approved `0x1021` write would change it; whether that is desirable is an owner decision, not a research step.
+
+## 10. Claims
+
+| ID | Claim | Grade |
+|---|---|---|
+| T232-1 | The `0x1025` P1=1 arm runs 15 non-log calls in a fixed order after the save; call 11 is `ResetUIDefaultSetting(1)`, unconditional | **PASS**, DIRECT |
+| T232-2 | `ResetUIDefaultSetting(1)` → `InitUISetupGroup(1,1)` reset branch → reads `REC+0xC4` → writes `SetupPara.nLanguage` (value 4 for input 1) | **PASS**, DIRECT |
+| T232-3 | Language id 4 = PORTUGUESE; the 35-entry enum is recovered and independently anchored (0/4/12, RTL 8/26/30) | **PASS**, DIRECT |
+| T232-4 | The reset branch flushes `SetupPara` to `B:\USER_RES\UISETUPO.BIN` (0x120 B, checksum +0x11F) | **PASS** (call/args DIRECT; write DATA FLOW, gated on the checksum compare) |
+| T232-5 | `REC+0xC4` is the calibration record's `ModelType`, not the UI-language store | **PASS**, DIRECT |
+| T232-6 | `0x0001` in `REC+0xC4` is not "Portuguese"; it is ModelType 1, whose reset bundle is Portuguese | **PASS**, DIRECT |
+| T232-7 | The 09:23 trigger explains the observed language change; the 16-byte write and the COLDDATA save content do not | **PASS** (static chain + timing + unique caller); manual menu change / non-slice caller **not excluded** |
+| T232-8 | Drive-1 remount (`C:`, NAND) does not disturb the settings store (`B:`, id 7) | **PASS**, scoped |
+| T232-9 | `REC+0xC0` is `LanguageType`, tag-provisioned; the APP has 2 resolved readers (a dead accessor and the Clbt dump), 0 resolved writers, and no 32-bit build of the record address | **PASS**, scoped (whole-slice word scan, direct BL/pool scan, literal-anchored A32 dataflow); a parameter-passed reader is not excluded |
+| T232-10 | On-device execution of the reset | **INCONCLUSIVE** (static); the observation is consistent and no other caller exists in the slice |
+
+## 11. Reproduction
 
 ```
-python3 -I scripts/disassembly/t232_language_incident.py            # 37 PASS, 0 FAIL
-python3 -I scripts/analysis/locate.py refs 0x40E4DF02 --limit 300   # 219 LDR-literal sites
-python3 -I scripts/analysis/locate.py refs 0x40BC68D9               # LanguageType label
+python3 -I scripts/disassembly/t232_language_incident.py           # full report, 138 checks
+python3 -I scripts/disassembly/t232_language_incident.py --check   # failures + result only
+python3 -I scripts/disassembly/t232_language_incident.py | tail -6 # the chain summary
 ```
 
-Pre-handoff self-check: (1) field offsets and labels re-decoded from the load/label pairs, including two independent anchors (`+0x0A` DisableTest, `+0xC4` ModelType); (2) the boot CFG `0x40517454 → 0x405219A0 → 0x40125D94 → 0x4015BA48` followed through actual `BL`/`B` words; (3) the save arm's data flow verified to `0x40125E4C` with `r2=0x400, r1=0, r3=REC`, and its housekeeping calls shown to receive no `REC`; (4) alternative interpretation (the record field is not the UI language store at all; the UI uses `0xD6541C`+0x13 / `UISETUPO.BIN`) stated and kept open as U1b; (5) the "no writer" label is scoped to three named searches with named blind spots, and the live observation is kept as U2 rather than dismissed.
+Self-check classes (C1-C22): slice hash/size; record/SetupPara arithmetic for both fields; every pinned word of the arm and of the reset chain; branch targets recomputed from the imm24 field; the 15-call order; the absence of any store/record load before the save; the 5-way switch table and per-case language immediate; the 35-entry enum and its three independent anchors; the `UISETUPO.BIN` write path and length; the 16-site `+0xC4` census (each word re-checked as a halfword transfer with immediate 0xC4 and the correct direction); the accessor's 22-caller census; the `+0xC0` accessor, labels and three whole-slice negatives (no 4-byte word equals `REC+0xC0`, no `MOVT #0x40E4` builds the record, all 39 halfword stores `#0xC0` are unresolved to a record base); the tag-provisioning words; the mount table by drive id; the NAND driver string; the mount arguments; and the negative controls (write offsets, save length/offset).
+
+**Supersedes `f1fdd42` (same two paths).** A parallel worker committed a different report+script at these paths at 10:43 (`f1fdd42`, "REC+0xC0 is LanguageType…"). This version was produced independently and consolidates both: it keeps that version's `+0xC0` whole-slice negatives (re-derived here as C22) and adds the `ResetUIDefaultSetting` → `nLanguage` chain, which is the load-bearing mechanism for the language change. `f1fdd42`'s content remains in git history (and a copy in the analyst's session temp). The lead should treat this pair as T-232's single deliverable and reconcile the duplicate assignment.
+
+Pre-handoff check: (1) every word and range above was re-decoded by the script, and the errors found during drafting (the `ldr r3,[r6]` dereference in the switch cases, the halfword immediate split `imm4H:imm4L`, and three mis-pinned `ldrh/strh #0xC0/#0xBE` words) were corrected before handoff; (2) the CFG path P1 test → save → mounts → reset → switch → `strb` → flush is followed through the actual branch words, with no branch able to skip the reset; (3) the value flow `[0x40D6541C] → SetupPara → +0x13 → UISETUPO.BIN` is explicit, and the runtime pointer slot is distinguished from its image initialiser; (4) the best alternative (the field is a language mirror, or the owner changed the language) is stated and given discriminating live checks; (5) the PASS/FAIL/INCONCLUSIVE labels match the demonstrated evidence, and the destructive on-device confirmation is explicitly withheld pending owner approval.

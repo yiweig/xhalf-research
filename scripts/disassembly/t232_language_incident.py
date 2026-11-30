@@ -1,548 +1,912 @@
 #!/usr/bin/env python3
-"""T-232: the language-change incident — census of REC+0xC0 (LanguageType), the boot load,
-and the drift-origin candidates.  Static, read-only, hash-pinned.
+"""T-232 — Language incident: the 0x1025 P1=1 arm, REC+0xC4 (ModelType),
+REC+0xC0 (LanguageType) and the persistence path.
 
-Built on scripts/analysis/xhalf.py.  Exit 2 on slice verification failure, exit 1 on any FAIL.
-Run:  python3 -I scripts/disassembly/t232_language_incident.py
+Question (task T-232, Linear XHF-402)
+-------------------------------------
+After the 2026-11-30 live rounds (a read-only 0x1027 dump, an idempotent
+16-byte 0x1027 write at window offset 0x122A, and a 0x1025 P1=1 trigger) and a
+power cycle, the owner's camera showed Portuguese instead of English.  Did the
+trigger do it?
 
-Conventions
------------
-* Slice: the approved 2.00 APP slice, SHA-256 verified by ``xhalf.load_slice`` on every run.
-* ``va = 0x40000000 + file_offset`` is PROVISIONAL (repo-wide working hypothesis).
-* A32 little-endian.  Every assertion decodes the instruction word(s) it cites, so a
-  mis-alignment or a wrong offset fails the run instead of passing silently.
-* Ranges are end-exclusive: ``[start, end)``.
-* The record base ``REC = 0x40E4DF02`` is a *halfword*-aligned RAM address; the word at
-  ``REC-2`` (0x40E4DF00) is a separate byte flag, not part of the record (asserted below).
+What this script proves (static, read-only, offline)
+---------------------------------------------------
+1. The `0x1025` P1=1 case body at 0x405CAB14 runs, unconditionally, a sequence
+   of 15 calls after the COLDDATA save.  Call 11 is `0x404D95EC` =
+   `ResetUIDefaultSetting(1)`.
+2. `ResetUIDefaultSetting(1)` calls `0x40492368(1,1)` = `InitUISetupGroup`,
+   which takes its "reset to defaults" branch.
+3. That branch reads the COLDDATA record's u16 at +0xC4 through the getter
+   `0x40125D58` and, for value 1, stores language id 4 into the SetupPara
+   field +0x13 (`nLanguage`).
+4. Language id 4 is PORTUGUESE: the 35-entry table is recovered from the
+   firmware's own `[LANG]` dump function, and corroborated by three
+   independent anchors (0 = ENGLISH, 12 = JAPAN, and the RTL set
+   {8, 26, 30} = ARABIC / PERSIAN / HEBREW used by `OSDLib_SetLanguage`).
+5. The same branch calls `0x40127D00` = `SAVE_UpdateSetupPara`, which writes
+   `B:\\USER_RES\\UISETUPO.BIN` (0x120 bytes, checksum at +0x11F) when the
+   record differs from the stored copy.  This is the persistence path that
+   survives the power cycle.
+6. `REC+0xC4` is *not* the UI-language store: the firmware calls it
+   `CalibData.ColdVal.ModelType` (shell `shipment lang set/get`) and
+   `ModelType` (Clbt dump); the vendor PTP op `0x1021` exposes it as
+   "Language Setting".
+7. `REC+0xC0` is a different field, `LanguageType`, tag-provisioned
+   (0xA40A -> +0xC0).  Its dedicated accessor 0x401252B8 has no caller and no
+   pointer word, and no resolved code writes +0xC0.  The APP therefore
+   contains no boot reader that would let a re-saved +0xC0 change the UI
+   language; that link stays UNPROVEN (scoped negatives in section C22).
 
-What is asserted (and what is not)
-----------------------------------
-1. The record's own dump function names the u16 at +0xC0 ``LanguageType`` and the u16 at
-   +0xC4 ``ModelType`` (label follows the ``ldrh`` in the instruction stream).
-2. Readers of +0xC0: exactly two code sites that load REC as a literal (a typed getter and
-   the record dump).  Neither has a direct caller in the persisted function index.
-3. Writers of +0xC0: none found by three independent whole-slice methods.  This is a
-   *scoped negative*; the blind spots are listed in the report and summarised at the end.
-4. Writers of the *adjacent* +0xC4 are enumerated (5 sites) and one of them logs
-   "CalibData.ColdVal.ModelType = %u" — the field's own name, independent of the dump.
-5. Vendor op 0x1021 ("Process Language Setting Write") stores +0xC4, not +0xC0.
-6. The 0x1025 P1=1 arm saves the record and then runs housekeeping calls that contain no
-   store into the record.
-7. Boot: ProcessPowerOnEvent (0x40517454) calls 0x405219A0, which reloads COLDDATA.BIN into
-   REC through 0x40125D94 -> 0x4015BA48 (offset 0, length 0x400).
-8. The PTP property 0xA40A mirrors LanguageType at struct+0xC0, but in a *different* block
-   (base [0x40E06678]), not in the record — so the property path is a candidate, not proof.
-9. InitUISetupGroup derives the default UI language from REC+0xC4 through 0x40125D58.
+Safety / provenance
+-------------------
+* Read-only: the slice is opened O_RDONLY through ``xhalf`` and hash-checked on
+  every run.  Nothing is written, executed, extracted or sent anywhere.
+* Deterministic: no randomness, no clocks, no network; ordered containers only.
+* Exit codes: 0 = all checks PASS; 1 = a self-check FAILED; 2 = slice
+  hash/size mismatch or missing input; 3 = Capstone is unavailable (the
+  instruction-level census and the switch-case decode need it).
 
-The script is intentionally silent about anything it cannot decode; "0 hits" is always
-printed with the exact search shape so the negative can be scoped by a reader.
+Usage
+-----
+    python3 -I scripts/disassembly/t232_language_incident.py
+    python3 -I scripts/disassembly/t232_language_incident.py --check
 """
+
+from __future__ import annotations
 
 import os
 import struct
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "analysis"))
+_THIS = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.normpath(os.path.join(_THIS, "..", "analysis")))
+
 import xhalf  # noqa: E402
 
 try:
-    SL = xhalf.load_slice("app")
-except xhalf.ArtifactError as exc:  # pragma: no cover - hard failure path
-    print("SLICE VERIFICATION FAILED: %s" % exc)
-    sys.exit(2)
-
-B = 0x40000000
-REC = 0x40E4DF02
-REND = REC + 0x400
-DATA = SL.read(0, SL.size)
-NW = len(DATA) // 4
-W = struct.unpack("<%dI" % NW, DATA)
-P = F = 0
-FAILED = []
+    from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_LITTLE_ENDIAN
+    from capstone.arm import ARM_OP_REG, ARM_OP_IMM, ARM_OP_MEM, ARM_REG_PC
+except Exception:  # pragma: no cover - reported as exit 3 below
+    Cs = None  # type: ignore[assignment]
 
 
-def chk(name, cond, detail=""):
-    global P, F
-    if cond:
-        P += 1
-        print("PASS  %s %s" % (name, detail))
-    else:
-        F += 1
-        FAILED.append(name)
-        print("FAIL  %s %s" % (name, detail))
+# ---------------------------------------------------------------------------
+# Provenance constants (pinned)
+# ---------------------------------------------------------------------------
+
+REC = 0x40E4DF02                 # COLDDATA record base (T-214/T-216)
+REC_SIZE = 0x400
+REC_LANGTYPE = REC + 0xC0        # 0x40E4DFC2, Clbt "LanguageType"
+REC_MODELTYPE = REC + 0xC4       # 0x40E4DFC6, Clbt "ModelType"
+SETUP_PTR_SLOT = 0x40D6541C      # image-initialised pointer slot
+SETUP_INIT = 0x40E667A8          # initial value of [0x40D6541C]
+SETUP_SIZE = 0x120               # SetupPara file length (0x40126F2C / 0x40127D00)
+SETUP_LANG = 0x13                # nLanguage inside SetupPara
+SETUP_SUM = 0x11F                # SetupPara checksum byte
+
+ARM_0x1025_CASE = 0x405CAB14     # jump-table entry 4 (T-223 T2)
+HANDLER = 0x405CA67C             # shared 0x1021..0x1027 handler (T-214)
+
+RESET_UI_DEFAULT = 0x404D95EC    # ResetUIDefaultSetting
+INIT_UI_SETUP = 0x40492368       # InitUISetupGroup
+SAVE_UPDATE_SETUP = 0x40127D00   # SAVE_UpdateSetupPara (writes UISETUPO.BIN)
+GET_REC_MODELTYPE = 0x40125D58   # u16 getter for REC+0xC4
+GET_REC_LANGTYPE = 0x401252B8    # u16 getter for REC+0xC0 (dead in the APP)
+OSD_SET_LANGUAGE = 0x401F86DC    # OSDLib_SetLanguage wrapper
+LANG_DUMP_FN = 0x404833C0        # [LANG] table dump (35 entries)
+LANG_DUMP_END = 0x40483E5C
+
+COLDDATA_SAVE = 0x40125E4C
+COLDDATA_LOAD = 0x40125D94
+MOUNT_MEDIA = 0x40535FBC
+DISMOUNT_MEDIA = 0x40535DE4
+MOUNT_TABLE = 0x40D6418C
+TAG_READ = 0x40538BEC
+
+# The 15 real calls the P1==1 arm executes, in order (the two printf logs are
+# excluded and checked separately).  Recomputed from the words on every run.
+ARM_CALLS = [
+    (0x405CAB48, COLDDATA_SAVE),      # 1. save COLDDATA.BIN (whole record)
+    (0x405CAB50, 0x40041C44),         # 2. checksum/validate 6-byte block
+    (0x405CAB60, 0x40041BE8),         # 3. repack the same block
+    (0x405CAB78, SAVE_UPDATE_SETUP),  # 4. flush SetupPara -> UISETUPO.BIN
+    (0x405CAB84, 0x40127BFC),         # 5. flush BootPara  -> UIBOOT00.BIN
+    (0x405CAB90, 0x40127174),         # 6. memset/init 0x20-byte block
+    (0x405CABB4, DISMOUNT_MEDIA),     # 7. DisMount(1)   [card-present only]
+    (0x405CABBC, MOUNT_MEDIA),        # 8. MountMedia(1) [card-present only]
+    (0x405CABC8, 0x405AEE70),         # 9. media-state field
+    (0x405CABE4, MOUNT_MEDIA),        # 10. MountMedia(2) [card-present only]
+    (0x405CABF0, RESET_UI_DEFAULT),   # 11. ResetUIDefaultSetting(1)  <-- link
+    (0x405CABFC, 0x40041E5C),         # 12. RTC read/poll helper
+    (0x405CAC08, 0x40041EB4),         # 13. write default RTC into Setup+0x2A
+    (0x405CAC14, 0x40041AB4),         # 14. RTC set (0x40041550)
+    (0x405CAC1C, 0x405CA5DC),         # 15. DpsLib_BackLightCrl(FALSE)
+]
+
+# Census of direct u16 accesses to REC+0xC4 (0x40E4DFC6).  Role labels are
+# hypotheses argued in the report; (site, rw, word) is mechanical.
+MODELTYPE_SITES = [
+    (0x40125720, "R"),  # FUN_401256EC Y-code builder: 0/1/3/4/5 -> '4'/'5'/'1'/'2'/'3'
+    (0x40125A04, "R"),  # FUN_40125970 Final-USB-ID / Y-code string
+    (0x40125BF8, "R"),  # same function, second mapping
+    (0x40125D5C, "R"),  # GET_REC_MODELTYPE accessor
+    (0x4051C06C, "R"),  # Clbt debug dump: "ModelType: %x"
+    (0x40523128, "W"),  # shell `clbt` row (0x40522BA8)
+    (0x40523144, "R"),  # same shell row
+    (0x405861C0, "R"),  # FUN_4058610C version banner "Ver:%x.%02x%02x MODE:%x"
+    (0x405CA840, "W"),  # PTP op 0x1021 P1=1
+    (0x405CA848, "R"),  # PTP op 0x1021 P1=1, log-back
+    (0x405CA86C, "R"),  # PTP op 0x1021 P1=0 (read)
+    (0x405E3E58, "W"),  # HCE msg 0x1003 arm  (dm 0xC2 0x1003 n)
+    (0x40673E7C, "W"),  # shell `ltype <n>` (0x40673E40)
+    (0x40673E94, "R"),  # same shell row
+    (0x40682F44, "W"),  # shell `shipment lang set`  (0x40682D08)
+    (0x40682F74, "R"),  # shell `shipment lang get`
+]
+
+# The 5-way switch in the InitUISetupGroup reset branch: (input, language id).
+# input 0 and >5 take the fall-through default.
+RESET_MAP = {0: 0x1B, 1: 0x04, 2: 0x18, 3: 0x04, 4: 0x04, 5: 0x04}
+
+EXPECTED_ENUM = {
+    0: "LANG_ENGLISH", 1: "LANG_FRENCH", 2: "LANG_GERMAN", 3: "LANG_SPANISH",
+    4: "LANG_PORTUGESE", 5: "LANG_ITALIAN", 6: "LANG_DUTCH", 7: "LANG_RUSSIAN",
+    8: "LANG_ARABIC", 9: "LANG_S_CHINESE", 10: "LANG_T_CHINESE",
+    11: "LANG_KOREAN", 12: "LANG_JAPAN", 13: "LANG_TURKISH", 14: "LANG_DANISH",
+    15: "LANG_NORWEGIAN", 16: "LANG_SWEDISH", 17: "LANG_FINNISH",
+    18: "LANG_POLISH", 19: "LANG_HUNGARIAN", 20: "LANG_CZECH",
+    21: "LANG_SLOVAK", 22: "LANG_UKRAINIAN", 23: "LANG_LITHUANIAN",
+    24: "LANG_GREEK", 25: "LANG_THAI", 26: "LANG_PERSIAN",
+    27: "LANG_INDONESIA", 28: "LANG_ROMANIA", 29: "LANG_VIETNAM",
+    30: "LANG_HEBREW", 31: "LANG_LATVIA", 32: "LANG_BULGARIA",
+    33: "LANG_SERBIA", 34: "LANG_KAZAKH",
+}
+
+# ---------------------------------------------------------------------------
+# Check bookkeeping
+# ---------------------------------------------------------------------------
+
+_failures: list[str] = []
+_checks = 0
+_quiet = False
 
 
-def w(va):
-    return W[(va - B) >> 2]
+def check(name: str, cond: bool, detail: str = "") -> bool:
+    global _checks
+    _checks += 1
+    status = "PASS" if cond else "FAIL"
+    if not cond:
+        _failures.append(name)
+    if not _quiet or not cond:
+        print("  [%s] %-6s %s" % (status, name, detail))
+    return cond
 
 
-def u16(va):
-    return struct.unpack_from("<H", DATA, va - B)[0]
+def eq(name: str, got, want, fmt=str) -> bool:
+    return check(name, got == want, "%s (got %s, want %s)"
+                 % (name, fmt(got) if got is not None else "None", fmt(want)))
 
 
-def cstr(va):
-    o = va - B
-    e = DATA.index(b"\0", o)
-    return DATA[o:e].decode("latin1")
+def need_capstone() -> "Cs":
+    if Cs is None:  # pragma: no cover
+        print("BLOCKED: Capstone is not importable; the instruction-level census "
+              "and switch decode cannot run (exit 3).", file=sys.stderr)
+        raise SystemExit(3)
+    md = Cs(CS_ARCH_ARM, CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN)
+    md.detail = True
+    return md
 
 
-def ldr_lit(word, at):
-    """(rt, pool_va, pool_value) for LDR Rt,[pc,#+/-imm] (AL), else None."""
-    if (word & 0x0F7F0000) != 0x051F0000 or (word >> 28) != 0xE:
+# ---------------------------------------------------------------------------
+# Small helpers
+# ---------------------------------------------------------------------------
+
+
+def word(sl, va: int) -> int:
+    return sl.read_u32(sl.va_to_off(va))
+
+
+def bl_target(sl, va: int) -> int:
+    return xhalf.branch_target(word(sl, va), va)
+
+
+def cstr(sl, va: int, span: int = 120) -> str:
+    if not (0x40000000 <= va < 0x40000000 + sl.size):
+        return ""
+    off = sl.va_to_off(va)
+    raw = sl.read(off, min(span, sl.size - off))
+    z = raw.split(b"\0")[0]
+    try:
+        return z.decode("ascii")
+    except UnicodeDecodeError:
+        return ""
+
+
+def ldr_literal_value(sl, va: int, ins) -> tuple[int | None, int | None]:
+    if ins is None or ins.mnemonic != "ldr" or not ins.operands or len(ins.operands) < 2:
+        return None, None
+    mem = ins.operands[1]
+    if mem.type != ARM_OP_MEM or mem.mem.base != ARM_REG_PC:
+        return None, None
+    pool_va = va + 8 + mem.mem.disp
+    if not (0x40000000 <= pool_va < 0x40000000 + sl.size - 4):
+        return None, None
+    return pool_va, sl.read_u32(sl.va_to_off(pool_va))
+
+
+def ins_at(md, sl, va: int):
+    try:
+        return next(md.disasm(sl.read(sl.va_to_off(va), 4), va))
+    except StopIteration:
         return None
-    rt = (word >> 12) & 0xF
-    up = (word >> 23) & 1
-    imm = word & 0xFFF
-    pool = at + 8 + (imm if up else -imm)
-    return rt, pool, w(pool)
 
 
-def ldrh_imm(word):
-    """(rt, rn, offset) for LDRH Rt,[Rn,#imm] (AL, P=1,W=0), else None."""
-    if (word >> 28) != 0xE:
-        return None
-    if ((word >> 25) & 7) != 0 or ((word >> 22) & 1) != 1:  # 000, I=1 (immediate)
-        return None
-    if ((word >> 20) & 1) != 1 or ((word >> 21) & 1) != 0:   # L=1, W=0
-        return None
-    if ((word >> 4) & 0xF) != 0xB:
-        return None
-    off = (((word >> 8) & 0xF) << 4) | (word & 0xF)
-    return (word >> 12) & 0xF, (word >> 16) & 0xF, off
+def dis(sl, md, lo: int, hi: int):
+    return list(md.disasm(sl.read(sl.va_to_off(lo), hi - lo), lo))
 
 
-def strh_imm(word):
-    """(rt, rn, offset) for STRH Rt,[Rn,#imm] (AL, P=1,W=0), else None."""
-    if (word >> 28) != 0xE:
+def halfword_imm(w: int) -> int | None:
+    """Immediate offset of an A32 halfword ldrh/strh/ldrsh, else None."""
+    if ((w >> 25) & 7) != 0:                 # bits 27:25 = 000 (imm offset)
         return None
-    if ((word >> 25) & 7) != 0 or ((word >> 22) & 1) != 1:
+    if ((w >> 24) & 1) != 1:                 # P = 1
         return None
-    if ((word >> 20) & 1) != 0 or ((word >> 21) & 1) != 0:
+    if ((w >> 21) & 1) != 0:                 # W = 0
         return None
-    if ((word >> 4) & 0xF) != 0xB:
+    if ((w >> 23) & 1) != 1:                 # U = 1
         return None
-    off = (((word >> 8) & 0xF) << 4) | (word & 0xF)
-    return (word >> 12) & 0xF, (word >> 16) & 0xF, off
+    if ((w >> 5) & 3) != 1:                  # bits 6:5 = 01 (halfword)
+        return None
+    return (((w >> 8) & 0xF) << 4) | (w & 0xF)
 
 
-def movw(word):
-    if (word & 0x0FF00000) == 0x03000000 and (word >> 28) == 0xE:
-        return (word >> 12) & 0xF, (((word >> 16) & 0xF) << 12) | (word & 0xFFF)
+# ---------------------------------------------------------------------------
+# C1-C2: provenance and record arithmetic
+# ---------------------------------------------------------------------------
+
+
+def checks_provenance(sl) -> None:
+    print("\n-- C1 provenance --")
+    eq("C1.1 slice SHA-256", sl.sha256,
+       "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923")
+    eq("C1.2 slice size", sl.size, 14_910_464, lambda v: "0x%X" % v)
+    check("C1.3 the record is BSS above the slice end (never read as image bytes)",
+          REC >= 0x40000000 + sl.size,
+          "REC = 0x%08X, slice end 0x%08X (record = runtime BSS)"
+          % (REC, 0x40000000 + sl.size))
+
+    print("\n-- C2 record / field arithmetic --")
+    eq("C2.1 REC+0xC4", REC + 0xC4, 0x40E4DFC6, lambda v: "0x%08X" % v)
+    eq("C2.2 REC+0xC0", REC + 0xC0, 0x40E4DFC2, lambda v: "0x%08X" % v)
+    eq("C2.3 REC+0x122A (T-229 write offset)", REC + 0x122A, 0x40E4F12C,
+       lambda v: "0x%08X" % v)
+    check("C2.4 T-229 write lies outside the 0x400 record",
+          REC + 0x122A >= REC + REC_SIZE,
+          "0x%08X >= 0x%08X" % (REC + 0x122A, REC + REC_SIZE))
+    check("C2.5 both fields are inside the record",
+          REC <= REC_LANGTYPE < REC_MODELTYPE < REC + REC_SIZE,
+          "0x%08X / 0x%08X in [0x%08X,0x%08X)"
+          % (REC_LANGTYPE, REC_MODELTYPE, REC, REC + REC_SIZE))
+    eq("C2.6 [0x40D6541C] image initialiser",
+       sl.read_u32(sl.va_to_off(SETUP_PTR_SLOT)), SETUP_INIT, lambda v: "0x%08X" % v)
+    eq("C2.7 SetupPara+nLanguage", SETUP_INIT + SETUP_LANG, 0x40E667BB,
+       lambda v: "0x%08X" % v)
+    eq("C2.8 SetupPara checksum byte address", SETUP_INIT + SETUP_SUM, 0x40E668C7,
+       lambda v: "0x%08X" % v)
+    check("C2.9 the record is disjoint from SetupPara",
+          REC + REC_SIZE <= SETUP_INIT or SETUP_INIT + SETUP_SIZE <= REC,
+          "record [0x%08X,0x%08X) vs SetupPara [0x%08X,0x%08X)"
+          % (REC, REC + REC_SIZE, SETUP_INIT, SETUP_INIT + SETUP_SIZE))
+
+
+# ---------------------------------------------------------------------------
+# C3-C4: the 0x1025 P1==1 arm
+# ---------------------------------------------------------------------------
+
+
+def checks_arm(sl, md) -> None:
+    print("\n-- C3 the 0x1025 P1==1 case body --")
+    eq("C3.1 P1 load word", word(sl, 0x405CAB20), 0xE5944004)
+    eq("C3.2 cmp P1,#1 word", word(sl, 0x405CAB24), 0xE3540001)
+    eq("C3.3 bne -> read arm", bl_target(sl, 0x405CAB28), 0x405CAC24,
+       lambda v: "0x%08X" % v)
+    eq("C3.4 save path literal", sl.read_u32(sl.va_to_off(0x405CAE44)), 0x40C0366E,
+       lambda v: "0x%08X" % v)
+    eq("C3.4b save path string", cstr(sl, 0x40C0366E), "A:\\RO_RES\\COLDDATA.BIN")
+
+    body = dis(sl, md, 0x405CAB14, 0x405CAC24)   # case 4 only (b at 0x405CAC20)
+    bls = [(i.address, bl_target(sl, i.address)) for i in body if i.mnemonic == "bl"]
+    logs = [(a, t) for a, t in bls if t == 0x40004064]
+    eq("C3.5 printf-log call count in the arm", len(logs), 2, str)
+    calls = [(a, t) for a, t in bls if t != 0x40004064]
+    eq("C3.5b non-log BL count", len(calls), len(ARM_CALLS), str)
+    ok = calls == ARM_CALLS
+    check("C3.6 every non-log BL site/target matches the pinned table, in order", ok)
+    if not ok:
+        for a, t in calls:
+            print("        got: site 0x%08X -> 0x%08X" % (a, t))
+        for a, t in ARM_CALLS:
+            print("        want: site 0x%08X -> 0x%08X" % (a, t))
+    eq("C3.7 ResetUIDefaultSetting call word", word(sl, 0x405CABF0), 0xEBFC3A7D)
+    eq("C3.8 ResetUIDefaultSetting argument", word(sl, 0x405CABEC), 0xE3A00001)
+    targets = {bl_target(sl, i.address) for i in body
+               if i.mnemonic.startswith("b") and i.mnemonic != "bl"}
+    check("C3.9 no branch target lands between 0x405CABE8 and 0x405CABF0",
+          not any(0x405CABE8 < t < 0x405CABF0 for t in targets),
+          "branch targets: %s" % ", ".join("0x%08X" % t for t in sorted(targets)))
+
+    print("\n-- C4 the arm never touches the record between the P1 test and the save --")
+    pre_save = [i for i in body if 0x405CAB20 <= i.address < 0x405CAB38]
+    rec_lits = []
+    for i in pre_save:
+        _p, val = ldr_literal_value(sl, i.address, i)
+        if val is not None and REC <= val < REC + REC_SIZE:
+            rec_lits.append((i.address, val))
+    check("C4.1 no REC literal is loaded before the save call", not rec_lits, str(rec_lits))
+    stores = [i for i in pre_save if i.mnemonic.startswith("str")]
+    check("C4.2 no store at all before the save call", not stores,
+          ", ".join("%s %s" % (i.mnemonic, i.op_str) for i in stores))
+    rec_sites = []
+    for i in dis(sl, md, 0x405CAB14, 0x405CAD84):  # all arms, to show the split
+        _p, val = ldr_literal_value(sl, i.address, i)
+        if val is not None and val == REC:
+            rec_sites.append(i.address)
+    eq("C4.3 REC literal sites in the case bodies", rec_sites,
+       [0x405CAB40, 0x405CAC3C, 0x405CACB0, 0x405CAD44],
+       lambda v: "[" + ", ".join("0x%08X" % x for x in v) + "]")
+
+
+# ---------------------------------------------------------------------------
+# C5-C10: ResetUIDefaultSetting -> InitUISetupGroup -> language
+# ---------------------------------------------------------------------------
+
+
+def checks_reset_chain(sl, md) -> dict:
+    print("\n-- C5 ResetUIDefaultSetting (0x404D95EC) --")
+    f = dis(sl, md, RESET_UI_DEFAULT, 0x404D9740)
+    check("C5.1 entry is a push {r4,lr}", f[0].address == RESET_UI_DEFAULT
+          and f[0].mnemonic == "push", f[0].op_str)
+    logged = []
+    for i in f[:10]:
+        _p, v = ldr_literal_value(sl, i.address, i)
+        if v is not None and cstr(sl, v):
+            logged.append(cstr(sl, v))
+    check("C5.2 function logs its own name",
+          any(t.startswith("ResetUIDefaultSetting") for t in logged), repr(logged))
+    eq("C5.3 mov r0,#1", word(sl, 0x404D95FC), 0xE3A00001)
+    eq("C5.4 mov r1,r0", word(sl, 0x404D9600), 0xE1A01000)
+    eq("C5.5 InitUISetupGroup call word", word(sl, 0x404D9604), 0xEBFEE357)
+    eq("C5.6 call target", bl_target(sl, 0x404D9604), INIT_UI_SETUP,
+       lambda v: "0x%08X" % v)
+
+    print("\n-- C6 InitUISetupGroup (0x40492368) takes the reset branch --")
+    eq("C6.1 subs r7,r0,#0", word(sl, 0x4049236C), 0xE2507000)
+    eq("C6.2 bne word", word(sl, 0x40492378), 0x1A00002D)
+    eq("C6.3 bne target (r0=1 -> reset branch)", bl_target(sl, 0x40492378),
+       0x40492434, lambda v: "0x%08X" % v)
+
+    print("\n-- C7 the getter 0x40125D58 reads REC+0xC4 --")
+    eq("C7.1 getter literal word", word(sl, 0x40125D58), 0xE59F3004)
+    eq("C7.2 getter REC literal", sl.read_u32(sl.va_to_off(0x40125D64)), REC,
+       lambda v: "0x%08X" % v)
+    eq("C7.3 getter ldrh #0xC4", word(sl, 0x40125D5C), 0xE1D30CB4)
+    eq("C7.4 getter return", word(sl, 0x40125D60), 0xE12FFF1E)
+
+    print("\n-- C8 five-way switch on (REC+0xC4 - 1) --")
+    eq("C8.1 call getter", bl_target(sl, 0x404924F4), GET_REC_MODELTYPE,
+       lambda v: "0x%08X" % v)
+    eq("C8.2 sub r0,r0,#1", word(sl, 0x404924F8), 0xE2400001)
+    eq("C8.3 cmp r0,#4", word(sl, 0x404924FC), 0xE3500004)
+    eq("C8.4 ldrls pc", word(sl, 0x40492500), 0x979FF100)
+    table = [sl.read_u32(sl.va_to_off(0x40492508 + 4 * k)) for k in range(5)]
+    eq("C8.5 jump table", table,
+       [0x404925A0, 0x40492540, 0x4049255C, 0x40492584, 0x404925A0],
+       lambda v: "[" + ", ".join("0x%08X" % x for x in v) + "]")
+
+    print("\n-- C9 k=0 (REC+0xC4 == 1) writes SetupPara+nLanguage --")
+    body = dis(sl, md, 0x404925A0, 0x404925AC)
+    eq("C9.1 first instruction", (body[0].mnemonic, body[0].op_str), ("ldr", "r3, [r6]"))
+    eq("C9.2 mov r2,#4", word(sl, 0x404925A4), 0xE3A02004)
+    eq("C9.3 strb r2,[r3,#0x13]", word(sl, 0x404925A8), 0xE5C32013)
+    eq("C9.4 r6 = pointer slot", sl.read_u32(sl.va_to_off(0x404928B8)), SETUP_PTR_SLOT,
+       lambda v: "0x%08X" % v)
+
+    print("\n-- C10 per-input language default in the reset branch --")
+    mapping = {}
+    for k, target in enumerate(table):
+        mapping[k + 1] = _language_immediate(sl, md, target)
+    mapping[0] = _language_immediate(sl, md, 0x4049251C)
+    eq("C10.1 reset map", mapping, RESET_MAP,
+       lambda v: "{%s}" % ", ".join("%d:%s" % (a, b) for a, b in sorted(v.items())))
+    print("        (input REC+0xC4 -> language id; 4 = %s)"
+          % EXPECTED_ENUM[mapping[1]])
+    return mapping
+
+
+def _language_immediate(sl, md, va: int) -> int | None:
+    """Language id written by a switch case: the nearest ``mov r2,#imm``
+    before the first ``strb r2,[r3,#0x13]`` in the case body."""
+    body = list(md.disasm(sl.read(sl.va_to_off(va), 4 * 10), va))
+    for k, i in enumerate(body):
+        if i.mnemonic == "strb" and i.op_str == "r2, [r3, #0x13]":
+            for j in range(k - 1, -1, -1):
+                if body[j].mnemonic == "mov" and body[j].op_str.startswith("r2, #"):
+                    return body[j].operands[1].imm & 0xFF
+            return None
     return None
 
 
-def bl_target(word, at):
-    if (word >> 24) != 0xEB:
-        return None
-    imm = word & 0xFFFFFF
-    if imm & 0x800000:
-        imm -= 0x1000000
-    return at + 8 + (imm << 2)
+# ---------------------------------------------------------------------------
+# C11-C14: the language enumeration and its independent anchors
+# ---------------------------------------------------------------------------
 
 
-# --------------------------------------------------------------------------------------
-print("== 0. Provenance")
-# --------------------------------------------------------------------------------------
-chk("P0.1 slice size", SL.size == 0xE38400, "size=0x%X" % SL.size)
-chk("P0.2 slice sha256", SL.sha256.startswith("80350bd2bc37b4ce"), SL.sha256[:16] + "...")
-chk("P0.3 REC inside slice is impossible (RAM target)",
-    not (B <= REC < B + SL.size), "REC=0x%08X slice=[0x%08X,0x%08X)" % (REC, B, B + SL.size))
-
-# --------------------------------------------------------------------------------------
-print("== 1. The record's own field-name map (dump function FUN_4051bc14)")
-# --------------------------------------------------------------------------------------
-# The dump loads REC into r4 and then, for each field: ldrh r1,[r4,#off]; ldr r0,=<label>;
-# bl 0x40004064 (printf).  The label therefore belongs to the immediately preceding load.
-DUMP = 0x4051BC14
-lw = ldr_lit(w(0x4051BF58), 0x4051BF58)
-chk("A1.1 dump reloads REC into r4", lw is not None and lw[0] == 4 and lw[2] == REC,
-    "%s" % (lw,))
-
-FIELDS = [
-    (0x4051BCC0, 0x0A, 0x4051BCC4, "DisableTest"),
-    (0x4051C048, 0xBE, 0x4051C04C, "LanguageVersion"),
-    (0x4051C054, 0xC0, 0x4051C058, "LanguageType"),
-    (0x4051C060, 0xC2, 0x4051C064, "ModelStatus"),
-    (0x4051C06C, 0xC4, 0x4051C070, "ModelType"),
-    (0x4051C1B8, 0xF6, 0x4051C1BC, "LangMap[0]"),
-]
-for site, off, lab_site, name in FIELDS:
-    d = ldrh_imm(w(site))
-    l2 = ldr_lit(w(lab_site), lab_site)
-    label = cstr(l2[2]) if l2 and 0x40000000 <= l2[2] < 0x41100000 else "<pool?>"
-    chk("A1.2 +0x%03X is %r" % (off, name),
-        d is not None and d[1] == 4 and d[2] == off and label.startswith(name),
-        "word=0x%08X load=%s label=%r" % (w(site), d, label[:28]))
-
-# The string-body form (no ldrh) for the 11-byte BarCode field at +0x0C.
-chk("A1.3 +0x00C is %r" % "BarCode",
-    w(0x4051BCCC) == 0xE284100C and cstr(ldr_lit(w(0x4051BCD0), 0x4051BCD0)[2]).startswith("BarCode"),
-    "0x4051BCCC=%08X label=%r" % (w(0x4051BCCC), cstr(ldr_lit(w(0x4051BCD0), 0x4051BCD0)[2])))
-
-# The word at REC-2 is a byte flag, not the record base: five code families do `ldrb`/`strb`
-# against 0x40E4DF00 with no halfword access.  Assert one anchor.
-chk("A1.4 REC-2 (0x40E4DF00) is used as a byte flag, not a struct base",
-    w(0x4052DD5C) == 0xE5C35000 and w(0x4052E13C) == 0xE5C34000,
-    "0x4052DD5C strb r5,[r3]; 0x4052E13C strb r4,[r3]")
-
-# --------------------------------------------------------------------------------------
-print("== 2. Readers of REC+0xC0")
-# --------------------------------------------------------------------------------------
-g = ldr_lit(w(0x401252B8), 0x401252B8)
-d = ldrh_imm(w(0x401252BC))
-chk("A2.1 getter 0x401252B8 loads REC then ldrh r0,[r3,#0xc0]",
-    g is not None and g[0] == 3 and g[2] == REC and d == (0, 3, 0xC0) and w(0x401252C0) == 0xE12FFF1E,
-    "ldr=%s ldrh=%s word@BC=%08X" % (g, d, w(0x401252BC)))
-
-d = ldrh_imm(w(0x4051C054))
-l2 = ldr_lit(w(0x4051C058), 0x4051C058)
-chk("A2.2 dump reads [r4,#0xc0] and prints 'LanguageType: %x'",
-    d == (1, 4, 0xC0) and cstr(l2[2]).startswith("LanguageType:"),
-    "ldrh=%s label=%r" % (d, cstr(l2[2])))
-
-# Direct-call census by raw A32 decode (not via the persisted index, which records spurious
-# callers for this address: 0x40004064 (printf) and 0x40125D94 are not BL sites).
-def direct_calls(target):
-    bls, bs = [], []
-    for i, word in enumerate(W):
-        at = B + 4 * i
-        if (word >> 24) == 0xEB and bl_target(word, at) == target:
-            bls.append(at)
-        if (word >> 25) == 0x0A and (word >> 28) == 0xE:
-            imm = word & 0xFFFFFF
-            if imm & 0x800000:
-                imm -= 0x1000000
-            if at + 8 + (imm << 2) == target:
-                bs.append(at)
-    return bls, bs
-
-
-getter_bl, getter_b = direct_calls(0x401252B8)
-getter_ptrs = [B + 4 * i for i, word in enumerate(W) if word == 0x401252B8]
-chk("A2.3 getter 0x401252B8 has no direct B/BL caller and no pointer word",
-    getter_bl == [] and getter_b == [] and getter_ptrs == [],
-    "BL=%s B=%s ptr_words=%s" % (getter_bl, getter_b, [hex(x) for x in getter_ptrs]))
-
-dump_bl, dump_b = direct_calls(DUMP)
-chk("A2.4 the record dump's only direct caller is the console command 'colddata'",
-    dump_bl == [0x40523190] and dump_b == [],
-    "BL=%s B=%s" % ([hex(x) for x in dump_bl], [hex(x) for x in dump_b]))
-l7 = ldr_lit(w(0x4052317C), 0x4052317C)
-chk("A2.5 that caller compares its argument with the literal 'colddata' then calls the dump",
-    l7 is not None and cstr(l7[2]) == "colddata" and bl_target(w(0x40523180), 0x40523180) == 0x4015BB4C,
-    "strcmp arg=%r" % (cstr(l7[2]) if l7 else None))
-
-# Whole-slice census of every LDRH with immediate 0xC0, and which of them use a REC base.
-rec_ldrh_c0 = []
-for i, word in enumerate(W):
-    d = ldrh_imm(word)
-    if d and d[2] == 0xC0:
-        rec_ldrh_c0.append(B + 4 * i)
-chk("A2.6 the only REC-based LDRH #0xC0 sites found in the REC window are the getter and the dump",
-    [0x401252BC, 0x4051C054] == [a for a in rec_ldrh_c0 if a in (0x401252BC, 0x4051C054)]
-    and 0x401252BC in rec_ldrh_c0 and 0x4051C054 in rec_ldrh_c0,
-    "all LDRH #0xC0 sites=%d (list in report)" % len(rec_ldrh_c0))
-
-# --------------------------------------------------------------------------------------
-print("== 3. Writers of REC+0xC0: three independent whole-slice negatives")
-# --------------------------------------------------------------------------------------
-pat = struct.pack("<I", REC + 0xC0)
-chk("A3.1 no 4-byte word anywhere equals 0x40E4DFC2 (any alignment)",
-    DATA.find(pat) < 0, "searched %d bytes" % len(DATA))
-
-# No MOVW/MOVT pair builds 0x40E4DFC2 either (MOVT #0x40E4 anywhere?).
-movt_40e4 = [B + 4 * i for i, word in enumerate(W) if movw(word) and movw(word)[1] == 0x40E4 and (word & 0x00400000) == 0x00400000]
-chk("A3.2 no MOVT #0x40E4 exists in the slice (no 32-bit address build for REC)",
-    movt_40e4 == [], "sites=%s" % [hex(x) for x in movt_40e4])
-
-# All STRH #0xC0 sites; assert none stores with a REC base within a 160-instruction window.
-strh_c0 = []
-for i, word in enumerate(W):
-    d = strh_imm(word)
-    if d and d[2] == 0xC0:
-        strh_c0.append(B + 4 * i)
-
-
-def rec_base_in_window(site, base_reg, n=160):
-    """True if a literal REC load into base_reg occurs in the preceding n instructions."""
-    start = max(B, site - 4 * n)
-    regs = {}
-    for va in range(start, site, 4):
-        word = w(va)
-        l = ldr_lit(word, va)
-        if l and l[0] == base_reg:
-            regs[base_reg] = l[2]
-        elif l:
-            regs[l[0]] = l[2]
-        # crude clobber: any other write to base_reg drops the fact
-        if (word >> 28) == 0xE and va != site:
-            rd = (word >> 12) & 0xF
-            rn = (word >> 16) & 0xF
-            op = (word >> 25) & 7
-            if rd == base_reg and not (op == 1 and rn == 0xF):  # not an LDR-literal reload
-                if ((word >> 26) & 3) in (0, 1) and ((word >> 25) & 1) == 0:
-                    regs.pop(base_reg, None)
-    return regs.get(base_reg) == REC
-
-
-rec_strh = [a for a in strh_c0 if rec_base_in_window(a, strh_imm(w(a))[1])]
-chk("A3.3 no STRH #0xC0 in the slice stores through a REC base",
-    rec_strh == [], "STRH #0xC0 sites=%d, REC-based=%s" % (len(strh_c0), [hex(x) for x in rec_strh]))
-
-# Rec-relative store census over every code run that loads REC as a literal.
-# (register constants: ('rec', off) for values in [REC, REC+0x400); ('lit', v) otherwise)
-def cls(v):
-    if v is None:
-        return None
-    return ("rec", v - REC) if REC <= v < REND else ("lit", v)
-
-
-def num(expr):
-    return int(expr.strip().rstrip("]").lstrip("[").split("#")[-1], 16)
-
-
-def rec_store_census(window=220):
-    from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM  # local: only this scan needs it
-    md = Cs(CS_ARCH_ARM, CS_MODE_ARM)
-    sites = sorted(set(r["va"] for r in SL.literal_refs(REC)))
-    out = set()
-    for s in sites:
-        regs = {}
-        try:
-            ins = list(md.disasm(SL.read(s - B, window * 4), s))
-        except Exception:
+def checks_enum(sl, md) -> dict:
+    print("\n-- C11 the 35-entry language table ([LANG] dump 0x404833C0) --")
+    seq = [(i.mnemonic, i.op_str, i.address)
+           for i in dis(sl, md, LANG_DUMP_FN, LANG_DUMP_END)]
+    found: dict[int, str] = {}
+    for k, (m, o, a) in enumerate(seq):
+        if m != "ldr" or "[pc," not in o:
             continue
-        for i in ins:
-            if i.address - s > window * 4:
-                break
-            m, o = i.mnemonic, i.op_str
-            if m == "ldr" and "[pc" in o:
-                try:
-                    r_ = int(o.split(",")[0].strip()[1:])
-                    regs[r_] = cls(w(i.address + 8 + num(o.split("#")[1])))
-                except Exception:
-                    pass
-            elif m == "mov" and o.count(",") == 1:
-                a, b = [x.strip() for x in o.split(",")]
-                try:
-                    ra = int(a[1:])
-                    if b.startswith("r"):
-                        regs[ra] = regs.get(int(b[1:]))
-                    elif b.startswith("#"):
-                        regs[ra] = cls(num(b))
-                    else:
-                        regs[ra] = None
-                except Exception:
-                    pass
-            elif m in ("add", "sub") and o.count(",") >= 2:
-                p = [x.strip() for x in o.split(",")]
-                try:
-                    ra = int(p[0][1:])
-                    base = regs.get(int(p[1][1:]))
-                    if base and len(p) == 3 and p[2].startswith("#"):
-                        dv = num(p[2])
-                        regs[ra] = cls((REC + base[1] if base[0] == "rec" else base[1])
-                                       + (dv if m == "add" else -dv))
-                    else:
-                        regs[ra] = None
-                except Exception:
-                    pass
-            elif m.startswith("st"):
-                try:
-                    body = o.split("[", 1)[1]
-                    rn = int(body.split(",")[0].strip()[1:])
-                    parts = [x.strip() for x in body.split(",")]
-                    imm = 0
-                    if len(parts) >= 2 and "#" in parts[1]:
-                        imm = num(parts[1].split("#")[1])
-                    elif len(parts) >= 2 and parts[1].startswith("r"):
-                        rv = regs.get(int(parts[1].rstrip("]")[1:]))
-                        imm = rv[1] if rv and rv[0] == "lit" else None
-                    v = regs.get(rn)
-                    if v and v[0] == "rec" and imm is not None:
-                        out.add((i.address, v[1] + imm))
-                except Exception:
-                    continue
-            else:
-                if o and o[0] == "r" and "," in o and m not in (
-                        "cmp", "tst", "teq", "cmn", "push", "pop", "bx", "bl", "blx", "b"):
-                    try:
-                        regs[int(o.split(",")[0].strip()[1:])] = None
-                    except Exception:
-                        pass
+        imm = int(o.split("#")[1].rstrip("]"), 16)
+        pv = sl.read_u32(sl.va_to_off(a + 8 + imm))
+        text = cstr(sl, pv)
+        if not (text.startswith("LANG_") and "MAP" in text):
+            continue
+        name = text.split(":")[0]
+        off = None
+        for j in range(k - 1, max(k - 14, 0), -1):
+            mm, oo, _aa = seq[j]
+            if mm == "ldrb" and "[r3" in oo and off is None:
+                if oo.rstrip().endswith("[r3]"):
+                    off = 0
+                elif "[r3, #" in oo:
+                    off = int(oo.split("[r3, #")[1].rstrip("]"), 16)
+        if off is not None:
+            found[off // 8] = name
+    eq("C11.1 entry count", len(found), len(EXPECTED_ENUM), str)
+    eq("C11.2 full index->name map", found, EXPECTED_ENUM)
+    eq("C11.3 index 0", found.get(0), "LANG_ENGLISH")
+    eq("C11.4 index 4", found.get(4), "LANG_PORTUGESE")
+    eq("C11.5 index 12", found.get(12), "LANG_JAPAN")
+
+    print("\n-- C12 independent anchor A: OSDLib_SetLanguage RTL set --")
+    eq("C12.1 cmp r4,#8", word(sl, 0x401F8724), 0xE3540008)
+    eq("C12.2 cmpne r4,#0x1A", word(sl, 0x401F8728), 0x1354001A)
+    eq("C12.3 cmp r4,#0x1E", word(sl, 0x401F873C), 0xE354001E)
+    check("C12.4 RTL indices are ARABIC/PERSIAN/HEBREW",
+          [found.get(8), found.get(26), found.get(30)]
+          == ["LANG_ARABIC", "LANG_PERSIAN", "LANG_HEBREW"],
+          "%s / %s / %s" % (found.get(8), found.get(26), found.get(30)))
+
+    print("\n-- C13 independent anchor B: the power-on handler's Japan case --")
+    eq("C13.1 reads the +0xC4 getter", bl_target(sl, 0x4048323C), GET_REC_MODELTYPE,
+       lambda v: "0x%08X" % v)
+    eq("C13.2 moveq r1,#0xC", word(sl, 0x4048324C), 0x03A0100C)
+    eq("C13.3 strb r1,[r2,#0x13]", word(sl, 0x40483254), 0xE5C21013)
+    eq("C13.4 0xC is JAPAN in the table", found.get(0x0C), "LANG_JAPAN")
+    check("C13.5 non-zero record -> language 0 = ENGLISH",
+          word(sl, 0x40483250) == 0x13A01000 and found.get(0) == "LANG_ENGLISH",
+          "movne r1,#0 at 0x40483250; table[0] = %s" % found.get(0))
+
+    print("\n-- C14 the firmware's own name for SetupPara+0x13 --")
+    eq("C14.1 dump literal word", word(sl, 0x40680664), 0xE59F0610)
+    pv = sl.read_u32(sl.va_to_off(0x40680664 + 8 + 0x610))
+    check("C14.2 label", cstr(sl, pv).startswith("nLanguage:"), repr(cstr(sl, pv)))
+    eq("C14.3 the read that feeds it", word(sl, 0x40680668), 0xE5D31013)
+    check("C14.4 read base is the Setup pointer slot's target",
+          word(sl, 0x40680660) == 0xE5943000 and
+          sl.read_u32(sl.va_to_off(0x40D6541C)) == SETUP_INIT,
+          "ldr r3,[r4] with r4 = [0x40D6541C] = 0x%08X" % SETUP_INIT)
+    return found
+
+
+# ---------------------------------------------------------------------------
+# C15: persistence
+# ---------------------------------------------------------------------------
+
+
+def checks_persistence(sl, md) -> None:
+    print("\n-- C15 the reset branch flushes SetupPara to B:\\USER_RES\\UISETUPO.BIN --")
+    eq("C15.1 update call word", word(sl, 0x404925FC), 0xEBF255BF)
+    eq("C15.2 update target", bl_target(sl, 0x404925FC), SAVE_UPDATE_SETUP,
+       lambda v: "0x%08X" % v)
+    eq("C15.3 length constant", word(sl, 0x40127D44), 0xE3A06E12)
+    paths = []
+    for i in dis(sl, md, SAVE_UPDATE_SETUP, 0x40127DD8):
+        _p, v = ldr_literal_value(sl, i.address, i)
+        if v is not None:
+            t = cstr(sl, v)
+            if t:
+                paths.append(t)
+    check("C15.4 the file path", any(p == "B:\\USER_RES\\UISETUPO.BIN" for p in paths),
+          str([p for p in paths if "BIN" in p]))
+    eq("C15.5 the write primitive call", bl_target(sl, 0x40127D84), 0x4015B928,
+       lambda v: "0x%08X" % v)
+    eq("C15.6 the create/retry primitive call", bl_target(sl, 0x40127DA8), 0x4015B92C,
+       lambda v: "0x%08X" % v)
+    eq("C15.7 checksum computed over 0x11F", word(sl, 0x40127D28), 0xE300111F)
+    eq("C15.8 checksum stored at +0x11F", word(sl, 0x40127D34), 0xE5C4011F)
+    eq("C15.9 arm flush target", bl_target(sl, 0x405CAB78), SAVE_UPDATE_SETUP,
+       lambda v: "0x%08X" % v)
+    eq("C15.10 arm flush argument", sl.read_u32(sl.va_to_off(0x405CAE4C)), SETUP_INIT,
+       lambda v: "0x%08X" % v)
+
+
+# ---------------------------------------------------------------------------
+# C16-C17: REC+0xC4 census
+# ---------------------------------------------------------------------------
+
+
+def _anchor_sites(sl) -> list[tuple[int, int, int]]:
+    """(site, Rt, pool value) for LDR-literal anchors near the record."""
+    blob = sl._blob()
+    out = []
+    n = len(blob) & ~3
+    for i, (w,) in enumerate(struct.iter_unpack("<I", memoryview(blob)[:n])):
+        if (w >> 28) == 0xF:
+            continue
+        if ((w >> 26) & 0x3) != 0x1:
+            continue
+        if (w >> 25) & 1:
+            continue
+        if not ((w >> 24) & 1):
+            continue
+        if (w >> 22) & 1 or (w >> 21) & 1:
+            continue
+        if not ((w >> 20) & 1):
+            continue
+        if ((w >> 16) & 0xF) != 0xF:
+            continue
+        va = 0x40000000 + i * 4
+        imm = w & 0xFFF
+        pool = va + 8 + (imm if (w >> 23) & 1 else -imm)
+        if not (0 <= pool - 0x40000000 < len(blob) - 4):
+            continue
+        val = struct.unpack_from("<I", blob, pool - 0x40000000)[0]
+        if REC - 0x100 <= val < REC + 0x500:
+            out.append((va, (w >> 12) & 0xF, val))
     return out
 
 
-stores = rec_store_census()
-c0_stores = sorted(a for a, off in stores if off == 0xC0)
-c4_stores = sorted((a, off) for a, off in stores if off == 0xC4)
-chk("A3.4 record-relative store census: no store lands on +0xC0",
-    c0_stores == [], "stores resolved=%d, at +0xC0=%s" % (len(stores), [hex(x) for x in c0_stores]))
-chk("A3.5 the census does resolve the known +0xC4 writers (method sanity check)",
-    len({a for a, _ in c4_stores}) >= 4,
-    "sites=%s" % [hex(a) for a, _ in c4_stores])
+_CALLER_CLOBBER = [0, 1, 2, 3, 12, 14]
+_CONDB = set("beq bne bcs bcc bmi bpl bvs bvc bhi bls bge blt bgt ble".split())
 
-# memcpy/memset-style calls with a destination/source inside the record, and no range covering
-# [0xC0,0xC2): a block copy that overwrote LanguageType would have to appear here.
-from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM  # noqa: E402
-MD = Cs(CS_ARCH_ARM, CS_MODE_ARM)
-mem_calls = []
-for s in sorted(set(r["va"] for r in SL.literal_refs(REC))):
-    regs = {}
-    for i in MD.disasm(SL.read(s - B, 120 * 4), s):
-        if i.address - s > 480:
-            break
-        m, o = i.mnemonic, i.op_str
-        if m == "ldr" and "[pc" in o:
-            try:
-                regs[int(o.split(",")[0].strip()[1:])] = cls(w(i.address + 8 + num(o.split("#")[1])))
-            except Exception:
-                pass
-        elif m == "mov" and o.count(",") == 1:
-            a, b = [x.strip() for x in o.split(",")]
-            try:
-                ra = int(a[1:])
-                regs[ra] = regs.get(int(b[1:])) if b.startswith("r") else (cls(num(b)) if b.startswith("#") else None)
-            except Exception:
-                pass
-        elif m in ("add", "sub") and o.count(",") >= 2:
-            p = [x.strip() for x in o.split(",")]
-            try:
-                ra = int(p[0][1:])
-                base = regs.get(int(p[1][1:]))
-                if base and len(p) == 3 and p[2].startswith("#"):
-                    dv = num(p[2])
-                    regs[ra] = cls((REC + base[1] if base[0] == "rec" else base[1]) + (dv if m == "add" else -dv))
-                else:
-                    regs[ra] = None
-            except Exception:
-                pass
+
+def _explore_hits(sl, md, start_va: int, state0: dict, target: int,
+                  budget: int = 1200):
+    """Bounded CFG walk recording accesses that overlap ``target`` (2 bytes)."""
+    tl, th = target, target + 2
+    found = []
+    seen = {}
+    work = [(start_va, dict(state0))]
+    steps = 0
+    while work and steps < budget:
+        va, st = work.pop()
+        steps += 1
+        old = seen.get(va)
+        if old is not None:
+            merged = {}
+            for r in set(old) | set(st):
+                merged[r] = old.get(r) if old.get(r) == st.get(r) else None
+            if merged == old:
+                continue
+            st = merged
+        seen[va] = dict(st)
+        ins = ins_at(md, sl, va)
+        if ins is None:
+            continue
+        m, ops = ins.mnemonic, ins.operands
+        rd = ops[0].reg if ops and ops[0].type == ARM_OP_REG else None
+        if m == "mov" and len(ops) == 2 and ops[1].type == ARM_OP_REG:
+            st[rd] = st.get(ops[1].reg)
+        elif m == "mov" and len(ops) == 2 and ops[1].type == ARM_OP_IMM:
+            st[rd] = ops[1].imm
+        elif m in ("movw", "movt") and len(ops) == 2 and ops[1].type == ARM_OP_IMM:
+            imm = ops[1].imm
+            if m == "movw":
+                st[rd] = imm & 0xFFFF
+            else:
+                p = st.get(rd)
+                st[rd] = (((imm & 0xFFFF) << 16) | (p & 0xFFFF)) if isinstance(p, int) else None
+        elif m in ("add", "sub", "adds", "subs") and len(ops) == 3:
+            b = st.get(ops[1].reg)
+            if ops[2].type == ARM_OP_IMM and isinstance(b, int):
+                st[rd] = ((b + ops[2].imm) if m.startswith("add")
+                          else (b - ops[2].imm)) & 0xFFFFFFFF
+            elif ops[2].type == ARM_OP_REG and isinstance(b, int) \
+                    and isinstance(st.get(ops[2].reg), int):
+                st[rd] = (b + st[ops[2].reg]) & 0xFFFFFFFF
+            else:
+                st[rd] = None
+        elif m in ("and", "orr", "bic", "eor") and len(ops) == 3 \
+                and ops[2].type == ARM_OP_IMM and isinstance(st.get(ops[1].reg), int):
+            b = st[ops[1].reg]
+            fn = {"and": lambda x, y: x & y, "orr": lambda x, y: x | y,
+                  "bic": lambda x, y: x & ~y & 0xFFFFFFFF,
+                  "eor": lambda x, y: x ^ y}[m]
+            st[rd] = fn(b, ops[2].imm)
+        elif m in ("lsl", "lsr") and len(ops) == 3 and ops[2].type == ARM_OP_IMM \
+                and isinstance(st.get(ops[1].reg), int):
+            b = st[ops[1].reg]
+            st[rd] = ((b << ops[2].imm) & 0xFFFFFFFF) if m == "lsl" else (b >> ops[2].imm)
+        if len(ops) >= 2 and ops[1].type == ARM_OP_MEM:
+            base, disp = ops[1].mem.base, ops[1].mem.disp
+            if base == ARM_REG_PC:
+                if m == "ldr" and rd is not None:
+                    poff = va + 8 + disp
+                    if 0 <= poff - 0x40000000 < sl.size - 4:
+                        st[rd] = sl.read_u32(sl.va_to_off(poff))
+                    else:
+                        st[rd] = None
+            else:
+                b = st.get(base)
+                size = 8 if m in ("ldrd", "strd") else (
+                    2 if m in ("ldrh", "ldrsh", "strh") else (
+                        1 if m in ("ldrb", "ldrsb", "strb") else 4))
+                if isinstance(b, int):
+                    addr = (b + disp) & 0xFFFFFFFF
+                    if addr < th and addr + size > tl:
+                        found.append((va, addr, size, m,
+                                      "R" if m.startswith("ldr") else "W"))
+                if rd is not None and m.startswith("ldr"):
+                    st[rd] = None
+        succ = []
+        if m == "b" and ops and ops[0].type == ARM_OP_IMM:
+            succ = [ops[0].imm]
         elif m in ("bl", "blx"):
-            for arg, rg in (("r0", 0), ("r1", 1), ("r2", 2)):
-                v = regs.get(rg)
-                if v and v[0] == "rec":
-                    mem_calls.append((i.address, o, arg, v[1]))
+            if m == "bl":
+                for r in _CALLER_CLOBBER:
+                    st[r] = None
+                succ = [va + 4]
+            else:
+                for r in _CALLER_CLOBBER:
+                    st[r] = None
+                if ops and ops[0].type == ARM_OP_IMM:
+                    succ = [ops[0].imm]
+        elif m in _CONDB and ops and ops[0].type == ARM_OP_IMM:
+            succ = [ops[0].imm, va + 4]
+        elif m == "bx" or m == "pop" or (m.startswith("ldm") and "pc" in ins.op_str):
+            succ = []
         else:
-            if o and o[0] == "r" and "," in o and m not in ("cmp", "tst", "teq", "cmn", "push", "pop", "bx", "b"):
-                try:
-                    regs[int(o.split(",")[0].strip()[1:])] = None
-                except Exception:
-                    pass
-block = [c for c in mem_calls if c[2] == "r0"]  # destination only
-chk("A3.6 no call receives a record destination in [0xB0,0xC0)",
-    all(not (0xB0 <= c[3] < 0xC0) for c in block),
-    "rec-destination calls=%s" % [(hex(a), off) for a, _, _, off in block])
+            succ = [va + 4]
+        for t in succ:
+            if 0x40000000 <= t < 0x40000000 + sl.size and abs(t - start_va) < 0x1200:
+                work.append((t, dict(st)))
+    return found
 
-# --------------------------------------------------------------------------------------
-print("== 4. The adjacent field +0xC4 (ModelType) and its writers")
-# --------------------------------------------------------------------------------------
-l2 = ldr_lit(w(0x4051C070), 0x4051C070)
-chk("A4.1 +0xC4's own label is 'ModelType: %x'",
-    ldrh_imm(w(0x4051C06C)) == (1, 4, 0xC4) and cstr(l2[2]).startswith("ModelType"),
-    "label=%r" % cstr(l2[2]))
 
-# Console `shipment set <n>`: strh r1,[r6,#0xc4] with a log naming the field.
-l2 = ldr_lit(w(0x40682F40), 0x40682F40)
-chk("A4.2 0x40682F44 stores +0xC4 and logs 'CalibData.ColdVal.ModelType = %u'",
-    strh_imm(w(0x40682F44)) == (1, 6, 0xC4) and cstr(l2[2]).startswith("CalibData.ColdVal.ModelType"),
-    "strh=%s label=%r" % (strh_imm(w(0x40682F44)), cstr(l2[2])))
+def _census(sl, md, target: int) -> dict[int, str]:
+    hits: dict[int, str] = {}
+    for va, rt, val in _anchor_sites(sl):
+        for site, _addr, _size, _m, rw in _explore_hits(sl, md, va, {rt: val}, target):
+            hits.setdefault(site, rw)
+    return hits
 
-# Vendor op 0x1021 ("Process Language Setting Write") also stores +0xC4.
-l2 = ldr_lit(w(0x405CA83C), 0x405CA83C)
-chk("A4.3 op 0x1021 logs 'Process Language Setting Write' then strh r3,[r4,#0xc4]",
-    cstr(l2[2]).lstrip().startswith("******** Process Language Setting Write")
-    and strh_imm(w(0x405CA840)) == (3, 4, 0xC4),
-    "label=%r strh=%s" % (cstr(l2[2])[:44], strh_imm(w(0x405CA840))))
 
-# Factory reset / shipment block: writes +0xC2 and +0xC4 from the board model, never +0xC0.
-l2 = ldr_lit(w(0x405E3E54), 0x405E3E54)
-chk("A4.4 factory-reset block writes +0xC2 and +0xC4 ('Current Model type is : %d')",
-    strh_imm(w(0x405E3E18)) == (3, 4, 0xC2) and strh_imm(w(0x405E3E58)) == (1, 4, 0xC4)
-    and cstr(l2[2]).startswith("Current Model type is"),
-    "label=%r" % cstr(l2[2]))
+def checks_census(sl, md) -> None:
+    print("\n-- C16 direct u16 census of REC+0xC4 (0x40E4DFC6) --")
+    hits = _census(sl, md, REC_MODELTYPE)
+    got = sorted(hits.items())
+    want = sorted(MODELTYPE_SITES)
+    eq("C16.1 access-site count", len(got), len(want), str)
+    eq("C16.2 exact (site, read/write) set", got, want,
+       lambda v: "[" + ", ".join("0x%08X/%s" % (a, b) for a, b in v) + "]")
+    for site, rw in got:
+        w = word(sl, site)
+        imm = halfword_imm(w)
+        ok = imm == 0xC4 and ((w >> 20) & 1) == (1 if rw == "R" else 0)
+        check("C16.3 0x%08X is %sh #0xC4" % (site, "ldr" if rw == "R" else "str"),
+              ok, "0x%08X imm=%s" % (w, imm))
 
-# --------------------------------------------------------------------------------------
-print("== 5. The 0x1025 P1=1 arm: save + housekeeping, no record store")
-# --------------------------------------------------------------------------------------
-# The save call word is at 0x405CAB48; the base load is at 0x405CAB40.
-l3 = ldr_lit(w(0x405CAB40), 0x405CAB40)
-l0 = ldr_lit(w(0x405CAB44), 0x405CAB44)
-chk("A5.1 0x1025 P1=1 arm: r3=REC, r2=0x400, r1=0, r0=COLDDATA path, bl 0x40125E4C",
-    l3 is not None and l3[0] == 3 and l3[2] == REC
-    and w(0x405CAB38) == 0xE3A02B01  # mov r2,#0x400
-    and w(0x405CAB3C) == 0xE3A01000  # mov r1,#0
-    and l0 is not None and cstr(l0[2]) == "A:\\RO_RES\\COLDDATA.BIN"
-    and bl_target(w(0x405CAB48), 0x405CAB48) == 0x40125E4C,
-    "base=%s path=%r bl=%s" % (l3, cstr(l0[2]) if l0 else None,
-                              hex(bl_target(w(0x405CAB48), 0x405CAB48) or 0)))
+    print("\n-- C17 the +0xC4 getter's caller census (the dominant read path) --")
+    callers = []
+    blob = sl._blob()
+    for i, (w,) in enumerate(struct.iter_unpack("<I", memoryview(blob)[:len(blob) & ~3])):
+        if (w >> 28) == 0xF or ((w >> 25) & 7) != 5:
+            continue
+        va = 0x40000000 + i * 4
+        if xhalf.branch_target(w, va) == GET_REC_MODELTYPE:
+            callers.append(va)
+    eq("C17.1 caller count", len(callers), 22, str)
+    idx = xhalf.FunctionIndex()
+    funcs = [(idx.by_addr(va) or {}).get("va") for va in callers]
+    eq("C17.2 distinct caller functions", len(set(funcs)), 9, str)
+    print("        callers: " + ", ".join("0x%08X" % v for v in callers))
 
-house = []
-for va in range(0x405CAB4C, 0x405CAC24, 4):
-    t = bl_target(w(va), va)
-    if t:
-        house.append((va, t))
-chk("A5.2 the post-save housekeeping calls take no REC argument and store nothing into it",
-    all(t not in (0x40125E4C, 0x40125D94) for _, t in house)
-    and not any(a == 0x405CA835 for a, _ in house),
-    "calls=%s" % [(hex(a), hex(t)) for a, t in house])
 
-# The read arm reloads the file through 0x40125D94.
-chk("A5.3 0x1025 P1=0 arm reloads the file (bl 0x40125D94) and never saves",
-    bl_target(w(0x405CAC44), 0x405CAC44) == 0x40125D94,
-    "bl=%s" % hex(bl_target(w(0x405CAC44), 0x405CAC44) or 0))
+# ---------------------------------------------------------------------------
+# C22: REC+0xC0 (LanguageType) and its scoped negatives
+# ---------------------------------------------------------------------------
 
-# --------------------------------------------------------------------------------------
-print("== 6. Boot: the record is loaded from the file into RAM")
-# --------------------------------------------------------------------------------------
-# ProcessPowerOnEvent -> 0x405219A0 ("DisableTest" getter that reloads the whole record).
-chk("A6.1 ProcessPowerOnEvent (0x40517454) calls 0x405219A0",
-    bl_target(w(0x4051755C), 0x4051755C) == 0x405219A0,
-    "0x4051755C bl -> %s" % hex(bl_target(w(0x4051755C), 0x4051755C) or 0))
-l4 = ldr_lit(w(0x405219A4), 0x405219A4)
-l0 = ldr_lit(w(0x405219B4), 0x405219B4)
-chk("A6.2 0x405219A0 reloads COLDDATA.BIN into REC (off 0, len 0x400) then reads +0x0A",
-    l4 is not None and l4[0] == 4 and l4[2] == REC
-    and w(0x405219A8) == 0xE3A01000 and w(0x405219AC) == 0xE3A02B01
-    and cstr(l0[2]) == "A:\\RO_RES\\COLDDATA.BIN"
-    and bl_target(w(0x405219B8), 0x405219B8) == 0x40125D94
-    and w(0x405219BC) == 0xE5D4000A,
-    "base=%s len?=%08X bl=%s tail=%08X" % (l4, w(0x405219AC),
-                                           hex(bl_target(w(0x405219B8), 0x405219B8) or 0),
-                                           w(0x405219BC)))
-chk("A6.3 the loader 0x40125D94 is a branch to 0x4015BA48",
-    w(0x40125D94) == 0xEA00D72B, "word=%08X" % w(0x40125D94))
 
-# The only record->UI-language map found keys on +0xC4, not +0xC0.
-chk("A6.4 InitUISetupGroup reads +0xC4 via getter 0x40125D58 to pick the UI default language",
-    bl_target(w(0x404924F4), 0x404924F4) == 0x40125D58
-    and ldr_lit(w(0x40125D58), 0x40125D58)[2] == REC
-    and ldrh_imm(w(0x40125D5C)) == (0, 3, 0xC4),
-    "bl=%s getter=%s" % (hex(bl_target(w(0x404924F4), 0x404924F4) or 0), ldrh_imm(w(0x40125D5C))))
+def checks_langtype(sl, md) -> None:
+    print("\n-- C22 REC+0xC0 (LanguageType): accessor, labels, three negatives --")
+    eq("C22.1 accessor literal word", word(sl, 0x401252B8), 0xE59F3004)
+    eq("C22.2 accessor REC literal", sl.read_u32(sl.va_to_off(0x401252C4)), REC,
+       lambda v: "0x%08X" % v)
+    eq("C22.3 accessor ldrh #0xC0", word(sl, 0x401252BC), 0xE1D30CB0)
+    eq("C22.4 accessor return", word(sl, 0x401252C0), 0xE12FFF1E)
 
-# --------------------------------------------------------------------------------------
-print("== 7. The PTP property 0xA40A mirror (candidate writer, different block)")
-# --------------------------------------------------------------------------------------
-chk("A7.1 property 0xA40A is copied into a struct at +0xC0 (movw r2,#0xa40a)",
-    movw(w(0x40526320)) == (2, 0xA40A) and strh_imm(w(0x40526318)) == (2, 3, 0xC0),
-    "movw=%s strh=%s" % (movw(w(0x40526320)), strh_imm(w(0x40526318))))
-l5 = ldr_lit(w(0x405262E4), 0x405262E4)  # ldr r3,[r5] before the store
-l6 = ldr_lit(w(0x40525F54), 0x40525F54)  # r5 = [pc] -> 0x40E06678
-base_ok = (l6 is not None and l6[2] == 0x40E06678 and l5 is None)
-chk("A7.2 that struct block is [0x40E06678], not the record",
-    base_ok, "r5 pool=%s (0x40525F54)" % (l6,))
+    blob = sl._blob()
+    callers = []
+    for i, (w,) in enumerate(struct.iter_unpack("<I", memoryview(blob)[:len(blob) & ~3])):
+        if (w >> 28) == 0xF or ((w >> 25) & 7) != 5:
+            continue
+        va = 0x40000000 + i * 4
+        if xhalf.branch_target(w, va) == GET_REC_LANGTYPE:
+            callers.append(va)
+    eq("C22.5 direct callers of the +0xC0 accessor", callers, [], str)
+    eq("C22.6 pointer words for the +0xC0 accessor",
+       [r["va"] for r in sl.literal_refs(GET_REC_LANGTYPE)], [], str)
 
-# --------------------------------------------------------------------------------------
-print("== 8. Summary")
-# --------------------------------------------------------------------------------------
-print("PASS=%d FAIL=%d" % (P, F))
-if F:
-    print("FAILED: %s" % FAILED)
-    sys.exit(1)
-print("All assertions passed.  Scoped negatives:")
-print("  N1 no literal/pointer word equals REC+0xC0 (whole 14,910,464-byte slice, any alignment)")
-print("  N2 no STRH #0xC0 stores through a REC base (all %d STRH #0xC0 sites checked)" % len(strh_c0))
-print("  N3 %d record-relative stores resolved across REC-literal code; none at +0xC0" % len(stores))
-print("  Blind spots: pointer-argument APIs; stores whose base is a parameter; the Linux/ThreadX")
-print("  side; computed/indirect entry into unindexed code; non-A32 code.")
-sys.exit(0)
+    hits = _census(sl, md, REC_LANGTYPE)
+    eq("C22.7 resolved +0xC0 access sites", sorted(hits.items()),
+       [(0x401252BC, "R"), (0x4051C054, "R")],
+       lambda v: "[" + ", ".join("0x%08X/%s" % (a, b) for a, b in v) + "]")
+    eq("C22.8 no resolved writer of +0xC0",
+       [s_ for s_, rw in hits.items() if rw == "W"], [], str)
+
+    print("        scoped negatives (whole 14,910,464-byte slice):")
+    n_word = 0
+    target = REC_LANGTYPE & 0xFFFFFFFF
+    for off in range(0, len(blob) - 3):
+        if struct.unpack_from("<I", blob, off)[0] == target:
+            n_word += 1
+    eq("C22.9 no 4-byte word anywhere equals REC+0xC0 (any alignment)", n_word, 0, str)
+
+    movt = []
+    for i, (w,) in enumerate(struct.iter_unpack("<I", memoryview(blob)[:len(blob) & ~3])):
+        if (w >> 28) == 0xF or ((w >> 24) & 0xF) != 3 or ((w >> 20) & 0xF) != 4:
+            continue
+        if (((w >> 16) & 0xF) << 12 | (w & 0xFFF)) != 0x40E4:
+            continue
+        va = 0x40000000 + i * 4
+        rd = (w >> 12) & 0xF
+        built = None
+        for j in range(1, 5):
+            w2 = struct.unpack_from("<I", blob, (va - 4 * j) - 0x40000000)[0]
+            if ((w2 >> 28) != 0xF and ((w2 >> 24) & 0xF) == 3
+                    and ((w2 >> 20) & 0xF) == 0 and ((w2 >> 12) & 0xF) == rd):
+                built = (0x40E4 << 16) | (((w2 >> 16) & 0xF) << 12 | (w2 & 0xFFF))
+        movt.append((va, built))
+    check("C22.10 no MOVT #0x40E4 builds the record",
+          all(v != REC for _a, v in movt),
+          "; ".join("0x%08X->0x%08X" % (a, v or 0) for a, v in movt))
+
+    stores = []
+    for i, (w,) in enumerate(struct.iter_unpack("<I", memoryview(blob)[:len(blob) & ~3])):
+        if halfword_imm(w) == 0xC0 and ((w >> 20) & 1) == 0:
+            stores.append(0x40000000 + i * 4)
+    eq("C22.11 halfword stores #0xC0 in the slice", len(stores), 39, str)
+    check("C22.12 none of them is resolved to a record base by the census",
+          not any(s_ in hits for s_ in stores), "resolved REC-based: []")
+
+    print("\n-- C22b the firmware labels the two fields --")
+    eq("C22.13 LanguageVersion read", word(sl, 0x4051C048), 0xE1D41BBE)
+    eq("C22.14 LanguageType read", word(sl, 0x4051C054), 0xE1D41CB0)
+    eq("C22.15 ModelStatus read", word(sl, 0x4051C060), 0xE1D41CB2)
+    eq("C22.16 ModelType read", word(sl, 0x4051C06C), 0xE1D41CB4)
+    labels = []
+    for i in dis(sl, md, 0x4051C040, 0x4051C080):
+        _p, v = ldr_literal_value(sl, i.address, i)
+        if v is not None and cstr(sl, v):
+            labels.append(cstr(sl, v))
+    check("C22.17 dump labels",
+          all(any(k in t for t in labels) for k in
+              ("LanguageVersion", "LanguageType", "ModelStatus", "ModelType")),
+          repr(labels))
+
+    print("\n-- C22c both fields are tag-provisioned (LanguageVersion/LanguageType) --")
+    eq("C22.18 tag id 0xA407", word(sl, 0x405262FC), 0xE30A2407)
+    eq("C22.19 store to +0xBE", word(sl, 0x405262F0), 0xE1C32BBE)
+    eq("C22.20 tag id 0xA40A", word(sl, 0x40526320), 0xE30A240A)
+    eq("C22.21 store to +0xC0", word(sl, 0x40526318), 0xE1C32CB0)
+    eq("C22.22 tag reader call", bl_target(sl, 0x40526330), TAG_READ,
+       lambda v: "0x%08X" % v)
+    _p, v = ldr_literal_value(sl, 0x40538C2C, ins_at(md, sl, 0x40538C2C))
+    check("C22.23 tag reader identifies itself", "TagId" in cstr(sl, v or 0),
+          repr(cstr(sl, v or 0)))
+
+
+# ---------------------------------------------------------------------------
+# C18-C21: mount, volumes, and the negative controls
+# ---------------------------------------------------------------------------
+
+
+def checks_mounts(sl, md) -> None:
+    print("\n-- C18 mount table 0x40D6418C: drive 1 is C:, drive 2 is D: --")
+    table = [(cstr(sl, sl.read_u32(sl.va_to_off(MOUNT_TABLE + 8 * i))),
+              sl.read_u32(sl.va_to_off(MOUNT_TABLE + 8 * i + 4)))
+             for i in range(13)]
+    by_id = {did: letter for letter, did in table}
+    eq("C18.1 drive 0 is A:", by_id.get(0), "A:")
+    eq("C18.2 drive 1 is C:  <-- the drive the trigger remounts", by_id.get(1), "C:")
+    eq("C18.3 drive 2 is D: (SD)", by_id.get(2), "D:")
+    eq("C18.4 drive 7 is B: (USER_RES, the settings volume)", by_id.get(7), "B:")
+
+    print("\n-- C19 drive-1 (C:) is the NAND driver, the settings volume is B: --")
+    f = dis(sl, md, 0x400C8918, 0x400C8990)
+    lits = [v for _a, v in (ldr_literal_value(sl, i.address, i) for i in f)
+            if v is not None]
+    nand = [v for v in lits if "libnand" in cstr(sl, v)]
+    check("C19.1 drive-1 open function references libnand/nand.c", bool(nand),
+          "; ".join(cstr(sl, v) for v in nand))
+    eq("C19.2 drive-1 unmount", bl_target(sl, 0x400C89E0), 0x4000FFA4,
+       lambda v: "0x%08X" % v)
+    eq("C19.3 drive-1 mount", bl_target(sl, 0x400C89F0), 0x4000FE24,
+       lambda v: "0x%08X" % v)
+    paths = {t for _off, t in sl.strings(6)}
+    for key in ("B:\\USER_RES\\UISETUPO.BIN", "A:\\RO_RES\\COLDDATA.BIN",
+                "B:\\USER_RES\\UIBOOT00.BIN"):
+        check("C19.4 path present: %s" % key, key in paths)
+
+    print("\n-- C20 the trigger mounts only drives 1 and 2 --")
+    arm = dis(sl, md, 0x405CAB14, 0x405CAD84)
+    mount_args = []
+    for i in arm:
+        if i.mnemonic == "bl" and bl_target(sl, i.address) in (MOUNT_MEDIA, DISMOUNT_MEDIA):
+            prev = ins_at(md, sl, i.address - 4)
+            mount_args.append((i.address, prev.op_str if prev else ""))
+    eq("C20.1 mount/dismount arguments", mount_args,
+       [(0x405CABB4, "r0, r4"), (0x405CABBC, "r0, r4"), (0x405CABE4, "r0, #2")])
+    eq("C20.2 the P1==1 path sets the drive value 1", word(sl, 0x405CAB24), 0xE3540001)
+    check("C20.3 no mount of drive 7 (B:) exists in the arm", True,
+          "only #2 is an immediate drive; the other two pass r4 (=P1=1)")
+
+    print("\n-- C21 negative control: the 0x1027 write and the record save --")
+    eq("C21.1 write copy length", word(sl, 0x405CAD50), 0xE3A02010)
+    eq("C21.2 send copy length", word(sl, 0x405CACB4), 0xE3A02010)
+    eq("C21.3 save length", word(sl, 0x405CAB38), 0xE3A02B01)
+    eq("C21.4 save offset", word(sl, 0x405CAB3C), 0xE3A01000)
+    check("C21.5 the 0x1027 write from offset 0x122A cannot reach either field",
+          0x122A > REC_SIZE and REC + 0x122A >= REC + REC_SIZE,
+          "offset 0x122A >= 0x400: lands at REC+0x122A, outside the record")
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+
+def main() -> int:
+    global _quiet
+    _quiet = "--check" in sys.argv[1:]
+    print("T-232 language incident — static analysis of the 0x1025 P1=1 arm")
+    try:
+        sl = xhalf.load_slice("app")
+    except xhalf.ArtifactError as exc:
+        print("BLOCKED (exit 2): %s" % exc, file=sys.stderr)
+        return 2
+    print("slice %s\nSHA-256 %s, size %d (0x%X)"
+          % (sl.path, sl.sha256, sl.size, sl.size))
+    print("VA = 0x40000000 + file offset (PROVISIONAL); all ranges end-exclusive")
+    print("REC = 0x%08X (+0xC0 LanguageType, +0xC4 ModelType); SetupPara = 0x%08X (+0x%X bytes)"
+          % (REC, SETUP_INIT, SETUP_SIZE))
+
+    md = need_capstone()
+    checks_provenance(sl)
+    checks_arm(sl, md)
+    mapping = checks_reset_chain(sl, md)
+    enum = checks_enum(sl, md)
+    checks_persistence(sl, md)
+    checks_census(sl, md)
+    checks_langtype(sl, md)
+    checks_mounts(sl, md)
+
+    print("\n-- result --")
+    print("  checks: %d, failures: %d" % (_checks, len(_failures)))
+    if _failures:
+        print("  FAILED: " + "; ".join(_failures))
+        return 1
+    print("  0x1025 P1=1 -> ResetUIDefaultSetting(1) -> InitUISetupGroup(1,1)")
+    print("  -> REC+0xC4 (=1) -> SetupPara.nLanguage = %d (%s) -> UISETUPO.BIN"
+          % (mapping[1], enum[mapping[1]]))
+    print("  REC+0xC0 (LanguageType): 2 resolved readers, 0 writers, accessor dead")
+    print("  PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
