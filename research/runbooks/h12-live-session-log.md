@@ -653,3 +653,27 @@ drives the mounts, leaves the slot armed, and the ops read through it. The remai
 gap for the composition design is the static identity check — now enriched with the
 consumer-selection question (which blx at which pool state: C4/k=0 or
 0x4005C664/k=1).
+
+### 22. T-233 — the card-event chain identity (2026-11-30; @ 4ca838b)
+
+- **Link-equivalent from MountMedia(2) down** to the validated 0x1025 chain, word for
+  word; divergent upstream (the card event is two handler invocations — the OUT arm
+  unmounts, the IN arm mounts — with new UI gates and NONE of T-232's destructive
+  effects; the 0x8000 arm re-runs Ptp_Init, explaining the observed op persistence).
+- **The measured event was the UNMOUNT HALF ONLY:** the free-head stayed at the pushed
+  node (45), not the pre-event head (63) — one FreeNode, no AllocNode pop; the card-IN
+  FS probe failed (or the record was reused) before AllocResource. The probe did NOT
+  demonstrate a C4 execution.
+- **The pre-declared fingerprint:** successful pop+reseat = net zero with the head
+  returning to EXACTLY H0; head == R ≠ H0 = unmount-only (our shape). The head
+  identity, not the counts, is the reliable observable.
+- **The consumer correction:** the +0x894 hook (offset 0x1232) is additive to C4, not an
+  alternative; C4 is THE mount-side consumer at any pool state. **NEW: the +0x890 hook
+  (slot 0x40E4F130, offset 0x122E) runs on EVERY FreeNode — the unmount half of the
+  measured event already executed it once with (rec, root). The demonstrated consumer
+  of the card event is the +0x890 hook — dword index 1 of the same 16-byte block the
+  F79 write covers.**
+- **The re-scoped composition path:** redirect the +0x890 slot (the demonstrated
+  consumer) + the owner pops the card (the demonstrated path) + the accounting
+  fingerprint. Remaining homework: the +0x890 consumer's own target analysis (entry
+  state fn(rec, root) — the T-230 ranking does not directly transfer).
