@@ -766,3 +766,18 @@ the finding itself.
 **The parked refinements:** the validator's walk-pair locator (root vs last-freed,
 read-only, a future live session); the unique-marker negative-return variant (MEDIUM
 risk); the in-window payload class (the cache hazard stands).
+
+### 26. The wrap-up package (2026-11-30)
+
+- **The Reports index regenerated** at HEAD `c177382` (219 entries across 15 sections,
+  +78 reports since the Nov 22 generation; the new Runbooks and Hardware-documentation
+  sections included; the Linear document `Reports index — X half research`).
+- **The corrections batch sealed as Failure F63** (XHF-407): the 0x1025 trigger's full
+  destructive inventory; the 0x1021/ModelType field correction with the UI-language
+  store identification; the T-233 K8 OUT-arm wording; the T-234 claim-10 withdrawal
+  (the vacuous-pass defect).
+- **The consolidated day record posted to XHF-13** (the full arc: T-228 → T-229 → the
+  language incident → the re-scope → the composition round → the validation → the
+  promotion of F82).
+- The session is CLOSED: the camera off and unplugged with its original values; every
+  claim graded; every round sealed; the parked options named.
