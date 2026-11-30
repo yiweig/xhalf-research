@@ -551,3 +551,16 @@ language came up PORTUGUESE. The owner asked directly: did you do that?
 
 **The composition round (T-231) remains PAUSED** pending the incident's closure and
 the owner's decision.
+
+**Owner's field note (2026-11-30, addendum to §19):** the owner observed that the
+drift could be OLD — the field may have said Portuguese in RAM for a long time with
+the UI still showing English from its own state, and nothing persisting it until our
+09:23 save. This is the most consistent reading with all captures: the UI was
+verifiably English on Nov 23 (the error-page text was read in English), no earlier
+capture of +0xC0 exists, and an old silent drift explains both the 09:12 reading and
+the owner's lack of any prior sighting. The attribution line sharpens accordingly:
+**we did not cause the drift (proven); our save made it visible for one boot (the
+proven mechanism); the drift's origin is old-unit-history vs. first-activation —
+now under trace with the EnablePTPAP attach path as the one remaining today-side
+candidate** (its untraced callees ran for the first time at ~09:11, one minute
+before the field read 1).
