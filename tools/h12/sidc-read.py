@@ -90,6 +90,14 @@ class PtpUsb:
         typ, code, tid, params = self._read_container()
         return code, tid, params
 
+    def close_session(self):
+        try:
+            self.cmd(0x1014, [])
+            code, tid, _ = self.read_reply()
+            log(f"CloseSession -> {code:#06x}")
+        except Exception as e:
+            log(f"CloseSession best-effort failed (ignored): {e}")
+
     def close(self):
         try:
             self.usb_util.dispose_resources(self.dev)
