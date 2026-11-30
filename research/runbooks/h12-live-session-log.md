@@ -677,3 +677,23 @@ consumer-selection question (which blx at which pool state: C4/k=0 or
   consumer) + the owner pops the card (the demonstrated path) + the accounting
   fingerprint. Remaining homework: the +0x890 consumer's own target analysis (entry
   state fn(rec, root) — the T-230 ranking does not directly transfer).
+
+### 23. T-234 — the +0x890 consumer's target (2026-11-30; @ e4ab6a5)
+
+- **The contract:** FreeNode (0x4005C490) loads the +0x890 slot (0x4005C514) and
+  `blx r3` (0x4005C528) with `r0 = rec, r1 = node`, the VFS lock held; **the return
+  is tested signed `>= 0`** (subs/bge — the C4 zero/non-zero analogy inverts) and
+  propagated; one binding `cmp r0,#1` site. The installed 0x4005B90C clears
+  [node+0x24], returns 1 for the root, unlinks trees for non-roots.
+- **The chosen target: `0x4006802C` (`mov r0,#1; bx lr`) — LOW risk**, passes every
+  caller test. The unique-marker negative-return probe exists (0x40012A10) but is
+  MEDIUM (a dangling in-use node) — parked.
+- **The round (design adopted):** write `[0x4005B8E4, 0x4006802C, 0x4005B72C,
+  0x40E62C58]` at 0x122A — **dword 1 = a host-chosen, non-installed code address,
+  the first of the composition program**; verify + freshness read; the owner pops
+  the card (the demonstrated unmount path); the pre-declared fingerprint (post
+  free head = the freed root, free +1/in-use −1); **restore before the reseat**.
+- **The evidence class, honestly:** a returning-1 target leaves no unique marker;
+  the round proves consumption + return acceptance (the verified slot, the single
+  load site, the push a negative return would suppress) — by map-necessity plus
+  freshness, the T-229 standard, now with a genuinely different value in the slot.
