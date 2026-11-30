@@ -141,6 +141,7 @@ def main() -> int:
                 f.write(blob)
             log(f"record ({len(blob)} B) saved to {args.save}")
         log("read complete — no write ops were constructed at any point")
+        p.close_session()
         return 0
     finally:
         p.close()

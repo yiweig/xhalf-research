@@ -96,6 +96,14 @@ class PtpUsb:
         code, tid, params = self.read_reply(timeout=20000)
         return code, params
 
+    def close_session(self):
+        try:
+            self.cmd(0x1014, [])
+            code, tid, _ = self.read_reply()
+            log(f"CloseSession -> {code:#06x}")
+        except Exception as e:
+            log(f"CloseSession best-effort failed (ignored): {e}")
+
     def close(self):
         try: self.usb_util.dispose_resources(self.dev)
         except Exception: pass
@@ -168,6 +176,7 @@ def main() -> int:
             log(f"post-read failed (the session may have been disturbed by the remount): {e}")
 
         log("ROUND COMPLETE — stopping per the approved scope (no further writes)")
+        p.close_session()
         return 0
     finally:
         p.close()
