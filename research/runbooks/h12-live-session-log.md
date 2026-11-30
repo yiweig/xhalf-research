@@ -476,3 +476,47 @@ FAT32/DCIM, ejected cleanly), camera booted normally with the card in, THEN the 
 device-state gates (T-225's G6 already collapsed to "0x4004E9DC(2) must not fail") and the
 write-side decision — everything readable-side is now read. The next composition question
 (the Write arm) is Phase-4-class and owner-gated, unchanged.
+
+### 18. PHASE 4, ROUND 1 — THE IDEMPOTENT WRITE (2026-11-30 09:23; owner-approved)
+
+**The owner's explicit go** (2026-11-30, after the lead's Phase-4 description): "yes let's
+do that." Approved scope: the idempotent round only — write the VFS slot's own current
+value back through the 0x1027 Write arm, trigger the F81 chain, observe. Any actual
+composition (a different target value) is a separate future proposal with its own go.
+
+**Tool:** `tools/h12/sidc-write.py` (@ `0ea91d9` + the session-hygiene patches) —
+owner-gated (refuses to run without an explicit mode); dry-run-verified before use.
+Capture: `t229-idempotent.log` (temp).
+
+**The round, verbatim:**
+- 09:22:53 first attempt: `0x201E SessionAlreadyOpen` (the morning's T-228 session was
+  still held). CloseSession refused `0x200A`. **USB reset (dev.reset()) clears it —
+  the proven inter-round recovery.** (Live behavior fact: this camera holds PTP
+  sessions per USB attach; a second concurrent session is impossible; CloseSession
+  is refused; USB reset clears. All future rounds use the reset.)
+- 09:23:14 pre-read: the slot holds exactly T-228's value (`0x4005B8E4` + family) ✓
+- 09:23:14 **THE WRITE ARM: `0x2001`, 0 params — the first host→RAM write ever accepted
+  by this camera.**
+- 09:23:14 verify (Send arm): **byte-identical — the write LANDED, verified.**
+- 09:23:14–16 **THE TRIGGER (`0x1025 P1=1`): `0x2001` after ~2 s** — the full handler
+  executed (the COLDDATA save + the card tests + DisMount/MountMedia chain).
+- 09:23:16 post-read: the slot UNCHANGED (T-223's "nothing re-installs the VFS slot"
+  negative — live-confirmed).
+- Post-round sanity (read-only): the record head intact (all zeros, matching); **the
+  record's checksum byte (byte 14) recomputed `0x32 → 0x4D`** — the exact signature of
+  the trigger's COLDDATA save (T-211: every save rewrites the record with a recomputed
+  checksum). The save demonstrably happened, content-current + checksummed, benign.
+- The camera answered every command throughout; the USB link healthy.
+
+**What this proves (the H12 milestone, carefully scoped):**
+- **F79's Write arm is LIVE-PROVEN** (a host→RAM 16-byte write accepted + landed,
+  verified by read-back).
+- **The F81 chain executed live end-to-end with a host-written value in the slot**: the
+  trigger ran its full handler; by the validated map's necessity the mount path that
+  ran passes through AllocNode → the C4 `blx`, which consumed the host-written
+  (idempotent) value. The branch itself is not wire-observable in an idempotent round —
+  the honest line is "the chain executed; the `blx`'s consumption is by-map-necessity,
+  everything observable confirmed."
+- **This does NOT yet demonstrate execution of host-chosen code** — the value written
+  was the slot's own. The next composition step (a different target) is a new
+  owner-gated proposal. The chain's mechanics no longer have any unproven link.
