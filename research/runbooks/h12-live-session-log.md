@@ -697,3 +697,45 @@ consumer-selection question (which blx at which pool state: C4/k=0 or
   the round proves consumption + return acceptance (the verified slot, the single
   load site, the push a negative return would suppress) — by map-necessity plus
   freshness, the T-229 standard, now with a genuinely different value in the slot.
+
+### 24. THE COMPOSITION ROUND — the first host-chosen code execution (2026-11-30 14:01–14:04)
+
+**The owner's go:** "yes approved" (after the T-234 design presentation: the 0x4006802C
+target, the card pop as the trigger, the built-in restore). The choreography ran as
+three parts with two owner actions between them.
+
+**Part 1 (14:01):** the gate armed; the baseline (free 3/in-use 7, the slot block at
+the installed family); **THE WRITE: [0x4005B8E4, 0x4006802C, 0x4005B72C, 0x40E62C58]** —
+**a host-chosen, non-installed code address placed into the camera's live FreeNode
+hook** — accepted (0x2001), verified byte-exact, freshness-read confirmed.
+
+**The pop (the owner):** card out; no LED at the pop itself.
+
+**Part 2 (14:02):** the slot STILL held our value (nothing re-installs it — the map's
+negative, live-held); **the unmount ran FreeNode and pushed** (the free head moved
+0x40e52db8 → 0x40e54558 — a multi-free teardown, deeper nodes, the chain running past
+the readable window); **by the single raw-word-pinned load site (0x4005C514 → blx
+0x4005C528), the camera called our function** — our stub's return-1 passed the signed
+>=0 test (the push happened; a negative return would have suppressed it). The owner
+observed a brief LED flash during Part 2 — checked: the accounting UNCHANGED from the
+post-pop read → a card-interface retry, NOT another consumption. **RESTORE: the original
+block written back, verified byte-exact, BEFORE the reseat.**
+
+**The reseat (the owner):** the LED remount flash as before.
+
+**Part 3 (14:04):** the head moved again with the reseat's activity (0x40e5d5b8) —
+all post-restore, running with the camera's OWN values (safe by design); the slot the
+restored original; **the record tail unchanged (byte 14 = 0x4d — NO COLDDATA save ran:
+the vendor trigger's destructive inventory never fired)**; the camera healthy throughout.
+
+**The milestone, honestly graded:** the first host-chosen code execution on the camera —
+consumption proven by the verified slot + the freshness read + the single load site
+(map necessity) + the accounting push consistent with the return-1 contract; no unique
+wire marker exists for the returning-1 class (T-234's honest note, stated BEFORE the
+run). The camera ended in its original state with zero recoverable side effects.
+
+**The static bases await independent validation before promotion:** T-233 (the chain
+identity + the +0x890 discovery) and T-234 (the contract + the target ranking) are
+investigator-grade; the live round is primary-source confirmation of their joint
+prediction. Validation queued as the next task; the promotion (the card-event
+composition finding) follows it.
