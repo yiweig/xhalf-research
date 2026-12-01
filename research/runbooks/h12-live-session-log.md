@@ -781,3 +781,43 @@ risk); the in-window payload class (the cache hazard stands).
   promotion of F82).
 - The session is CLOSED: the camera off and unplugged with its original values; every
   claim graded; every round sealed; the parked options named.
+
+### 27. THE PAYLOAD ROUND — host-supplied bytes executed (2026-11-30, evening session)
+
+- **The approval:** the owner's explicit go ("Approve — referenced pair"), recorded on T-239
+  (XHF-413), after Phase A (T-236 @ `733f65f`), its independent validation (T-238 @
+  `efafc6d`/`bd7f088`, PASS conditional on the runtime 32 KB L1 D), and the closure of the
+  three DDI citation legs from ARM's official public documentation (support.arm.com DDI0406
+  pages; URLs on XHF-411).
+- **The sequence executed:** P0 baseline (the placement region read as stable zero-fill; the
+  hook family verified) → P1 the 32-byte A32 shim written and verified at `0x40E4E900`
+  (counter seeded `0x5A5A0000`) → P2 pop 1 under `0x40002618` (DCCISW; free head
+  node[83] → node[55]; restore + verify before the reseat) → P3 pop 2 under `0x40002720`
+  (ICIALLU; free head node[89] → node[55]; restore + verify) → P4 pop 3 under
+  `0x40E4E900` — **THE PAYLOAD RAN: the counter `0x5A5A0000` → `0x5A5A0001`**
+  (n = 1; node[55].next = node[89], the pre-pop free head — exactly one node freed, one
+  invocation, walk-consistent) → restore + verify BEFORE the reseat → P5 final reads (the
+  counter held `0x5A5A0001`; the hook block the original family; the shim intact in the gap).
+- **The mid-round operational event:** the first reseat caused a USB re-enumeration (the
+  camera drops and re-raises its connection on card-in), which crashed
+  `sidc-payload.py --run`'s single-session assumption at the post-mount placement read.
+  Nothing was pending at the crash point — the hook was already restored and verified before
+  the reseat, so the camera was in its stock state throughout the interruption. Recovery: the
+  day-proven `dev.reset()` per step (the reset-per-step pattern is immune to the reseat
+  drops; each reset re-arms the gate with the card mounted). The remaining sequence was driven
+  step-wise with the proven primitives (`sidc-read.py`; `PtpUsb.write16` with immediate
+  read-back verification — the composition-round pattern, `0x1027` only). Tool follow-up
+  named: `--run` should reopen the device at each post-reseat operation.
+- **Zero collateral, verified at every stage:** the COLDDATA tail byte-14 = `0x4D`
+  (baseline, post-pop-3, final); no save fired; the hook family restored and verified before
+  every reseat; no `0x1025` and no `0x1021`–`0x1026` constructed at any point.
+- **The cache recipe, live-proven:** the same-core premise held (the DCCISW clean covered the
+  writer core's dirty lines), the 32 KB L1-D geometry premise held (the set/way loop covered
+  the placement line — the pop-3 fetch saw the host bytes), and `0x40002720`'s first-ever
+  live invocation worked.
+- **The verdict per the pre-declared contract: PASS.** The counter = seed + 1 with n
+  consistent with the walk-pair; the hook restored; the camera healthy throughout (answering
+  every read across five sessions; the owner present at every pop and reseat).
+- **The camera's end state:** the hook slot original; the shim and counter inert in the
+  unused window gap (power-cycle-volatile; they evaporate at the next power-off, as
+  designed); the SD card and internal storage untouched (byte-14 `0x4D`).
