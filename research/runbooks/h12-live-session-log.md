@@ -854,3 +854,44 @@ risk); the in-window payload class (the cache hazard stands).
   throughout).
 - **The camera's end state:** the hook slot original; the shim and counter (`0x5A5A0003`)
   inert in the window gap, power-cycle-volatile; the SD and internal storage untouched.
+
+### 29. THE READ-OUT ROUND — the first exfiltration (2026-12-01)
+
+- **The approval:** the owner's explicit go ("Approve — run it"), recorded on T-248 (XHF-426), after
+  the validated arc: T-245 (design `cd82a00`, 66/66), T-246 (encoding `0bb513e`, 32/32), T-247
+  (independent validation `9976caa`, 104/104, PASS scoped) with the four validator-confirmed
+  corrections batched as Failure F67 (`XHF-425`).
+- **The round (one command, two pops, `--run --readout`, EXIT=0):** the startup reconnect; the
+  baseline (heads free node[112]/in-use node[0]; the placement stable zero-fill; the output region
+  fresh all-zero; the COLDDATA tail healthy) → the 48-write install (18 code blocks verified as the
+  T-245 image + 26 pre-state output blocks) → **pop 1 the merged pop** (`0x40002740`, the free
+  happened: heads node[112] → node[72]; the code re-verified; `RESTORE +0x890 hook family: PASS`
+  logged — the T-244 fix visible) → reseat → **pop 2 the payload pop: the counter
+  `0x5A5A0000 → 0x5A5A0003`** — the payload ran three times, snapshotting each freed node —
+  **the 14-check sweep ALL PASS** (the ring closed: slot0.free_head = F0 = node[53], each
+  subsequent slot's free-head = the previous node; the trailer MAGIC "READ" present; the index 3/8;
+  LAST = slot[2].node) → restore PASS logged → reseat → the final reads (the output unchanged
+  through the mount; the hook block the original family) → **EXIT 0 — the first live round to
+  complete end-to-end through the final reads** (the F66 fix validated in hardware: the counter's
+  designed increment no longer aborts the round).
+- **THE EXFILTRATED DATA (the first camera state returned through the hook):** the freed run was
+  **node[72] → node[8] → node[87]** — and the trailer identifies them: the record object's ROOT
+  field = node[72] and its CWD field = node[8]. **The teardown freed the FS root, then the
+  current-directory node (the root's child), then one leaf under the cwd** — the tree in order.
+  The record object's address: **0x41809200 (heap)** — correction A (r0 = the FS record object, not
+  the VFS base) confirmed LIVE; every slot's record back-pointer matches it. The root's pre-hook
+  pending fields ([node+0x20]/[+0x24]) read **zero** — T-234 N7's old unknown, now measured: no
+  pending buffers on the root of this mount. The discriminator word 0x0203 and the descriptor
+  0x40D641F4 captured for the host-side interpretation.
+- **The remount pattern REPRODUCED with a mechanism:** both boots now show the first unmount
+  freeing 1 node and the remount's unmount freeing 3 — and the capture explains it: the boot's
+  first mount builds a 1-node FS (the root); a REMOUNT builds root + cwd + one leaf. The captured
+  tree IS the 3-node structure.
+- **Zero collateral:** the COLDDATA tail unchanged at every check; the code blocks verified after
+  every stage; the restores logged PASS; no host file operations.
+- **The evidence preserved:** the full 26-block capture (the three slots + the trailer) at
+  `$T/opencode/readout-capture.txt` and the complete round log at `$T/opencode/readout-run.log`
+  (session-local, never committed) — the host-side interpretation task (the naming work the design
+  scoped out) runs from them.
+- **The camera's end state:** the hook slot the original family; the output region still holding
+  the capture (power-cycle-volatile); the SD and internal storage untouched.
