@@ -16,7 +16,10 @@ round's scenarios would be vacuous here):
   (c)  no free at the merged pop (heads do not move) -> abort 21 + restore;
   (c2) the merged pop returns < 0 -> same heads-do-not-move abort 21 + restore
        (a negative return is a second, distinct cause of the same silent mode);
-  (d)  the counter moves during the merged pop -> abort 23 + restore;
+  (d)  the counter word moves at the merged pop -> the pre-payload full image
+       check (which includes A+0x1C) aborts 22 + restore;
+  (d2) a concurrent counter move between that image check and the +0x1C read
+       -> the dedicated counter guard aborts 23 + restore;
   (e)  no free at the payload pop -> abort 42 + restore;
   (f)  the +0x890 family is written back BEFORE the card-IN reseat cue, at both
        pops (M1 ordering, not just "eventually restored");
@@ -25,7 +28,20 @@ round's scenarios would be vacuous here):
        pinned hashes, and the merged plan has its own pinned sha256;
   (i)  distinctness: the same stub sees 6 hook writes / both referenced gadgets
        for the default round and 4 hook writes / only the merged gadget for the
-       variant (the variant is not a cosmetic alias of the default).
+       variant (the variant is not a cosmetic alias of the default);
+  (j)  the stub's block-B read model returns the ADVANCED counter after the
+       payload pop (Failure F66: the old read model returned the seed image and
+       masked the spurious rc-43 abort), so the post-pop check is exercised
+       against the side effect the round actually produces;
+  (k)  a restore that does not read back as the family is logged FAIL in-flow,
+       aborts 30, and the cleanup warning is logged too (F2: no silent restore).
+
+and the mutations that keep this suite honest (F63/F66 lesson; each loads the
+tool from patched source, never from disk):
+  M1  dispatch to the default round            -> (a) FAILS;
+  M2  drop the merged no-free gate             -> (c) FAILS;
+  M3  restore after the reseat                 -> (f) FAILS;
+  M4  un-exempt the counter in the image check -> the clean round MUST abort 43.
 
 Usage: python3 -I tests/t241-merged-round.py [--check]
 Exit 0 = every check PASS; 1 = a check failed; 2 = the tool could not be loaded.
@@ -111,6 +127,9 @@ class Device:
         self.free_enabled = True
         self.ret_override = {}        # hook target -> r0 (e.g. -1 = FreeNode bge fails)
         self.counter_bump_at_merged = 0
+        self.counter_race_on_read = 0  # bump just before a +0x1C read (a race)
+        self.corrupt_family_read_after_write = False  # a restore that does not take
+        self.family_writes = 0
         self.payload_n = 1
         # counters
         self.epoch = 0
@@ -154,10 +173,13 @@ class Device:
             return 1                      # the installed hook returns 1
         if target in (mod.GADGET_D, mod.GADGET_I, mod.MERGED_GADGET):
             if target == mod.MERGED_GADGET and self.counter_bump_at_merged:
-                self.counter += self.counter_bump_at_merged
+                self.counter = (self.counter + self.counter_bump_at_merged) & 0xFFFFFFFF
+                self.place[7] = self.counter  # a memory write, visible to reads
             return 0x2000                 # positive, not 1
         if target == mod.PLACE_VA:
-            self.counter += self.payload_n  # the A6 shim: counter += 1, tail -> 0x4005B90C
+            # the A6 shim: ldr r3,[counter]; add r3,#n; str r3,[counter]; tail
+            self.counter = (self.counter + self.payload_n) & 0xFFFFFFFF
+            self.place[7] = self.counter  # block-B word 3 IS the counter word
             return 1
         raise AssertionError(f"unexpected +0x890 hook target {target:#010x}")
 
@@ -233,6 +255,8 @@ class FakeHandle:
         dev.reads.append(offset)
         if offset == dev.hook_off:
             words = list(dev.hook)
+            if dev.corrupt_family_read_after_write and dev.family_writes:
+                words[1] = dev.mod.GADGET_D  # the slot did not read back the family
         elif offset == 0x121A:
             return (0x2001, (offset, dev.heads[0], dev.heads[1], 0, 0))
         elif offset == dev.place_off:
@@ -240,6 +264,10 @@ class FakeHandle:
         elif offset == dev.place_off + 0x10:
             words = dev.place[4:8]
         elif offset == dev.place_off + 0x1C:
+            if dev.counter_race_on_read:
+                dev.counter_race_on_read -= 1
+                dev.counter = (dev.counter + 1) & 0xFFFFFFFF
+                dev.place[7] = dev.counter
             return (0x2001, (offset, dev.counter, 0, 0, 0))
         elif offset == 0x3F0:
             return (0x2001, (offset, 0x0000004D, 0, 0, 0))
@@ -255,6 +283,8 @@ class FakeHandle:
         dev.writes.append((n, offset, tuple(words)))
         if offset == dev.hook_off:
             dev.hook = list(words)
+            if list(words) == list(dev.mod.FAMILY):
+                dev.family_writes += 1
         elif offset == dev.place_off:
             dev.place[0:4] = list(words)
         elif offset == dev.place_off + 0x10:
@@ -428,6 +458,11 @@ def main(argv):
     # -- (i) distinctness on the same stub ---------------------------------
     c.check("(i) default round still installs both referenced gadgets (6 writes)",
             lambda: _default_distinct(probe))
+    # -- (j) the stub models the pop's own side effect ----------------------
+    c.check("(j) stub block-B read model returns the ADVANCED counter after the pop",
+            lambda: _model_fidelity(probe))
+    c.check("(k) failed restore is logged FAIL in-flow and in the cleanup (abort 30)",
+            lambda: _restore_failure_logged(probe))
     # -- (b) reactive reconnect inside the merged sequence -----------------
     c.check("(b) drop racing the post-merged-pop read: reactive reconnect, rc 0",
             lambda: _drop_merged(probe, at_post_merged))
@@ -438,8 +473,10 @@ def main(argv):
     c.check("(c2) merged pop returns <0: abort 21 + restore attempted",
             lambda: _negative_ret_merged(probe))
     # -- (d) counter moved at the merged pop -> abort + restore ------------
-    c.check("(d) counter moved at the merged pop: abort 23 + restore attempted",
+    c.check("(d) counter word moved at the merged pop: abort 22 + restore attempted",
             lambda: _counter_moved(probe))
+    c.check("(d2) concurrent counter move at the +0x1C read: abort 23 + restore",
+            lambda: _counter_race(probe))
     # -- (e) no free at the payload pop -> abort + restore -----------------
     c.check("(e) no free at the payload pop: abort 42 + restore attempted",
             lambda: _no_free_payload(probe))
@@ -453,6 +490,8 @@ def main(argv):
             lambda: _mutation_no_heads_gate())
     c.check("(M3) moving the restore after the reseat -> (f) must FAIL",
             lambda: _mutation_restore_after_reseat())
+    c.check("(M4) un-exempting the post-pop counter -> the clean round aborts rc 43",
+            lambda: _mutation_counter_exempt_removed())
 
     return c.summary()
 
@@ -566,8 +605,11 @@ def _clean(mod, dev=None):
               tuple(m.hook_block(m.PLACE_VA)), tuple(m.FAMILY)]
     if hw != expect:
         raise AssertionError(f"hook write sequence drifted: {hw!r}")
-    if dev.place != list(m.PAYLOAD_WORDS):
-        raise AssertionError("the payload words are not A6")
+    if dev.place[:7] != list(m.PAYLOAD_WORDS[:7]):
+        raise AssertionError("the payload code/literal words are not A6")
+    if dev.place[7] != (m.COUNTER_SEED + 1) & 0xFFFFFFFF:
+        raise AssertionError(
+            f"the block-B image holds {dev.place[7]:#x}, expected the advanced counter")
     if dev.hook != list(m.FAMILY):
         raise AssertionError("the final hook is not the installed family")
     if dev.counter != m.COUNTER_SEED + 1:
@@ -580,7 +622,13 @@ def _clean(mod, dev=None):
         raise AssertionError(f"pops {dev.pops!r}")
     if not any("merged post-pop counter: 0x5a5a0000" in msg for msg in logs):
         raise AssertionError("the merged-pop counter read is not logged at the seed")
-    return "4 hook writes, counter 0x5A5A0001, heads +0x40, 5 sessions"
+    if not any("ROUND RESULT: counter 0x5a5a0001 - delta +1" in msg for msg in logs):
+        raise AssertionError("the round result line does not report the advanced counter")
+    passes = [msg for msg in logs if "RESTORE +0x890 hook family: PASS" in msg]
+    if len(passes) != 2:
+        raise AssertionError(f"expected 2 logged restore PASS lines, got {len(passes)}")
+    return ("4 hook writes, counter 0x5A5A0001 (code+literals intact), heads +0x40, "
+            "5 sessions")
 
 
 def _default_distinct(mod):
@@ -653,8 +701,35 @@ def _negative_ret_merged(mod):
 
 
 def _counter_moved(mod):
+    """(d) The stored counter word moves at the merged pop (before the payload).
+
+    A faithful memory model makes the moved word visible in the post-pop image
+    read itself, so the pre-payload full image check catches it (rc 22); the
+    dedicated 23 guard is covered by (d2).
+    """
     dev = new_device(mod)
     dev.counter_bump_at_merged = 1
+    m, logs, rc = run_merged(mod, dev, make_confirm(dev))
+    if rc != 22:
+        raise AssertionError(f"rc={rc}, expected 22; tail={logs[-4:]}")
+    if not any("merged post-pop: the payload bytes are not the A6 image" in msg
+               for msg in logs):
+        raise AssertionError("no post-pop image abort line")
+    if dev.place[7] != (m.COUNTER_SEED + 1) & 0xFFFFFFFF:
+        raise AssertionError("the stub did not model the moved counter word")
+    if dev.hook != list(m.FAMILY):
+        raise AssertionError("the hook was not restored after the abort")
+    return "rc 22 (moved counter word caught by the image check), family restored"
+
+
+def _counter_race(mod):
+    """(d2) A move between the post-pop image read and the +0x1C read -> rc 23.
+
+    The image check passes on the seed, then the dedicated counter read sees a
+    move: exactly the path the 23 guard exists for.
+    """
+    dev = new_device(mod)
+    dev.counter_race_on_read = 1
     m, logs, rc = run_merged(mod, dev, make_confirm(dev))
     if rc != 23:
         raise AssertionError(f"rc={rc}, expected 23; tail={logs[-4:]}")
@@ -683,6 +758,39 @@ def _no_free_payload(mod):
     if any("could NOT be verified restored" in msg for msg in logs):
         raise AssertionError("the restore was left to the cleanup instead of the body")
     return "rc 42, family restored in-body, counter still the seed"
+
+
+def _model_fidelity(mod):
+    """(j) The block-B read model must return the counter the payload wrote.
+
+    The T-241 suite passed on the broken tool because its read model kept
+    returning the seed image after the pop.  Assert the model state AND that the
+    model was read after the payload install (not merely at the end).
+    """
+    dev = new_device(mod)
+    m, logs, rc = run_merged(mod, dev, make_confirm(dev))
+    if rc != 0:
+        raise AssertionError(f"clean round rc={rc}; tail={logs[-3:]}")
+    want = (m.COUNTER_SEED + 1) & 0xFFFFFFFF
+    if dev.counter != want:
+        raise AssertionError(f"counter {dev.counter:#x} != seed+1")
+    if dev.place[7] != want:
+        raise AssertionError(
+            f"block B still models {dev.place[7]:#x} after the pop (counter "
+            f"{dev.counter:#x}): the stub re-masks the F66 abort")
+    payload_install = None
+    for n, kind, off, *rest in dev.op_log:
+        if (kind == "write16" and off == dev.hook_off and rest
+                and rest[0][1] == m.PLACE_VA):
+            payload_install = n
+    if payload_install is None:
+        raise AssertionError("the payload was never installed in the hook slot")
+    after = [n for n, kind, off, *rest in dev.op_log
+             if kind == "read16" and off == dev.place_off + 0x10
+             and n > payload_install]
+    if not after:
+        raise AssertionError("no block-B read after the payload install")
+    return f"block-B read #{max(after)} returns 0x{want:08x} (advanced), not the seed"
 
 
 def _mutation_dispatch_ignored():
@@ -727,6 +835,50 @@ def _mutation_restore_after_reseat():
     except AssertionError as exc:
         return f"failed as required ({str(exc)[:60]}…)"
     raise AssertionError("mutation M3 survived the extra reseat")
+
+
+def _restore_failure_logged(mod):
+    """(k) A restore that does not read back as the family must be logged FAIL.
+
+    The write lands but the read-back does not show the family (a stale/failed
+    verification).  F2: the failure is explicit in-flow, the round aborts 30,
+    and the cleanup warns that the hook could not be verified restored.
+    """
+    dev = new_device(mod)
+    dev.corrupt_family_read_after_write = True
+    m, logs, rc = run_merged(mod, dev, make_confirm(dev))
+    if rc != 30:
+        raise AssertionError(f"rc={rc}, expected 30; tail={logs[-4:]}")
+    if not any("RESTORE +0x890 hook family: FAIL" in msg for msg in logs):
+        raise AssertionError("no explicit FAIL restore line")
+    if not any("ABORT: restore after the merged pop failed" in msg for msg in logs):
+        raise AssertionError("no in-flow abort line for the failed restore")
+    if not any("WARNING: the hook could NOT be verified restored" in msg for msg in logs):
+        raise AssertionError("no cleanup warning after the unverified restore")
+    return "rc 30, in-flow FAIL logged, cleanup warning logged"
+
+
+def _mutation_counter_exempt_removed():
+    """(M4) Restore the pre-F66 full-image post-pop check -> the clean round aborts.
+
+    This is the F66 fix's own semantics: the payload increments A+0x1C by
+    design, so a full-image post-pop comparison MUST fail on a successful
+    round.  If this mutant still returns 0, the suite does not exercise the
+    fixed check.
+    """
+    mod = load_mutant([(
+        "    n = PAYLOAD_COUNTER_INDEX if exempt_counter else len(PAYLOAD_WORDS)",
+        "    n = len(PAYLOAD_WORDS)")])
+    dev = new_device(mod)
+    m, logs, rc = run_merged(mod, dev, make_confirm(dev))
+    if rc != 43:
+        raise AssertionError(f"un-exempting the check did not abort 43 (rc={rc})")
+    if not any("payload post-pop: the payload bytes are not the A6 image" in msg
+               for msg in logs):
+        raise AssertionError("the rc-43 abort was not the post-pop image check")
+    if dev.hook != list(m.FAMILY):
+        raise AssertionError("the rc-43 abort did not restore the family")
+    return "rc 43 as required, abort is the image check, family restored"
 
 
 def _restore_ordering(mod):

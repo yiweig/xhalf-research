@@ -35,6 +35,13 @@ Invoking it would be its first-ever call - the variant's distinct qualitative
 risk, stated in research/disassembly/T-241-merged-gadget-round.md.  The default
 plan and its CLI output are untouched; the owner gate is unchanged.
 
+Post-pop image check (T-244, Failure F66): the shim increments the counter word
+at A+0x1C by design, so the checks taken AFTER the payload pop compare the five
+instruction words and two literal words only; the counter's value and delta are
+logged as the round's headline result.  Checks taken before the payload pop keep
+the full 32-byte comparison, so a counter that moves early is still caught.
+Every hook-family restore, in-flow and abort-path, logs its verification outcome.
+
 Evidence and design (all static, at repo HEAD ec7d701):
   research/disassembly/T-236-payload-round.md
   research/disassembly/T-234-freenode-hook-target.md
@@ -95,6 +102,35 @@ PAYLOAD_WORDS = [
 ]
 PAYLOAD = b"".join(struct.pack("<I", w) for w in PAYLOAD_WORDS)
 PAYLOAD_SHA256 = "8cb2372700b74ff8806fa133e9605d4bce38b5b04ade1273e73362db12697dd7"
+
+#: Index of the counter word inside PAYLOAD_WORDS: the word at A+0x1C.  The
+#: shim increments it on every invocation by design, so a post-pop comparison
+#: that includes it can never pass a successful round (Failure F66).
+PAYLOAD_COUNTER_INDEX = 0x1C // 4     # == len(PAYLOAD_WORDS) - 1
+
+
+def payload_image_ok(got: list[int] | None, exempt_counter: bool = False) -> bool:
+    """True if a read-back placement image equals the A6 payload.
+
+    ``exempt_counter`` drops the counter word at A+0x1C from the comparison.
+    The payload itself increments that word, so the checks taken AFTER the
+    payload pop use the exemption; every earlier check keeps the full 32-byte
+    comparison and still catches a counter that moved before the payload ran.
+    """
+    if got is None:
+        return False
+    n = PAYLOAD_COUNTER_INDEX if exempt_counter else len(PAYLOAD_WORDS)
+    return got[:n] == PAYLOAD_WORDS[:n]
+
+
+def result_line(counter: int | None) -> str:
+    """The round's headline: the counter value and its delta from the seed."""
+    if counter is None:
+        return "ROUND RESULT: counter unreadable - n is UNKNOWN"
+    delta = (counter - COUNTER_SEED) & 0xFFFFFFFF
+    return (f"ROUND RESULT: counter {counter:#010x} - delta +{delta} from the "
+            f"seed {COUNTER_SEED:#010x}")
+
 
 #: The two flash-resident gadgets the report grades (A2/A4).  The merged
 #: 0x40002740 variant is documented but not the default (see A8 in the report).
@@ -503,10 +539,18 @@ def _pause(text: str, link: "Link | None" = None, confirm=None) -> None:
 
 
 def restore_hook(link: "Link") -> bool:
-    """Write the installed family over the +0x890 hook block and verify it."""
+    """Write the installed family over the +0x890 hook block and verify it.
+
+    The verification outcome is always logged, success and failure alike: a
+    silent safety-critical restore is exactly the F66 logging gap.
+    """
     code, _ = link.write16(HOOK_OFF, FAMILY)
     code2, params = link.read16(HOOK_OFF)
-    return code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == FAMILY
+    ok = code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == FAMILY
+    log("RESTORE +0x890 hook family: "
+        + ("PASS - read back as the installed family" if ok else
+           "FAIL - the slot did not read back as the installed family"))
+    return ok
 
 
 def run_round(link: "Link", confirm=None, merged: bool = False) -> int:
@@ -543,7 +587,11 @@ def _round_body(link: "Link", state: dict[str, bool], confirm=None) -> int:
         return ok
 
     def restore() -> bool:
-        return write_hook(FAMILY)
+        ok = write_hook(FAMILY)
+        log("RESTORE +0x890 hook family: "
+            + ("PASS - read back as the installed family" if ok else
+               "FAIL - the slot did not read back as the installed family"))
+        return ok
 
     def install(target: int, label: str) -> bool:
         ok = write_hook(hook_block(target))
@@ -563,9 +611,9 @@ def _round_body(link: "Link", state: dict[str, bool], confirm=None) -> int:
             return None
         return list(p1[1:5]) + list(p2[1:5])
 
-    def payload_ok(label: str) -> bool:
+    def payload_ok(label: str, exempt_counter: bool = False) -> bool:
         got = read_payload()
-        if got != PAYLOAD_WORDS:
+        if not payload_image_ok(got, exempt_counter):
             log(f"ABORT: {label}: the payload bytes are not the A6 image")
             return False
         return True
@@ -614,13 +662,16 @@ def _round_body(link: "Link", state: dict[str, bool], confirm=None) -> int:
     code, params = link.read16(PLACE_OFF + 0x1C)
     counter = params[1] if code == 0x2001 and len(params) == 5 else None
     log(f"COUNTER: {counter if counter is None else hex(counter)} (seed {COUNTER_SEED:#x})")
+    log(result_line(counter))
     log(f"post-payload heads: {read_heads()}")
     if not restore():
         log("ABORT: final restore failed — do NOT reseat until the hook is verified")
         return 60
     _pause("OWNER: reinsert the card", link, confirm)
     code, params = link.read16(PLACE_OFF + 0x1C)
-    log(f"final counter: {params[1] if code == 0x2001 and len(params) == 5 else 'read failed'}")
+    final = params[1] if code == 0x2001 and len(params) == 5 else None
+    log(f"final counter: {'read failed' if final is None else hex(final)}")
+    log(result_line(final))
     return 0
 
 
@@ -649,7 +700,11 @@ def _round_body_merged(link: "Link", state: dict[str, bool], confirm=None) -> in
         return ok
 
     def restore() -> bool:
-        return write_hook(FAMILY)
+        ok = write_hook(FAMILY)
+        log("RESTORE +0x890 hook family: "
+            + ("PASS - read back as the installed family" if ok else
+               "FAIL - the slot did not read back as the installed family"))
+        return ok
 
     def install(target: int, label: str) -> bool:
         ok = write_hook(hook_block(target))
@@ -669,9 +724,9 @@ def _round_body_merged(link: "Link", state: dict[str, bool], confirm=None) -> in
             return None
         return list(p1[1:5]) + list(p2[1:5])
 
-    def payload_ok(label: str) -> bool:
+    def payload_ok(label: str, exempt_counter: bool = False) -> bool:
         got = read_payload()
-        if got != PAYLOAD_WORDS:
+        if not payload_image_ok(got, exempt_counter):
             log(f"ABORT: {label}: the payload bytes are not the A6 image")
             return False
         return True
@@ -756,6 +811,7 @@ def _round_body_merged(link: "Link", state: dict[str, bool], confirm=None) -> in
     _pause("OWNER: remove the card now (the payload should run)", link, confirm)
     counter = read_counter()
     log(f"COUNTER: {counter if counter is None else hex(counter)} (seed {COUNTER_SEED:#x})")
+    log(result_line(counter))
     heads_post = read_heads()
     log(f"post-payload heads: {heads_post}")
     code, tail = link.read16(0x3F0)
@@ -767,7 +823,7 @@ def _round_body_merged(link: "Link", state: dict[str, bool], confirm=None) -> in
         if not restore():
             return 50
         return 42
-    if not payload_ok("payload post-pop"):
+    if not payload_ok("payload post-pop", exempt_counter=True):
         if not restore():
             return 50
         return 43
@@ -779,10 +835,11 @@ def _round_body_merged(link: "Link", state: dict[str, bool], confirm=None) -> in
     # -- P4 final reads -------------------------------------------------------
     counter = read_counter()
     log(f"final counter: {'read failed' if counter is None else hex(counter)}")
+    log(result_line(counter))
     code, params = link.read16(HOOK_OFF)
     log(f"final hook block: "
         f"{' '.join(f'{w:08X}' for w in params[1:5]) if code == 0x2001 else 'read failed'}")
-    if not payload_ok("final"):
+    if not payload_ok("final", exempt_counter=True):
         return 44
     return 0
 
