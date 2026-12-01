@@ -821,3 +821,36 @@ risk); the in-window payload class (the cache hazard stands).
 - **The camera's end state:** the hook slot original; the shim and counter inert in the
   unused window gap (power-cycle-volatile; they evaporate at the next power-off, as
   designed); the SD card and internal storage untouched (byte-14 `0x4D`).
+
+### 28. THE MERGED ROUND — the two-pop recipe and dead-code invocability (2026-11-30, second evening session)
+
+- **The approval:** the owner's explicit go ("let's try 2a"), recorded on T-243 (XHF-418),
+  after the design (T-241 @ `022dec0`) and its independent validation (T-242 @ `f8f5402`,
+  PASS scoped).
+- **The round (one command, two pops):** the reseat-resilient tool owned the sequence end to
+  end — its Link reconnected at startup and after every owner cue (visible in the log at every
+  stage). P0 baseline (the placement stable zero-fill; the family verified) → P1 the shim
+  written+verified at `0x40E4E900` → **P2 the merged pop: the hook invoked `0x40002740` —
+  DCCSW clean + ICIALLU invalidate in ONE call, the first-ever invocation of it and of the
+  `0x40002660` DCCSW loop** — the free proceeded (heads node[92] → node[17]); the counter
+  stayed at its seed (the guard passed); the family restored before the reseat → **P3 the
+  payload pop: the counter moved `0x5A5A0000` → `0x5A5A0003` — the payload ran THREE
+  times**; the walk-pair confirms exactly three pushes (node[46] → node[10] → node[17] →
+  node[37], the pre-pop head) — the family restored before the reseat.
+- **The tool's spurious abort (rc 43):** after the successful payload pop, the tool's
+  post-pop check "the payload bytes are not the A6 image" fired — on the COUNTER'S OWN
+  DESIGNED INCREMENT (the only differing word was the counter: `0x5A5A0000 → 0x5A5A0003`;
+  the instructions and literals were byte-intact). The abort was spurious; the rc-43 path
+  restored the hook family silently before exiting (verified by the lead's direct read: the
+  slot held the original family), and the lead completed the final reads manually (the
+  counter, hook, placement, COLDDATA tail — all confirming the PASS). Recorded as Failure F66
+  with the logging gap and the stub-fidelity gap that let the suite mask it.
+- **Zero collateral:** the COLDDATA tail byte-14 = `0x4D` at every check; no save fired (the
+  tool's "tail: 0" print means zero delta).
+- **The verdict per the pre-declared contract (XHF-416): PASS.** n = 3, walk-consistent.
+  **Both named claims proven:** the two-pop merged recipe works (the single invocation
+  sufficed for the payload's fetch), and unreferenced resident routines are invocable through
+  the hook (two first-ever calls executed per their byte-derived contracts; the camera healthy
+  throughout).
+- **The camera's end state:** the hook slot original; the shim and counter (`0x5A5A0003`)
+  inert in the window gap, power-cycle-volatile; the SD and internal storage untouched.
