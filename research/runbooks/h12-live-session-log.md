@@ -991,3 +991,48 @@ risk); the in-window payload class (the cache hazard stands).
   read back post-round, the launch abort stub; capture SHA-256 `811c4508…0315`, run log
   `2f5f84c6…31f`).
 
+### 33. STAGE 2 — THE L1 TABLE READ (2026-12-01)
+
+- **The approval:** T-260 (XHF-446), the owner's go on the T-259-validated contract (the amended
+  wording in force: "before any **table** read", "first **table** ldr").
+- **The round (one command, two pops, 15:32:50–15:35:12):** the baseline clean (the output region
+  all-zero — the fresh boot confirmed); 27 code + 26 output blocks written and verified (the
+  416-B mode-1 image `d5e0e2a6…4104` at the F87-proven span, ending `0x40E4F0B0`, 16 B margin);
+  the merged pop (heads `1088776056 → 1088767320`; the code check PASS); restore + reseat; the
+  pre-payload code check PASS (the remount scan touched nothing); the payload installed at
+  `0x40E4EF10`; **the payload pop: the counter `0x5A5A0000 → 0x5A5A0003` (n=3, the remount
+  pattern), RES_STATE=1, the magic "READ", RES_COUNT=50, RES_SUM `0x9F0C38C7`, the echoes
+  `0x3F004000/0x32`, and the duplicated L1[0x40E] agreeing — the eight-check sweep 8/8 PASS**;
+  the code check PASS after the payload pop; the COLDDATA tail unchanged; the hook family
+  restored and verified; the final reseat clean; **EXIT=0**.
+- **THE DECODE (the 50 captured words, checksum-verified from the raw capture
+  `0x9F0C38C7`):**
+  - **The low-VA 16 (`L1[0x000..0x00F]`): ALL FAULT (`0x00000000`)** — the low-VA mapping is
+    NOT live at the hook moment. **The F72 refutation vindicated in hardware: VA `0xB34` is
+    unmapped at runtime — the original Stage-3 target would have data-aborted.** The reachable
+    builder's base-0 chain is not the running configuration.
+  - **`L1[0x3F0] = 0x3F006401` — the PAGE-TABLE form, exactly the static chain**: a coarse L2
+    at `0x3F006400` (bits [31:10]; the ad-hoc decode printout's `0x3F00400` base used a wrong
+    [31:14] mask — corrected here; the raw word in the capture is authoritative), domain 0; the
+    static `L2[0]=0x3F005415` → the 64-KB Normal WB large page at `0x3F000000` — the payload's
+    own reads through it succeeded, confirming the mapping live.
+  - **The APP span (`0x400..0x41F`): 32 uniform identity sections `0x4XX15406`** — base
+    `0x4XX00000`, TEX=1CB with CB=01 (cacheable write-back, no write-allocate), C=0, B=1,
+    AP[1:0]=01 (AFE=1), XN=0, S=1 (shared), nG=0, domain 0: the whole
+    `0x40000000–0x41FFFFFF` APP range identity-mapped Normal WB, PL1 RW, executable.
+  - **The window's own descriptor `L1[0x40E] = 0x40E15406` — EXACTLY T-218's computed value,
+    now MEASURED** (the value the T-259 validation flagged as computed; the static→runtime
+    bridge holds a third time). The window section: identity, Normal WB, executable (XN=0),
+    shared, PL1 RW.
+- **What this buys:** the first MEASURED page-table ground truth; the payload's own read path
+  (through the `0x3F0` L2 large page) confirmed live; the window's executability now a measured
+  descriptor fact; and Stage 3's target confirmed re-pointed — **VA `0x3F000B34` via the `0x3F0`
+  large page: mapped, Normal, PL1 RW.**
+- **Zero collateral:** the COLDDATA tail unchanged at every check; the hook family restored and
+  verified before every reseat; the final hook block = the installed family; the camera stock
+  with the card mounted.
+- **Cosmetic (known):** the "40 code blocks" verify-line literal appeared again; the checks read
+  the 27-block span.
+- **The evidence:** `research/captures/l1read-stage2-*` (the run log + the 26-block capture,
+  read back post-round; capture SHA-256 `792801cf…568`, run log `1b570161…bf3f`).
+
