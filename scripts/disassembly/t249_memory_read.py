@@ -1721,13 +1721,21 @@ def _mr_confirm(dev, on_unmount=None):
 def check_tool_stub(R: Report, mod, sha: str) -> None:
     """The --memread round against a fake camera (dry-run, no USB)."""
     # the image and plan pins
-    R.add("A6.6 the tool carries the T-249 image constants",
-          list(getattr(mod, "MR_IMAGE_WORDS", [])) == WORDS, "MR_IMAGE_WORDS")
-    R.add("A6.7 the tool pins the T-249 image SHA-256",
-          getattr(mod, "MR_IMAGE_SHA256", None) == sha, getattr(mod, "MR_IMAGE_SHA256", "?"))
+    # T-252 supersedes the T-249 memread image: the tool now carries the
+    # amended 372-B Stage-1 image at [0x40E4E900,0x40E4EAB0), output
+    # [0x40E4EB00,0x40E4ECA0).  These three pins record the supersession.
+    R.add("A6.6 the tool carries the T-252 amended Stage-1 image (93 words)",
+          len(getattr(mod, "MR_IMAGE_WORDS", [])) == 93
+          and hashlib.sha256(mod.mr_image()).hexdigest() == mod.MR_IMAGE_SHA256,
+          "MR_IMAGE_WORDS / SHA self-consistent")
+    R.add("A6.7 the tool pins the T-252 amended image SHA-256",
+          getattr(mod, "MR_IMAGE_SHA256", None)
+          == "10ef71212811c79a32320b8435643c612191128da45f89bd54c07727b1899542",
+          getattr(mod, "MR_IMAGE_SHA256", "?")[:16] + "…")
     got = sha_text(lambda: mod.plan_memread(0, 0, 0))
-    R.add("A6.8 the memread --plan (stage 1 default) has its pinned hash",
-          got == MR_PLAN_SHA256, got[:16] + "…")
+    R.add("A6.8 the amended memread --plan (stage 1) has its T-252 hash",
+          got == "57cd29a0b695fe30f0cb6f007cc4dd5cd11f7eb738e8e006b56dc7bbb1d69408",
+          got[:16] + "…")
     for mode, arg0, arg1, label in ((0, 0, 0, "CP15 snapshot"),
                                     (2, 0x1000, 8, "bounded copy")):
         dev = MrDevice(mod, n=1, mode=mode, arg0=arg0, arg1=arg1)

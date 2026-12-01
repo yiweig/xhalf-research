@@ -288,17 +288,17 @@ RC_RO_ANOMALY = 101
 # increments the counter and tail-branches to the installed hook 0x4005B90C.
 MR_A_OFF = PLACE_OFF                     # 0x09FE
 MR_A_VA = PLACE_VA                       # 0x40E4E900
-MR_CODE_SPAN = 0x280                     # 40 x 16-B install blocks
-MR_CODE_BLOCKS = MR_CODE_SPAN // 16      # 40
-MR_IMAGE_LEN = 584                       # 146 words
-MR_IMAGE_SHA256 = "a6808ef2f73e39a4127351668f4e0d44df22e51f3a4f569ba6b4a44f83c0ff4f"
-MR_OUT_OFF = 0x0DFE                      # VA 0x40E4ED00, above the +0x3E6 sentinel
+MR_CODE_SPAN = 0x1B0                     # 27 x 16-B install blocks; ends 0x40E4EAB0
+MR_CODE_BLOCKS = MR_CODE_SPAN // 16      # 27
+MR_IMAGE_LEN = 372                       # 93 words
+MR_IMAGE_SHA256 = "10ef71212811c79a32320b8435643c612191128da45f89bd54c07727b1899542"
+MR_OUT_OFF = 0x0BFE                      # VA 0x40E4EB00 (the T-245 live-proven output)
 MR_OUT_VA = REC_BASE + MR_OUT_OFF
-MR_OUT_LEN = 0x400                       # 64 x 16-B blocks
-MR_OUT_BLOCKS = MR_OUT_LEN // 16         # 64
+MR_OUT_LEN = 0x1A0                       # 26 x 16-B blocks; ends 0x40E4ECA0
+MR_OUT_BLOCKS = MR_OUT_LEN // 16         # 26
 MR_DATA_OFF = 0x40
-MR_CHUNK = 0x380                         # mode 2 max bytes per round
-MR_MAX_ENTRIES = 64                      # mode 1 max entries per round
+MR_CHUNK = 0x140                         # mode-2 bytes/round if modes 1/2 are re-added
+MR_MAX_ENTRIES = 0                       # this image implements mode 0 only
 MR_SEED = COUNTER_SEED                   # 0x5A5A0000
 MR_REQ_MAGIC = 0x52455100                # "REQ\0"
 MR_RES_MAGIC = 0x52454144                # "READ"
@@ -318,10 +318,10 @@ MR_RES_SUM_OFF = 0x2C
 MR_RES_MAGIC_OFF = 0x30
 MR_RES_ARG0_OFF = 0x34
 MR_RES_ARG1_OFF = 0x38
-MR_STATE_OFF = MR_OUT_OFF + MR_SAVE_R0_OFF      # 0xE16: save_r0/save_r1/counter/state
-MR_RESULT_OFF = MR_OUT_OFF + MR_RES_COUNT_OFF   # 0xE26: count/sum/magic/arg0
-MR_RESULT2_OFF = MR_OUT_OFF + MR_RES_ARG1_OFF   # 0xE36: arg1/flags/data0/data1
-MR_SENTINEL_OFF = 0x0DE6                 # VFS+0x3E6: the FUN_4005c3b4 literal target
+MR_STATE_OFF = MR_OUT_OFF + MR_SAVE_R0_OFF      # 0xC16: save_r0/save_r1/counter/state
+MR_RESULT_OFF = MR_OUT_OFF + MR_RES_COUNT_OFF   # 0xC26: count/sum/magic/arg0
+MR_RESULT2_OFF = MR_OUT_OFF + MR_RES_ARG1_OFF   # 0xC36: arg1/flags/data0/data1
+MR_SENTINEL_OFF = 0x0DE6                 # VFS+0x448: the FUN_4005c3b4 literal target
 MR_RES_DONE = 1
 MR_RES_BAD_REQ = 0xE0
 MR_RES_BAD_ARGS = 0xE1
@@ -329,43 +329,22 @@ MR_RES_BAD_ARGS = 0xE1
 #: The 146-word image (63 + ... instruction/literal words, dual-encoded by
 #: scripts/disassembly/t249_memory_read.py: hand encoder == clang, byte for byte).
 MR_IMAGE_WORDS = [
-    0xE59FC228, 0xE58C0018, 0xE58C101C, 0xE59C3020,
-    0xE2833001, 0xE58C3020, 0xE59F2214, 0xE1530002,
-    0x1A00007D, 0xE59C3000, 0xE59F2208, 0xE1530002,
-    0x1A000073, 0xE59C0004, 0xE3500002, 0x8A000070,
-    0xE59C1008, 0xE59C200C, 0xE59C3010, 0xE0833002,
-    0xE0833001, 0xE0833000, 0xE59F21DC, 0xE0833002,
-    0xE59C2014, 0xE1530002, 0x1A000065, 0xE3500000,
-    0x0A000002, 0xE3500001, 0x0A000024, 0xEA000039,
-    0xE10F2000, 0xE58C2040, 0xEE102F10, 0xE58C2044,
-    0xEE102FB0, 0xE58C2048, 0xEE102F30, 0xE58C204C,
-    0xEE302F30, 0xE58C2050, 0xEE112F10, 0xE58C2054,
-    0xEE112F30, 0xE58C2058, 0xEE122F10, 0xE58C205C,
-    0xEE122F30, 0xE58C2060, 0xEE122F50, 0xE58C2064,
-    0xEE132F10, 0xE58C2068, 0xEE1A2F12, 0xE58C206C,
-    0xEE1A2F32, 0xE58C2070, 0xEE1C2F10, 0xE58C2074,
-    0xEE1D2F30, 0xE58C2078, 0xE3A0200F, 0xE58C2028,
-    0xE59F213C, 0xE58C2034, 0xE58C2038, 0xEA00002D,
-    0xE59C1008, 0xE59C200C, 0xE3520040, 0x8A00003B,
-    0xE3110003, 0x1A000039, 0xE0813102, 0xE28C0040,
-    0xE1510003, 0x2A000002, 0xE4912004, 0xE4802004,
-    0xEAFFFFFA, 0xE040000C, 0xE2400040, 0xE1A00120,
-    0xE58C0028, 0xE59C1008, 0xE59C200C, 0xE58C1034,
-    0xE58C2038, 0xEA000017, 0xE59C1008, 0xE59C200C,
-    0xE3110003, 0x1A000025, 0xE3120003, 0x1A000023,
-    0xE3520D0E, 0x8A000021, 0xE0813002, 0xE28C0040,
-    0xE1510003, 0x2A000002, 0xE4912004, 0xE4802004,
-    0xEAFFFFFA, 0xE040000C, 0xE2400040, 0xE1A00120,
-    0xE58C0028, 0xE59C1008, 0xE59C200C, 0xE58C1034,
-    0xE58C2038, 0xEAFFFFFF, 0xE28C0040, 0xE59C2028,
-    0xE3A01000, 0xE0802102, 0xE1500002, 0x2A000002,
-    0xE4903004, 0xE0811003, 0xEAFFFFFA, 0xE58C102C,
-    0xE59F2048, 0xE58C2030, 0xE3A02001, 0xE58C2024,
-    0xEA000005, 0xE3A020E0, 0xE58C2024, 0xEA000002,
-    0xE3A020E1, 0xE58C2024, 0xEAFFFFFF, 0xE59C0018,
-    0xE59C101C, 0xE59FF000, 0xE320F000, 0x4005B90C,
-    0x40E4ED00, 0x5A5A0001, 0x52455100, 0x5A5A5A5A,
-    0x52454144, 0x00000000,
+    0xE59FC154, 0xE58C0018, 0xE58C101C, 0xE59C3020, 0xE2833001, 0xE58C3020,
+    0xE59F2140, 0xE1530002, 0x1A000048, 0xE59C3000, 0xE59F2134, 0xE1530002,
+    0x1A000041, 0xE59C0004, 0xE3500000, 0x8A00003E, 0xE59C1008, 0xE59C200C,
+    0xE59C3010, 0xE0833002, 0xE0833001, 0xE0833000, 0xE59F2108, 0xE0833002,
+    0xE59C2014, 0xE1530002, 0x1A000033, 0xEAFFFFFF, 0xE10F2000, 0xE58C2040,
+    0xEE102F10, 0xE58C2044, 0xEE102FB0, 0xE58C2048, 0xEE102F30, 0xE58C204C,
+    0xEE302F30, 0xE58C2050, 0xEE112F10, 0xE58C2054, 0xEE112F30, 0xE58C2058,
+    0xEE122F10, 0xE58C205C, 0xEE122F30, 0xE58C2060, 0xEE122F50, 0xE58C2064,
+    0xEE132F10, 0xE58C2068, 0xEE1A2F12, 0xE58C206C, 0xEE1A2F32, 0xE58C2070,
+    0xEE1C2F10, 0xE58C2074, 0xEE1D2F30, 0xE58C2078, 0xE3A0200F, 0xE58C2028,
+    0xE59F2078, 0xE58C2034, 0xE58C2038, 0xEAFFFFFF, 0xE28C0040, 0xE59C2028,
+    0xE3A01000, 0xE0802102, 0xE1500002, 0x2A000002, 0xE4903004, 0xE0811003,
+    0xEAFFFFFA, 0xE58C102C, 0xE59F203C, 0xE58C2030, 0xE3A02001, 0xE58C2024,
+    0xEA000002, 0xE3A020E0, 0xE58C2024, 0xEAFFFFFF, 0xE59C0018, 0xE59C101C,
+    0xE59FF000, 0xE320F000, 0x4005B90C, 0x40E4EB00, 0x5A5A0001, 0x52455100,
+    0x5A5A5A5A, 0x52454144, 0x00000000,
 ]
 
 #: Memory-read round result codes (distinct from the earlier variants).
@@ -731,7 +710,7 @@ def _check_image_memread() -> int:
     need(mr_request_check(1, 0x3F004000, 49) == (1 + 0x3F004000 + 49 + MR_SALT) & 0xFFFFFFFF,
          "the checksum arithmetic drifted")
     # every PC-relative literal load must land in the literal pool; branches in-image
-    for i, w in enumerate(MR_IMAGE_WORDS[:140]):
+    for i, w in enumerate(MR_IMAGE_WORDS[:len(MR_IMAGE_WORDS) - 6]):
         va = MR_A_VA + 4 * i
         if (w & 0x0F7F0000) == 0x051F0000 and ((w >> 12) & 0xF) != 15:
             target = va + 8 + (w & 0xFFF)
@@ -1037,23 +1016,27 @@ def plan_memread(mode: int, arg0: int, arg1: int) -> int:
     """Print the T-249 memory-read round; send nothing.
 
     P0 baseline (family, heads, code AND output stability double-reads, tail) ->
-    P1 the 40 code + 88 output pre-state writes and their read-back -> P2 the
+    P1 the 27 code + 26 output pre-state writes and their read-back -> P2 the
     merged pop (the free must happen; the counter/result must NOT move) -> P3 the
-    payload pop and the 88-block capture -> P4 final reads.  The request block is
+    payload pop and the 26-block capture -> P4 final reads.  The request block is
     fixed by (mode, arg0, arg1); the payload validates its checksum before any
     read and does work only on its first invocation.
     """
     if mode not in (0, 1, 2):
         print(f"REFUSING: unknown memread mode {mode}")
         return 2
+    if mode != 0:
+        print(f"REFUSING: the amended Stage-1 image implements mode 0 only "
+              f"(mode {mode} needs a later, separately-placed payload)")
+        return 2
     pre = mr_prestate_words(mode, arg0, arg1)
-    print(f"# T-249 memory-read round (mode {mode}: {MR_MODE_NAME[mode]}) - DRY RUN.")
+    print(f"# T-252 amended memory-read round (mode {mode}: {MR_MODE_NAME[mode]}) - DRY RUN.")
     print(f"# slice REC={REC_BASE:#010x}; nothing below 0x{RECORD_HI:X}; op 0x1027 only.")
     print(f"# image {MR_IMAGE_LEN} B ({len(MR_IMAGE_WORDS)} words) sha256 {MR_IMAGE_SHA256}")
     print(f"# code off={MR_A_OFF:#06x} VA={MR_A_VA:#010x}; {MR_CODE_BLOCKS} x 16-B blocks")
     print(f"# output off={MR_OUT_OFF:#06x} VA={MR_OUT_VA:#010x}; {MR_OUT_LEN} B = "
           f"{MR_OUT_BLOCKS} x 16-B blocks; data at +0x{MR_DATA_OFF:X}")
-    print(f"# the output starts 0x{MR_OUT_VA - 0x40E4ECE8:X} B above the VFS+0x3E6 sentinel "
+    print(f"# the output ends 0x{0x40E4ECE8 - (MR_OUT_VA + MR_OUT_LEN):X} B below the VFS+0x448 sentinel "
           f"(the FUN_4005c3b4 literal target); the sentinel block is read at P0/P4")
     print(f"# request: mode={mode} arg0={arg0:#010x} arg1={arg1:#010x} "
           f"check={mr_request_check(mode, arg0, arg1):#010x}; counter seed {MR_SEED:#010x}")
@@ -1079,7 +1062,7 @@ def plan_memread(mode: int, arg0: int, arg1: int) -> int:
     _plan_emit_reads("output stability read #2 (must equal #1)", MR_OUT_OFF, MR_OUT_BLOCKS)
     _emit("CMD", OP_RDWR, [RO_TAIL_OFF], "baseline: COLDDATA tail sum block [+0x3F0]")
     print()
-    _emit("STEP", comment="1 write + verify the 40 code blocks and the 88 output pre-state blocks")
+    _emit("STEP", comment="1 write + verify the 27 code blocks and the 26 output pre-state blocks")
     _plan_emit_writes("WRITE code block", MR_A_OFF, mr_install_blocks())
     _plan_emit_reads("verify code block", MR_A_OFF, MR_CODE_BLOCKS)
     _plan_emit_writes("WRITE output pre-state block", MR_OUT_OFF,
@@ -2400,6 +2383,10 @@ def main() -> int:
         return 2
     mem_mode, mem_arg0, mem_arg1 = 0, 0, 0
     if args.memread:
+        if args.stage != 1:
+            print("REFUSING: the amended Stage-1 image implements mode 0 only "
+                  "(stage 2/3 need a later, separately-placed payload)")
+            return 2
         if args.stage == 1:
             mem_mode, mem_arg0, mem_arg1 = 0, 0, 0
         elif args.stage == 2:
