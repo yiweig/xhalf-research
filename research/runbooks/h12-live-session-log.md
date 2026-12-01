@@ -895,3 +895,31 @@ risk); the in-window payload class (the cache hazard stands).
   scoped out) runs from them.
 - **The camera's end state:** the hook slot the original family; the output region still holding
   the capture (power-cycle-volatile); the SD and internal storage untouched.
+
+### 30. STAGE 1 (THE CP15 SNAPSHOT) — AN ANOMALY, AND THE GAP'S LIVE WRITER MAPPED (2026-12-01)
+
+- **The approval:** T-251 (XHF-432), after Phase A (T-249, 96/96) + its validation (T-250, 101/101).
+- **The round:** the baseline verified (incl. the new sentinel guard, all-zero); the 584-B payload + the
+  mode-0 request installed and verified (40 code + 64 output blocks); the merged gadget installed,
+  freshness PASS; the pop fired — **the free happened** (heads node[51] → node[94]: the merged
+  invocation ran and returned safely) — and then the post-pop CODE check FAILED: the blocks were not
+  the T-249 image. **ABORT; the hook family restored and VERIFIED; EXIT=115; zero collateral.** The
+  camera in its stock state throughout.
+- **THE FORENSIC DIFF (preserved under research/captures/):** exactly **3 words changed** — an
+  11-byte ASCII string **"USBSTR.TXT\0" written at VA [0x40E4EAB8, 0x40E4EAC3)** during the
+  unmount, smashing three words of the dump code (an ldr/str pair). Everything else matches the
+  installed image byte-for-byte. **The payload never ran** (the round aborted at the merged pop,
+  before the payload pop; only the string words differ).
+- **THE DISCOVERY — the census-free gap has a LIVE WRITER:** a filename work-buffer write in the
+  unmount path, landing exactly in the pointer-argument/computed-write blind spot that A4's scoping
+  always named. The earlier payloads never saw it because they were smaller: the 32-B shim and the
+  280-B read-out payload both ended below 0x40E4EAB8; the 584-B memory-read payload crossed it. The
+  gap's safe-extent map is now bounded by OBSERVED live evidence: the string writer at 0x40E4EAB8 +
+  the sentinel object at 0x40E4ECE8 (F69).
+- **The verdict per the frozen contract: ANOMALY** (the "something moved at the merged pop" class —
+  the contract's wording named the output/sentinel; the code is the same family and the wording
+  should have named it). The abort-on-first-mismatch, the logged restores, and the verified family
+  all performed exactly as designed.
+- **The follow-up:** the Phase-A placement amendment — re-lay-out the code/output against the live
+  writer map (the string boundary as a hard edge; the prior round's proven-stable extents as the
+  anchors), re-validate, then a fresh Stage-1 approval request.

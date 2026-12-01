@@ -1,0 +1,8 @@
+T-251 Stage-1 forensic diff (2026-12-01): expected blocks 40, captured 43, DIFFERING WORDS 3
+VA 0x40e4eab8 (off 0x0bae+0x20): expected 0xe59c200c  actual 0x53425355  |USBS|
+VA 0x40e4eabc (off 0x0bae+0x30): expected 0xe58c1034  actual 0x542e5254  |TR.T|
+VA 0x40e4eac0 (off 0x0bbe+0x00): expected 0xe58c2038  actual 0xe5005458  |XT..|
+
+Interpretation: an 11-byte ASCII string 'USBSTR.TXT\0' at VA [0x40E4EAB8, 0x40E4EAC3)
+overwrote three words of the payload's dump code during the merged pop's unmount.
+Everything else matches the installed image byte-for-byte; the payload never ran.
