@@ -1,0 +1,55 @@
+[13:41:14] reconnect: startup: reset the port and open a fresh session
+[13:41:15] OpenSession OK (tid 1)
+[13:41:15] reconnect: fresh session (attempt 1/3)
+[13:41:15] baseline heads: free 0x40e58c38, in-use 0x40e4f158
+[13:41:15] placement stable: 00000000 00000000 00000000 00000000
+[13:41:15] output region: all-zero (fresh state)
+[13:41:15] baseline COLDDATA tail: 0x00000000 (byte-14 health)
+[13:41:15] baseline VFS+0x3E6 sentinel block: 00000000 00000000 00000000 00000000
+[13:41:15] P1 code verify: PASS - the 40 code blocks are the T-249 image
+[13:41:15] P1: 27 code + 26 output blocks written and verified
+[13:41:15] merged gadget 0x40002740: installed
+[13:41:15] post-install freshness: code freshness PASS
+[13:41:15] pre-merged-pop heads: (1088785464, 1088745816)
+[13:41:15] OWNER: remove the card now (card-OUT); the merged pop runs DCCSW then ICIALLU
+press Enter when done ... [13:41:48] reconnect: owner action complete: reopen the device
+[13:41:49] OpenSession OK (tid 1)
+[13:41:49] reconnect: fresh session (attempt 1/3)
+[13:41:49] post-merged-pop heads: (1088790840, 1088745816)
+[13:41:49] post-merged-pop code: PASS - the 40 code blocks are the T-249 image
+[13:41:49] RESTORE +0x890 hook family: PASS - read back as the installed family
+[13:41:49] OWNER: reinsert the card; wait for the mount to settle
+press Enter when done ... [13:46:09] reconnect: owner action complete: reopen the device
+[13:46:10] OpenSession OK (tid 1)
+[13:46:10] reconnect: fresh session (attempt 1/3)
+[13:46:10] pre-payload code: PASS - the 40 code blocks are the T-249 image
+[13:46:10] memory-read payload: installed
+[13:46:10] post-install freshness: code freshness PASS
+[13:46:10] pre-payload heads: (1088781432, 1088745816)
+[13:46:10] OWNER: remove the card now (the memory-read payload runs once per freed node)
+press Enter when done ... [13:46:30] reconnect: owner action complete: reopen the device
+[13:46:30] OpenSession OK (tid 1)
+[13:46:30] reconnect: fresh session (attempt 1/3)
+[13:46:30] post-payload state: save_r0 0x4181d880, save_r1 0x40e579d8, counter 0x5a5a0003, RES_STATE 0x1
+[13:46:30] post-payload result: count 15, sum 0x94240de9, magic 0x52454144, echo0 0x00000000
+[13:46:30] post-payload heads: (1088780760, 1088745816)
+[13:46:30] payload post-pop code: PASS - the 40 code blocks are the T-249 image
+[13:46:30] SWEEP PASS  counter = seed + n (n >= 1)  (counter 0x5a5a0003, n 3)
+[13:46:30] SWEEP PASS  RES_STATE = 1 (the first invocation completed the request)  (state 0x1)
+[13:46:30] SWEEP PASS  RES_MAGIC = 0x52454144  (magic 0x52454144)
+[13:46:30] SWEEP PASS  RES_COUNT = the requested word count  (count 15, expected 15)
+[13:46:30] SWEEP PASS  RES_SUM = the checksum over the captured data  (sum 0x94240de9)
+[13:46:30] SWEEP PASS  RES_ARG0/RES_ARG1 echo the request  (echo 0x00000000/0x00000000)
+[13:46:30] SWEEP PASS  the captured CPSR mode field is 0x1F (System, PL1)  (CPSR 0x6000001f)
+[13:46:30] ROUND RESULT: MEMREAD PASS - counter 0x5a5a0003, words 15, sum 0x94240de9
+[13:46:30] post-payload COLDDATA tail: 0x00000000
+[13:46:30] RESTORE +0x890 hook family: PASS - read back as the installed family
+[13:46:30] OWNER: reinsert the card
+press Enter when done ... [13:47:05] reconnect: owner action complete: reopen the device
+[13:47:06] OpenSession OK (tid 1)
+[13:47:06] reconnect: fresh session (attempt 1/3)
+[13:47:06] post-mount output: unchanged from the post-pop capture
+[13:47:06] final state: counter 0x5a5a0003, RES_STATE 0x1
+[13:47:06] final hook block: 4005B8E4 4005B90C 4005B72C 40E62C58
+[13:47:06] final heads: (1088800920, 1088745816)
+[13:47:06] CloseSession -> 0x200a

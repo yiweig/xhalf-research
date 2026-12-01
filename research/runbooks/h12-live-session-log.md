@@ -950,3 +950,44 @@ risk); the in-window payload class (the cache hazard stands).
   family restored and verified; the camera in its stock state at close.
 - **The evidence preserved:** research/captures/memread-stage1b-* (the 26-block capture + the
   round log).
+
+### 32. STAGE 1-B (CONFIRMATION) — THE LAYOUT-B PLACEMENT LIVE-PROVEN (2026-12-01)
+
+- **The approval:** T-257 (XHF-441), the owner's path (a) — one confirmation round on layout B before
+  the Stage-2 L1 proposal. The plan: the F86 round relocated (the same 372-B image, the code at
+  object 1's mid-span `[0x40E4EF10,0x40E4F0C0)`, the output unchanged; plan hash `ab236587…d199`).
+- **The launch note (operational):** the first launch aborted rc 3 **before OpenSession** — system
+  `python3` lacks pyusb; **the live driver's home is the repo venv** (`.venv/bin/python -u -I` for
+  live driving; `python3 -I` remains the static-analysis invocation). Zero camera contact; the
+  abort stub preserved (`memread-stage1c-launch1-abort.log`).
+- **The round (one command, two pops, 13:41:14–13:47:06):** the baseline clean (the output region
+  all-zero — the fresh boot confirmed, the counter at the seed); 27 code + 26 output blocks written
+  and verified at the NEW span; the merged pop (heads `1088785464 → 1088790840`, the gadget run and
+  returned) with **the post-merged-pop code check PASS — the layout-B placement's first live
+  exposure to the real writers, held**; restore + reseat; the pre-payload code check PASS (the
+  remount scan enumerated the card with the code installed — nothing touched it); the payload
+  installed at `0x40E4EF10`, freshness PASS; the payload pop: **the counter `0x5A5A0000 →
+  0x5A5A0003` (n=3, the remount pattern), RES_STATE=1, the magic "READ", RES_COUNT=15, RES_SUM
+  `0x94240DE9`, the echoes zero, CPSR `0x6000001F` — the seven-check sweep 7/7 PASS**; the code
+  check PASS after the payload pop as well; the COLDDATA tail unchanged; the hook family restored
+  and verified before every reseat; the final reseat clean; **EXIT=0**.
+- **The decode (word-by-word vs the F86 capture):** **14 of 15 registers byte-identical** — MIDR
+  `0x410FC075`, SCTLR `0x20C5187D`, **TTBR0 `0x3F00404A` / TTBCR `0x21` (Stage 2's measured gate,
+  reproduced exactly)**, DACR 1, VBAR `0x40000000`, CLIDR `0x0A200023`, CTR `0x84448003`, MPIDR
+  `0x80000000`, ACTLR `0x6040`, PRRR `0x98AA4`, NMRR `0x44E048E0`, CONTEXTIDR 0, CPSR
+  `0x6000001F`. **The one varying word: TTBR1 `0x00004002 → 0x00004082`** — the base bits
+  unchanged (0x4000); one low-byte table-walk attribute bit (bit 7) set this boot vs clear in F86 —
+  exactly the 0x80 RES_SUM delta. Harmless to Stage 2 (the L1 read runs on TTBR0).
+- **What the round closes:** the external-review arc (T-255 FAIL → T-256 PASS → the mitigation
+  applied) is now **closed in hardware** — the layout-A code span sat inside a live FS name buffer;
+  on layout B it survived the merged pop, the remount scan and its own payload pop byte-identical.
+  The census's pointer-argument blind spot is covered by live evidence at the new address.
+- **Zero collateral:** the COLDDATA tail unchanged at every check; the final hook block reads back
+  as the installed family; the camera stock with the card mounted; the SD and internal storage
+  untouched.
+- **Cosmetic (known):** the tool's verify lines still print the T-249-era "the 40 code blocks"
+  literal — the checks read the 27-block span (`MR_CODE_BLOCKS`), as the suites pin.
+- **The evidence:** `research/captures/memread-stage1c-*` (the run log, the 26-block capture dump
+  read back post-round, the launch abort stub; capture SHA-256 `811c4508…0315`, run log
+  `2f5f84c6…31f`).
+
