@@ -24,6 +24,17 @@ The PTP command sequence, the restore-first abort discipline and the owner gate
 are unchanged; only the transport/recovery layer moves.  Evidence:
 research/tooling/T-240-reseat-resilience.md (tests/t240-reseat-resilience.py).
 
+Merged-gadget variant (T-241, SELECTABLE, NOT the default): --merged replaces
+the two flash-resident cache gadgets (0x40002618 DCCISW, then 0x40002720
+ICIALLU) with the single merged routine 0x40002740, which does DCCSW (clean L1 D
+by set/way) + ICIALLU in one invocation.  That turns the three-pop round into
+two pops and removes the reseat between them.  0x40002740 is UNREFERENCED
+resident code: 0 indexed callers, 0 raw B/BL/BLX(imm) targeting it, no literal
+word, no dispatcher-table entry (T-241 re-derivation; T-236 4.3; T-238 claim 4).
+Invoking it would be its first-ever call - the variant's distinct qualitative
+risk, stated in research/disassembly/T-241-merged-gadget-round.md.  The default
+plan and its CLI output are untouched; the owner gate is unchanged.
+
 Evidence and design (all static, at repo HEAD ec7d701):
   research/disassembly/T-236-payload-round.md
   research/disassembly/T-234-freenode-hook-target.md
@@ -89,6 +100,14 @@ PAYLOAD_SHA256 = "8cb2372700b74ff8806fa133e9605d4bce38b5b04ade1273e73362db12697d
 #: 0x40002740 variant is documented but not the default (see A8 in the report).
 GADGET_D = 0x40002618   # DCCISW (clean+invalidate L1 D by set/way), returns 0x2000
 GADGET_I = 0x40002720   # ICIALLU + DSB + ISB, leaves r0 = rec (>= 0)
+
+#: T-241 merged variant: one call does DCCSW (clean L1 D by set/way) + ICIALLU.
+#: mov r3,lr; bl 0x40002660; mov lr,r3; b 0x40002720.  Returns r0 = 0x2000
+#: (positive, not 1), clobbers r0/r3/flags, restores lr, uses no stack.
+#: UNREFERENCED resident code: 0 indexed callers, 0 raw B/BL/BLX(imm), no
+#: literal word and no dispatcher-table entry reach it.  Selecting --merged
+#: would be its first-ever invocation.
+MERGED_GADGET = 0x40002740
 
 def hook_block(target: int) -> list[int]:
     """The 16-byte +0x890 block with a chosen dword 1, neighbours preserved."""
@@ -212,6 +231,90 @@ def plan() -> int:
     _emit("CMD", OP_CLOSE, [], "CloseSession")
     print("# dry run complete — nothing was sent")
     return 0
+
+def plan_merged() -> int:
+    """Print the T-241 merged-gadget round (TWO pops); send nothing.
+
+    Distinct from plan(): one pop under 0x40002740 replaces the two pops under
+    the referenced 0x40002618/0x40002720 pair, so one owner reseat pair (out/in)
+    is removed.  The post-merged-pop head read must differ from the pre-pop
+    read: that is the live proof that the merged invocation ran and returned
+    >= 0 before the hook is restored.  0x40002740 is unreferenced code; this
+    round would be its first-ever call.
+    """
+    print("# T-241 merged-gadget round (TWO pops) - DRY RUN. No USB access. No device writes.")
+    print(f"# slice REC={REC_BASE:#010x}; window write offsets 0x0000..0xFFFF; "
+          f"placement off={PLACE_OFF:#06x} VA={PLACE_VA:#010x}")
+    print(f"# payload sha256 {PAYLOAD_SHA256}")
+    print(f"# merged gadget {MERGED_GADGET:#010x}: DCCSW (clean set/way) + ICIALLU in one call.")
+    print("# WARNING: that routine is UNREFERENCED resident code (0 indexed callers, 0 raw")
+    print("# B/BL/BLX(imm), no literal, no dispatcher entry).  This round would be its")
+    print("# first-ever invocation - see research/disassembly/T-241-merged-gadget-round.md.")
+    print()
+    _emit("STEP", comment="0 baseline reads (stability double-read)")
+    _emit("CMD", OP_OPEN, [1], "OpenSession(1)")
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "baseline: hook block [+0x122A]")
+    _emit("CMD", OP_RDWR, [0x121A], "baseline: free head / in-use head [+0x121A]")
+    _emit("CMD", OP_RDWR, [PLACE_OFF], "baseline placement read #1 (stability)")
+    _emit("CMD", OP_RDWR, [PLACE_OFF + 0x10], "baseline placement read #2 (stability)")
+    _emit("CMD", OP_RDWR, [0x3F0], "baseline: COLDDATA tail sum block [+0x3F0]")
+    _emit("CMD", OP_RDWR, [PLACE_OFF], "baseline placement read #1 again (separated)")
+    _emit("CMD", OP_RDWR, [PLACE_OFF + 0x10], "baseline placement read #2 again (separated)")
+    print()
+    _emit("STEP", comment="1 write + verify the 32-byte A32 shim")
+    b0 = PAYLOAD_WORDS[0:4]
+    b1 = PAYLOAD_WORDS[4:8]
+    _emit("CMD", OP_RDWR, [0x10000 | PLACE_OFF] + b0,
+          f"WRITE payload block A -> {PLACE_VA:#010x} (16 B)")
+    _emit("CMD", OP_RDWR, [0x10000 | (PLACE_OFF + 0x10)] + b1,
+          f"WRITE payload block B -> {PLACE_VA + 0x10:#010x} (16 B)")
+    _emit("CMD", OP_RDWR, [PLACE_OFF], "verify block A (expect the A6 words)")
+    _emit("CMD", OP_RDWR, [PLACE_OFF + 0x10], "verify block B / COUNTER seed 0x5A5A0000")
+    print()
+    _emit("STEP", comment="2 the merged pop: one invocation does DCCSW + ICIALLU")
+    _emit("CMD", OP_RDWR, [0x10000 | HOOK_OFF] + hook_block(MERGED_GADGET),
+          f"install merged gadget {MERGED_GADGET:#010x} in [+0x890]")
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "verify hook = merged gadget")
+    _emit("CMD", OP_RDWR, [0x121A], "pre-merged-pop heads (baseline for the must-move check)")
+    _emit("PAUSE", comment="OWNER: remove the card (card-OUT unmount); the merged pop runs")
+    _emit("CMD", OP_RDWR, [0x121A], "post-merged-pop heads (MUST differ from pre; no free -> abort)")
+    _emit("CMD", OP_RDWR, [PLACE_OFF], "post-merged-pop placement block A (must be the A6 words)")
+    _emit("CMD", OP_RDWR, [PLACE_OFF + 0x10], "post-merged-pop placement block B")
+    _emit("CMD", OP_RDWR, [PLACE_OFF + 0x1C],
+          "post-merged-pop COUNTER (must stay seed: the payload has not run)")
+    _emit("CMD", OP_RDWR, [0x10000 | HOOK_OFF] + FAMILY,
+          "RESTORE the installed hook family BEFORE the reseat")
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "verify restore = 0x4005B90C")
+    _emit("PAUSE", comment="OWNER: reinsert the card (card-IN mount) and wait for it to settle")
+    _emit("CMD", OP_RDWR, [PLACE_OFF], "post-mount placement block A (must be unchanged)")
+    _emit("CMD", OP_RDWR, [PLACE_OFF + 0x10], "post-mount placement block B / counter seed")
+    print()
+    _emit("STEP", comment="3 the payload pop under the host shim")
+    _emit("CMD", OP_RDWR, [PLACE_OFF], "pre-payload placement block A")
+    _emit("CMD", OP_RDWR, [PLACE_OFF + 0x10], "pre-payload placement block B")
+    _emit("CMD", OP_RDWR, [0x10000 | HOOK_OFF] + hook_block(PLACE_VA),
+          f"install the host payload {PLACE_VA:#010x} in [+0x890]")
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "verify hook = host payload")
+    _emit("CMD", OP_RDWR, [0x121A], "pre-payload-pop heads")
+    _emit("PAUSE", comment="OWNER: remove the card (the payload should run)")
+    _emit("CMD", OP_RDWR, [PLACE_OFF + 0x1C], "COUNTER read (+0xA1A; expect 0x5A5A0000 + n)")
+    _emit("CMD", OP_RDWR, [0x121A], "post-payload heads (n from the walk pair)")
+    _emit("CMD", OP_RDWR, [0x3F0], "post-payload COLDDATA tail sum block")
+    _emit("CMD", OP_RDWR, [PLACE_OFF], "post-payload placement block A (must be unchanged)")
+    _emit("CMD", OP_RDWR, [PLACE_OFF + 0x10], "post-payload placement block B")
+    _emit("CMD", OP_RDWR, [0x10000 | HOOK_OFF] + FAMILY,
+          "RESTORE the installed hook family BEFORE the reseat")
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "verify restore = 0x4005B90C")
+    _emit("PAUSE", comment="OWNER: reinsert the card")
+    print()
+    _emit("STEP", comment="4 final reads")
+    _emit("CMD", OP_RDWR, [PLACE_OFF + 0x1C], "final COUNTER read")
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "final hook block")
+    _emit("CMD", OP_RDWR, [PLACE_OFF], "final placement block A")
+    _emit("CMD", OP_CLOSE, [], "CloseSession")
+    print("# dry run complete - nothing was sent")
+    return 0
+
 
 def _load_writer():
     """Import the validated PtpUsb framing from sidc-write.py (same directory)."""
@@ -406,17 +509,20 @@ def restore_hook(link: "Link") -> bool:
     return code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == FAMILY
 
 
-def run_round(link: "Link", confirm=None) -> int:
+def run_round(link: "Link", confirm=None, merged: bool = False) -> int:
     """Owner-gated live round.  Every failure path restores the hook first.
 
     The link must already hold a session (run_live opens it).  A link that
     cannot be re-established aborts through the restore-first cleanup; a
     cleanup that cannot verify the restore says so loudly and returns non-zero.
+
+    ``merged=True`` selects the T-241 two-pop variant (0x40002740); the default
+    three-pop round (0x40002618 then 0x40002720) is byte-for-byte unchanged.
     """
     state: dict[str, bool] = {"hook_dirty": False}
     rc = 0                      # only read by _cleanup; a raised body keeps its exception
     try:
-        rc = _round_body(link, state, confirm)
+        rc = (_round_body_merged if merged else _round_body)(link, state, confirm)
     except LinkLost as exc:
         log(f"ABORT: the camera link could not be re-established: {exc}")
         rc = EXIT_LINK_LOST
@@ -518,6 +624,169 @@ def _round_body(link: "Link", state: dict[str, bool], confirm=None) -> int:
     return 0
 
 
+def _round_body_merged(link: "Link", state: dict[str, bool], confirm=None) -> int:
+    """T-241 two-pop round: one merged pop (0x40002740), then the payload pop.
+
+    P0 baseline (the T-236 stability double-read), P1 shim write+verify, P2 ONE
+    pop under 0x40002740 (its post-pop heads MUST differ from the pre-pop read:
+    that is the live proof that the merged invocation ran and returned >= 0),
+    P3 ONE pop under the host shim (the counter/heads/COLDDATA-tail reads), P4
+    final reads.  The +0x890 family is restored and verified before every
+    reseat cue, exactly as in the default round.
+
+    0x40002740 is UNREFERENCED resident code (0 indexed callers, 0 raw
+    B/BL/BLX(imm), no literal, no dispatcher-table entry).  This round would be
+    its first-ever call; that is the variant's distinct qualitative risk and
+    the reason the default plan keeps the two referenced gadgets.
+    """
+
+    def write_hook(words: list[int]) -> bool:
+        state["hook_dirty"] = True      # dirty until a read-back proves otherwise
+        code, _ = link.write16(HOOK_OFF, words)
+        code2, params = link.read16(HOOK_OFF)
+        ok = code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == list(words)
+        state["hook_dirty"] = not ok
+        return ok
+
+    def restore() -> bool:
+        return write_hook(FAMILY)
+
+    def install(target: int, label: str) -> bool:
+        ok = write_hook(hook_block(target))
+        log(f"{label}: {'installed' if ok else 'FAILED'}")
+        return ok
+
+    def read_heads():
+        code, params = link.read16(0x121A)
+        if code != 0x2001 or len(params) != 5:
+            return None
+        return params[1], params[2]
+
+    def read_payload():
+        c1, p1 = link.read16(PLACE_OFF)
+        c2, p2 = link.read16(PLACE_OFF + 0x10)
+        if c1 != 0x2001 or c2 != 0x2001 or len(p1) != 5 or len(p2) != 5:
+            return None
+        return list(p1[1:5]) + list(p2[1:5])
+
+    def payload_ok(label: str) -> bool:
+        got = read_payload()
+        if got != PAYLOAD_WORDS:
+            log(f"ABORT: {label}: the payload bytes are not the A6 image")
+            return False
+        return True
+
+    def read_counter():
+        code, params = link.read16(PLACE_OFF + 0x1C)
+        if code != 0x2001 or len(params) != 5:
+            return None
+        return params[1]
+
+    def heads_moved(pre, post) -> bool:
+        return pre is not None and post is not None and pre != post
+
+    # -- P0 baseline (unchanged T-236 structure) ------------------------------
+    code, params = link.read16(HOOK_OFF)
+    if code != 0x2001 or list(params[1:5]) != FAMILY:
+        log("ABORT: the baseline hook block is not the installed family")
+        return 10
+    first = read_payload()
+    heads0 = read_heads()
+    second = read_payload()
+    if first is None or second is None or first != second:
+        log(f"ABORT: the placement is not stable (first={first}, second={second})")
+        return 11
+    log(f"placement stable: {' '.join(f'{w:08X}' for w in first)}")
+
+    # -- P1 the shim (unchanged) ---------------------------------------------
+    code, _ = link.write16(PLACE_OFF, PAYLOAD_WORDS[0:4])
+    code2, _ = link.write16(PLACE_OFF + 0x10, PAYLOAD_WORDS[4:8])
+    if code != 0x2001 or code2 != 0x2001 or not payload_ok("write verify"):
+        log("ABORT: payload write/verify failed")
+        return 12
+    log("payload written and verified")
+
+    # -- P2 the merged pop: ONE invocation does DCCSW + ICIALLU ---------------
+    if not install(MERGED_GADGET, f"merged gadget {MERGED_GADGET:#010x}"):
+        return 20
+    heads_pre = read_heads()
+    log(f"pre-merged-pop heads: {heads_pre}")
+    _pause("OWNER: remove the card now (card-OUT); the merged pop runs DCCSW then ICIALLU",
+           link, confirm)
+    heads_post = read_heads()
+    log(f"post-merged-pop heads: {heads_post}")
+    if not heads_moved(heads_pre, heads_post):
+        log(f"ABORT: the heads did not move at the merged pop (pre={heads_pre}, "
+            f"post={heads_post}) - the merged invocation did not run, so no free "
+            "happened; the hook was not proven")
+        if not restore():
+            log("ABORT: the hook restore after the no-free abort failed - do NOT reseat "
+                "until the +0x890 slot is verified restored")
+            return 30
+        return 21
+    if not payload_ok("merged post-pop"):
+        if not restore():
+            return 30
+        return 22
+    merged_counter = read_counter()
+    log(f"merged post-pop counter: "
+        f"{'read failed' if merged_counter is None else hex(merged_counter)} "
+        f"(must stay the seed {COUNTER_SEED:#x})")
+    if merged_counter is not None and merged_counter != COUNTER_SEED:
+        log("ABORT: the counter moved during the merged pop - the payload must not "
+            "have run (the hook never held the shim)")
+        if not restore():
+            return 30
+        return 23
+    if not restore():
+        log("ABORT: restore after the merged pop failed - do NOT reseat until the "
+            "+0x890 slot is verified restored")
+        return 30
+    _pause("OWNER: reinsert the card; wait for the mount to settle", link, confirm)
+    if not payload_ok("merged post-mount"):
+        return 31
+
+    # -- P3 the payload pop under the host shim -------------------------------
+    if not payload_ok("pre-payload"):
+        return 40
+    if not install(PLACE_VA, "payload"):
+        return 41
+    heads_pre = read_heads()
+    log(f"pre-payload-pop heads: {heads_pre}")
+    _pause("OWNER: remove the card now (the payload should run)", link, confirm)
+    counter = read_counter()
+    log(f"COUNTER: {counter if counter is None else hex(counter)} (seed {COUNTER_SEED:#x})")
+    heads_post = read_heads()
+    log(f"post-payload heads: {heads_post}")
+    code, tail = link.read16(0x3F0)
+    log(f"post-payload COLDDATA tail: "
+        f"{tail[1] if code == 0x2001 and len(tail) == 5 else 'read failed'}")
+    if not heads_moved(heads_pre, heads_post):
+        log(f"ABORT: the heads did not move at the payload pop (pre={heads_pre}, "
+            f"post={heads_post}) - the hook did not run")
+        if not restore():
+            return 50
+        return 42
+    if not payload_ok("payload post-pop"):
+        if not restore():
+            return 50
+        return 43
+    if not restore():
+        log("ABORT: final restore failed - do NOT reseat until the hook is verified")
+        return 50
+    _pause("OWNER: reinsert the card", link, confirm)
+
+    # -- P4 final reads -------------------------------------------------------
+    counter = read_counter()
+    log(f"final counter: {'read failed' if counter is None else hex(counter)}")
+    code, params = link.read16(HOOK_OFF)
+    log(f"final hook block: "
+        f"{' '.join(f'{w:08X}' for w in params[1:5]) if code == 0x2001 else 'read failed'}")
+    if not payload_ok("final"):
+        return 44
+    return 0
+
+
 def _cleanup(link: "Link", state: dict[str, bool], rc: int) -> int:
     """Restore-first cleanup.  Never exits silently on an unverified hook."""
     if state.get("hook_dirty"):
@@ -551,7 +820,7 @@ def _cleanup(link: "Link", state: dict[str, bool], rc: int) -> int:
     return rc
 
 
-def run_live(restore_only: bool) -> int:
+def run_live(restore_only: bool, merged: bool = False) -> int:
     mod = _load_writer()
     link = Link(factory=mod.PtpUsb, port_reset=_usb_port_reset, log_fn=log)
     try:
@@ -570,7 +839,7 @@ def run_live(restore_only: bool) -> int:
             except LinkLost as exc:
                 log(f"ABORT: the restore could not reach the camera: {exc}")
                 return 4
-        return run_round(link)
+        return run_round(link, merged=merged)
     finally:
         try:
             link.close_session()
@@ -582,6 +851,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="T-236 payload round (owner-gated; dry-run default)")
     ap.add_argument("--plan", action="store_true", help="print every command; send nothing")
     ap.add_argument("--check-image", action="store_true", help="verify the payload bytes/SHA/literals")
+    ap.add_argument("--merged", action="store_true",
+                    help="select the T-241 two-pop variant (0x40002740, unreferenced code); "
+                         "default is the validated three-pop round")
     ap.add_argument("--run", action="store_true", help="execute the live round (requires the gate flag)")
     ap.add_argument("--restore", action="store_true", help="write the installed hook family back")
     ap.add_argument("--i-understand-this-is-owner-gated", action="store_true",
@@ -593,14 +865,14 @@ def main() -> int:
         if args.check_image:
             rc |= _check_image()
         if args.plan:
-            rc |= plan()
+            rc |= plan_merged() if args.merged else plan()
         return rc
     if args.run or args.restore:
         if not args.i_understand_this_is_owner_gated:
             print("REFUSING: --run/--restore requires --i-understand-this-is-owner-gated")
             print("T-236 is static; Phase B needs an explicit owner go recorded on XHF-409.")
             return 2
-        return run_live(args.restore and not args.run)
+        return run_live(args.restore and not args.run, merged=args.merged)
     ap.print_help()
     return 2
 
