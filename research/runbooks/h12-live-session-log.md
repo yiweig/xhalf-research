@@ -923,3 +923,30 @@ risk); the in-window payload class (the cache hazard stands).
 - **The follow-up:** the Phase-A placement amendment — re-lay-out the code/output against the live
   writer map (the string boundary as a hard edge; the prior round's proven-stable extents as the
   anchors), re-validate, then a fresh Stage-1 approval request.
+
+### 31. STAGE 1 (FRESH) — THE CP15 SNAPSHOT DELIVERED (2026-12-01)
+
+- **The approval:** T-254 (XHF-436), after the amendment arc (the T-251 ANOMALY → T-252 the writer
+  mapped + the re-layout → T-253 the validation; the F70 amendments).
+- **The round (one command, two pops, the amended 372-B image below the mapped writer):** the
+  baseline clean; 27 code + 26 output blocks verified; the merged pop freed node[109] with **the code
+  check PASSING** (the amended placement's first live exposure to the writer — held); reseat; the
+  payload pop: **the counter 0x5A5A0000 → 0x5A5A0003 (n=3, the remount pattern again), RES_STATE=1,
+  the magic "READ", RES_COUNT=15, RES_SUM=0x94240D69, the echoes zero** — and the amended sweep's
+  seven checks all PASS → the restore logged → reseat → **EXIT=0**.
+- **THE DECODE (the result block, checksum-verified):** CPSR **0x6000001F** (System/PL1 — A1
+  live-confirmed); **MIDR 0x410FC075 — the chip is a CORTEX-A7 (implementer 0x41 ARM, part 0xC07,
+  revision 5)** — the F62 label corrections now unconditional; MPIDR 0x80000000 (CPU0, a
+  multiprocessor cluster); CTR 0x84448003 (the line geometry incl. the 64-B D lines);
+  CLIDR 0x0A200023 (**separate L1 I/D, unified L2, LoC=2 — the hierarchy read directly**);
+  **SCTLR 0x20C5187D — exactly T-218's static reading, now runtime-confirmed** (M/C/I on, TRE=0 →
+  the F62 direct-TEX/C/B regime confirmed); ACTLR 0x00006040; **TTBR0 0x3F00404A and TTBCR 0x21 —
+  exactly the reset-path values, live** (N=1 → the TTBR0 half covers VA < 0x80000000, the window
+  included); TTBR1 0x00004002; **DACR 1** ✓; PRRR 0x00098AA4; NMRR 0x44E048E0; **VBAR 0x40000000**
+  (the reset vector); CONTEXTIDR 0.
+- **Stage 2's gate is satisfied in measured data:** the live TTBR0/TTBCR are the values the L1-read
+  design predicted — the table read can proceed on measurements, not inference.
+- **Zero collateral:** the COLDDATA tail unchanged; the code checks passed at both pops; the hook
+  family restored and verified; the camera in its stock state at close.
+- **The evidence preserved:** research/captures/memread-stage1b-* (the 26-block capture + the
+  round log).
