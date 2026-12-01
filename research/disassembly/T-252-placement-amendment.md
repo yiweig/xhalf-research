@@ -1,7 +1,7 @@
 # T-252 — the Stage-1 placement amendment: the writer mapped, the layout re-laid-out
 
 **Task:** T-252 (Linear `XHF-433`). **Status:** static, read-only, offline. **No live round is authorised by this task.** The lead owns canonical grades; this report proposes them.
-**Script:** `python3 -I scripts/disassembly/t252_placement_amendment.py` → **49/49 checks PASS**, exit 0 (`--check` prints failures plus the summary). Script SHA-256 03067489e17607f2d61bba4bc17be79c26d2ef32ccd526afb3759b3b57f37312.
+**Script:** `python3 -I scripts/disassembly/t252_placement_amendment.py` → **50/50 checks PASS**, exit 0 (`--check` prints failures plus the summary). Script SHA-256 03067489e17607f2d61bba4bc17be79c26d2ef32ccd526afb3759b3b57f37312.
 **Tool:** `tools/h12/sidc-payload.py` (amended `--memread`, Stage 1 only). Tool SHA-256 `95b762ef619c10b5202287b1dacacd4f732ed28e10dae040ccc3594e31fdf3c2`.
 **Lineage suite:** `scripts/disassembly/t249_memory_read.py` (T-252 updates its three tool pins to record the supersession; the T-249 design checks are untouched) → **96/96 PASS**, SHA-256 `1529efe1a7e656e7d003866ccdf860a63114571f98a6d2c751a161d1863dad5d`.
 **Slice:** `firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin`, 14,910,464 B, SHA-256 `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923` (re-verified on every run). `VA = 0x40000000 + file offset` (**PROVISIONAL**).
@@ -138,7 +138,7 @@ The geometry is fixed by three independent anchors:
 ### 4.1 Rejected options
 
 * **(b) repair-write** — rejected: W1.8. The stat task can recur; there is no fixed pre/post-hook order to repair against.
-* **(a) pure relocation of the 584-B payload** — rejected: no single writer-safe span holds 584 B. The largest safe spans are `[0xE8B9,0xEAB8)` (0x1FF), `[0xEAC8,0xECB8)` (0x1F0), `[0xECE4,0xEEE8)` (0x204), `[0xEEF8,0xF0E8)` (0x1F0). A two-chunk split is possible but is a larger change than Stage 1 needs.
+* **(a) pure relocation of the 584-B payload** — rejected: no single writer-safe span holds 584 B. The largest safe spans are `[0xE8B9,0xEAB8)` (0x1FF), `[0xEAC8,0xECB8)` (0x1F0), `[0xECE4,0xECE8)` (4 B) + `[0xECE9,0xEEE8)` (0x1FF) *(corrected 2026-12-01 per T-253 §7.4 — the earlier `[0xECE4,0xEEE8)` (0x204) reading included the object-1 `+0x0` byte at `0xECE8`; the conclusion, no single span holds 584 B, is unchanged)*, `[0xEEF8,0xF0E8)` (0x1F0). A two-chunk split is possible but is a larger change than Stage 1 needs.
 * **(c) shrink to Stage 1 (mode 0) + relocate the output** — **chosen**. Stage 1 is the immediate round; modes 1/2 are separate future stages and can later use `[0xEAC8,0xECB8)` (writer-safe) when they are designed.
 
 ### 4.2 The chosen geometry
@@ -211,7 +211,7 @@ The T-252 script drives the real `_round_body_memread` against a fake camera who
 
 ### 6.3 Suites
 
-`tests/t240-reseat-resilience.py` 17/17, `tests/t241-merged-round.py` 22/22, `tests/t242-merged-validation.py` 16/16, `tests/t246-readout-round.py` 32/32, `tests/t247-readout-validation.py` 104/104 — all PASS. The T-249 suite is 96/96 with its three tool pins updated to record the T-252 supersession (its design checks are untouched); the T-252 suite is 49/49.
+`tests/t240-reseat-resilience.py` 17/17, `tests/t241-merged-round.py` 22/22, `tests/t242-merged-validation.py` 16/16, `tests/t246-readout-round.py` 32/32, `tests/t247-readout-validation.py` 104/104 — all PASS. The T-249 suite is 96/96 with its three tool pins updated to record the T-252 supersession (its design checks are untouched); the T-252 suite is 50/50.
 
 ---
 
@@ -253,7 +253,7 @@ Expected values are the same as T-249 §9; the read is the evidence.
 ## 10. Reproduction
 
 ```sh
-python3 -I scripts/disassembly/t252_placement_amendment.py          # full report, 49 checks
+python3 -I scripts/disassembly/t252_placement_amendment.py          # full report, 50 checks
 python3 -I scripts/disassembly/t252_placement_amendment.py --check  # failures + summary
 python3 -I tools/h12/sidc-payload.py --check-image --memread
 python3 -I tools/h12/sidc-payload.py --plan --memread
@@ -267,3 +267,10 @@ The T-252 script imports `xhalf` (hash-pinned slice), `t216_window_map` (the cen
 ## 11. Single best next experiment
 
 **Run the independent validation of this amendment (the standing gate), then re-propose Stage 1 (mode 0) with the 372-B image at `[0x40E4E900,0x40E4EAB0)` and the output at `[0x40E4EB00,0x40E4ECA0)`.** The validator should re-derive the writer store (`0x40034DE4`), the two-object geometry (`0x430`), the writer extent (`[0xEAB8,0xEAC8)`) and the new image/plan hashes from the bytes; the stub's writer-modeling round is the regression test. If validation passes, the fresh owner approval request is the Stage-1 round in §8 — nothing in this report authorises a live round.
+
+---
+
+## 12. Corrections applied (2026-12-01, lead)
+
+Per T-253 §8 A3 (recorded in F70), applied after the owner-relayed external review: the suite count in the header, §6.3 and §10 now reads **50/50 / 50 checks** — the script's own output was always the authority and its bytes are untouched (SHA-256 `03067489e17607f2d61bba4bc17be79c26d2ef32ccd526afb3759b3b57f37312`; all five plan hashes unchanged) — and the §4.1 span precision follows T-253 §7.4: the exact safe spans there are `[0xECE4,0xECE8)` (4 B) + `[0xECE9,0xEEE8)` (0x1FF), not `[0xECE4,0xEEE8)` (0x204); the rejected-option conclusion (no single span holds 584 B) is unchanged. No grade changes. F70's A1 (the `FUN_4005C3B4` state-3 path also returns `VFS+0x18`) and A2 (the scoped `#0x218` claims replacing the whole-slice phrasing) remain recorded in the F70 ledger as the canonical wording amendments; they are not back-edited into §2.2 here.
+
