@@ -326,6 +326,17 @@ MR_RES_DONE = 1
 MR_RES_BAD_REQ = 0xE0
 MR_RES_BAD_ARGS = 0xE1
 
+MR_LAYOUT = "A"                      # informational only; no output is added
+MR_B_A_OFF = 0x100E                  # VA 0x40E4EF10 = object 1 + 0x228
+MR_B_A_VA = REC_BASE + MR_B_A_OFF
+
+
+def use_memread_layout_b() -> None:
+    """T-255 layout B: install the same image outside both name buffers."""
+    global MR_A_OFF, MR_A_VA
+    MR_A_OFF, MR_A_VA = MR_B_A_OFF, MR_B_A_VA
+
+
 #: The 146-word image (63 + ... instruction/literal words, dual-encoded by
 #: scripts/disassembly/t249_memory_read.py: hand encoder == clang, byte for byte).
 MR_IMAGE_WORDS = [
@@ -684,8 +695,10 @@ def _check_image_memread() -> int:
     need(MR_A_VA % 4 == 0, "entry is not A32-aligned")
     need(MR_A_OFF % 4 == 2, "window offset is not 2 mod 4")
     need(MR_A_OFF >= RECORD_HI, "the code would be written below the COLDDATA record")
-    need(MR_A_OFF + MR_CODE_SPAN <= MR_OUT_OFF,
-         "the code install would overlap the output region")
+    if MR_A_OFF < MR_OUT_OFF:
+        need(MR_A_OFF + MR_CODE_SPAN <= MR_OUT_OFF, "the code install would overlap the output region")
+    else:
+        need(MR_OUT_OFF + MR_OUT_LEN <= MR_A_OFF, "the code install would overlap the output region")
     need(MR_OUT_VA % 16 == 0 and MR_OUT_LEN % 16 == 0,
          "the output region is not 16-B aligned")
     need(MR_OUT_OFF + MR_OUT_LEN <= WINDOW_OFF_MAX,
@@ -2360,6 +2373,9 @@ def main() -> int:
     ap.add_argument("--memread", action="store_true",
                     help="select the T-249 memory-read variant (CP15 snapshot / L1 dump / "
                          "bounded copy); mutually exclusive with --merged and --readout")
+    ap.add_argument("--memread-b", action="store_true",
+                    help="T-255 layout B: the same image installed at 0x40E4EF10 "
+                         "(object 1 middle span, outside both name buffers); implies --memread")
     ap.add_argument("--stage", type=int, choices=(1, 2, 3), default=1,
                     help="T-249 stage: 1 = CP15+CPSR, 2 = L1 entries, 3 = bounded copy")
     ap.add_argument("--l1-start", type=lambda x: int(x, 0), default=0,
@@ -2375,6 +2391,9 @@ def main() -> int:
     ap.add_argument("--i-understand-this-is-owner-gated", action="store_true",
                     help="required with --run/--restore: Phase B needs explicit owner approval")
     args = ap.parse_args()
+    if args.memread_b:
+        args.memread = True
+        use_memread_layout_b()
 
     variants = [name for name, on in (("--merged", args.merged), ("--readout", args.readout),
                                        ("--memread", args.memread)) if on]
