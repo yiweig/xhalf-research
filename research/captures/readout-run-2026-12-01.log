@@ -1,0 +1,61 @@
+[09:18:00] reconnect: startup: reset the port and open a fresh session
+[09:18:01] OpenSession OK (tid 1)
+[09:18:01] reconnect: fresh session (attempt 1/3)
+[09:18:01] baseline heads: free 0x40e61758, in-use 0x40e4f158
+[09:18:01] placement stable: 00000000 00000000 00000000 00000000
+[09:18:01] output region: all-zero (fresh state)
+[09:18:01] baseline COLDDATA tail: 0x00000000 (byte-14 health)
+[09:18:01] P1 code verify: PASS - the 18 code blocks are the T-245 image
+[09:18:01] P1: 18 code + 26 output blocks written and verified
+[09:18:01] merged gadget 0x40002740: installed
+[09:18:01] post-install freshness: code freshness PASS
+[09:18:01] pre-merged-pop heads: (1088821080, 1088745816)
+[09:18:01] OWNER: remove the card now (card-OUT); the merged pop runs DCCSW then ICIALLU
+press Enter when done ... [09:19:07] reconnect: owner action complete: reopen the device
+[09:19:08] OpenSession OK (tid 1)
+[09:19:08] reconnect: fresh session (attempt 1/3)
+[09:19:08] post-merged-pop heads: (1088794200, 1088745816)
+[09:19:08] post-merged-pop code: PASS - the 18 code blocks are the T-245 image
+[09:19:08] RESTORE +0x890 hook family: PASS - read back as the installed family
+[09:19:08] OWNER: reinsert the card; wait for the mount to settle
+press Enter when done ... [09:19:44] reconnect: owner action complete: reopen the device
+[09:19:45] OpenSession OK (tid 1)
+[09:19:45] reconnect: fresh session (attempt 1/3)
+[09:19:45] pre-payload code: PASS - the 18 code blocks are the T-245 image
+[09:19:45] read-out payload: installed
+[09:19:45] post-install freshness: code freshness PASS
+[09:19:45] pre-payload heads (the trailer F0/U0 reference): (1088781432, 1088745816)
+[09:19:45] OWNER: remove the card now (the read-out payload runs once per freed node)
+press Enter when done ... [09:20:16] reconnect: owner action complete: reopen the device
+[09:20:17] OpenSession OK (tid 1)
+[09:20:17] reconnect: fresh session (attempt 1/3)
+[09:20:17] post-payload heads: (1088804280, 1088745816)
+[09:20:17] post-payload state: counter 0x5a5a0003, index 3, last 0x40e5d5b8
+[09:20:17] payload post-pop code: PASS - the 18 code blocks are the T-245 image
+[09:20:17] SWEEP PASS  the 0xD86 read equals the trailer words in the 26-block sweep  (state 0x5a5a0003/3/0x40e5d5b8/0x0)
+[09:20:17] SWEEP PASS  counter = seed + n (seed 0x5A5A0000, 0 <= n < 0x10000)  (counter 0x5a5a0003 -> n 3)
+[09:20:17] SWEEP PASS  MAGIC 0x52454144 ("READ") present  (magic 0x52454144)
+[09:20:17] SWEEP PASS  INDEX = min(n, cap)  (index 3, min(3,8) = 3)
+[09:20:17] SWEEP PASS  the INDEX word in the trailer agrees
+[09:20:17] SWEEP PASS  the COUNTER word in the trailer agrees
+[09:20:17] SWEEP PASS  the LAST word in the trailer agrees
+[09:20:17] SWEEP PASS  the PAD words stayed zero
+[09:20:17] SWEEP PASS  every captured slot node is nonzero and word-aligned
+[09:20:17] SWEEP PASS  LAST = the last captured slot's node (n <= cap)  (last 0x40e5d5b8, slot[2].node 0x40e5d5b8)
+[09:20:17] SWEEP PASS  the trailer F0/U0 equal the pre-payload heads  (trailer 0x40e57c78/0x40e4f158, heads 0x40e57c78/0x40e4f158)
+[09:20:17] SWEEP PASS  every captured slot's rec equals the trailer rec  (rec 0x41809200)
+[09:20:17] SWEEP PASS  the free-head ring closes: slot[i].free_head = i==0 ? F0 : slot[i-1].node  (slot0 0x40e57c78; slot1 0x40e5ae58; slot2 0x40e50658)
+[09:20:17] SWEEP PASS  the in-use next chain is contiguous (SPARSE runs are reported, not failed)  (contiguous)
+[09:20:17] ROUND RESULT: READOUT PASS - counter 0x5a5a0003 (n=3), index 3/8, magic 0x52454144, last 0x40e5d5b8
+[09:20:17] post-payload COLDDATA tail: 0x00000000
+[09:20:17] RESTORE +0x890 hook family: PASS - read back as the installed family
+[09:20:17] OWNER: reinsert the card
+press Enter when done ... [09:22:17] reconnect: owner action complete: reopen the device
+[09:22:17] OpenSession OK (tid 1)
+[09:22:17] reconnect: fresh session (attempt 1/3)
+[09:22:17] post-mount output: unchanged from the post-pop capture
+[09:22:17] final state: counter 0x5a5a0003, index 3, last 0x40e5d5b8
+[09:22:17] final hook block: 4005B8E4 4005B90C 4005B72C 40E62C58
+[09:22:17] final heads: (1088780760, 1088745816)
+[09:22:17] CloseSession -> 0x200a
+EXIT=0
