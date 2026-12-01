@@ -1,7 +1,7 @@
 # T-258 — the mode-1 L1-read payload (Phase A static design)
 
 **Task:** T-258 (Linear `XHF-443`). **Status:** static, read-only, offline; **no live round is authorised by this task**. Nothing here is a promotion; the lead owns canonical grades.
-**Script:** `python3 -I scripts/disassembly/t258_l1_read_payload.py` → **95/95 checks PASS**, exit 0 (exit 1 = a self-check failed; exit 2 = slice/index/dependency). Script SHA-256 `248dc40fe776f3aed4179216a9d9ce804016256f408de7267b159d50a0fe9b60`; two consecutive runs are byte-identical.
+**Script:** `python3 -I scripts/disassembly/t258_l1_read_payload.py` → **103/103 checks PASS** in the pre-apply state and **104/104** in the post-apply state (`--tool <applied copy>`); exit 0 (exit 1 = a self-check failed; exit 2 = slice/index/dependency). Script SHA-256 `2249b36dbff3116ef8c317bbe5d0fd6ca0cb8bc98e747b06ff2acaeabd831718`; two consecutive runs are byte-identical. **Revision 2 (2026-12-01):** the R5 amendment is corrected after the lead's suite battery caught a mode-0 regression in the rev-1 spec — see §6.0. The image, the plan hash and R1–R4/R6 are unchanged.
 **Slice:** `firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin`, 14,910,464 B, SHA-256 `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923` (re-verified every run); index SHA-256 `323f6ed0…22a5` (verified; no index query is used — every claim below is raw-byte level). `VA = 0x40000000 + file offset` (**PROVISIONAL**, inherited).
 **Image (this task):** 104 words / **416 B**, entry **`0x40E4EF10`** (window offset `0x100E`, layout B), SHA-256 **`d5e0e2a6128161c8a19f48139f0ec36aa117a6344d36222558d085691e241049`**, hand encoder == clang byte for byte. The new tool plan hash is **`a90068b0403ba6afcbcb5722ad20b663460016dd1ef056a35f6f68c8343decab`** (`--plan --memread-l1`).
 **Inputs:** the T-258 brief; T-249 and `scripts/disassembly/t249_memory_read.py` (the 584-B three-mode design, its encoder and its interpreter); T-252/T-255/T-256 (the placement arc and its validation); T-257/F87 (the live-proven layout-B span and margins); `tools/h12/sidc-payload.py` at HEAD (unmodified, SHA-256 `00690bec…`); T-218 (the window XN/attribute map) and F69; T-226 (TRE=0 semantics); F86/F87 (TTBR0 `0x3F00404A`, TTBCR `0x21`, SCTLR `0x20C5187D`, 14/15 registers byte-identical across two boots).
@@ -23,10 +23,10 @@ A one-round mode-1 image exists and fits: **416 B inside the live-proven 432-B l
 | **R2** | The read path | **PASS** (static) / **CONDITIONAL** (runtime table) | The reachable builder's chain re-derived from the slice: `L1[0x3F0]=0x3F006401` → `L2[0]=0x3F005415` → VA `0x3F004000` is a mapped, PL1-readable, XN=0 large page, Normal WB-WA Inner+Outer, Inner Shareable; AF set (AP[0]=1) with SCTLR.AFE=1/HA=0 → no access-flag fault and **no descriptor write on the read**. The abort risk is pre-declared (§3.5). |
 | **R3** | The request packing | **PASS** | `(start,count)` cannot express four spans in one round; the 16-word header has 1 unallocated word, so a 4-span list cannot go there; the spans are **image constants** and the request carries the declared `(arg0, arg1)` intent that the payload checks. One round, 50 words. |
 | **R4** | The self-verification contract | **PASS** (model) | Counter `seed+n` (n=3 on the remount pattern), `RES_STATE=1`, `RES_COUNT=50`, `RES_SUM` over the captured words, the echoes, `RES_MAGIC`, the duplicated `L1[0x40E]` word; refusals 0xE0/0xE1/0xE2 are exercised in the interpreter. |
-| **R5** | The tool amendment (specified) | **PASS** | Ten anchored hunks; the six sealed hashes byte-identical under the patch (in-memory module **and** the patched source run as a real CLI); new plan hash `a90068b0…3decab`; stub round rc 0; the layout-A mutation rc 115; an off-table span fails the image check. |
+| **R5** | The tool amendment (specified) | **PASS** (rev 2) | Ten anchored hunks; the six sealed hashes byte-identical; **all three check-image paths pass, and the mode-0 and layout-B ones are byte-identical to the unamended tool** (the rev-1 defect and its correction are in §6.0); new plan hash unchanged `a90068b0…3decab`; stub rc 0 / rc 0 / mutation rc 115; the script verifies the pre-apply **and** the post-apply state. |
 | **R6** | The contract wording | **PASS** (text in §7) | PASS / INCONCLUSIVE / FAIL / ANOMALY text with the descriptor-shape expectations and the R2 abort clause, ready for the Stage-2 owner proposal. |
 
-Corrections are recorded in §8: one to a T-249 reading (§8.1), one to a T-249 helper decoder (§8.2), and one on the section-attributes template (§8.3); none changes a T-249 grade.
+Corrections are recorded in §6.0 (the rev-1 amendment defect) and §8 (one to a T-249 reading, §8.1; one to a T-249 helper decoder, §8.2; one on the section-attributes template, §8.3); none changes a T-249 grade.
 
 ---
 
@@ -210,9 +210,45 @@ The script executes the **real image words** in the T-249 interpreter against a 
 
 ## 6. R5 — the tool amendment (specified, **not applied**)
 
-`tools/h12/sidc-payload.py` is untouched (the script only reads it). The amendment is **ten anchored hunks**; `--print-patch` emits exactly this text. The script applies them to an in-memory copy of the source, execs it, and then also writes that patched source to a temp directory and runs it as a **real CLI** (R5.18–R5.21).
+### 6.0 Correction record (revision 2 — after the lead's suite battery)
 
-**New opt-in mode:** `--memread-l1` (implies `--memread-b`, which implies `--memread`). The request is fixed: mode 1, `arg0 = MR1_ARG0 = 0x3F004000`, `arg1 = MR1_ARG1 = 50`. `MR_POOL_WORDS`/`MR_TAIL_IDX` generalise the two image-layout assumptions in `_check_image_memread` (the T-249 image has 6 pool words and the tail literal at `len-2`; the T-258 image has 8 and at `MR_TAIL_IDX`); for mode 0 the values are the old constants, so every existing output is byte-identical. The sweep gains one mode-1 check: `DATA[0x1F] == DATA[0x31]` (the duplicated `L1[0x40E]`).
+**Defect (rev 1, found by the lead, reproduced here).** The rev-1 amendment replaced the mode-0 tail-literal check
+with `MR_TAIL_IDX = MR_IMAGE_LEN // 4 - 2` (word 91 for the 93-word T-249 image) and applied it unconditionally.
+The T-249 image's TAIL literal is at **word 86** — its literal pool is *seven* words (`[86]=0x4005B90C`, `[87]=OUT`,
+`[88]=SEED1`, `[89]=REQ`, `[90]=SALT`, `[91]=RESM`, `[92]=0`) — so word 91 is `0x52454144` and the check fired:
+`--check-image --memread` and `--memread-b` printed the correct mode-0 facts (`93 words, 372 B`, sha `10ef7121…9542`)
+and then **`FAIL: the tail literal drifted`, rc 1**; the lead's suite fallout was t255 Q5.21, t256 V9 (memread and
+memread-b) and t253 W5.3. Reproduced from the rev-1 spec here: both paths rc 1, `--check-image --memread-l1` rc 0.
+**The verification gap:** rev 1 exercised `_check_image_memread` only *after* `use_l1_image()`, so the mode-0 branch of
+that function was never run under the patch, and the plan hashes do not cover the check-image paths.
+
+**Correction.** The two image-layout checks are now state-gated:
+* `MR_POOL_WORDS` (hunk 1) keeps its T-249 value **6** and becomes **8** only inside `use_l1_image()`; the branch scan
+  bound is `len(MR_IMAGE_WORDS) - MR_POOL_WORDS`, which is the original `- 6` for every pre-existing image.
+* the tail check (hunk 4) is `if L1READ: <structural: the word before TAIL is the nop, the word before that is
+  ldr pc,[pc,#0]> else: <the original two-line expression, verbatim>`; `MR_TAIL_IDX` is gone.
+No other hunk changed, and the image, the plan hash and the six sealed hashes are unaffected.
+
+**Evidence, all from real CLIs over staged copies of both sources (script R5.22–R5.25):**
+
+| Path | unamended tool | corrected patch |
+|---|---|---|
+| `--check-image --memread` | rc 0, 454 B, sha `b577f0d59af98c0cb3fa759ae22d77ba0e9ee5e9e2dec2c6a64b386bc988c6c7` | rc 0, **byte-identical** |
+| `--check-image --memread-b` | rc 0, 454 B, sha `61d3bafe83e782559a48d877f69cc29fa58e0dc88eb3a94cba541c70218bf629` | rc 0, **byte-identical** |
+| `--check-image --memread-l1` | (no such mode) | rc 0, `104 words, 416 B`, sha `d5e0e2a6…4104`, `memread image checks PASS` |
+| the six sealed hashes | — | byte-identical (`649ba660 / b7cea08b / 48ed1b55 / 57cd29a0 / a375d2e7 / ab236587`) |
+| `--plan --memread-l1` | — | `a90068b0…3decab` (unchanged) |
+
+**Post-apply awareness.** The script detects an already-amended tool (`L1READ`, `MR1_IMAGE_WORDS` and `--memread-l1`
+in the source), rebuilds the pre-amendment baseline by **reverse-applying** the ten hunks, asserts that
+`apply(baseline) == the tool`, and verifies the tool **at its real path** (R5.25). `--tool PATH` exercises that path
+against a staged copy without editing the repository's tool. Pre-apply 103/103, post-apply 104/104, both exit 0.
+
+### 6.1 The amendment (specified, not applied)
+
+`tools/h12/sidc-payload.py` is untouched (the script only reads it). The amendment is **ten anchored hunks**; `--print-patch` emits exactly this text. The script applies them to an in-memory copy of the source, execs it, and then also writes the **baseline and the patched** source to a temp directory and runs each as a **real CLI** (R5.18–R5.25).
+
+**New opt-in mode:** `--memread-l1` (implies `--memread-b`, which implies `--memread`). The request is fixed: mode 1, `arg0 = MR1_ARG0 = 0x3F004000`, `arg1 = MR1_ARG1 = 50`. One module constant, `MR_POOL_WORDS`, tells `_check_image_memread` how many literal-pool words to skip in its branch/literal scan — **6** (the T-249 value) unless `use_l1_image()` sets it to **8**; the tail check is gated on `L1READ` (§6.0). For mode 0 every existing output is byte-identical, and the three check-image paths are verified byte-for-byte (R5.22–R5.24). The sweep gains one mode-1 check: `DATA[0x1F] == DATA[0x31]` (the duplicated `L1[0x40E]`).
 
 **Hashes (verified, R5.1/R5.3/R5.18):**
 
@@ -228,7 +264,7 @@ The script executes the **real image words** in the T-249 interpreter against a 
 
 **Stub round** (the real `_round_body_memread`, a fake 0x1027 window, the **real image executed** at the payload pop): layout B + the observed writer (`"USBSTR.TXT\0"` at `0x40E4EAB8`) → **rc 0**; layout B + a 200-character long name at object 0 → **rc 0**; the payload pop produced `RES_COUNT = 50` and the model's `RES_SUM`; the **mutation** (the same round with the code at the superseded `0x40E4E900`, inside object 0's long-name buffer, plus the 200-character name) → **rc 115** (the post-merged-pop code check sees the smash); a span outside the table → the image check fails.
 
-### 6.1 The hunks (apply verbatim)
+### 6.2 The hunks (apply verbatim; revision 2)
 
 ```diff
 T-258 tool amendment for tools/h12/sidc-payload.py (10 hunks)
@@ -250,10 +286,11 @@ by the constants it adds (verified: the six sealed hashes hold).
 +# One 416-byte A32 payload at the T-255 layout-B placement.  A host-written
 +# request block selects mode 1 only: the payload checks TTBR0/TTBCR, then reads
 +# the four runtime L1 spans (50 words) named by an immutable in-image table.
-+# MR_POOL_WORDS / MR_TAIL_IDX describe the image layout to _check_image_memread.
++# MR_POOL_WORDS lets _check_image_memread skip the whole literal pool (6 for the
++# T-249 image, 8 for this one).  Every other l1-specific check is gated on L1READ,
++# so the mode-0 outputs are byte-identical to the pre-amendment tool.
 +L1READ = False
 +MR_POOL_WORDS = 6                # the T-249 image: 6 pool words at the end
-+MR_TAIL_IDX = MR_IMAGE_LEN // 4 - 2
 +MR1_ARG0 = 0x3f004000          # the expected TTBR0 base
 +MR1_ARG1 = 50                 # the expected word count
 +MR1_SPANS = ((0x3F004000, 16),
@@ -287,14 +324,13 @@ by the constants it adds (verified: the six sealed hashes hold).
 +def use_l1_image() -> None:
 +    """T-258: install the mode-1 L1-read image and its request constants."""
 +    global L1READ, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-+    global MR_POOL_WORDS, MR_TAIL_IDX
++    global MR_POOL_WORDS
 +    L1READ = True
 +    MR_IMAGE_WORDS = list(MR1_IMAGE_WORDS)
 +    MR_IMAGE_LEN = MR1_IMAGE_LEN
 +    MR_IMAGE_SHA256 = MR1_IMAGE_SHA256
 +    MR_MAX_ENTRIES = MR1_ARG1
 +    MR_POOL_WORDS = 8
-+    MR_TAIL_IDX = MR1_IMAGE_WORDS.index(0x4005B90C)
 
 --- hunk 2 ---
 -    need(MR_MAX_ENTRIES * 4 <= MR_OUT_LEN - MR_DATA_OFF,
@@ -317,8 +353,16 @@ by the constants it adds (verified: the six sealed hashes hold).
 -    need(MR_IMAGE_WORDS[len(MR_IMAGE_WORDS) - 2] == 0x4005B90C or
 -         MR_IMAGE_WORDS[len(MR_IMAGE_WORDS) - 1] == 0,
 -         "the tail literal drifted")
-+    need(MR_TAIL_IDX is not None and MR_IMAGE_WORDS[MR_TAIL_IDX] == 0x4005B90C,
-+         "the tail literal drifted")
++    if L1READ:
++        idx = MR_IMAGE_WORDS.index(0x4005B90C) if 0x4005B90C in MR_IMAGE_WORDS else -1
++        need(0 <= idx <= len(MR_IMAGE_WORDS) - 5
++             and MR_IMAGE_WORDS[idx - 1] == 0xE320F000
++             and MR_IMAGE_WORDS[idx - 2] == 0xE59FF000,
++             "the tail literal drifted")
++    else:
++        need(MR_IMAGE_WORDS[len(MR_IMAGE_WORDS) - 2] == 0x4005B90C or
++             MR_IMAGE_WORDS[len(MR_IMAGE_WORDS) - 1] == 0,
++             "the tail literal drifted")
 
 --- hunk 5 ---
 -    if mode != 0:
@@ -443,9 +487,10 @@ python3 -I scripts/disassembly/t258_l1_read_payload.py --check     # failures + 
 python3 -I scripts/disassembly/t258_l1_read_payload.py --no-clang  # if clang is unavailable
 python3 -I scripts/disassembly/t258_l1_read_payload.py --print-words
 python3 -I scripts/disassembly/t258_l1_read_payload.py --print-patch   # the 10 hunks
+python3 -I scripts/disassembly/t258_l1_read_payload.py --tool <copy>  # post-apply state, staged copy
 ```
 
-The script fails closed on the slice SHA-256/size and the index SHA-256; it rebuilds the image, re-derives the placement and the map from the bytes, applies the amendment **in memory** (and to a temp copy for the CLI check), and runs the stub round with the real image words. Two runs are byte-identical. It writes nothing outside a temp directory and reads `tools/h12/sidc-payload.py` read-only.
+The script fails closed on the slice SHA-256/size and the index SHA-256; it rebuilds the image, re-derives the placement and the map from the bytes, applies the amendment **in memory** (and to temp copies of both the baseline and the patched source for the CLI battery, including the three check-image paths), and runs the stub round with the real image words. With `--tool` it verifies a staged **already-amended** copy (the baseline is rebuilt by reverse-applying the hunks). Two runs are byte-identical. It writes nothing outside a temp directory and reads the tool read-only.
 
 **Hashes:** image `d5e0e2a6128161c8a19f48139f0ec36aa117a6344d36222558d085691e241049` (416 B); script `248dc40fe776f3aed4179216a9d9ce804016256f408de7267b159d50a0fe9b60`; new plan `a90068b0403ba6afcbcb5722ad20b663460016dd1ef056a35f6f68c8343decab`.
 
@@ -462,4 +507,5 @@ The script fails closed on the slice SHA-256/size and the index SHA-256; it rebu
 1. **XHF-443 evidence link:** this report at its commit, plus the two hashes: image `d5e0e2a6…b2c0` (416 B) and new plan `a90068b0…3decab`; grade R1–R6 as above (R2's runtime half CONDITIONAL until the round).
 2. **A correction record (§8.1):** T-249's "VA `0xB34` → PA `0x3F000B34`" does not reproduce — the first table's L2 entries are `0x00005615` (base 0). It does not change a T-249 grade, but it must be visible before any Stage-3 proposal that reads the low-VA service.
 3. **A follow-up for the T-249 helper (§8.2):** `decode_l2_large_page` should use the L2 positions (XN bit 15, AP[2] bit 9, AP[1:0] bits[5:4], no domain field); no current grade depends on it.
-4. **The Stage-2 proposal package:** the tool amendment (§6.1) applied by the lead, the plan hash re-pinned, and the §7.3 contract text with §3.5's abort clause. The round remains behind the owner approval gate.
+4. **A correction record for the rev-1 amendment (§6.0):** the rev-1 spec broke the mode-0 check-image paths; the rev-2 spec gates the layout checks on `L1READ` and the script now covers the three check-image paths and the post-apply state. The plan/check hashes did not catch it; the suite battery did.
+5. **The Stage-2 proposal package:** the tool amendment (§6.1) applied by the lead, the plan hash re-pinned, and the §7.3 contract text with §3.5's abort clause. The round remains behind the owner approval gate.

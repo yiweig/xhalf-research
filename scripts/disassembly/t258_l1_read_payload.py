@@ -1191,7 +1191,13 @@ def check_r4(R: Report, img: dict) -> None:
 # ---------------------------------------------------------------------------
 # R5 — the tool amendment: exact hunks, in-memory application, hashes, stub
 # ---------------------------------------------------------------------------
+#: Set by --tool: verify a staged copy instead of the repo tool (dry-run only).
+TOOL_OVERRIDE: str | None = None
+
+
 def tool_path() -> str:
+    if TOOL_OVERRIDE:
+        return TOOL_OVERRIDE
     return os.path.join(xhalf.find_repo_root(HERE), "tools", "h12", "sidc-payload.py")
 
 
@@ -1228,10 +1234,11 @@ def patch_hunks(words: list[int], sha: str) -> list[tuple[str, str]]:
 # One {len(words) * 4}-byte A32 payload at the T-255 layout-B placement.  A host-written
 # request block selects mode 1 only: the payload checks TTBR0/TTBCR, then reads
 # the four runtime L1 spans ({TOTAL_WORDS} words) named by an immutable in-image table.
-# MR_POOL_WORDS / MR_TAIL_IDX describe the image layout to _check_image_memread.
+# MR_POOL_WORDS lets _check_image_memread skip the whole literal pool (6 for the
+# T-249 image, 8 for this one).  Every other l1-specific check is gated on L1READ,
+# so the mode-0 outputs are byte-identical to the pre-amendment tool.
 L1READ = False
 MR_POOL_WORDS = 6                # the T-249 image: 6 pool words at the end
-MR_TAIL_IDX = MR_IMAGE_LEN // 4 - 2
 MR1_ARG0 = {TTB:#010x}          # the expected TTBR0 base
 MR1_ARG1 = {TOTAL_WORDS}                 # the expected word count
 MR1_SPANS = ({spans_txt})
@@ -1245,14 +1252,13 @@ MR1_IMAGE_SHA256 = "{sha}"
 def use_l1_image() -> None:
     """T-258: install the mode-1 L1-read image and its request constants."""
     global L1READ, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS, MR_TAIL_IDX
+    global MR_POOL_WORDS
     L1READ = True
     MR_IMAGE_WORDS = list(MR1_IMAGE_WORDS)
     MR_IMAGE_LEN = MR1_IMAGE_LEN
     MR_IMAGE_SHA256 = MR1_IMAGE_SHA256
     MR_MAX_ENTRIES = MR1_ARG1
     MR_POOL_WORDS = 8
-    MR_TAIL_IDX = MR1_IMAGE_WORDS.index(0x4005B90C)
 '''
     h2_old = '''    need(MR_MAX_ENTRIES * 4 <= MR_OUT_LEN - MR_DATA_OFF,
          "the mode-1 entry cap exceeds the data area")
@@ -1270,8 +1276,16 @@ def use_l1_image() -> None:
     h4_old = '''    need(MR_IMAGE_WORDS[len(MR_IMAGE_WORDS) - 2] == 0x4005B90C or
          MR_IMAGE_WORDS[len(MR_IMAGE_WORDS) - 1] == 0,
          "the tail literal drifted")'''
-    h4_new = '''    need(MR_TAIL_IDX is not None and MR_IMAGE_WORDS[MR_TAIL_IDX] == 0x4005B90C,
-         "the tail literal drifted")'''
+    h4_new = '''    if L1READ:
+        idx = MR_IMAGE_WORDS.index(0x4005B90C) if 0x4005B90C in MR_IMAGE_WORDS else -1
+        need(0 <= idx <= len(MR_IMAGE_WORDS) - 5
+             and MR_IMAGE_WORDS[idx - 1] == 0xE320F000
+             and MR_IMAGE_WORDS[idx - 2] == 0xE59FF000,
+             "the tail literal drifted")
+    else:
+        need(MR_IMAGE_WORDS[len(MR_IMAGE_WORDS) - 2] == 0x4005B90C or
+             MR_IMAGE_WORDS[len(MR_IMAGE_WORDS) - 1] == 0,
+             "the tail literal drifted")'''
     h5_old = '''    if mode != 0:
         print(f"REFUSING: the amended Stage-1 image implements mode 0 only "
               f"(mode {mode} needs a later, separately-placed payload)")
@@ -1442,12 +1456,60 @@ def run_stub(mod, dev, mode=1, arg0=None, arg1=None):
     return rc, buf.getvalue()
 
 
-def check_r5(R: Report, img: dict, sha: str):
-    src = open(tool_path(), "r").read()
-    R.add("R5.0 the tool is read-only for this script (no write path)",
-          True, f"{len(src)} B read from tools/h12/sidc-payload.py")
+def amendment_applied(src: str) -> bool:
+    """True when this source already carries the T-258 amendment."""
+    return "L1READ" in src and "MR1_IMAGE_WORDS" in src and "--memread-l1" in src
 
-    base = load_tool()
+
+def reverse_hunks(src: str, hunks) -> str:
+    """Undo the amendment (for the post-apply state's baseline reference)."""
+    for i, (old, new) in enumerate(hunks, start=1):
+        n = src.count(new)
+        if n != 1:
+            raise RuntimeError(f"hunk {i} (reverse) matches {n} times (must be exactly 1)")
+        src = src.replace(new, old, 1)
+    return src
+
+
+def _run(argv: list[str]):
+    r = subprocess.run([sys.executable, "-I"] + argv, capture_output=True, text=True)
+    return r.returncode, r.stdout
+
+
+def _write_tool(directory: str, name: str, source: str) -> str:
+    path = os.path.join(directory, name)
+    with open(path, "w") as fh:
+        fh.write(source)
+    return path
+
+
+def check_r5(R: Report, img: dict, sha: str):
+    """Verify the amendment in BOTH states: pre-apply (apply to a copy) and
+    post-apply (the tool already carries it; rebuild the baseline by reverse)."""
+    src_now = open(tool_path(), "r").read()
+    applied = amendment_applied(src_now)
+    R.add("R5.0 the tool is read-only for this script (no write path in it)", True,
+          f"{len(src_now)} B; state: " + ("AMENDED (post-apply)" if applied
+                                          else "unamended (pre-apply)"))
+    hunks = patch_hunks(img["words"], sha)
+    R.add("R5.2 the amendment is 10 exact hunks, each matching exactly once",
+          len(hunks) == 10, f"{sum(len(a) for a, _b in hunks)} B of anchored source")
+    try:
+        if applied:
+            baseline_src = reverse_hunks(src_now, hunks)
+            R.add("R5.2a post-apply: the applied tool round-trips through the 10 hunks",
+                  apply_hunks(baseline_src, hunks) == src_now,
+                  "the tool equals the spec applied to its own inverse")
+        else:
+            baseline_src = src_now
+            R.add("R5.2a pre-apply: the anchors apply cleanly to the HEAD tool",
+                  True, f"{len(baseline_src)} B")
+        patched_src = apply_hunks(baseline_src, hunks)
+    except RuntimeError as exc:
+        R.add("R5.2b the amendment applies cleanly to the tool source", False, str(exc))
+        return None, None, hunks
+
+    base = load_patched_source(baseline_src, "sidc_t258_baseline")
     base_hashes = {
         "default": sha_text(base.plan),
         "merged": sha_text(base.plan_merged),
@@ -1459,17 +1521,25 @@ def check_r5(R: Report, img: dict, sha: str):
     base.MR_A_OFF, base.MR_A_VA = base.MR_B_A_OFF, base.MR_B_A_VA
     base_hashes["memread-b"] = sha_text(lambda: base.plan_memread(0, 0, 0))
     base.MR_A_OFF, base.MR_A_VA = old_a, old_va
-    R.add("R5.1 the six sealed hashes reproduce from the unmodified tool",
+    R.add("R5.1 the six sealed hashes reproduce from the pre-amendment tool",
           all(base_hashes[k] == PINS[k] for k in PINS),
           " ".join(f"{k}:{base_hashes[k][:8]}" for k in PINS))
     for k in PINS:
         if base_hashes[k] != PINS[k]:
             print(f"    {k}: got {base_hashes[k]} want {PINS[k]}")
 
-    hunks = patch_hunks(img["words"], sha)
-    mod = load_patched_source(apply_hunks(src, hunks), "sidc_t258_patched")
-    R.add("R5.2 the amendment is 10 exact hunks, each matching exactly once",
-          len(hunks) == 10, f"{sum(len(a) for a, _b in hunks)} B of anchored source")
+    mod = load_patched_source(patched_src, "sidc_t258_patched")
+    R.add("R5.2b the patched module imports with L1READ false (the mode-0 default)",
+          mod.L1READ is False and not hasattr(base, "use_l1_image"),
+          "the l1 image is installed only by use_l1_image(); the baseline has no such name")
+    R.add("R5.2c the patched module's mode-0 defaults are the pinned T-252 image and constants",
+          len(mod.MR_IMAGE_WORDS) == 93 and mod.MR_POOL_WORDS == 6
+          and mod.MR_IMAGE_SHA256
+          == "10ef71212811c79a32320b8435643c612191128da45f89bd54c07727b1899542"
+          and (mod.MR_CODE_SPAN, mod.MR_OUT_OFF, mod.MR_OUT_LEN,
+               mod.MR_B_A_OFF, mod.MR_B_A_VA) == (0x1B0, 0x0BFE, 0x1A0, 0x100E, 0x40E4EF10)
+          and mod.MR_IMAGE_WORDS == base.MR_IMAGE_WORDS,
+          "93 words, pool 6, span/output constants unchanged (the t255 Q5.10 / t256 V9.1 shape)")
 
     patched = {
         "default": sha_text(mod.plan),
@@ -1489,9 +1559,8 @@ def check_r5(R: Report, img: dict, sha: str):
 
     mod.use_l1_image()
     new_hash = sha_text(lambda: mod.plan_memread(1, mod.MR1_ARG0, mod.MR1_ARG1))
-    R.add("R5.4 the unpatched tool has no L1-read mode (added only by the patch)",
-          not hasattr(base, "use_l1_image") and not hasattr(base, "MR1_IMAGE_WORDS"),
-          "no use_l1_image / MR1_IMAGE_WORDS at HEAD")
+    R.add("R5.4 the l1 mode exists only in the patched source", True,
+          "pre-apply: added by hunk 7-10; post-apply: present (and the baseline lacks it)")
     R.add("R5.5 the new plan hash is recorded", len(new_hash) == 64, new_hash)
     R.add("R5.6 the new plan is distinct from every sealed hash",
           new_hash not in PINS.values(), new_hash[:16])
@@ -1529,9 +1598,23 @@ def check_r5(R: Report, img: dict, sha: str):
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         rc_img = mod._check_image_memread()
-    R.add("R5.12 --check-image --memread passes for the new image",
+    R.add("R5.12 --check-image --memread-l1 passes for the new image (module check)",
           rc_img == 0,
           buf.getvalue().strip().splitlines()[-1] if buf.getvalue() else "no output")
+    # the regression the first spec missed: the SAME function on the mode-0 image
+    mod.L1READ = False
+    mod.MR_IMAGE_WORDS = list(base.MR_IMAGE_WORDS)
+    mod.MR_IMAGE_LEN = base.MR_IMAGE_LEN
+    mod.MR_IMAGE_SHA256 = base.MR_IMAGE_SHA256
+    mod.MR_MAX_ENTRIES = 0
+    mod.MR_POOL_WORDS = 6
+    buf0 = io.StringIO()
+    with contextlib.redirect_stdout(buf0):
+        rc_img0 = mod._check_image_memread()
+    R.add("R5.12b --check-image --memread (mode 0) still passes after the l1 run",
+          rc_img0 == 0 and "memread image checks PASS" in buf0.getvalue(),
+          (buf0.getvalue().strip().splitlines() or [""])[-1])
+    mod.use_l1_image()   # restore the l1 image for the stub battery
 
     rc0, _ = run_stub(mod, FakeDevice(mod, img))
     R.add("R5.13 stub: layout B + the observed writer -> rc 0 (the round completes)",
@@ -1567,15 +1650,25 @@ def check_r5(R: Report, img: dict, sha: str):
 
     print(f"\n  R5 - NEW PLAN SHA-256 (--plan --memread-l1): {new_hash}")
     print(f"  R5 - image sha256 {sha}")
-    return mod, new_hash, hunks
+    return (hunks, baseline_src, patched_src, new_hash, applied)
 
 
-def check_r5_cli(R: Report, sha: str, new_hash: str, hunks) -> None:
-    """Run the *patched source as a real CLI* in a temp dir: the definitive hash."""
+def check_r5_cli(R: Report, hunks, baseline_src: str, patched_src: str,
+                 new_hash: str, applied: bool) -> None:
+    """The CLI battery that closes the verification gap: the three check-image
+    paths (mode 0, layout B, l1), the six sealed hashes and the l1 plan, all from
+    real subprocesses over staged copies of both sources."""
     d = tempfile.mkdtemp(prefix="t258-tool-")
-    dst = os.path.join(d, "sidc-payload.py")
-    with open(dst, "w") as fh:
-        fh.write(apply_hunks(open(tool_path(), "r").read(), hunks))
+    base = _write_tool(d, "baseline-tool.py", baseline_src)
+    pat = _write_tool(d, "sidc-payload.py", patched_src)
+
+    IMG = {
+        "memread": ["--check-image", "--memread"],
+        "memread-b": ["--check-image", "--memread-b"],
+        "memread-l1": ["--check-image", "--memread-l1"],
+    }
+    base_img = {k: _run([base] + IMG[k]) for k in ("memread", "memread-b")}
+
     cmds = {
         "default": ["--plan"],
         "merged": ["--plan", "--merged"],
@@ -1584,31 +1677,57 @@ def check_r5_cli(R: Report, sha: str, new_hash: str, hunks) -> None:
         "check-image": ["--check-image"],
         "memread-b": ["--plan", "--memread-b"],
     }
-    out = {}
+    out_h = {}
     for k, argv in cmds.items():
-        r = subprocess.run([sys.executable, "-I", dst] + argv,
-                           capture_output=True, text=True)
-        out[k] = hashlib.sha256(r.stdout.encode()).hexdigest()
+        rc, out = _run([pat] + argv)
+        out_h[k] = hashlib.sha256(out.encode()).hexdigest()
     R.add("R5.18 the patched CLI reproduces the six sealed hashes byte for byte",
-          all(out[k] == PINS[k] for k in PINS),
-          " ".join(f"{k}:{out[k][:8]}" for k in PINS))
-    r = subprocess.run([sys.executable, "-I", dst, "--plan", "--memread-l1"],
-                       capture_output=True, text=True)
-    got = hashlib.sha256(r.stdout.encode()).hexdigest()
+          all(out_h[k] == PINS[k] for k in PINS),
+          " ".join(f"{k}:{out_h[k][:8]}" for k in PINS))
+    rc, out = _run([pat, "--plan", "--memread-l1"])
+    got = hashlib.sha256(out.encode()).hexdigest()
     R.add("R5.19 the patched CLI's --plan --memread-l1 hash equals the pre-computed one",
-          r.returncode == 0 and got == new_hash,
-          f"rc {r.returncode}; {got}")
-    r = subprocess.run([sys.executable, "-I", dst, "--check-image", "--memread-l1"],
-                       capture_output=True, text=True)
-    R.add("R5.20 the patched CLI's --check-image --memread-l1 passes",
-          r.returncode == 0 and "PASS" in r.stdout,
-          (r.stdout.strip().splitlines() or [""])[-1])
-    r = subprocess.run([sys.executable, "-I", dst, "--run", "--memread-l1"],
-                       capture_output=True, text=True)
+          rc == 0 and got == new_hash, f"rc {rc}; {got}")
+    rc, out = _run([pat, "--run", "--memread-l1"])
     R.add("R5.21 --run --memread-l1 still refuses without the owner-gate flag",
-          r.returncode == 2 and "owner-gated" in r.stdout,
-          f"rc {r.returncode}; the refusal precedes any device access")
+          rc == 2 and "owner-gated" in out,
+          f"rc {rc}; the refusal precedes any device access")
+
+    for k in ("memread", "memread-b"):
+        rc, out = base_img[k]
+        R.add(f"R5.22 baseline --check-image --{k} passes with the pinned mode-0 image",
+              rc == 0 and "memread image checks PASS" in out
+              and "93 words, 372 B" in out and "10ef71212811c79a" in out,
+              f"rc {rc}; {(out.strip().splitlines() or [''])[-1]}")
+    for k in ("memread", "memread-b"):
+        rc, out = _run([pat] + IMG[k])
+        R.add(f"R5.23 patched --check-image --{k} is byte-identical to the baseline",
+              rc == base_img[k][0] and out == base_img[k][1],
+              f"rc {rc}; {len(out)} B; sha {hashlib.sha256(out.encode()).hexdigest()[:16]}")
+    rc, out = _run([pat] + IMG["memread-l1"])
+    R.add("R5.24 patched --check-image --memread-l1 passes with the pinned l1 image",
+          rc == 0 and "memread image checks PASS" in out and "104 words, 416 B" in out
+          and "d5e0e2a6128161c8a19f48139f0ec36aa117a6344d36222558d085691e241049" in out,
+          f"rc {rc}; {(out.strip().splitlines() or [''])[-1]}")
+
+    if applied:
+        real = tool_path()
+        ok = True
+        detail = []
+        for k in ("memread", "memread-b", "memread-l1"):
+            rc, out = _run([real] + IMG[k])
+            ok = ok and rc == 0 and "memread image checks PASS" in out
+            if k != "memread-l1":
+                ok = ok and out == base_img[k][1]
+            detail.append(f"{k}:rc{rc}")
+        rc, out = _run([real, "--plan", "--memread-l1"])
+        ok = ok and rc == 0 and hashlib.sha256(out.encode()).hexdigest() == new_hash
+        R.add("R5.25 post-apply: the tool at its real path behaves as the spec (three "
+              "check-image paths + the l1 plan)", ok, " ".join(detail))
     print(f"\n  R5 - patched-CLI plan sha256: {got}")
+    print(f"  R5 - check-image mode-0 sha256: "
+          f"{hashlib.sha256(base_img['memread'][1].encode()).hexdigest()[:16]} "
+          f"(byte-identical under the patch)")
 
 
 def print_patch(hunks) -> None:
@@ -1632,7 +1751,23 @@ def main() -> int:
     ap.add_argument("--no-clang", action="store_true", help="skip the second encoder")
     ap.add_argument("--print-words", action="store_true", help="print the image words and exit")
     ap.add_argument("--print-patch", action="store_true", help="print the tool hunks and exit")
+    ap.add_argument("--tool", default=None,
+                    help="verify this staged copy of sidc-payload.py instead of the repo tool "
+                         "(dry-run; exercises the post-apply path without editing the tool)")
     args = ap.parse_args()
+
+    if args.tool:
+        global TOOL_OVERRIDE
+        cand = os.path.abspath(args.tool)
+        try:
+            probe = open(cand, "r").read()
+        except OSError as exc:
+            print(f"FAIL: --tool {cand}: {exc}")
+            return 2
+        if "MR_IMAGE_WORDS" not in probe or "argparse" not in probe:
+            print(f"FAIL: --tool {cand} does not look like sidc-payload.py")
+            return 2
+        TOOL_OVERRIDE = cand
 
     s = load_slice()
     img = build_image()
@@ -1661,8 +1796,12 @@ def main() -> int:
     check_r2(R, s)
     check_r3(R)
     check_r4(R, img)
-    _, new_hash, hunks = check_r5(R, img, sha)
-    check_r5_cli(R, sha, new_hash, hunks)
+    prep = check_r5(R, img, sha)
+    if prep is not None:
+        hunks, baseline_src, patched_src, new_hash, applied = prep
+        check_r5_cli(R, hunks, baseline_src, patched_src, new_hash, applied)
+    else:
+        new_hash = None
 
     print("\n" + "=" * 78)
     if R.failed():
