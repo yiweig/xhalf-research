@@ -58,6 +58,20 @@ the pre-pop head baseline, and it classifies PASS / INCONCLUSIVE / ANOMALY per
 T-245 section 8.  The image is hash-pinned; the tool installs those exact bytes
 and never re-encodes them.
 
+Memory-read variant (T-249, SELECTABLE, NOT the default): --memread installs a
+584-byte payload whose host-written request block selects one of three read
+modes: 0 = CPSR + MIDR/MPIDR/CTR/CLIDR/SCTLR/ACTLR/TTBR0/TTBR1/TTBCR/DACR/
+PRRR/NMRR/VBAR/CONTEXTIDR; 1 = a contiguous L1 entry dump from a host-supplied
+table VA (<= 64 entries); 2 = a bounded word copy from a host-supplied VA
+(<= 0x380 B).  Only the first invocation does the request (counter-guarded);
+every invocation increments the counter and tail-branches to the installed
+hook.  The payload validates the request magic and checksum BEFORE any read and
+reports RES_STATE 0xE0/0xE1 on a bad request/args.  The output region starts at
+0x40E4ED00, 0x18 B above the VFS+0x3E6 sentinel that FUN_4005c3b4 returns (a
+literal target the earlier extent did not reach).  --stage selects the mode;
+--l1-start/--l1-count and --src/--len parameterise modes 1 and 2.  The image is
+hash-pinned; the round is the same merged pop + payload pop + capture shape.
+
 T-245 section 8 check 7 says "T.F0/T.U0 equal the host's pre-pop baseline heads
 (0x121A read at P0)".  That reference point cannot hold in a two-pop round: the
 merged pop already pushed nodes, so the payload's F0/U0 are the P3 pre-payload
@@ -266,10 +280,236 @@ RC_RO_RESTORE_FAILED = 98
 RC_RO_INCONCLUSIVE = 100
 RC_RO_ANOMALY = 101
 
+# --- T-249 memory-read variant (SELECTABLE, NOT the default) -----------------
+# One 584-byte A32 payload at the T-236 placement.  A host-written request block
+# selects: mode 0 = CPSR + the 14 CP15 registers; mode 1 = L1 entry dump from a
+# host-supplied table VA; mode 2 = a bounded word copy from a host-supplied VA.
+# Only the FIRST invocation does the request (counter-guarded); every invocation
+# increments the counter and tail-branches to the installed hook 0x4005B90C.
+MR_A_OFF = PLACE_OFF                     # 0x09FE
+MR_A_VA = PLACE_VA                       # 0x40E4E900
+MR_CODE_SPAN = 0x280                     # 40 x 16-B install blocks
+MR_CODE_BLOCKS = MR_CODE_SPAN // 16      # 40
+MR_IMAGE_LEN = 584                       # 146 words
+MR_IMAGE_SHA256 = "a6808ef2f73e39a4127351668f4e0d44df22e51f3a4f569ba6b4a44f83c0ff4f"
+MR_OUT_OFF = 0x0DFE                      # VA 0x40E4ED00, above the +0x3E6 sentinel
+MR_OUT_VA = REC_BASE + MR_OUT_OFF
+MR_OUT_LEN = 0x400                       # 64 x 16-B blocks
+MR_OUT_BLOCKS = MR_OUT_LEN // 16         # 64
+MR_DATA_OFF = 0x40
+MR_CHUNK = 0x380                         # mode 2 max bytes per round
+MR_MAX_ENTRIES = 64                      # mode 1 max entries per round
+MR_SEED = COUNTER_SEED                   # 0x5A5A0000
+MR_REQ_MAGIC = 0x52455100                # "REQ\0"
+MR_RES_MAGIC = 0x52454144                # "READ"
+MR_SALT = 0x5A5A5A5A
+MR_REQ_MAGIC_OFF = 0x00
+MR_REQ_MODE_OFF = 0x04
+MR_REQ_ARG0_OFF = 0x08
+MR_REQ_ARG1_OFF = 0x0C
+MR_REQ_ARG2_OFF = 0x10
+MR_REQ_CHECK_OFF = 0x14
+MR_SAVE_R0_OFF = 0x18
+MR_SAVE_R1_OFF = 0x1C
+MR_COUNTER_OFF = 0x20
+MR_RES_STATE_OFF = 0x24
+MR_RES_COUNT_OFF = 0x28
+MR_RES_SUM_OFF = 0x2C
+MR_RES_MAGIC_OFF = 0x30
+MR_RES_ARG0_OFF = 0x34
+MR_RES_ARG1_OFF = 0x38
+MR_STATE_OFF = MR_OUT_OFF + MR_SAVE_R0_OFF      # 0xE16: save_r0/save_r1/counter/state
+MR_RESULT_OFF = MR_OUT_OFF + MR_RES_COUNT_OFF   # 0xE26: count/sum/magic/arg0
+MR_RESULT2_OFF = MR_OUT_OFF + MR_RES_ARG1_OFF   # 0xE36: arg1/flags/data0/data1
+MR_SENTINEL_OFF = 0x0DE6                 # VFS+0x3E6: the FUN_4005c3b4 literal target
+MR_RES_DONE = 1
+MR_RES_BAD_REQ = 0xE0
+MR_RES_BAD_ARGS = 0xE1
+
+#: The 146-word image (63 + ... instruction/literal words, dual-encoded by
+#: scripts/disassembly/t249_memory_read.py: hand encoder == clang, byte for byte).
+MR_IMAGE_WORDS = [
+    0xE59FC228, 0xE58C0018, 0xE58C101C, 0xE59C3020,
+    0xE2833001, 0xE58C3020, 0xE59F2214, 0xE1530002,
+    0x1A00007D, 0xE59C3000, 0xE59F2208, 0xE1530002,
+    0x1A000073, 0xE59C0004, 0xE3500002, 0x8A000070,
+    0xE59C1008, 0xE59C200C, 0xE59C3010, 0xE0833002,
+    0xE0833001, 0xE0833000, 0xE59F21DC, 0xE0833002,
+    0xE59C2014, 0xE1530002, 0x1A000065, 0xE3500000,
+    0x0A000002, 0xE3500001, 0x0A000024, 0xEA000039,
+    0xE10F2000, 0xE58C2040, 0xEE102F10, 0xE58C2044,
+    0xEE102FB0, 0xE58C2048, 0xEE102F30, 0xE58C204C,
+    0xEE302F30, 0xE58C2050, 0xEE112F10, 0xE58C2054,
+    0xEE112F30, 0xE58C2058, 0xEE122F10, 0xE58C205C,
+    0xEE122F30, 0xE58C2060, 0xEE122F50, 0xE58C2064,
+    0xEE132F10, 0xE58C2068, 0xEE1A2F12, 0xE58C206C,
+    0xEE1A2F32, 0xE58C2070, 0xEE1C2F10, 0xE58C2074,
+    0xEE1D2F30, 0xE58C2078, 0xE3A0200F, 0xE58C2028,
+    0xE59F213C, 0xE58C2034, 0xE58C2038, 0xEA00002D,
+    0xE59C1008, 0xE59C200C, 0xE3520040, 0x8A00003B,
+    0xE3110003, 0x1A000039, 0xE0813102, 0xE28C0040,
+    0xE1510003, 0x2A000002, 0xE4912004, 0xE4802004,
+    0xEAFFFFFA, 0xE040000C, 0xE2400040, 0xE1A00120,
+    0xE58C0028, 0xE59C1008, 0xE59C200C, 0xE58C1034,
+    0xE58C2038, 0xEA000017, 0xE59C1008, 0xE59C200C,
+    0xE3110003, 0x1A000025, 0xE3120003, 0x1A000023,
+    0xE3520D0E, 0x8A000021, 0xE0813002, 0xE28C0040,
+    0xE1510003, 0x2A000002, 0xE4912004, 0xE4802004,
+    0xEAFFFFFA, 0xE040000C, 0xE2400040, 0xE1A00120,
+    0xE58C0028, 0xE59C1008, 0xE59C200C, 0xE58C1034,
+    0xE58C2038, 0xEAFFFFFF, 0xE28C0040, 0xE59C2028,
+    0xE3A01000, 0xE0802102, 0xE1500002, 0x2A000002,
+    0xE4903004, 0xE0811003, 0xEAFFFFFA, 0xE58C102C,
+    0xE59F2048, 0xE58C2030, 0xE3A02001, 0xE58C2024,
+    0xEA000005, 0xE3A020E0, 0xE58C2024, 0xEA000002,
+    0xE3A020E1, 0xE58C2024, 0xEAFFFFFF, 0xE59C0018,
+    0xE59C101C, 0xE59FF000, 0xE320F000, 0x4005B90C,
+    0x40E4ED00, 0x5A5A0001, 0x52455100, 0x5A5A5A5A,
+    0x52454144, 0x00000000,
+]
+
+#: Memory-read round result codes (distinct from the earlier variants).
+RC_MR_BASELINE = 110
+RC_MR_STABILITY = 111
+RC_MR_WRITE = 112
+RC_MR_READBACK = 113
+RC_MR_MERGED_NO_FREE = 114
+RC_MR_MERGED_STATE = 115
+RC_MR_MERGED_RESTORE = 116
+RC_MR_PAYLOAD_NO_FREE = 117
+RC_MR_PAYLOAD_CODE = 118
+RC_MR_PAYLOAD_RESTORE = 119
+RC_MR_POST_MOUNT = 120
+RC_MR_FINAL = 121
+RC_MR_INCONCLUSIVE = 122
+RC_MR_ANOMALY = 123
+RC_MR_RESTORE_FAILED = 124
+
 
 def hook_block(target: int) -> list[int]:
     """The 16-byte +0x890 block with a chosen dword 1, neighbours preserved."""
     return [FAMILY[0], target, FAMILY[2], FAMILY[3]]
+
+
+# --- T-249 memory-read payload helpers --------------------------------------
+def mr_image() -> bytes:
+    """The hash-pinned 584-byte memory-read image (installed verbatim)."""
+    return b"".join(struct.pack("<I", w) for w in MR_IMAGE_WORDS)
+
+
+def mr_install_blocks() -> list[list[int]]:
+    """The 40 x 16-B install blocks: the image, then zero padding to 0x280."""
+    words = list(MR_IMAGE_WORDS) + [0] * ((MR_CODE_SPAN - MR_IMAGE_LEN) // 4)
+    return [words[4 * i:4 * i + 4] for i in range(MR_CODE_BLOCKS)]
+
+
+def mr_request_check(mode: int, arg0: int, arg1: int, arg2: int = 0) -> int:
+    """The request checksum the payload recomputes (mode + args + SALT)."""
+    return (mode + arg0 + arg1 + arg2 + MR_SALT) & 0xFFFFFFFF
+
+
+def mr_prestate_words(mode: int, arg0: int, arg1: int, arg2: int = 0) -> list[int]:
+    """The 0x580-byte output region as the host prepares it at P1."""
+    words = [0] * (MR_OUT_LEN // 4)
+    words[MR_REQ_MAGIC_OFF // 4] = MR_REQ_MAGIC
+    words[MR_REQ_MODE_OFF // 4] = mode & 0xFFFFFFFF
+    words[MR_REQ_ARG0_OFF // 4] = arg0 & 0xFFFFFFFF
+    words[MR_REQ_ARG1_OFF // 4] = arg1 & 0xFFFFFFFF
+    words[MR_REQ_ARG2_OFF // 4] = arg2 & 0xFFFFFFFF
+    words[MR_REQ_CHECK_OFF // 4] = mr_request_check(mode, arg0, arg1, arg2)
+    words[MR_COUNTER_OFF // 4] = MR_SEED
+    return words
+
+
+def mr_prestate_blocks(mode: int, arg0: int, arg1: int, arg2: int = 0) -> list[list[int]]:
+    words = mr_prestate_words(mode, arg0, arg1, arg2)
+    return [words[4 * i:4 * i + 4] for i in range(MR_OUT_BLOCKS)]
+
+
+def mr_blocks_flat(blocks: list[list[int]]) -> list[int]:
+    flat: list[int] = []
+    for b in blocks:
+        flat.extend(int(w) & 0xFFFFFFFF for w in b)
+    if len(flat) != MR_OUT_LEN // 4:
+        raise ValueError(f"expected {MR_OUT_LEN // 4} output words, got {len(flat)}")
+    return flat
+
+
+def mr_expected_count(mode: int, arg1: int) -> int:
+    if mode == 0:
+        return 15
+    if mode == 1:
+        return arg1
+    return arg1 // 4
+
+
+def memread_sweep(state, blocks, n, mode: int, arg0: int, arg1: int) -> dict:
+    """Verify the capture mechanically and classify the round.
+
+    ``state`` is (SAVE_R0, SAVE_R1, COUNTER, RES_STATE) read at 0xC96; ``blocks``
+    the 88 x 16-B sweep.  PASS requires the counter to be seed+n, the result
+    block to be complete, the checksum to match the captured data and the echoes
+    to match the host request.  A structurally empty capture is INCONCLUSIVE;
+    anything else is ANOMALY.
+    """
+    checks: list[dict] = []
+
+    def add(name, ok, detail="", hard=True):
+        checks.append({"name": name, "ok": bool(ok), "detail": detail, "hard": hard})
+
+    if state is None or blocks is None:
+        return {"label": "INCONCLUSIVE", "checks": [],
+                "hard_failed": ["the read-back capture is incomplete"],
+                "counter": 0, "count": 0, "sum": 0, "data": []}
+    counter = int(state[2]) & 0xFFFFFFFF
+    res_state = int(state[3]) & 0xFFFFFFFF
+    flat = mr_blocks_flat(blocks)
+    count = flat[MR_RES_COUNT_OFF // 4]
+    total = flat[MR_RES_SUM_OFF // 4]
+    magic = flat[MR_RES_MAGIC_OFF // 4]
+    echo0 = flat[MR_RES_ARG0_OFF // 4]
+    echo1 = flat[MR_RES_ARG1_OFF // 4]
+    want_count = mr_expected_count(mode, arg1)
+    data = flat[MR_DATA_OFF // 4: MR_DATA_OFF // 4 + min(count, (MR_OUT_LEN - MR_DATA_OFF) // 4)]
+    add("counter = seed + n (n >= 1)", n is not None and counter == (MR_SEED + n) & 0xFFFFFFFF,
+        f"counter {counter:#010x}, n {n}")
+    add("RES_STATE = 1 (the first invocation completed the request)",
+        res_state == MR_RES_DONE, f"state {res_state:#x}")
+    add("RES_MAGIC = 0x52454144", magic == MR_RES_MAGIC, f"magic {magic:#010x}")
+    add("RES_COUNT = the requested word count", count == want_count,
+        f"count {count}, expected {want_count}")
+    add("RES_SUM = the checksum over the captured data",
+        len(data) == count and (sum(data) & 0xFFFFFFFF) == total,
+        f"sum {total:#010x}")
+    add("RES_ARG0/RES_ARG1 echo the request", (echo0, echo1) == (arg0 & 0xFFFFFFFF, arg1 & 0xFFFFFFFF),
+        f"echo {echo0:#010x}/{echo1:#010x}")
+    if mode == 0 and count >= 1:
+        add("the captured CPSR mode field is 0x1F (System, PL1)",
+            (data[0] & 0x1F) == 0x1F, f"CPSR {data[0]:#010x}")
+    hard_failed = [c["name"] for c in checks if c["hard"] and not c["ok"]]
+    structurally_empty = (res_state == 0 and magic != MR_RES_MAGIC and count == 0)
+    if not hard_failed:
+        label = "PASS"
+    elif structurally_empty:
+        label = "INCONCLUSIVE"
+    else:
+        label = "ANOMALY"
+    return {"label": label, "checks": checks, "hard_failed": hard_failed,
+            "counter": counter, "count": count, "sum": total, "data": data,
+            "state": res_state, "magic": magic}
+
+
+def memread_result_line(sweep: dict) -> str:
+    label = sweep["label"]
+    base = (f"counter {sweep['counter']:#010x}, words {sweep['count']}, "
+            f"sum {sweep['sum']:#010x}")
+    if label == "PASS":
+        return f"ROUND RESULT: MEMREAD PASS - {base}"
+    if label == "INCONCLUSIVE":
+        return (f"ROUND RESULT: MEMREAD INCONCLUSIVE - {base}; the payload ran but the "
+                "capture is not usable (re-plan; do not retry blindly)")
+    return ("ROUND RESULT: MEMREAD ANOMALY - " + "; ".join(sweep["hard_failed"])
+            + f" ({base}); stop, capture the numbers, do not run another pop")
 
 def log(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {msg}")
@@ -444,6 +684,77 @@ def _check_image_readout() -> int:
     if fails:
         return 1
     print("readout image checks PASS")
+    return 0
+
+
+def _check_image_memread() -> int:
+    """Verify the T-249 memory-read image, its tiling, literals and request block."""
+    img = mr_image()
+    sha = hashlib.sha256(img).hexdigest()
+    print(f"memread image: {len(MR_IMAGE_WORDS)} words, {len(img)} B, "
+          f"{MR_CODE_BLOCKS} x 16-B install blocks, entry {MR_A_VA:#010x}")
+    print(f"memread image sha256: {sha}")
+    fails: list[str] = []
+
+    def need(ok: bool, msg: str) -> None:
+        if not ok:
+            fails.append(msg)
+
+    need(len(img) == MR_IMAGE_LEN, f"image length {len(img)} != {MR_IMAGE_LEN}")
+    need(sha == MR_IMAGE_SHA256, "SHA-256 differs from the T-249 pin")
+    need(MR_A_VA % 4 == 0, "entry is not A32-aligned")
+    need(MR_A_OFF % 4 == 2, "window offset is not 2 mod 4")
+    need(MR_A_OFF >= RECORD_HI, "the code would be written below the COLDDATA record")
+    need(MR_A_OFF + MR_CODE_SPAN <= MR_OUT_OFF,
+         "the code install would overlap the output region")
+    need(MR_OUT_VA % 16 == 0 and MR_OUT_LEN % 16 == 0,
+         "the output region is not 16-B aligned")
+    need(MR_OUT_OFF + MR_OUT_LEN <= WINDOW_OFF_MAX,
+         "the output region leaves the 16-bit window")
+    need(MR_OUT_OFF + MR_OUT_LEN <= 0x1216,
+         "the output region exceeds the censused gap")
+    need(MR_DATA_OFF + MR_CHUNK <= MR_OUT_LEN, "the chunk exceeds the data area")
+    need(MR_MAX_ENTRIES * 4 <= MR_OUT_LEN - MR_DATA_OFF,
+         "the mode-1 entry cap exceeds the data area")
+    blocks = mr_install_blocks()
+    need(len(blocks) == MR_CODE_BLOCKS, "the install block count drifted")
+    flat = [w for b in blocks for w in b]
+    need(flat[:len(MR_IMAGE_WORDS)] == list(MR_IMAGE_WORDS),
+         "the install blocks do not start with the image")
+    need(flat[len(MR_IMAGE_WORDS):] == [0] * ((MR_CODE_SPAN - MR_IMAGE_LEN) // 4),
+         "the install padding is not zero")
+    pre = mr_prestate_blocks(0, 0, 0)
+    need(len(pre) == MR_OUT_BLOCKS, "the output pre-state block count drifted")
+    need(mr_prestate_words(0, 0, 0)[MR_COUNTER_OFF // 4] == MR_SEED,
+         "the pre-state seed is not at MR_COUNTER_OFF")
+    need(mr_request_check(0, 0, 0) == MR_SALT, "the mode-0 checksum drifted")
+    need(mr_request_check(1, 0x3F004000, 49) == (1 + 0x3F004000 + 49 + MR_SALT) & 0xFFFFFFFF,
+         "the checksum arithmetic drifted")
+    # every PC-relative literal load must land in the literal pool; branches in-image
+    for i, w in enumerate(MR_IMAGE_WORDS[:140]):
+        va = MR_A_VA + 4 * i
+        if (w & 0x0F7F0000) == 0x051F0000 and ((w >> 12) & 0xF) != 15:
+            target = va + 8 + (w & 0xFFF)
+            need(MR_A_VA + MR_IMAGE_LEN - 0x20 <= target < MR_A_VA + MR_IMAGE_LEN,
+                 f"literal load at {va:#x} -> {target:#x} outside the pool")
+        if (w >> 25) & 7 == 5 and (w >> 28) & 0xF not in (0xF,):
+            off = w & 0xFFFFFF
+            if off & 0x800000:
+                off -= 1 << 24
+            tgt = va + 8 + 4 * off
+            need(MR_A_VA <= tgt < MR_A_VA + MR_CODE_SPAN,
+                 f"branch at {va:#x} -> {tgt:#x} outside the image")
+    need(MR_IMAGE_WORDS[len(MR_IMAGE_WORDS) - 2] == 0x4005B90C or
+         MR_IMAGE_WORDS[len(MR_IMAGE_WORDS) - 1] == 0,
+         "the tail literal drifted")
+    need(MR_IMAGE_WORDS.count(0x4005B90C) == 1 and
+         MR_IMAGE_WORDS[MR_IMAGE_WORDS.index(0x4005B90C)] & 1 == 0,
+         "the tail target is not the A32 installed hook")
+    for msg in fails:
+        print(f"FAIL: {msg}")
+    if fails:
+        return 1
+    print("memread image checks PASS")
     return 0
 
 
@@ -718,6 +1029,116 @@ def plan_readout() -> int:
     return 0
 
 
+MR_MODE_NAME = {0: "CP15 + CPSR snapshot", 1: "runtime L1 entry dump",
+                2: "bounded memory copy"}
+
+
+def plan_memread(mode: int, arg0: int, arg1: int) -> int:
+    """Print the T-249 memory-read round; send nothing.
+
+    P0 baseline (family, heads, code AND output stability double-reads, tail) ->
+    P1 the 40 code + 88 output pre-state writes and their read-back -> P2 the
+    merged pop (the free must happen; the counter/result must NOT move) -> P3 the
+    payload pop and the 88-block capture -> P4 final reads.  The request block is
+    fixed by (mode, arg0, arg1); the payload validates its checksum before any
+    read and does work only on its first invocation.
+    """
+    if mode not in (0, 1, 2):
+        print(f"REFUSING: unknown memread mode {mode}")
+        return 2
+    pre = mr_prestate_words(mode, arg0, arg1)
+    print(f"# T-249 memory-read round (mode {mode}: {MR_MODE_NAME[mode]}) - DRY RUN.")
+    print(f"# slice REC={REC_BASE:#010x}; nothing below 0x{RECORD_HI:X}; op 0x1027 only.")
+    print(f"# image {MR_IMAGE_LEN} B ({len(MR_IMAGE_WORDS)} words) sha256 {MR_IMAGE_SHA256}")
+    print(f"# code off={MR_A_OFF:#06x} VA={MR_A_VA:#010x}; {MR_CODE_BLOCKS} x 16-B blocks")
+    print(f"# output off={MR_OUT_OFF:#06x} VA={MR_OUT_VA:#010x}; {MR_OUT_LEN} B = "
+          f"{MR_OUT_BLOCKS} x 16-B blocks; data at +0x{MR_DATA_OFF:X}")
+    print(f"# the output starts 0x{MR_OUT_VA - 0x40E4ECE8:X} B above the VFS+0x3E6 sentinel "
+          f"(the FUN_4005c3b4 literal target); the sentinel block is read at P0/P4")
+    print(f"# request: mode={mode} arg0={arg0:#010x} arg1={arg1:#010x} "
+          f"check={mr_request_check(mode, arg0, arg1):#010x}; counter seed {MR_SEED:#010x}")
+    print(f"# {MR_CODE_BLOCKS + MR_OUT_BLOCKS + 4} write commands: "
+          f"{MR_CODE_BLOCKS} code + {MR_OUT_BLOCKS} output + 2 hook installs "
+          f"+ 2 restores.")
+    print("# Every write is a fixed offset + fixed value, verified by read-back; the")
+    print("# hook family is restored and verified BEFORE every reseat cue.")
+    print()
+    _emit("STEP", comment="0 baseline: family, heads, code + output stability double-reads, tail")
+    _emit("CMD", OP_OPEN, [1], "OpenSession(1)")
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "baseline: hook block [+0x122A] (must be the family)")
+    _emit("CMD", OP_RDWR, [RO_HEADS_OFF], "baseline: free head / in-use head [+0x121A]")
+    _emit("CMD", OP_RDWR, [MR_A_OFF], "code read #1 (stability)")
+    _emit("CMD", OP_RDWR, [MR_A_OFF + 16 * (MR_CODE_BLOCKS - 1)],
+          "code tail block read #1 (stability)")
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "separator read: hook block")
+    _emit("CMD", OP_RDWR, [MR_A_OFF], "code read #2 (must equal #1)")
+    _emit("CMD", OP_RDWR, [MR_A_OFF + 16 * (MR_CODE_BLOCKS - 1)],
+          "code tail block read #2 (must equal #1)")
+    _plan_emit_reads("output stability read #1", MR_OUT_OFF, MR_OUT_BLOCKS)
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "separator read: hook block")
+    _plan_emit_reads("output stability read #2 (must equal #1)", MR_OUT_OFF, MR_OUT_BLOCKS)
+    _emit("CMD", OP_RDWR, [RO_TAIL_OFF], "baseline: COLDDATA tail sum block [+0x3F0]")
+    print()
+    _emit("STEP", comment="1 write + verify the 40 code blocks and the 88 output pre-state blocks")
+    _plan_emit_writes("WRITE code block", MR_A_OFF, mr_install_blocks())
+    _plan_emit_reads("verify code block", MR_A_OFF, MR_CODE_BLOCKS)
+    _plan_emit_writes("WRITE output pre-state block", MR_OUT_OFF,
+                      mr_prestate_blocks(mode, arg0, arg1))
+    _plan_emit_reads("verify output block", MR_OUT_OFF, MR_OUT_BLOCKS)
+    print()
+    _emit("STEP", comment="2 the merged pop: one invocation does DCCSW + ICIALLU; the payload must NOT run")
+    _emit("CMD", OP_RDWR, [0x10000 | HOOK_OFF] + hook_block(MERGED_GADGET),
+          f"install merged gadget {MERGED_GADGET:#010x} in [+0x890]")
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "verify hook = merged gadget")
+    _emit("CMD", OP_RDWR, [MR_A_OFF], "freshness: code first block")
+    _emit("CMD", OP_RDWR, [MR_A_OFF + 16 * (MR_CODE_BLOCKS - 1)], "freshness: code last block")
+    _emit("CMD", OP_RDWR, [RO_HEADS_OFF], "pre-merged-pop heads")
+    _emit("PAUSE", comment="OWNER: remove the card (card-OUT unmount); the merged pop runs")
+    _emit("CMD", OP_RDWR, [RO_HEADS_OFF], "post-merged-pop heads (MUST differ from pre)")
+    _emit("CMD", OP_RDWR, [MR_STATE_OFF],
+          "post-merged-pop state: save_r0/save_r1/counter/state (counter MUST be the seed)")
+    _plan_emit_reads("post-merged-pop output (must equal the P1 pre-state)", MR_OUT_OFF, MR_OUT_BLOCKS)
+    _plan_emit_reads("post-merged-pop code", MR_A_OFF, MR_CODE_BLOCKS)
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "post-merged-pop hook block")
+    _emit("CMD", OP_RDWR, [0x10000 | HOOK_OFF] + FAMILY,
+          "RESTORE the installed hook family BEFORE the reseat")
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "verify restore = 0x4005B90C")
+    _emit("PAUSE", comment="OWNER: reinsert the card (card-IN mount) and wait for it to settle")
+    _plan_emit_reads("post-mount output (must equal the P1 pre-state)", MR_OUT_OFF, MR_OUT_BLOCKS)
+    print()
+    _emit("STEP", comment="3 the payload pop under the memory-read payload, then the 88-block capture")
+    _plan_emit_reads("pre-payload code", MR_A_OFF, MR_CODE_BLOCKS)
+    _emit("CMD", OP_RDWR, [0x10000 | HOOK_OFF] + hook_block(MR_A_VA),
+          f"install the memory-read payload {MR_A_VA:#010x} in [+0x890]")
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "verify hook = memory-read payload")
+    _emit("CMD", OP_RDWR, [MR_A_OFF], "freshness: code first block")
+    _emit("CMD", OP_RDWR, [MR_A_OFF + 16 * (MR_CODE_BLOCKS - 1)], "freshness: code last block")
+    _emit("CMD", OP_RDWR, [RO_HEADS_OFF], "pre-payload heads")
+    _emit("PAUSE", comment="OWNER: remove the card (the payload runs once per freed node)")
+    _emit("CMD", OP_RDWR, [MR_STATE_OFF], "COUNTER/RES_STATE read (+0xC96)")
+    _emit("CMD", OP_RDWR, [MR_RESULT_OFF], "RES_COUNT/RES_SUM/RES_MAGIC/RES_ARG0 (+0xCA6)")
+    _emit("CMD", OP_RDWR, [MR_RESULT2_OFF], "RES_ARG1/RES_FLAGS/DATA[0]/DATA[1] (+0xCB6)")
+    _plan_emit_reads("post-payload output (the 88-block capture)", MR_OUT_OFF, MR_OUT_BLOCKS)
+    _emit("CMD", OP_RDWR, [RO_HEADS_OFF], "post-payload heads")
+    _emit("CMD", OP_RDWR, [RO_TAIL_OFF], "post-payload COLDDATA tail sum block")
+    _emit("CMD", OP_RDWR, [0x10000 | HOOK_OFF] + FAMILY,
+          "RESTORE the installed hook family BEFORE the reseat")
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "verify restore = 0x4005B90C")
+    _emit("PAUSE", comment="OWNER: reinsert the card")
+    _plan_emit_reads("post-mount output (must equal the post-pop capture)", MR_OUT_OFF, MR_OUT_BLOCKS)
+    print()
+    _emit("STEP", comment="4 final reads and the T-249 classification")
+    _emit("CMD", OP_RDWR, [MR_STATE_OFF],
+          "final save_r0/save_r1/counter/state (must equal the post-pop capture)")
+    _emit("CMD", OP_RDWR, [HOOK_OFF], "final hook block (must be the family)")
+    _emit("CMD", OP_RDWR, [RO_HEADS_OFF], "final heads")
+    _emit("CMD", OP_RDWR, [RO_TAIL_OFF], "final COLDDATA tail sum block")
+    _emit("CMD", OP_RDWR, [MR_SENTINEL_OFF], "final sentinel block (must equal the P0 read)")
+    _emit("CMD", OP_CLOSE, [], "CloseSession")
+    print("# dry run complete - nothing was sent")
+    return 0
+
+
 def _load_writer():
     """Import the validated PtpUsb framing from sidc-write.py (same directory)."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sidc-write.py")
@@ -920,7 +1341,8 @@ def restore_hook(link: "Link") -> bool:
 
 
 def run_round(link: "Link", confirm=None, merged: bool = False,
-              readout: bool = False) -> int:
+              readout: bool = False, memread: bool = False, mem_mode: int = 0,
+              mem_arg0: int = 0, mem_arg1: int = 0) -> int:
     """Owner-gated live round.  Every failure path restores the hook first.
 
     The link must already hold a session (run_live opens it).  A link that
@@ -936,7 +1358,9 @@ def run_round(link: "Link", confirm=None, merged: bool = False,
     state: dict[str, bool] = {"hook_dirty": False}
     rc = 0                      # only read by _cleanup; a raised body keeps its exception
     try:
-        if readout:
+        if memread:
+            rc = _round_body_memread(link, state, confirm, mem_mode, mem_arg0, mem_arg1)
+        elif readout:
             rc = _round_body_readout(link, state, confirm)
         else:
             rc = (_round_body_merged if merged else _round_body)(link, state, confirm)
@@ -1612,6 +2036,271 @@ def _round_body_readout(link: "Link", state: dict[str, bool], confirm=None) -> i
     return rc
 
 
+def _round_body_memread(link: "Link", state: dict[str, bool], confirm=None,
+                        mode: int = 0, arg0: int = 0, arg1: int = 0) -> int:
+    """The T-249 memory-read round: merged pop, then the payload pop + capture.
+
+    Every abort restores and logs the family first (T-244 discipline); the family
+    is restored before every reseat cue.  The request block is the P1 pre-state;
+    the payload validates it and acts only on its first invocation.
+    """
+
+    def write_hook(words: list[int]) -> bool:
+        state["hook_dirty"] = True
+        code, _ = link.write16(HOOK_OFF, words)
+        code2, params = link.read16(HOOK_OFF)
+        ok = code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == list(words)
+        state["hook_dirty"] = not ok
+        return ok
+
+    def restore() -> bool:
+        ok = write_hook(FAMILY)
+        log("RESTORE +0x890 hook family: "
+            + ("PASS - read back as the installed family" if ok else
+               "FAIL - the slot did not read back as the installed family"))
+        return ok
+
+    def install(target: int, label: str) -> bool:
+        ok = write_hook(hook_block(target))
+        log(f"{label}: {'installed' if ok else 'FAILED'}")
+        return ok
+
+    def read_block(off: int):
+        code, params = link.read16(off)
+        if code != 0x2001 or len(params) != 5:
+            return None
+        return tuple(int(w) & 0xFFFFFFFF for w in params[1:5])
+
+    def read_blocks(off: int, count: int):
+        out = []
+        for i in range(count):
+            b = read_block(off + 16 * i)
+            if b is None:
+                return None
+            out.append(b)
+        return out
+
+    def read_heads():
+        b = read_block(RO_HEADS_OFF)
+        return None if b is None else (b[0], b[1])
+
+    def code_blocks_ok(label: str) -> bool:
+        got = read_blocks(MR_A_OFF, MR_CODE_BLOCKS)
+        want = [tuple(b) for b in mr_install_blocks()]
+        ok = got is not None and got == want
+        log(f"{label}: {'PASS' if ok else 'FAIL'} - the 40 code blocks "
+            f"{'are' if ok else 'are NOT'} the T-249 image")
+        return ok
+
+    def freshness(label: str) -> bool:
+        want = mr_install_blocks()
+        b0 = read_block(MR_A_OFF)
+        b1 = read_block(MR_A_OFF + 16 * (MR_CODE_BLOCKS - 1))
+        ok = b0 == tuple(want[0]) and b1 == tuple(want[-1])
+        log(f"{label}: code freshness {'PASS' if ok else 'FAIL'}")
+        return ok
+
+    def fail(code: int, msg: str, restore_first: bool = True) -> int:
+        log(f"ABORT: {msg}")
+        if not restore_first:
+            return code
+        hook_now = read_block(HOOK_OFF)
+        if hook_now is None or hook_now != tuple(FAMILY):
+            if not restore():
+                log("ABORT: the restore after the abort failed - do NOT reseat until the "
+                    "+0x890 slot is verified restored")
+                return RC_MR_RESTORE_FAILED
+            log("abort path: the hook family is restored and verified")
+        return code
+
+    pre = [tuple(b) for b in mr_prestate_blocks(mode, arg0, arg1)]
+
+    # -- P0 baseline ---------------------------------------------------------
+    hook0 = read_block(HOOK_OFF)
+    if hook0 != tuple(FAMILY):
+        return fail(RC_MR_BASELINE, "the baseline hook block is not the installed family",
+                    restore_first=False)
+    heads0 = read_heads()
+    if heads0 is None:
+        return fail(RC_MR_BASELINE, "the baseline heads read failed", restore_first=False)
+    log(f"baseline heads: free {heads0[0]:#010x}, in-use {heads0[1]:#010x}")
+    c1 = read_block(MR_A_OFF)
+    t1 = read_block(MR_A_OFF + 16 * (MR_CODE_BLOCKS - 1))
+    _ = read_block(HOOK_OFF)
+    c2 = read_block(MR_A_OFF)
+    t2 = read_block(MR_A_OFF + 16 * (MR_CODE_BLOCKS - 1))
+    if c1 is None or t1 is None or c2 is None or t2 is None or c1 != c2 or t1 != t2:
+        return fail(RC_MR_STABILITY,
+                    "the placement is not stable (the first/last block changed)",
+                    restore_first=False)
+    log("placement stable: " + " ".join(f"{w:08X}" for w in t1))
+    o1 = read_blocks(MR_OUT_OFF, MR_OUT_BLOCKS)
+    _ = read_block(HOOK_OFF)
+    o2 = read_blocks(MR_OUT_OFF, MR_OUT_BLOCKS)
+    if o1 is None or o2 is None or o1 != o2:
+        return fail(RC_MR_STABILITY,
+                    "the output region is not stable (the 88-block reads differ)",
+                    restore_first=False)
+    if list(o1) == pre:
+        log("output region: already holds the P1 pre-state (a previous round ran)")
+    elif all(w == 0 for b in o1 for w in b):
+        log("output region: all-zero (fresh state)")
+    else:
+        log("WARNING: the output region holds non-zero data that is neither all-zero nor "
+            "the P1 pre-state; P1 overwrites it (the stability read is the live guard)")
+    tail0 = read_block(RO_TAIL_OFF)
+    if tail0 is None:
+        return fail(RC_MR_READBACK, "the baseline COLDDATA tail read failed",
+                    restore_first=False)
+    log(f"baseline COLDDATA tail: {tail0[0]:#010x} (byte-14 health)")
+    sent0 = read_block(MR_SENTINEL_OFF)
+    if sent0 is None:
+        return fail(RC_MR_READBACK, "the baseline sentinel block read failed",
+                    restore_first=False)
+    log(f"baseline VFS+0x3E6 sentinel block: {' '.join(f'{w:08X}' for w in sent0)}")
+
+    # -- P1 the code and the output pre-state --------------------------------
+    for i, blk in enumerate(mr_install_blocks()):
+        code, _ = link.write16(MR_A_OFF + 16 * i, blk)
+        if code != 0x2001:
+            return fail(RC_MR_WRITE, f"code block {i} write failed ({code:#06x})",
+                        restore_first=False)
+    if not code_blocks_ok("P1 code verify"):
+        return fail(RC_MR_WRITE, "the code read-back is not the T-249 image",
+                    restore_first=False)
+    for i, blk in enumerate(mr_prestate_blocks(mode, arg0, arg1)):
+        code, _ = link.write16(MR_OUT_OFF + 16 * i, blk)
+        if code != 0x2001:
+            return fail(RC_MR_WRITE, f"output block {i} write failed ({code:#06x})",
+                        restore_first=False)
+    got = read_blocks(MR_OUT_OFF, MR_OUT_BLOCKS)
+    if got is None or [tuple(b) for b in got] != pre:
+        return fail(RC_MR_WRITE, "the output pre-state did not read back",
+                    restore_first=False)
+    log(f"P1: {MR_CODE_BLOCKS} code + {MR_OUT_BLOCKS} output blocks written and verified")
+
+    # -- P2 the merged pop: the payload must NOT run -------------------------
+    if not install(MERGED_GADGET, f"merged gadget {MERGED_GADGET:#010x}"):
+        return RC_MR_MERGED_STATE
+    if not freshness("post-install freshness"):
+        return fail(RC_MR_STABILITY, "the code freshness re-read failed after the hook install")
+    heads_pre = read_heads()
+    log(f"pre-merged-pop heads: {heads_pre}")
+    _pause("OWNER: remove the card now (card-OUT); the merged pop runs DCCSW then ICIALLU",
+           link, confirm)
+    heads_post = read_heads()
+    log(f"post-merged-pop heads: {heads_post}")
+    if heads_pre is None or heads_post is None or heads_pre == heads_post:
+        return fail(RC_MR_MERGED_NO_FREE,
+                    f"the heads did not move at the merged pop (pre={heads_pre}, "
+                    f"post={heads_post}) - the merged invocation did not run")
+    st = read_block(MR_STATE_OFF)
+    out = read_blocks(MR_OUT_OFF, MR_OUT_BLOCKS)
+    if st is None or out is None:
+        return fail(RC_MR_READBACK, "a post-merged-pop read failed")
+    if st != (0, 0, MR_SEED, 0):
+        return fail(RC_MR_MERGED_STATE,
+                    f"the payload state moved during the merged pop ({st}); it must stay "
+                    f"(0, 0, {MR_SEED:#010x}, 0)")
+    if [tuple(b) for b in out] != pre:
+        return fail(RC_MR_MERGED_STATE,
+                    "the output region changed at the merged pop - the payload must not "
+                    "have run (the hook never held it)")
+    if not code_blocks_ok("post-merged-pop code"):
+        return fail(RC_MR_MERGED_STATE, "the code changed at the merged pop")
+    if not restore():
+        log("ABORT: restore after the merged pop failed - do NOT reseat until the +0x890 "
+            "slot is verified restored")
+        return RC_MR_MERGED_RESTORE
+    _pause("OWNER: reinsert the card; wait for the mount to settle", link, confirm)
+    out = read_blocks(MR_OUT_OFF, MR_OUT_BLOCKS)
+    if out is None or [tuple(b) for b in out] != pre:
+        return fail(RC_MR_POST_MOUNT,
+                    "the output region changed after the mount (ANOMALY)")
+
+    # -- P3 the payload pop and the capture ----------------------------------
+    if not code_blocks_ok("pre-payload code"):
+        return fail(RC_MR_PAYLOAD_CODE, "the code is not the image before the payload pop")
+    if not install(MR_A_VA, "memory-read payload"):
+        return RC_MR_PAYLOAD_CODE
+    if not freshness("post-install freshness"):
+        return fail(RC_MR_STABILITY, "the code freshness re-read failed after the payload install")
+    heads_pre = read_heads()
+    log(f"pre-payload heads: {heads_pre}")
+    _pause("OWNER: remove the card now (the memory-read payload runs once per freed node)",
+           link, confirm)
+    st = read_block(MR_STATE_OFF)
+    res = read_block(MR_RESULT_OFF)
+    res2 = read_block(MR_RESULT2_OFF)
+    out = read_blocks(MR_OUT_OFF, MR_OUT_BLOCKS)
+    heads_post = read_heads()
+    tail1 = read_block(RO_TAIL_OFF)
+    if st is not None:
+        log(f"post-payload state: save_r0 {st[0]:#010x}, save_r1 {st[1]:#010x}, "
+            f"counter {st[2]:#010x}, RES_STATE {st[3]:#x}")
+    if res is not None:
+        log(f"post-payload result: count {res[0]}, sum {res[1]:#010x}, magic {res[2]:#010x}, "
+            f"echo0 {res[3]:#010x}")
+    log(f"post-payload heads: {heads_post}")
+    if heads_pre is None or heads_post is None or heads_pre == heads_post:
+        return fail(RC_MR_PAYLOAD_NO_FREE,
+                    f"the heads did not move at the payload pop (pre={heads_pre}, "
+                    f"post={heads_post}) - the hook did not run")
+    if not code_blocks_ok("payload post-pop code"):
+        return fail(RC_MR_PAYLOAD_CODE, "the code changed at the payload pop")
+    if st is None or res is None or res2 is None or out is None or tail1 is None:
+        return fail(RC_MR_READBACK, "a post-payload read failed")
+    n = None
+    if st[2] >= MR_SEED and st[2] - MR_SEED < 0x10000:
+        n = st[2] - MR_SEED
+    sweep = memread_sweep(st, [list(b) for b in out], n, mode, arg0, arg1)
+    for c in sweep["checks"]:
+        log(f"SWEEP {'PASS' if c['ok'] else 'FAIL'}  {c['name']}"
+            + (f"  ({c['detail']})" if c["detail"] else ""))
+    log(memread_result_line(sweep))
+    result_rc = {"PASS": 0, "INCONCLUSIVE": RC_MR_INCONCLUSIVE,
+                 "ANOMALY": RC_MR_ANOMALY}[sweep["label"]]
+    post_state, post_out = st, out
+    log(f"post-payload COLDDATA tail: {tail1[0]:#010x}")
+    if not restore():
+        log("ABORT: final restore failed - do NOT reseat until the hook is verified")
+        return RC_MR_PAYLOAD_RESTORE
+    _pause("OWNER: reinsert the card", link, confirm)
+    out2 = read_blocks(MR_OUT_OFF, MR_OUT_BLOCKS)
+    if out2 is None or out2 != post_out:
+        log("ABORT: the output region changed after the reseat (ANOMALY)")
+        return RC_MR_POST_MOUNT
+    log("post-mount output: unchanged from the post-pop capture")
+
+    # -- P4 final reads and the classification -------------------------------
+    st2 = read_block(MR_STATE_OFF)
+    hook1 = read_block(HOOK_OFF)
+    heads1 = read_heads()
+    tail2 = read_block(RO_TAIL_OFF)
+    log(f"final state: {'read failed' if st2 is None else f'counter {st2[2]:#010x}, '
+         f'RES_STATE {st2[3]:#x}'}")
+    log("final hook block: "
+        + (" ".join(f"{w:08X}" for w in hook1) if hook1 is not None else "read failed"))
+    log(f"final heads: {heads1}")
+    rc = result_rc
+    if st2 != post_state:
+        log("ANOMALY: the counter/state moved after the reseat - the payload must not "
+            "have run again")
+        rc = RC_MR_ANOMALY
+    if hook1 != tuple(FAMILY):
+        log("ANOMALY: the final hook block is not the installed family")
+        rc = RC_MR_FINAL
+    if tail2 != tail0:
+        log(f"NOTE: the COLDDATA tail block changed during the round "
+            f"({tail0[0]:#010x} -> {tail2[0]:#010x}); compare it before the next round")
+    sent2 = read_block(MR_SENTINEL_OFF)
+    if sent2 != sent0:
+        log(f"NOTE: the VFS+0x3E6 sentinel block changed during the round "
+            f"({' '.join(f'{w:08X}' for w in sent2) if sent2 else 'read failed'}); "
+            "the output region starts 0x18 B above it, so this is FS activity, not ours")
+    return rc
+
+
 def _cleanup(link: "Link", state: dict[str, bool], rc: int) -> int:
     """Restore-first cleanup.  Never exits silently on an unverified hook."""
     if state.get("hook_dirty"):
@@ -1646,7 +2335,8 @@ def _cleanup(link: "Link", state: dict[str, bool], rc: int) -> int:
 
 
 def run_live(restore_only: bool, merged: bool = False,
-             readout: bool = False) -> int:
+             readout: bool = False, memread: bool = False, mem_mode: int = 0,
+             mem_arg0: int = 0, mem_arg1: int = 0) -> int:
     mod = _load_writer()
     link = Link(factory=mod.PtpUsb, port_reset=_usb_port_reset, log_fn=log)
     try:
@@ -1665,7 +2355,8 @@ def run_live(restore_only: bool, merged: bool = False,
             except LinkLost as exc:
                 log(f"ABORT: the restore could not reach the camera: {exc}")
                 return 4
-        return run_round(link, merged=merged, readout=readout)
+        return run_round(link, merged=merged, readout=readout, memread=memread,
+                         mem_mode=mem_mode, mem_arg0=mem_arg0, mem_arg1=mem_arg1)
     finally:
         try:
             link.close_session()
@@ -1683,24 +2374,58 @@ def main() -> int:
     ap.add_argument("--readout", action="store_true",
                     help="select the T-245 read-out variant (280-byte payload, merged pop + "
                          "payload pop + the read-back sweep); mutually exclusive with --merged")
+    ap.add_argument("--memread", action="store_true",
+                    help="select the T-249 memory-read variant (CP15 snapshot / L1 dump / "
+                         "bounded copy); mutually exclusive with --merged and --readout")
+    ap.add_argument("--stage", type=int, choices=(1, 2, 3), default=1,
+                    help="T-249 stage: 1 = CP15+CPSR, 2 = L1 entries, 3 = bounded copy")
+    ap.add_argument("--l1-start", type=lambda x: int(x, 0), default=0,
+                    help="--stage 2: first L1 index (default 0)")
+    ap.add_argument("--l1-count", type=lambda x: int(x, 0), default=16,
+                    help="--stage 2: number of L1 entries (default 16, max 64)")
+    ap.add_argument("--src", type=lambda x: int(x, 0), default=0xB34,
+                    help="--stage 3: source VA (default 0xB34)")
+    ap.add_argument("--len", type=lambda x: int(x, 0), default=0x20,
+                    help="--stage 3: byte length (default 0x20, max 0x540, multiple of 4)")
     ap.add_argument("--run", action="store_true", help="execute the live round (requires the gate flag)")
     ap.add_argument("--restore", action="store_true", help="write the installed hook family back")
     ap.add_argument("--i-understand-this-is-owner-gated", action="store_true",
                     help="required with --run/--restore: Phase B needs explicit owner approval")
     args = ap.parse_args()
 
-    if args.merged and args.readout:
-        print("REFUSING: --merged and --readout select different rounds; choose one")
+    variants = [name for name, on in (("--merged", args.merged), ("--readout", args.readout),
+                                       ("--memread", args.memread)) if on]
+    if len(variants) > 1:
+        print(f"REFUSING: {', '.join(variants)} select different rounds; choose one")
         return 2
+    mem_mode, mem_arg0, mem_arg1 = 0, 0, 0
+    if args.memread:
+        if args.stage == 1:
+            mem_mode, mem_arg0, mem_arg1 = 0, 0, 0
+        elif args.stage == 2:
+            if not (0 <= args.l1_start < 2048) or not (1 <= args.l1_count <= MR_MAX_ENTRIES):
+                print("REFUSING: --l1-start must be 0..2047 and --l1-count 1..64")
+                return 2
+            mem_mode = 1
+            mem_arg0 = (0x3F004000 + 4 * args.l1_start) & 0xFFFFFFFF
+            mem_arg1 = args.l1_count
+        else:
+            if args.src % 4 or args.len % 4 or not (0 <= args.len <= MR_CHUNK):
+                print(f"REFUSING: --src and --len must be 4-aligned; --len <= 0x{MR_CHUNK:X}")
+                return 2
+            mem_mode, mem_arg0, mem_arg1 = 2, args.src & 0xFFFFFFFF, args.len
     if args.plan or args.check_image:
         rc = 0
         if args.check_image:
             rc |= _check_image()
             if args.readout:
                 rc |= _check_image_readout()
+            if args.memread:
+                rc |= _check_image_memread()
         if args.plan:
-            rc |= plan_readout() if args.readout else (
-                plan_merged() if args.merged else plan())
+            rc |= (plan_memread(mem_mode, mem_arg0, mem_arg1) if args.memread else
+                   plan_readout() if args.readout else
+                   plan_merged() if args.merged else plan())
         return rc
     if args.run or args.restore:
         if not args.i_understand_this_is_owner_gated:
@@ -1708,7 +2433,8 @@ def main() -> int:
             print("T-236 is static; Phase B needs an explicit owner go recorded on XHF-409.")
             return 2
         return run_live(args.restore and not args.run, merged=args.merged,
-                        readout=args.readout)
+                        readout=args.readout, memread=args.memread,
+                        mem_mode=mem_mode, mem_arg0=mem_arg0, mem_arg1=mem_arg1)
     ap.print_help()
     return 2
 
