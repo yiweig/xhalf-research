@@ -17,6 +17,13 @@ Hard boundaries (the tool enforces them):
     write, before the card may be reseated;
   * never use 0x4000114C (it clears SCTLR cache-enable bits).
 
+Reseat resilience (T-240): the camera drops and re-raises its USB connection on
+card-in, so --run opens the device at startup and reopens it after every owner
+pause, and reopens reactively if a command hits a stale handle (USBError 19).
+The PTP command sequence, the restore-first abort discipline and the owner gate
+are unchanged; only the transport/recovery layer moves.  Evidence:
+research/tooling/T-240-reseat-resilience.md (tests/t240-reseat-resilience.py).
+
 Evidence and design (all static, at repo HEAD ec7d701):
   research/disassembly/T-236-payload-round.md
   research/disassembly/T-234-freenode-hook-target.md
@@ -216,138 +223,360 @@ def _load_writer():
     spec.loader.exec_module(mod)
     return mod
 
-def _pause(text: str) -> None:
+
+# --- reseat resilience (T-240) ----------------------------------------------
+# The camera drops and re-raises its USB connection on card-in (runbook §27,
+# 2026-11-30), which kills any PTP session opened before the reseat.  The
+# day-proven recovery is: release the stale handle, reset the USB port,
+# re-find by VID/PID and open a fresh PTP session.  A reset is safe at any
+# point of the round: the armed state persists across port resets (card in or
+# out) and the +0x890 family is restored+verified before every owner reseat
+# cue, so re-issuing a command after a reopen can only repeat an idempotent
+# fixed-offset write (every write here is followed by a read-back).
+RECONNECT_RETRIES = 3          # (reset + find + open) attempts per reconnect
+RECONNECT_BACKOFF_S = 0.5      # pause between failed reconnect attempts
+RESET_SETTLE_S = 0.75          # settle time after a port reset
+CLEANUP_RETRIES = 5            # the restore-first cleanup gets a wider budget
+EXIT_LINK_LOST = 70            # the link could not be re-established
+EXIT_CLEANUP_FAILED = 71       # the hook could not be verified restored
+
+
+def is_disconnect(exc: BaseException) -> bool:
+    """True for a stale-handle USB error (ENODEV / "No such device").
+
+    Scoped deliberately: libusb raises usb.core.USBError (an OSError) with
+    errno 19 when the handle's device is gone.  Timeouts, protocol stalls and
+    every other USB error are NOT treated as disconnects; they propagate and
+    abort the round exactly as before the patch.
+    """
+    if not isinstance(exc, OSError):
+        return False
+    if getattr(exc, "errno", None) == 19:
+        return True
+    return "No such device" in str(exc)
+
+
+class LinkLost(RuntimeError):
+    """No PTP session could be re-established within the bounded budget."""
+
+
+class _StaleSession(RuntimeError):
+    """OpenSession answered 0x201E: the camera still holds tid 1."""
+
+
+class Link:
+    """One PTP session over USB that survives the camera's reseat re-enumeration.
+
+    Two layers, both required (T-240 R1):
+      * proactive: reconnect() at startup and at every owner-pause resumption;
+      * reactive: read16/write16 re-establish the link once when a command hits
+        a stale handle (USBError 19), then re-issue that command.
+    Every write is a fixed value at a fixed offset followed by a read-back
+    verification, so re-issuing one after a reopen cannot half-apply a change.
+    """
+
+    def __init__(self, factory, port_reset, log_fn=None,
+                 retries: int = RECONNECT_RETRIES,
+                 backoff_s: float = RECONNECT_BACKOFF_S, sleep=None):
+        self._factory = factory          # () -> a PtpUsb-like transport
+        self._port_reset = port_reset    # () -> None; reset + re-find + settle
+        self._log = log_fn or log
+        self.retries = retries
+        self.backoff_s = backoff_s
+        self._sleep = sleep or time.sleep
+        self._p = None
+
+    # -- handle lifecycle ---------------------------------------------------
+    def _drop(self) -> None:
+        p, self._p = self._p, None
+        if p is not None:
+            try:
+                p.close()
+            except Exception:
+                pass
+
+    def _open(self) -> None:
+        p = self._p
+        p.cmd(OP_OPEN, [1])
+        code, tid, _ = p.read_reply()
+        if code == 0x201E:
+            raise _StaleSession("OpenSession 0x201E: the camera still holds tid 1")
+        if code != 0x2001:
+            raise RuntimeError(f"OpenSession failed: {code:#06x}")
+        self._log(f"OpenSession OK (tid {tid})")
+
+    def reconnect(self, reason: str, retries: int | None = None) -> None:
+        """Release the stale handle, port-reset, re-find and open a session."""
+        budget = self.retries if retries is None else retries
+        self._log(f"reconnect: {reason}")
+        self._drop()
+        last: BaseException | None = None
+        for attempt in range(1, budget + 1):
+            try:
+                self._port_reset()
+                self._p = self._factory()
+                self._open()
+                self._log(f"reconnect: fresh session (attempt {attempt}/{budget})")
+                return
+            except _StaleSession as exc:
+                # R3: another port reset is the proven cure for a held tid 1.
+                last = exc
+                self._drop()
+                self._log(f"reconnect: {exc} — another port reset ({attempt}/{budget})")
+            except Exception as exc:
+                last = exc
+                self._drop()
+                self._log(f"reconnect: attempt {attempt}/{budget} failed: {exc}")
+                if attempt < budget:
+                    self._sleep(self.backoff_s)
+        raise LinkLost(f"no session after {budget} attempts: {last}")
+
+    # -- commands -----------------------------------------------------------
+    def _op(self, fn, label: str):
+        if self._p is None:
+            self.reconnect(f"no live handle for {label}")
+        try:
+            return fn(self._p)
+        except Exception as exc:
+            if not is_disconnect(exc):
+                raise
+            self._log(f"{label}: the handle went stale ({exc})")
+            self.reconnect(f"USB disconnect during {label}")
+            try:
+                return fn(self._p)
+            except Exception as exc2:
+                if is_disconnect(exc2):
+                    raise LinkLost(
+                        f"{label}: the link dropped again after a reopen: {exc2}") from exc2
+                raise
+
+    def read16(self, offset: int):
+        return self._op(lambda p: p.read16(offset), f"read16 {offset:#06x}")
+
+    def write16(self, offset: int, words: list[int]):
+        return self._op(lambda p: p.write16(offset, list(words)), f"write16 {offset:#06x}")
+
+    def close_session(self) -> None:
+        """Best effort: the camera refuses CloseSession with 0x200A (informational)."""
+        p = self._p
+        if p is None:
+            return
+        try:
+            p.close_session()
+        except Exception as exc:
+            self._log(f"CloseSession best-effort failed (ignored): {exc}")
+
+    def close(self) -> None:
+        self._drop()
+
+
+def _usb_port_reset() -> None:
+    """Port-reset the camera and let it settle (the day-proven recovery)."""
+    import usb.core  # imported here so --plan/--check-image never touch USB
+    dev = usb.core.find(idVendor=VID, idProduct=PID)
+    if dev is None:
+        raise RuntimeError("camera not found (04cb:030a)")
+    dev.reset()
+    time.sleep(RESET_SETTLE_S)
+
+
+def _default_confirm() -> None:
+    input("press Enter when done ... ")
+
+
+def _pause(text: str, link: "Link | None" = None, confirm=None) -> None:
+    """An owner cue: wait for the owner, then reopen the device proactively.
+
+    The callbacks are resolved at call time so the stub suite can drive the
+    round without stdin; --run uses input() and the real port reset.
+    """
     log(text)
     try:
-        input("press Enter when done ... ")
+        (confirm or _default_confirm)()
     except EOFError:
         pass
+    if link is not None:
+        link.reconnect("owner action complete: reopen the device")
 
-def run_round(p) -> int:
-    """Owner-gated live round.  Every failure path restores the hook."""
-    state: dict[str, object] = {"hook_dirty": False}
 
-    def restore(p) -> bool:
-        code, _ = p.write16(HOOK_OFF, FAMILY)
-        code2, params = p.read16(HOOK_OFF)
-        ok = code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == FAMILY
+def restore_hook(link: "Link") -> bool:
+    """Write the installed family over the +0x890 hook block and verify it."""
+    code, _ = link.write16(HOOK_OFF, FAMILY)
+    code2, params = link.read16(HOOK_OFF)
+    return code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == FAMILY
+
+
+def run_round(link: "Link", confirm=None) -> int:
+    """Owner-gated live round.  Every failure path restores the hook first.
+
+    The link must already hold a session (run_live opens it).  A link that
+    cannot be re-established aborts through the restore-first cleanup; a
+    cleanup that cannot verify the restore says so loudly and returns non-zero.
+    """
+    state: dict[str, bool] = {"hook_dirty": False}
+    rc = 0                      # only read by _cleanup; a raised body keeps its exception
+    try:
+        rc = _round_body(link, state, confirm)
+    except LinkLost as exc:
+        log(f"ABORT: the camera link could not be re-established: {exc}")
+        rc = EXIT_LINK_LOST
+    finally:
+        rc = _cleanup(link, state, rc)
+    return rc
+
+
+def _round_body(link: "Link", state: dict[str, bool], confirm=None) -> int:
+    """The validated command sequence (T-236 A8); unchanged by the T-240 patch."""
+
+    def write_hook(words: list[int]) -> bool:
+        state["hook_dirty"] = True      # dirty until a read-back proves otherwise
+        code, _ = link.write16(HOOK_OFF, words)
+        code2, params = link.read16(HOOK_OFF)
+        ok = code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == list(words)
         state["hook_dirty"] = not ok
         return ok
 
-    def install(p, target: int, label: str) -> bool:
-        code, _ = p.write16(HOOK_OFF, hook_block(target))
-        code2, params = p.read16(HOOK_OFF)
-        ok = code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == hook_block(target)
-        state["hook_dirty"] = not ok
+    def restore() -> bool:
+        return write_hook(FAMILY)
+
+    def install(target: int, label: str) -> bool:
+        ok = write_hook(hook_block(target))
         log(f"{label}: {'installed' if ok else 'FAILED'}")
         return ok
 
-    def read_heads(p):
-        code, params = p.read16(0x121A)
+    def read_heads():
+        code, params = link.read16(0x121A)
         if code != 0x2001 or len(params) != 5:
             return None
         return params[1], params[2]
 
-    def read_payload(p):
-        c1, p1 = p.read16(PLACE_OFF)
-        c2, p2 = p.read16(PLACE_OFF + 0x10)
+    def read_payload():
+        c1, p1 = link.read16(PLACE_OFF)
+        c2, p2 = link.read16(PLACE_OFF + 0x10)
         if c1 != 0x2001 or c2 != 0x2001 or len(p1) != 5 or len(p2) != 5:
             return None
         return list(p1[1:5]) + list(p2[1:5])
 
-    def payload_ok(p, label: str) -> bool:
-        got = read_payload(p)
+    def payload_ok(label: str) -> bool:
+        got = read_payload()
         if got != PAYLOAD_WORDS:
             log(f"ABORT: {label}: the payload bytes are not the A6 image")
             return False
         return True
 
-    try:
-        p.open_session()
-        code, params = p.read16(HOOK_OFF)
-        if code != 0x2001 or list(params[1:5]) != FAMILY:
-            log("ABORT: the baseline hook block is not the installed family")
-            return 10
-        # A1 stability double-read, separated by the head read.
-        first = read_payload(p)
-        heads0 = read_heads(p)
-        second = read_payload(p)
-        if first is None or second is None or first != second:
-            log(f"ABORT: the placement is not stable (first={first}, second={second})")
-            return 11
-        log(f"placement stable: {' '.join(f'{w:08X}' for w in first)}")
-        # write + verify the payload
-        code, _ = p.write16(PLACE_OFF, PAYLOAD_WORDS[0:4])
-        code2, _ = p.write16(PLACE_OFF + 0x10, PAYLOAD_WORDS[4:8])
-        if code != 0x2001 or code2 != 0x2001 or not payload_ok(p, "write verify"):
-            log("ABORT: payload write/verify failed")
-            return 12
-        log("payload written and verified")
+    code, params = link.read16(HOOK_OFF)
+    if code != 0x2001 or list(params[1:5]) != FAMILY:
+        log("ABORT: the baseline hook block is not the installed family")
+        return 10
+    # A1 stability double-read, separated by the head read.
+    first = read_payload()
+    heads0 = read_heads()
+    second = read_payload()
+    if first is None or second is None or first != second:
+        log(f"ABORT: the placement is not stable (first={first}, second={second})")
+        return 11
+    log(f"placement stable: {' '.join(f'{w:08X}' for w in first)}")
+    # write + verify the payload
+    code, _ = link.write16(PLACE_OFF, PAYLOAD_WORDS[0:4])
+    code2, _ = link.write16(PLACE_OFF + 0x10, PAYLOAD_WORDS[4:8])
+    if code != 0x2001 or code2 != 0x2001 or not payload_ok("write verify"):
+        log("ABORT: payload write/verify failed")
+        return 12
+    log("payload written and verified")
 
-        for idx, (target, label) in enumerate([(GADGET_D, "D gadget"), (GADGET_I, "I gadget")]):
-            if not install(p, target, label):
-                return 20 + idx
-            _pause("OWNER: remove the card now (card-OUT); wait for the event to settle")
-            log(f"{label} post heads: {read_heads(p)}")
-            if not payload_ok(p, f"{label} post-pop"):
-                restore(p)
-                return 40 + idx
-            if not restore(p):
-                log("ABORT: restore after the gadget failed")
-                return 30 + idx
-            _pause("OWNER: reinsert the card; wait for the mount to settle")
-            if not payload_ok(p, f"{label} post-mount"):
-                return 41 + idx
+    for idx, (target, label) in enumerate([(GADGET_D, "D gadget"), (GADGET_I, "I gadget")]):
+        if not install(target, label):
+            return 20 + idx
+        _pause("OWNER: remove the card now (card-OUT); wait for the event to settle",
+               link, confirm)
+        log(f"{label} post heads: {read_heads()}")
+        if not payload_ok(f"{label} post-pop"):
+            restore()
+            return 40 + idx
+        if not restore():
+            log("ABORT: restore after the gadget failed")
+            return 30 + idx
+        _pause("OWNER: reinsert the card; wait for the mount to settle", link, confirm)
+        if not payload_ok(f"{label} post-mount"):
+            return 41 + idx
 
-        if not payload_ok(p, "pre-payload"):
-            return 50
-        if not install(p, PLACE_VA, "payload"):
-            return 51
-        _pause("OWNER: remove the card now (the payload should run)")
-        code, params = p.read16(PLACE_OFF + 0x1C)
-        counter = params[1] if code == 0x2001 and len(params) == 5 else None
-        log(f"COUNTER: {counter if counter is None else hex(counter)} (seed {COUNTER_SEED:#x})")
-        log(f"post-payload heads: {read_heads(p)}")
-        if not restore(p):
-            log("ABORT: final restore failed — do NOT reseat until the hook is verified")
-            return 60
-        _pause("OWNER: reinsert the card")
-        code, params = p.read16(PLACE_OFF + 0x1C)
-        log(f"final counter: {params[1] if code == 0x2001 and len(params) == 5 else 'read failed'}")
-        return 0
-    finally:
-        if state.get("hook_dirty"):
-            try:
-                if restore(p):
-                    log("cleanup: the installed hook family was restored and verified")
-                else:
-                    log("WARNING: cleanup restore did not verify — power-cycle before any further use")
-            except Exception as exc:
-                log(f"WARNING: cleanup restore failed ({exc}) — power-cycle before any further use")
+    if not payload_ok("pre-payload"):
+        return 50
+    if not install(PLACE_VA, "payload"):
+        return 51
+    _pause("OWNER: remove the card now (the payload should run)", link, confirm)
+    code, params = link.read16(PLACE_OFF + 0x1C)
+    counter = params[1] if code == 0x2001 and len(params) == 5 else None
+    log(f"COUNTER: {counter if counter is None else hex(counter)} (seed {COUNTER_SEED:#x})")
+    log(f"post-payload heads: {read_heads()}")
+    if not restore():
+        log("ABORT: final restore failed — do NOT reseat until the hook is verified")
+        return 60
+    _pause("OWNER: reinsert the card", link, confirm)
+    code, params = link.read16(PLACE_OFF + 0x1C)
+    log(f"final counter: {params[1] if code == 0x2001 and len(params) == 5 else 'read failed'}")
+    return 0
+
+
+def _cleanup(link: "Link", state: dict[str, bool], rc: int) -> int:
+    """Restore-first cleanup.  Never exits silently on an unverified hook."""
+    if state.get("hook_dirty"):
+        log("cleanup: the +0x890 hook is dirty — attempting the family restore")
+        old = link.retries
+        link.retries = max(old, CLEANUP_RETRIES)
         try:
-            p.close_session()
-        except Exception:
-            pass
-        p.close()
+            ok = restore_hook(link)
+        except LinkLost as exc:
+            ok = False
+            log(f"cleanup: the restore could not reach the camera: {exc}")
+        except Exception as exc:
+            ok = False
+            log(f"cleanup: the restore attempt failed: {exc}")
+        finally:
+            link.retries = old
+        state["hook_dirty"] = not ok
+        if ok:
+            log("cleanup: the installed hook family was restored and verified")
+        else:
+            log("WARNING: the hook could NOT be verified restored — the +0x890 slot may "
+                "still hold a host target.  Do NOT reseat, power-cycle or re-run until "
+                "the slot reads back as the installed family.")
+            if rc == 0:
+                rc = EXIT_CLEANUP_FAILED
+    try:
+        link.close_session()
+    except Exception:
+        pass
+    link.close()
+    return rc
+
 
 def run_live(restore_only: bool) -> int:
     mod = _load_writer()
-    p = mod.PtpUsb()
-    if restore_only:
+    link = Link(factory=mod.PtpUsb, port_reset=_usb_port_reset, log_fn=log)
+    try:
         try:
-            p.open_session()
-            code, _ = p.write16(HOOK_OFF, FAMILY)
-            code2, params = p.read16(HOOK_OFF)
-            ok = code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == FAMILY
-            log(f"restore: {'PASS' if ok else 'CHECK MANUALLY'}")
-            return 0 if ok else 1
-        finally:
+            link.reconnect("startup: reset the port and open a fresh session")
+        except LinkLost as exc:
+            log(f"ABORT: cannot open the camera: {exc}")
+            return 3
+        if restore_only:
             try:
-                p.close_session()
-            except Exception:
-                pass
-            p.close()
-    return run_round(p)
+                if restore_hook(link):
+                    log("restore: PASS")
+                    return 0
+                log("restore: CHECK MANUALLY")
+                return 1
+            except LinkLost as exc:
+                log(f"ABORT: the restore could not reach the camera: {exc}")
+                return 4
+        return run_round(link)
+    finally:
+        try:
+            link.close_session()
+        except Exception:
+            pass
+        link.close()
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="T-236 payload round (owner-gated; dry-run default)")
