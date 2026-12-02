@@ -390,3 +390,27 @@ Self-check classes: slice re-hash/size pin; the dispatcher prologue/context/look
 ## 10. Single best next experiment
 
 **Apply the staged diff, then run the D4 probe as its own owner-approved read-only round** (one `GetObjectHandles`, one `GetObject` on the min handle, four block reads before/after). It is the smallest on-device step that can falsify the net-zero k=1 model and confirm the USB open path without arming anything; a `K1_STABLE` + `K0_ACTIVITY` outcome clears the way for the k=1-armed round in §6, which is the following step and the one that directly answers "does an ordinary USB GetObject allocate exactly one k=1 node?" with the shim counter.
+
+---
+
+**Validation addendum (lead, 2026-12-02, after T-278 — PASS, V1–V6 re-derive; no grade
+changes; citation-precision amendments only; `research/validation/T-278.md` +
+`tests/t278-usb-getobject-validation.py` @ `ff41181`, 378/378, re-run by the lead):**
+
+1. **The 0x1009 open call pair:** the handler address is loaded at `0x402EABFC` (LDR) and
+   called via `blx` at `0x402EAC00` — cite the pair, not one site.
+2. **The PathWalk family shorthand:** `0x40032080 → 0x40064804` is a DIRECT edge — cite it
+   explicitly rather than as family prose.
+3. **`vfs_read_like` is a name shorthand:** the read wrapper is `0x401B8D80`.
+4. **The `orr Rd,Rd` scan encoding uses `Rn`, not `Rm`** — quote the exact operand.
+5. **The pin count:** 16 plan/check-image pins plus the new probe pin (17 invocations) —
+   state the counting convention when citing "16/16".
+6. **Pin hashing uses stdout bytes only, not `2>&1`** — stderr is normally empty, but the
+   hash contract is stdout.
+
+Also recorded from the validator: the `0x1007` literal `0x402E7E18`; the vendor-read read
+wrapper/order; the `r5=0` null-slot completion at `0x4005BE88`; the scan-guard immediacy;
+the patch/applied-diff identity (the patch's `+` lines byte-identical to the applied
+change); and the five-mutation sensitivity battery (all detected). The validator's own
+scope-check comment bug was fixed pre-seal and disclosed in its report §11.
+
