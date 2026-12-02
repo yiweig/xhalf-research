@@ -1036,3 +1036,41 @@ risk); the in-window payload class (the cache hazard stands).
 - **The evidence:** `research/captures/l1read-stage2-*` (the run log + the 26-block capture,
   read back post-round; capture SHA-256 `792801cf…568`, run log `1b570161…bf3f`).
 
+### 34. STAGE 3 — THE FIRST BOUNDED READ (2026-12-01)
+
+- **The approval:** T-263 (XHF-451), the owner's go on the T-262-validated contract (the F73
+  amendments in force: the AP==01-exact mask, the count backstop).
+- **The round (one command, two pops, 17:14:52–17:17:27):** the baseline clean (the output region
+  all-zero — the fresh boot confirmed); 27 code + 26 output blocks written and verified (the
+  424-B mode-2 image `f394cb07…3f03` at the F87-proven span, ending `0x40E4F0B8`, 8 B margin);
+  the merged pop (heads `1088772024 → 1088772696`; the code check PASS); restore + reseat; the
+  pre-payload code check PASS (the remount scan touched nothing); the payload installed; **the
+  payload pop: the counter `0x5A5A0000 → 0x5A5A0003` (n=3), RES_STATE=1, the magic "READ",
+  RES_COUNT=88, RES_SUM `0x00000000`, the echoes `0x3f000b34/0x160` — the eleven-check sweep
+  PASS**; the code check PASS after the payload pop; the COLDDATA tail unchanged; the hook
+  family restored and verified; the final reseat clean; **EXIT=0**.
+- **RES_DESC = `0x3F005415` — the LIVE-READ governing L2 descriptor, matching the static chain
+  EXACTLY** (the pre-check's mask accepted it: a 64-KB large page at 0x3F000000, PL1 access) —
+  **the T-262 V2 CONDITIONAL confirmed in hardware.**
+- **THE CONTENT FINDING (the first look at the reset-path territory):** the 88 words at
+  `[0x3F000B34, 0x3F000C94)` are **ALL ZERO** (verified from the raw capture: 88/88 zero, the sum
+  `0x00000000`) — the region is empty at the running-APP moment. The "reset-path code at the
+  physical alias" hypothesis (F69's original framing, its VA mapping already refuted by
+  F72/F88) is now also measured-dead **as content**: whatever the boot stages place there is
+  not resident at the hook moment. **H13 consequence: the physical-alias page is mapped Normal
+  WB and readable (the descriptor live-confirmed), but the 0x3F000B34 region holds no artifact —
+  the next Stage-3 target follows the zeros' evidence (e.g. the `0x674`-byte copy hypothesis
+  at src `0x3f000000`, no new image needed).**
+- **The sentinel-block observation (benign, noted):** this boot's VFS+0x448 sentinel block read
+  a non-zero ASCII fragment (`ICO_NUM_1_LL_W.P`-shaped) where prior rounds read zeros — the round
+  checks the sentinel's stability, not its content, and the final read matched; boot-state
+  residue in the status-object territory, recorded for completeness.
+- **Zero collateral:** the COLDDATA tail unchanged at every check; the hook family restored and
+  verified before every reseat; the final hook block = the installed family; the camera stock
+  with the card mounted.
+- **Cosmetic (known):** the "40 code blocks" verify-line literal again (the checks read the
+  27-block span); the request block's word 4 (the check field) reads 0 in the capture — the
+  sweep's contract verified everything load-bearing; noted without over-assertion.
+- **The evidence:** `research/captures/boundedread-stage3-*` (the run log + the 26-block
+  capture, read back post-round; capture SHA-256 `6e630967…656a`, run log `4a4cc38a…eb6`).
+
