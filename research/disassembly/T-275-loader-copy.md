@@ -547,3 +547,28 @@ writer.
   branch word — all fixed before handoff; no other agent's file was touched.
 - **Single best next experiment:** resolve the APP loader gate's pre-copy input for the
   updater-boot case (§9), then the owner-gated cold-vs-warm bounded read.
+
+---
+
+**Validation addendum (lead, 2026-12-02, after T-277 — PASS, V1–V6 re-derive; no grade
+changes; `research/validation/T-273`-style citation-precision amendments only;
+`research/validation/T-277.md` + `tests/t277-loader-copy-validation.py` @ `d24e4fb`,
+56/56, re-run by the lead):**
+
+1. **The stub's bytes are sourced from `0x400123DC` but executed from the `bufA` copy**
+   (`0x400123B8` src, the `0x800` copy, `blx r6`) — cite both.
+2. `0x4000F1B0` has **one** pool reference (`0x4000FBA0`), not two.
+3. `0x400009C4` is the function start (callers `0x4000097C`/`0x400009A0`/`0x40001084`/
+   `0x40009DDC`).
+4. The pair-census counts **1892/4 include the PC sites** (this script's 1891/2 exclude them).
+5. The malloc length is **`align(size, 0x200)`**; the helper-unresolved 503-vs-504 difference
+   is the non-window `0x40036544` lookback row.
+6. `0x4009A4B0`'s capstone decode is **`strbtvc … #-0x674`** (the "tFat" data word decoded as
+   a trap), not `mov`.
+
+Also recorded from the validator: the boot default `E3A04101` sits at `0x40009D98` with
+`03A01101` at `0x4000F278`; the scalar publish at `0x3F00D000`; the exact gate words; the
+backward-exhaustive store proof (≡ the banded 2,343 ≡ the exact 2,442 walk); the
+register-offset negative (0/747 window-base); the DMA-helper negative (21 calls, 0 window);
+and the wider-span pair negatives — all in the T-277 report.
+
