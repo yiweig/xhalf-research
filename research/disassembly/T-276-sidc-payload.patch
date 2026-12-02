@@ -1,0 +1,326 @@
+--- a/tools/h12/sidc-payload.py
++++ b/tools/h12/sidc-payload.py
+@@ -1444,6 +1444,301 @@
+     return 0
+ 
+ 
++# --- T-276 read-only GetObject probe (SELECTABLE; no window write, no hook) --
++# Static basis: research/disassembly/T-276-usb-getobject.md.  The mode sends only
++# OpenSession, the 0x1027 *Send* arm (mode 0), GetObjectHandles (0x1007) and ONE
++# GetObject (0x1009) whose data is discarded.  It never writes the window, never
++# installs a hook and never sends 0x1021..0x1026.  Model it tests: a GetObject's
++# open pops one k=1 node and the close pushes the same node back, so the k=1
++# heads are expected to be UNCHANGED at the request boundary; a k=0 dentry
++# insertion (cold path) persists.  The k=1 *nodes* live at
++# [0x40E62C58, 0x40E631F8), above the 0x1027 window end 0x40E5DF12, so only the
++# four control blocks and the k=0 node prefix are readable.
++GO_WINDOW = (0x40E4DF02, 0x40E5DF12)
++GO_K0_POOL = (0x40E4F158, 0x40E62C58)
++GO_K1_POOL = (0x40E62C58, 0x40E631F8)
++GO_BLOCKS = (
++    (0x121A, "k0 free / k0 in-use / k0 stride / k0 capacity"),
++    (0x122A, "k0 hook / k0 +0x890 / k0 finder / k1 pool base"),
++    (0x123A, "k1 free / k1 in-use / k1 stride / k1 capacity"),
++    (0x124A, "k1 hook / k1 +0x890 / k1 finder / k0 pool base"),
++)
++GO_FIXED = {
++    0x122A: (0x4005B8E4, 0x4005B90C, 0x4005B72C, 0x40E62C58),
++    0x124A: (0x4005B8C4, 0x00000000, 0x00000000, 0x40E4F158),
++}
++GO_CONST = {0x121A: {2: 0x2A0, 3: 0x78}, 0x123A: {2: 0x18, 3: 0x3C}}
++GO_POOL = {0x121A: GO_K0_POOL, 0x123A: GO_K1_POOL}
++GO_STRIDE = {0x121A: 0x2A0, 0x123A: 0x18}
++GO_MAX_NODE = 91            # k0 nodes whose 16-byte block is inside the window
++GO_PKT_CAP = 8192           # packets per data phase
++GO_BYTES_CAP = 0x8000000    # 128 MiB of discarded object bytes
++GO_PKT_TIMEOUT_MS = 10000
++
++
++class ProbeAbort(RuntimeError):
++    pass
++
++
++def _go_blocks(io):
++    out = {}
++    for off, label in GO_BLOCKS:
++        code, params = io.read16(off)
++        if code != 0x2001 or len(params) < 4:
++            raise ProbeAbort(f"read16 {off:#06x} -> {code:#06x}, {len(params)} params ({label})")
++        out[off] = [int(p) & 0xFFFFFFFF for p in params[:4]]
++    return out
++
++
++def _go_layout(blocks):
++    notes = []
++    for off, want in GO_FIXED.items():
++        got = tuple(blocks[off])
++        notes.append((got == want, f"block {off:#06x} {got} != {want}"))
++    for off, consts in GO_CONST.items():
++        for i, want in consts.items():
++            notes.append((blocks[off][i] == want,
++                          f"block {off:#06x} word{i} {blocks[off][i]:#x} != {want:#x}"))
++    for off, pool in GO_POOL.items():
++        for i in (0, 1):
++            v = blocks[off][i]
++            ok = v == 0 or (pool[0] <= v < pool[1] and (v - pool[0]) % GO_STRIDE[off] == 0)
++            notes.append((ok, f"head {off:#06x}[{i}] {v:#010x} not in {pool[0]:#010x}..{pool[1]:#010x}"))
++    return notes
++
++
++def _go_parse_handles(data):
++    if len(data) < 4:
++        return [], "no data"
++    n = int.from_bytes(data[:4], "little")
++    if 0 < n <= 100000 and 4 + 4 * n <= len(data):
++        return [int.from_bytes(data[4 + 4 * i:8 + 4 * i], "little") for i in range(n)], "counted"
++    words = [int.from_bytes(data[i:i + 4], "little") for i in range(4, len(data) - 3, 4)]
++    return [w for w in words if w], "fallback"
++
++
++def _go_packet(p, timeout=GO_PKT_TIMEOUT_MS):
++    raw = p.ep_in.read(512, timeout).tobytes()
++    if len(raw) < 12:
++        raise ProbeAbort(f"short packet: {len(raw)} bytes")
++    ln, typ, code, tid = struct.unpack("<IHHI", raw[:12])
++    payload = raw[12:ln] if 12 <= ln <= len(raw) else raw[12:]
++    return {"ln": ln, "typ": typ, "code": code, "tid": tid, "payload": payload}
++
++
++def _go_is_response(pkt):
++    # A response is a short frame carrying a 0x2xxx result code.  Data frames
++    # carry the object bytes and a header code that is not a response code.
++    return pkt["code"] >= 0x2000 and pkt["code"] <= 0x2FFF and pkt["ln"] <= 16
++
++
++def _go_cmd_data(p, op, params, byte_cap=GO_BYTES_CAP):
++    p.cmd(op, params)
++    data = bytearray()
++    for _ in range(GO_PKT_CAP):
++        pkt = _go_packet(p)
++        if _go_is_response(pkt):
++            n = max(0, (pkt["ln"] - 12) // 4)
++            rparams = list(struct.unpack(f"<{n}I", pkt["payload"][:4 * n])) if n else []
++            return pkt["code"], rparams, bytes(data)
++        if pkt["typ"] == 2:
++            data += pkt["payload"]
++            if len(data) > byte_cap:
++                raise ProbeAbort(f"data phase exceeded {byte_cap} bytes")
++            continue
++        raise ProbeAbort(f"unexpected packet type {pkt['typ']} (code {pkt['code']:#06x})")
++    raise ProbeAbort("no response within the packet cap")
++
++
++def _go_walk(io, head, cap=GO_MAX_NODE):
++    nodes, seen, va = [], set(), head
++    while va and len(nodes) < cap:
++        if va in seen:
++            return nodes, "cycle"
++        if not (GO_K0_POOL[0] <= va < GO_K0_POOL[1]):
++            return nodes, "outside the k0 pool"
++        if va + 16 > GO_WINDOW[1]:
++            return nodes, "window edge"
++        seen.add(va)
++        code, params = io.read16((va - GO_WINDOW[0]) & 0xFFFF)
++        if code != 0x2001 or len(params) < 4:
++            return nodes, f"read {va:#010x} -> {code:#06x}"
++        ref = flag = None
++        if va + 0x90 <= GO_WINDOW[1]:
++            code2, p2 = io.read16((va - GO_WINDOW[0] + 0x80) & 0xFFFF)
++            if code2 == 0x2001 and len(p2) >= 4:
++                ref = p2[2] & 0xFF
++                flag = (p2[2] >> 8) & 0xFF
++        nodes.append({"va": va, "next": params[0], "ref": ref, "flag": flag})
++        va = params[0]
++    return nodes, ("end" if va == 0 else "cap")
++
++
++def go_probe_run(io, emit=print):
++    """Read the four control blocks, one GetObject (data discarded), re-read.
++
++    `io` is a small adapter: read16(off) -> (code, [4 words]); cmd_data(op,
++    params) -> (code, params, data).  The live adapter wraps Link+PtpUsb; the
++    stub test supplies a scripted adapter.  Returns a result dict; never writes.
++    """
++    res = {"verdict": "INCONCLUSIVE", "reasons": [], "blocks": {}, "handle": None,
++           "handles": [], "getobject": None, "deltas": {}, "walk": None}
++    emit("# T-276 read-only GetObject probe (0x1027 Send only; no writes)")
++    try:
++        base = _go_blocks(io)
++        res["blocks"]["baseline"] = base
++        bad = [m for ok, m in _go_layout(base) if not ok]
++        if bad:
++            res["reasons"].append("baseline layout mismatch: " + "; ".join(bad))
++            return res
++        base2 = _go_blocks(io)
++        res["blocks"]["baseline2"] = base2
++        if base2 != base:
++            res["reasons"].append("the control block moved between two baseline reads")
++            return res
++        code, params, data = io.cmd_data(0x1007, [0x00010001, 0, 0])
++        res["handles_code"] = code
++        if code != 0x2001:
++            res["reasons"].append(f"GetObjectHandles 0x1007 -> {code:#06x}")
++            return res
++        handles, how = _go_parse_handles(data)
++        res["handles"] = handles
++        res["handles_parse"] = how
++        if not handles:
++            res["reasons"].append("GetObjectHandles returned no handles")
++            return res
++        h = min(handles)
++        res["handle"] = h
++        pre = _go_blocks(io)
++        res["blocks"]["pre"] = pre
++        if pre != base:
++            res["reasons"].append("the control block moved before the GetObject (background activity)")
++        code, params, data = io.cmd_data(0x1009, [h])
++        res["getobject"] = {"code": code, "bytes": len(data)}
++        post = _go_blocks(io)
++        res["blocks"]["post"] = post
++        bad = [m for ok, m in _go_layout(post) if not ok]
++        if bad:
++            res["reasons"].append("post-request layout mismatch: " + "; ".join(bad))
++            res["verdict"] = "ANOMALY"
++            return res
++        d = {}
++        for off in (0x121A, 0x123A):
++            for i, name in ((0, "free"), (1, "inuse")):
++                d[f"{off:#06x}.{name}"] = post[off][i] != pre[off][i]
++        res["deltas"] = d
++        k1_moved = d["0x123a.free"] or d["0x123a.inuse"]
++        k0_moved = d["0x121a.free"] or d["0x121a.inuse"]
++        if post[0x121A][1]:
++            res["walk"] = _go_walk(io, post[0x121A][1])
++        if code != 0x2001:
++            res["reasons"].append(f"GetObject 0x1009 -> {code:#06x}")
++        if k1_moved:
++            res["verdict"] = "K1_HEADS_MOVED"
++            res["reasons"].append(
++                "the one-alloc/one-free model predicts unchanged k=1 heads; moved heads "
++                "mean a skipped close, a second allocation, or concurrent k=1 activity")
++        elif k0_moved:
++            res["verdict"] = "K0_ACTIVITY"
++            res["reasons"].append("a dentry allocation/persistent k=0 list change was observed")
++        elif code == 0x2001:
++            res["verdict"] = "K1_STABLE"
++            res["reasons"].append(
++                "k=1 heads unchanged: consistent with one alloc+free, but the k=1 count is "
++                "not observable at the request boundary through 0x1027")
++        else:
++            res["reasons"].append("GetObject did not complete; the model was not exercised")
++        return res
++    except ProbeAbort as exc:
++        res["reasons"].append(f"probe aborted: {exc}")
++        return res
++
++
++class _GoLinkIO:
++    """Live adapter: Link for 0x1027 Send; the raw transport for data phases."""
++
++    def __init__(self, link):
++        self._link = link
++
++    def read16(self, off):
++        return self._link.read16(off)
++
++    def cmd_data(self, op, params, byte_cap=GO_BYTES_CAP):
++        if op not in (0x1007, 0x1009):
++            raise ProbeAbort(f"the probe refuses op {op:#06x}")
++        p = self._link._p
++        if p is None:
++            raise ProbeAbort("no live transport")
++        return _go_cmd_data(p, op, params, byte_cap)
++
++
++def plan_getobject_probe() -> int:
++    print("# T-276 read-only GetObject probe - DRY RUN. No USB access. No window writes.")
++    print(f"# REC={REC_BASE:#010x}; window [{GO_WINDOW[0]:#010x}, {GO_WINDOW[1]:#010x})")
++    print(f"# k0 pool [{GO_K0_POOL[0]:#010x}, {GO_K0_POOL[1]:#010x})  120 x 0x2A0")
++    print(f"# k1 pool [{GO_K1_POOL[0]:#010x}, {GO_K1_POOL[1]:#010x})   60 x 0x18 (above the window)")
++    print("# Model: one open pops one k=1 node; the close pushes it back -> the k=1 heads")
++    print("# are expected UNCHANGED after one GetObject.  k=1 nodes are unreadable by 0x1027.")
++    print("# The probe cannot count k=1 allocations; it can falsify the net-zero model and")
++    print("# observe a permanent k=0 dentry insertion (cold path).")
++    _emit("STEP", comment="0 OpenSession + baseline control blocks (0x1027 Send, mode 0)")
++    _emit("CMD", OP_OPEN, [1], "OpenSession(1)")
++    for off, label in GO_BLOCKS:
++        _emit("CMD", OP_RDWR, [off], f"baseline {label} [+0x{off:04X}]")
++    _emit("STEP", comment="0b stability double-read")
++    for off, label in GO_BLOCKS:
++        _emit("CMD", OP_RDWR, [off], f"baseline re-read {label} [+0x{off:04X}]")
++    _emit("STEP", comment="1 GetObjectHandles (0x1007); pick min(handle)")
++    _emit("CMD", 0x1007, [0x00010001, 0x00000000, 0x00000000],
++          "GetObjectHandles(store 0x00010001); data phase parsed, min handle chosen")
++    _emit("STEP", comment="2 pre-request control blocks")
++    for off, label in GO_BLOCKS:
++        _emit("CMD", OP_RDWR, [off], f"pre {label} [+0x{off:04X}]")
++    _emit("STEP", comment="3 ONE GetObject (0x1009) for the min handle; data discarded")
++    _emit("CMD", 0x1009, [0], "GetObject(handle = min of the 0x1007 list); NO window write")
++    _emit("STEP", comment="4 post-request control blocks + bounded k0 in-use walk")
++    for off, label in GO_BLOCKS:
++        _emit("CMD", OP_RDWR, [off], f"post {label} [+0x{off:04X}]")
++    _emit("CMD", OP_RDWR, [0x121E], "k0 in-use head (walk start; one Send per node)")
++    _emit("CMD", OP_CLOSE, [], "CloseSession")
++    print("# decision: k1 heads moved -> K1_HEADS_MOVED (model falsified or concurrent k1")
++    print("# activity); k0 heads moved -> K0_ACTIVITY (dentry insertion observed); neither ->")
++    print("# K1_STABLE (model-consistent; the k1 count is NOT proven by this probe).")
++    print("# dry run complete - nothing was sent")
++    return 0
++
++
++def run_getobject_probe_live() -> int:
++    mod = _load_writer()
++    link = Link(factory=mod.PtpUsb, port_reset=_usb_port_reset, log_fn=log)
++    try:
++        try:
++            link.reconnect("getobject probe: reset the port and open a fresh session")
++        except LinkLost as exc:
++            log(f"ABORT: cannot open the camera: {exc}")
++            return 3
++        try:
++            res = go_probe_run(_GoLinkIO(link), emit=log)
++        finally:
++            link.close_session()
++        log(f"VERDICT {res['verdict']}")
++        for r in res["reasons"]:
++            log(f"  - {r}")
++        if res.get("handle") is not None:
++            log(f"  handle {res['handle']:#010x}; handles {len(res['handles'])}; "
++                f"GetObject {res.get('getobject')}")
++        if res.get("walk"):
++            nodes, stop = res["walk"]
++            log(f"  k0 in-use walk: {len(nodes)} nodes, stop={stop}")
++        return 0 if res["verdict"] in ("K1_STABLE", "K0_ACTIVITY") else 1
++    finally:
++        try:
++            link.close_session()
++        except Exception:
++            pass
++        link.close()
++
++
+ def _load_writer():
+     """Import the validated PtpUsb framing from sidc-write.py (same directory)."""
+     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sidc-write.py")
+@@ -2716,7 +3011,21 @@
+     ap.add_argument("--restore", action="store_true", help="write the installed hook family back")
+     ap.add_argument("--i-understand-this-is-owner-gated", action="store_true",
+                     help="required with --run/--restore: Phase B needs explicit owner approval")
++    ap.add_argument("--getobject-probe", action="store_true",
++                    help="T-276 read-only probe: four 0x1027 Send block reads, GetObjectHandles, one GetObject (data discarded), re-read; no window write")
+     args = ap.parse_args()
++    if args.getobject_probe:
++        if (args.plan or args.check_image or args.merged or args.readout or args.memread
++                or args.memread_b or args.memread_l1 or args.memread_c
++                or args.memread_l1s or args.restore):
++            print("REFUSING: --getobject-probe is a standalone mode")
++            return 2
++        if args.run:
++            if not args.i_understand_this_is_owner_gated:
++                print("REFUSING: --run requires --i-understand-this-is-owner-gated")
++                return 2
++            return run_getobject_probe_live()
++        return plan_getobject_probe()
+     if args.memread_l1:
+         args.memread_b = True
+     if args.memread_c:

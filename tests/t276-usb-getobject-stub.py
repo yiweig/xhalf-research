@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+"""T-276 stub test: the read-only GetObject probe mode + the 16 standing pins.
+
+Static/offline.  tools/h12/sidc-payload.py is not writable from the T-276
+session, so the amendment is staged: this test runs
+`scripts/disassembly/t276_usb_getobject.py --verify-copy DIR`, which writes a
+patched copy of the tool (from the exact diff) and re-hashes all 16 standing
+CLI pins against it, then imports that copy and drives `go_probe_run()` with a
+scripted transport.  The working tool is never touched.
+
+    python3 -I tests/t276-usb-getobject-stub.py            # full report
+    python3 -I tests/t276-usb-getobject-stub.py --check    # failures + count
+
+Exit codes: 0 = pass; 1 = a check failed; 2 = dependency/subprocess problem.
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import io
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+from contextlib import redirect_stdout
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+STATIC = os.path.join(REPO, "scripts", "disassembly", "t276_usb_getobject.py")
+LIVE_TOOL = os.path.join(REPO, "tools", "h12", "sidc-payload.py")
+
+VFS = 0x40E4E8A0
+REC = 0x40E4DF02
+K0_BASE = 0x40E4F158
+K1_BASE = 0x40E62C58
+PLAN_SHA = "6cb08cb1ab69cf00d0565e51911634b4a32f37597aeb286ebf83939cbfb8a225"
+LIVE_SHA = "ad70b7e38fc555abc5ec5fd8713d73103b176c11085e8b669be8d6bf3eea09a3"
+
+CHECKS = 0
+FAILS: list[str] = []
+
+
+def check(cond: bool, label: str) -> None:
+    global CHECKS
+    CHECKS += 1
+    if not cond:
+        FAILS.append(label)
+
+
+def eq(got, want, label: str) -> None:
+    check(got == want, f"{label}: got {got!r}, want {want!r}")
+
+
+def good_blocks():
+    return {
+        0x121A: [K0_BASE, 0, 0x2A0, 0x78],
+        0x122A: [0x4005B8E4, 0x4005B90C, 0x4005B72C, K1_BASE],
+        0x123A: [K1_BASE, 0, 0x18, 0x3C],
+        0x124A: [0x4005B8C4, 0, 0, K0_BASE],
+    }
+
+
+class FakeIO:
+    """Scripted probe adapter: 0x1027 Send reads and command/data phases."""
+
+    def __init__(self, pre, post=None, handles=None, obj_data=b"",
+                 getobject_code=0x2001, handles_code=0x2001, extra=None):
+        self.pre = {k: list(v) for k, v in pre.items()}
+        self.post = {k: list(v) for k, v in (post or pre).items()}
+        self.handles = handles if handles is not None else struct.pack("<III", 2, 5, 3)
+        self.obj_data = obj_data
+        self.getobject_code = getobject_code
+        self.handles_code = handles_code
+        self.extra = extra or {}
+        self.phase = "pre"
+        self.reads: list[int] = []
+        self.cmds: list[tuple[int, tuple[int, ...]]] = []
+
+    def read16(self, off):
+        self.reads.append(off)
+        if off in self.extra:
+            return 0x2001, list(self.extra[off])
+        src = self.pre if self.phase == "pre" else self.post
+        return 0x2001, list(src[off])
+
+    def cmd_data(self, op, params):
+        self.cmds.append((op, tuple(params)))
+        if op == 0x1007:
+            return self.handles_code, [], self.handles
+        if op == 0x1009:
+            self.phase = "post"
+            return self.getobject_code, [], self.obj_data
+        raise AssertionError(f"unexpected command {op:#06x}")
+
+
+class _Buf:
+    """pyusb's read() returns an array-like with .tobytes(); emulate that."""
+
+    def __init__(self, raw):
+        self.raw = raw
+
+    def tobytes(self):
+        return self.raw
+
+
+class FakeEp:
+    def __init__(self, packets):
+        self.packets = list(packets)
+
+    def read(self, size, timeout=None):
+        if not self.packets:
+            raise AssertionError("no more packets")
+        return _Buf(self.packets.pop(0))
+
+
+class FakeTransport:
+    def __init__(self, packets):
+        self.ep_in = FakeEp(packets)
+        self.sent = []
+
+    def cmd(self, code, params):
+        self.sent.append((code, tuple(params)))
+
+
+def frame(typ, code, tid, payload=b""):
+    ln = 12 + len(payload)
+    return struct.pack("<IHHI", ln, typ, code, tid) + payload
+
+
+def load_module(path: str, name: str):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def main() -> int:
+    tmp = tempfile.mkdtemp(prefix="t276-stub-")
+    print("# T-276 stub test (staged patch; the working tool is untouched)")
+
+    # --- 1. the staged patch: write a patched copy and re-hash the 16 pins ----
+    proc = subprocess.run([sys.executable, "-I", STATIC, "--verify-copy", tmp],
+                          capture_output=True, text=True)
+    out = proc.stdout
+    check(proc.returncode == 0, f"static --verify-copy rc {proc.returncode}: {proc.stderr[-300:]}")
+    check("17/17 pins" in out, "static --verify-copy reports 17/17 pins")
+    check(out.count("PASS") >= 17, "at least 17 PASS lines")
+    for line in out.splitlines():
+        if line.startswith("FAIL"):
+            FAILS.append(f"pin failed: {line}")
+    patched = os.path.join(tmp, "sidc-payload.py")
+    check(os.path.isfile(patched), "patched copy written")
+    if not os.path.isfile(patched):
+        print(f"FAIL: {len(FAILS)} failure(s)")
+        return 1
+    with open(LIVE_TOOL, "rb") as fh:
+        live_sha = hashlib.sha256(fh.read()).hexdigest()
+    eq(live_sha, LIVE_SHA, "the working tool is still the T-271 state")
+    mod = load_module(patched, "t276_patched_tool")
+    check(hasattr(mod, "go_probe_run") and hasattr(mod, "plan_getobject_probe"),
+          "the patched copy carries the new mode")
+
+    # --- 2. the new plan: read-only, no write arm, no 0x1021..0x1026 ---------
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        rc = mod.plan_getobject_probe()
+    plan = buf.getvalue()
+    eq(rc, 0, "plan rc")
+    eq(hashlib.sha256(plan.encode()).hexdigest(), PLAN_SHA,
+       "plan hash (recorded; drift guard)")
+    check("No window writes" in plan, "plan states no window writes")
+    check("op=0x1007" in plan and "op=0x1009" in plan, "plan has 0x1007 and 0x1009")
+    check("op=0x1014" in plan and "op=0x1002" in plan, "plan opens/closes the session")
+    for bad in (0x1021, 0x1022, 0x1023, 0x1024, 0x1025, 0x1026):
+        check(f"op=0x{bad:04X}" not in plan, f"plan never sends 0x{bad:04x}")
+    send_offsets = set()
+    for line in plan.splitlines():
+        if line.startswith("CMD op=0x1027"):
+            p1 = int(line.split("p1=0x")[1].split()[0], 16)
+            send_offsets.add(p1)
+            check(p1 < 0x10000, f"0x1027 Send offset {p1:#x} has no write bit")
+    eq(send_offsets, {0x121A, 0x122A, 0x123A, 0x124A, 0x121E},
+       "the plan reads only the four blocks and the k0 in-use head")
+
+    # --- 3. happy path: k=1 heads stable, min handle chosen -------------------
+    io_ok = FakeIO(good_blocks(), obj_data=b"X" * 0x1234)
+    res = mod.go_probe_run(io_ok, emit=lambda *_: None)
+    eq(res["verdict"], "K1_STABLE", "happy path verdict")
+    eq(res["handle"], 3, "min handle chosen")
+    eq(res["getobject"], {"code": 0x2001, "bytes": 0x1234}, "GetObject data discarded")
+    eq([c[0] for c in io_ok.cmds], [0x1007, 0x1009], "exactly one 0x1007 and one 0x1009")
+    eq(io_ok.cmds[0][1], (0x00010001, 0, 0), "GetObjectHandles params")
+    eq(io_ok.cmds[1][1], (3,), "GetObject params = the min handle")
+    check(all(off < 0x10000 for off in io_ok.reads), "every 1027 read is a Send")
+
+    # --- 4. K0_ACTIVITY: a dentry insertion persists ------------------------
+    post = good_blocks()
+    post[0x121A] = [K0_BASE + 0x2A0, K0_BASE, 0x2A0, 0x78]
+    node0 = K0_BASE
+    extra = {
+        (node0 - REC) & 0xFFFF: [0, 0, 0, 0],
+        ((node0 - REC) + 0x80) & 0xFFFF: [0, 0, 0x00000000, 0],
+    }
+    io_k0 = FakeIO(good_blocks(), post=post, extra=extra, obj_data=b"x")
+    res = mod.go_probe_run(io_k0, emit=lambda *_: None)
+    eq(res["verdict"], "K0_ACTIVITY", "k0 delta verdict")
+    check(res["walk"] is not None and len(res["walk"][0]) == 1, "k0 in-use walk found node0")
+    eq(res["walk"][0][0]["ref"], 0, "walked node refcount")
+    eq(res["deltas"]["0x121a.free"], True, "k0 free head moved")
+    eq(res["deltas"]["0x121a.inuse"], True, "k0 in-use head moved")
+
+    # --- 5. K1_HEADS_MOVED: the net-zero model is falsified ----------------
+    post = good_blocks()
+    post[0x123A] = [K1_BASE + 0x18, 0, 0x18, 0x3C]
+    res = mod.go_probe_run(FakeIO(good_blocks(), post=post), emit=lambda *_: None)
+    eq(res["verdict"], "K1_HEADS_MOVED", "k1 head drift verdict")
+    check(any("k=1" in r for r in res["reasons"]), "k1 drift reason names k=1")
+
+    # --- 6. baseline mismatch aborts before any GetObject -------------------
+    bad = good_blocks()
+    bad[0x122A] = [0xDEADBEEF, 0x4005B90C, 0x4005B72C, K1_BASE]
+    io_bad = FakeIO(bad)
+    res = mod.go_probe_run(io_bad, emit=lambda *_: None)
+    eq(res["verdict"], "INCONCLUSIVE", "bad baseline verdict")
+    eq(io_bad.cmds, [], "no command is sent after a bad baseline")
+    check(any("baseline" in r for r in res["reasons"]), "bad baseline reason")
+
+    # --- 7. GetObjectHandles failure aborts before GetObject ---------------
+    io_h = FakeIO(good_blocks(), handles_code=0x2013)
+    res = mod.go_probe_run(io_h, emit=lambda *_: None)
+    eq(res["verdict"], "INCONCLUSIVE", "handles failure verdict")
+    eq([c[0] for c in io_h.cmds], [0x1007], "no 0x1009 after a handles failure")
+
+    # --- 8. GetObject failure is recorded, not silently PASS --------------
+    io_g = FakeIO(good_blocks(), getobject_code=0x2013)
+    res = mod.go_probe_run(io_g, emit=lambda *_: None)
+    eq(res["verdict"], "INCONCLUSIVE", "GetObject failure verdict")
+    check(any("0x2013" in r for r in res["reasons"]), "GetObject failure reason")
+
+    # --- 9. the data-phase parser (packet framing) -------------------------
+    p = FakeTransport([
+        frame(2, 0x0000, 7, b"ABCDEFGH"),
+        frame(3, 0x2001, 7),
+    ])
+    code, params, data = mod._go_cmd_data(p, 0x1009, [9])
+    eq(code, 0x2001, "data-phase response code")
+    eq(data, b"ABCDEFGH", "data-phase bytes collected")
+    eq(p.sent, [(0x1009, (9,))], "data-phase command sent once")
+    p2 = FakeTransport([frame(1, 0x0000, 1)])
+    try:
+        mod._go_cmd_data(p2, 0x1009, [9])
+        check(False, "unexpected packet type must abort")
+    except mod.ProbeAbort:
+        check(True, "unexpected packet type aborts")
+    p3 = FakeTransport([frame(2, 0x0000, 1, b"Z" * 8), frame(2, 0x0000, 1, b"Z" * 8)])
+    try:
+        mod._go_cmd_data(p3, 0x1009, [9], byte_cap=4)
+        check(False, "data cap must abort")
+    except mod.ProbeAbort:
+        check(True, "data cap aborts")
+
+    # --- 10. every plan 0x1027 line is a Send (no write arm) ---------------
+    for line in plan.splitlines():
+        if line.startswith("CMD op=0x1027"):
+            p1 = int(line.split("p1=0x")[1].split()[0], 16)
+            check((p1 >> 16) == 0, "no 0x1027 write arm (bit 16 clear)")
+
+    # --- 11. the live tool, if the lead has applied the patch --------------
+    proc = subprocess.run([sys.executable, "-I", LIVE_TOOL, "--getobject-probe"],
+                          capture_output=True, text=True)
+    if proc.returncode == 0:
+        eq(hashlib.sha256(proc.stdout.encode()).hexdigest(), PLAN_SHA,
+           "live tool plan hash")
+        print("# note: the live tool carries the amendment; plan hash matches")
+    else:
+        print("# note: the live tool is unpatched (staged diff); pin identity was "
+              "proved on the patched copy")
+
+    print()
+    if FAILS:
+        print(f"FAIL: {len(FAILS)} of {CHECKS} checks failed")
+        for f in FAILS:
+            print(f"  - {f}")
+        return 1
+    print(f"PASS: {CHECKS} checks, 0 FAIL")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
