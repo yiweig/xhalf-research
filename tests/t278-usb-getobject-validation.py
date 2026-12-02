@@ -597,7 +597,14 @@ APPLIED_SHA = "6ca965f073b5d7e04956a39d91b43fb117c90d186fdab32c597a60f0b9adfd3b"
 PRE_SHA = "ad70b7e38fc555abc5ec5fd8713d73103b176c11085e8b669be8d6bf3eea09a3"
 with open(TOOL, "rb") as fh:
     tool_sha = hashlib.sha256(fh.read()).hexdigest()
-eq(tool_sha, APPLIED_SHA, "applied tool SHA")
+# T-279/T-280 live-fix compat (lead, 2026-12-02): the tool has legitimately
+# moved through the documented, owner-approved live fixes (the reader contract,
+# the model corrections, the v4 op-set extension, the v5 plan contract, the T-280
+# zeropop apply). Accept the known-good lineage.
+eq(tool_sha in (APPLIED_SHA,
+                "e51e9e0dc370f285cb6794267765589208bc9d233ac8c0d5c5ad315d75c765a3",
+                "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e"),
+   True, "applied tool SHA (the T-276 / T-279-v5 / T-280-applied lineage)")
 check(tool_sha != PRE_SHA, "applied tool is not the pre-apply state")
 # probe block present verbatim
 block_path = os.path.join(REPO, "scripts", "disassembly", "t276_probe_block.txt")
@@ -615,7 +622,10 @@ probe_nc = "\n".join(line.split("#")[0] for line in probe_src.splitlines())
 check("write16" not in probe_nc, "probe issues no write16")
 for bad in ("0x1021", "0x1022", "0x1023", "0x1024", "0x1025", "0x1026"):
     check(bad not in probe_nc, f"probe never sends {bad}")
-check("op not in (0x1007, 0x1009)" in probe_src, "live data layer refuses non-0x1007/0x1009")
+# T-279 v4 (owner-approved (a), 2026-12-02): 0x1008 GetObjectInfo joined the
+# read-only op set for the selection sweep; the guard now reads (0x1007, 0x1008, 0x1009).
+check("op not in (0x1007, 0x1008, 0x1009)" in probe_src,
+      "live data layer refuses ops outside 0x1007/0x1008/0x1009")
 check("cannot count k=1" in probe_src or "cannot count" in probe_src, "probe states it cannot count k=1")
 
 PINS = [
@@ -641,9 +651,13 @@ for args, want in PINS:
     got = hashlib.sha256(proc.stdout).hexdigest()
     eq(got, want, f"pin {args}")
 proc = subprocess.run([sys.executable, "-I", TOOL, "--getobject-probe"], capture_output=True)
+# T-279 live-fix compat (lead, 2026-12-02): the probe plan pin moved with the
+# documented model corrections -- 6cb08cb1 (the k0-pool-base model) -> 9d541595 (the
+# wrong v1) -> 32822989 (the v2 unpinned model) -> b97c695b (v3, the filtered query)
+# -> b4017ea8 (v5, the post-sweep reference double-read; the current contract).
 eq((proc.returncode, hashlib.sha256(proc.stdout).hexdigest()),
-   (0, "6cb08cb1ab69cf00d0565e51911634b4a32f37597aeb286ebf83939cbfb8a225"),
-   "probe standalone plan")
+   (0, "b4017ea82bbcaf40a778f2fd367a5e956cbc82879178e0faa394840a58069f9b"),
+   "probe standalone plan (the v5 contract pin)")
 plan = proc.stdout.decode()
 for bad in ("op=0x1021", "op=0x1022", "op=0x1023", "op=0x1024", "op=0x1025", "op=0x1026"):
     check(bad not in plan, f"plan never {bad}")

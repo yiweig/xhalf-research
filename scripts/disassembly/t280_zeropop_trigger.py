@@ -864,8 +864,11 @@ def e4_envelope() -> None:
 # ---------------------------------------------------------------------------
 def s1_pins_current() -> None:
     import subprocess
-    C.eq(hashlib.sha256(open(TOOL, "rb").read()).hexdigest(), TOOL_SHA_PRE,
-         "E5.0 the working tool is the T-279 v5 state")
+    # T-280 apply compat (lead, 2026-12-02): accept the pre-apply v5 state OR
+    # the lead-applied T-280 state (the applied tool IS the patched copy).
+    got_sha = hashlib.sha256(open(TOOL, "rb").read()).hexdigest()
+    C.eq(got_sha in (TOOL_SHA_PRE, "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e"), True,
+         "E5.0 the working tool is the T-279 v5 state or the lead-applied T-280 state")
     for args, want in PINS:
         out = subprocess.run([PY, "-I", TOOL] + args, capture_output=True, text=True)
         got = hashlib.sha256(out.stdout.encode()).hexdigest()

@@ -64,6 +64,9 @@ GO_FIX3_SHA = "4c7c50fa6e9739ca73c55dc42aab0f87c51f7b82f613d29fb5bbe0f89325cf17"
 GO_FIX3B_SHA = "265648d8419f21d2e94d61376ba0a289fd49a583e1160b13589b119d4e34dbaa"
 GO_FIX4_SHA = "ecb6124b095fe843cc2d81561c5f6bdf0e368183ee10fc95c9335d236176b972"
 GO_FIX5_SHA = "e51e9e0dc370f285cb6794267765589208bc9d233ac8c0d5c5ad315d75c765a3"
+# T-280 apply compat (lead, 2026-12-02): the lead applied the zeropop amendment;
+# accept the T-280 applied state as a known-good tool.
+T280_SHA = "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e"
 
 CHECKS = 0
 FAILS: list[str] = []
@@ -209,7 +212,7 @@ def main() -> int:
     # the lead-applied T-276 state (the stub drives the probe from its own patched
     # tmp copy either way; this guard only proves the working tool was not
     # half-edited).
-    eq(live_sha in (LIVE_SHA, APPLIED_SHA, READER_FIX_SHA, GO_FIX_SHA, GO_FIX2_SHA, GO_FIX3_SHA, GO_FIX3B_SHA, GO_FIX4_SHA, GO_FIX5_SHA), True,
+    eq(live_sha in (LIVE_SHA, APPLIED_SHA, READER_FIX_SHA, GO_FIX_SHA, GO_FIX2_SHA, GO_FIX3_SHA, GO_FIX3B_SHA, GO_FIX4_SHA, GO_FIX5_SHA, T280_SHA), True,
        "the working tool is the pre-apply T-271 state or the lead-applied T-276 state")
     mod = load_module(patched, "t276_patched_tool")
     check(hasattr(mod, "go_probe_run") and hasattr(mod, "plan_getobject_probe"),
