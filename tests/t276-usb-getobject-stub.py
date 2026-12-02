@@ -40,6 +40,9 @@ LIVE_SHA = "ad70b7e38fc555abc5ec5fd8713d73103b176c11085e8b669be8d6bf3eea09a3"
 # written, so the live tool had to be the unpatched T-271 state; after the lead applied
 # the patch verbatim, the live tool is the post-apply state. Accept either.
 APPLIED_SHA = "6ca965f073b5d7e04956a39d91b43fb117c90d186fdab32c597a60f0b9adfd3b"
+# T-279 live fix (lead, 2026-12-02): the reader-contract fix moved the tool again;
+# accept the three known-good states (pre-apply / T-276-applied / reader-fixed).
+READER_FIX_SHA = "a33265db52f2662c3be3c2961cc6ac1f1037391b9d7676d60270f19506d2385d"
 
 CHECKS = 0
 FAILS: list[str] = []
@@ -164,7 +167,7 @@ def main() -> int:
     # the lead-applied T-276 state (the stub drives the probe from its own patched
     # tmp copy either way; this guard only proves the working tool was not
     # half-edited).
-    eq(live_sha in (LIVE_SHA, APPLIED_SHA), True,
+    eq(live_sha in (LIVE_SHA, APPLIED_SHA, READER_FIX_SHA), True,
        "the working tool is the pre-apply T-271 state or the lead-applied T-276 state")
     mod = load_module(patched, "t276_patched_tool")
     check(hasattr(mod, "go_probe_run") and hasattr(mod, "plan_getobject_probe"),

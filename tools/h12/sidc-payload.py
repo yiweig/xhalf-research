@@ -1661,7 +1661,14 @@ class _GoLinkIO:
         self._link = link
 
     def read16(self, off):
-        return self._link.read16(off)
+        # T-279 live fix (lead, 2026-12-02): honor the documented contract
+        # (code, [4 block words]). The raw 0x1027 reply is [pad, w0, w1, w2, w3]
+        # with the block at params[1:5] -- the nine-round-live-proven slice
+        # (restore_hook, line ~1936). Returning the raw list made every
+        # downstream index read one word early; the first live run caught it
+        # as a baseline layout mismatch and refused BEFORE any GetObject.
+        code, params = self._link.read16(off)
+        return code, [int(w) & 0xFFFFFFFF for w in params[1:5]]
 
     def cmd_data(self, op, params, byte_cap=GO_BYTES_CAP):
         if op not in (0x1007, 0x1009):
