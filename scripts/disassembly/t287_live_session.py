@@ -114,7 +114,7 @@ def run_live(mod):
         # ---- phase 1: the COLDDATA backup (protocol only; no arming) ----
         rec = bytearray()
         for i, off in enumerate(range(0, 0x400, 0x10)):
-            code, blk = link.read16(off)
+            code, blk = io.read16(off)
             if code != 0x2001 or not blk or len(blk) != 4:
                 print(f"T287 ABORT: the COLDDATA Send at {off:#06x} -> code {code:#06x}; "
                       "stop the session (the drain rule; no blind retry)", flush=True)
@@ -143,7 +143,7 @@ def run_live(mod):
         for name, chs, path in armed_plan(mod):
             blob = bytearray()
             for i, (src, ln) in enumerate(chs):
-                code, blk = link.read16(FREE_HEAD_OFF)
+                code, blk = io.read16(FREE_HEAD_OFF)
                 if code != 0x2001 or not blk or len(blk) != 4:
                     print(f"T287 ABORT: the 0x123A P0 read -> {code:#06x}", flush=True)
                     return 1
