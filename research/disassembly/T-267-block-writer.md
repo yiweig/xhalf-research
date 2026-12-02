@@ -378,3 +378,28 @@ boot-ROM/low-memory image.
 * **Reproducible artifacts:** this report and `scripts/disassembly/t267_block_writer.py` (hashes
   above). Nothing promoted; no Linear/Notion write; no device interaction; no extraction.
 * **Single best next experiment:** the cold-boot vs warm-reset residency differential in §7.
+
+---
+
+**Validation addendum (lead, 2026-12-01, after T-270 — PASS, 82/82; no grade change on any
+claim):** T-270 independently re-derived V1–V6 from the primary bytes
+(`research/validation/T-270.md` + `tests/t270-blockwriter-validation.py`, commit `0b47a42`;
+its census reproduces the 510,336 branch words exactly; the lead re-ran the test 82/82). Two
+citation-precision corrections from the validator, recorded so future readers cite the precise
+forms:
+
+1. **The USB selection chain (§1.3):** `0x401E1D20..0x401E1DA0` is the *handler* range. The
+   bRequest `0xFD` compare is upstream at `0x401E1A34` (`E35100FD`), and the wIndex dispatch is
+   `0x401E1B00..58` with the 7-entry table at `0x401E1B60` (`[6]=0x401E1D20`). Cite the chain
+   `0x401E1A34 → 0x401E1B00 → 0x401E1D20`. (wIndex is tested arithmetically — `0x4F7` is not
+   A32-imm encodable, so immediate searches miss it.) The host-driven conclusion is unaffected.
+2. **The gate (§1.4):** the checked word is `[0x40000AD4] = ((r1s+0x1FF)>>9)`; the `r0s`/`mul`
+   words feed only `[0x40000AD0]`. The report's `r0=r1=0` shorthand reaches the right result on
+   the measured unanimous-zero head; the precise form is in the T-270 report (V6.4/V6.4b record
+   the tst-branch sensitivity — a single-word head flip is honestly ambiguous, which is why the
+   measured both-zero head matters).
+
+The T-249 §7.4 correction (§3) is validated: the stored low-page value is `0x00005615`
+(no `movt` — `0x3F005615` is unsupported under *either* MOVW reading); T-161's base-PA-0
+reading stands.
+
