@@ -336,6 +336,57 @@ def use_memread_layout_b() -> None:
     global MR_A_OFF, MR_A_VA
     MR_A_OFF, MR_A_VA = MR_B_A_OFF, MR_B_A_VA
 
+# --- T-261 mode-2 bounded-read variant (SELECTABLE, NOT the default) ---------
+# One 424-byte A32 payload at the T-255 layout-B placement.  A host-written
+# request block selects mode 2 only: src must lie in the F88-measured 64-KB
+# Normal WB large page at 0x3F000000, len is bounded by the 352-B data area, and
+# the payload reads L2[0] (at VA 0x3F006400) and requires the 64-KB large-page
+# descriptor 0x3F005415 before the first target read.  MR_POOL_WORDS lets
+# _check_image_memread skip the whole literal pool (6 / 8 / 10); every other
+# m2-specific check is gated on M2READ, so the existing outputs are byte-identical.
+M2READ = False
+MR2_SRC = 0x3f000b34          # the first target (F72 re-point; F88 measured)
+MR2_LEN = 0x160                 # the first round's byte length
+MR2_MAXLEN = 0x160              # the data-area capacity (OUT_LEN - DATA_OFF)
+MR2_PAGE = 0x3f000000          # the measured Normal WB large page
+MR2_PAGE_LEN = 0x10000            # 64 KB
+MR2_L2_VA = 0x3f006400        # the coarse L2; word 0 == L2[0]
+MR2_DESC = 0x3f005415          # the reachable builder's fill value
+MR2_IMAGE_WORDS = [
+    0xE59FC178, 0xE58C0018, 0xE58C101C, 0xE59C3020, 0xE2833001, 0xE58C3020,
+    0xE59F2164, 0xE1530002, 0x1A000051, 0xE59C3000, 0xE59F2158, 0xE1530002,
+    0x1A000044, 0xE59C0004, 0xE3500002, 0x1A000041, 0xE59C1008, 0xE59C200C,
+    0xE59C3010, 0xE0833001, 0xE0833002, 0xE0833000, 0xE59F012C, 0xE0833000,
+    0xE59C0014, 0xE1530000, 0x1A000036, 0xE3110003, 0x1A000036, 0xE3120003,
+    0x1A000034, 0xE3520E16, 0x8A000032, 0xE59F0104, 0xE0413000, 0xE3530801,
+    0x2A00002E, 0xE0833002, 0xE3530801, 0x8A00002B, 0xEE123F10, 0xE59F00E8,
+    0xE0033000, 0xE59F00E4, 0xE1530000, 0x1A000027, 0xEE123F50, 0xE3530021,
+    0x1A000024, 0xE2803B09, 0xE5930000, 0xE58C003C, 0xE59F30C4, 0xE0003003,
+    0xE59F00C0, 0xE1530000, 0x1A00001E, 0xE0813002, 0xE28C0040, 0xE3A0C000,
+    0xE1510003, 0x2A000003, 0xE4912004, 0xE4802004, 0xE08CC002, 0xEAFFFFF9,
+    0xE1A0200C, 0xE59FC06C, 0xE58C202C, 0xE040300C, 0xE2433040, 0xE1A03123,
+    0xE58C3028, 0xE59C1008, 0xE58C1034, 0xE59C200C, 0xE58C2038, 0xE59F2068,
+    0xE58C2030, 0xE3A02001, 0xE58C2024, 0xEA000008, 0xE3A020E0, 0xEA000004,
+    0xE3A020E1, 0xEA000002, 0xE3A020E2, 0xEA000000, 0xE3A020E3, 0xE58C2024,
+    0xEAFFFFFF, 0xE59C0018, 0xE59C101C, 0xE59FF000, 0xE320F000, 0x4005B90C,
+    0x40E4EB00, 0x5A5A0001, 0x52455100, 0x5A5A5A5A, 0x3F000000, 0xFFFFE000,
+    0x3F004000, 0xFFFF0033, 0x3F000011, 0x52454144,
+]
+MR2_IMAGE_LEN = 424
+MR2_IMAGE_SHA256 = "f394cb077d5d08e0d3fdab74af2a08c8952175c4a5b98369fa2374823682a2c8"
+
+
+def use_m2_image() -> None:
+    """T-261: install the mode-2 bounded-read image and its request constants."""
+    global M2READ, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
+    global MR_POOL_WORDS
+    M2READ = True
+    MR_IMAGE_WORDS = list(MR2_IMAGE_WORDS)
+    MR_IMAGE_LEN = MR2_IMAGE_LEN
+    MR_IMAGE_SHA256 = MR2_IMAGE_SHA256
+    MR_MAX_ENTRIES = 0
+    MR_POOL_WORDS = 10
+
 # --- T-258 mode-1 L1-read variant (SELECTABLE, NOT the default) --------------
 # One 416-byte A32 payload at the T-255 layout-B placement.  A host-written
 # request block selects mode 1 only: the payload checks TTBR0/TTBCR, then reads
@@ -523,6 +574,14 @@ def memread_sweep(state, blocks, n, mode: int, arg0: int, arg1: int) -> dict:
         f"sum {total:#010x}")
     add("RES_ARG0/RES_ARG1 echo the request", (echo0, echo1) == (arg0 & 0xFFFFFFFF, arg1 & 0xFFFFFFFF),
         f"echo {echo0:#010x}/{echo1:#010x}")
+    if M2READ and mode == 2:
+        desc = flat[15]                     # OUT+0x3c, RES_DESC
+        add("RES_DESC is a 64-KB large page at 0x3F000000 with PL1 access",
+            (desc & 0xFFFF0003) == 0x3F000001 and (desc & 0x30) != 0,
+            f"RES_DESC {desc:#010x}")
+        add("RES_DESC equals the static 0x3F005415", desc == MR2_DESC,
+            f"{desc:#010x}", hard=False)
+        add("RES_COUNT = the requested word count (>= 1)", count >= 1, f"count {count}")
     if mode == 1 and count == MR1_ARG1:
         add("the duplicated L1[0x40E] word agrees (DATA[0x1F] == DATA[0x31])",
             data[0x1F] == data[0x31], f"{data[0x1F]:#010x} / {data[0x31]:#010x}")
@@ -766,6 +825,14 @@ def _check_image_memread() -> int:
         need(MR_DATA_OFF + 4 * MR1_ARG1 <= MR_OUT_LEN, "the L1-read capture exceeds the output")
         need(all(MR1_ARG0 <= va < 0x3F005080 for va, _c in MR1_SPANS),
              "an L1-read span left the table")
+    if M2READ:
+        need(len(MR_IMAGE_WORDS) * 4 == MR_IMAGE_LEN, "the mode-2 image length drifted")
+        need(MR2_MAXLEN == MR_OUT_LEN - MR_DATA_OFF,
+             "the mode-2 cap is not the data-area capacity")
+        need(MR_DATA_OFF + MR2_MAXLEN == MR_OUT_LEN, "the mode-2 capture exceeds the output")
+        need(MR2_PAGE <= MR2_SRC < MR2_PAGE + MR2_PAGE_LEN, "the mode-2 target left the page")
+        need(MR2_L2_VA in range(MR2_PAGE, MR2_PAGE + MR2_PAGE_LEN),
+             "the L2 read left the mode-2 page")
     blocks = mr_install_blocks()
     need(len(blocks) == MR_CODE_BLOCKS, "the install block count drifted")
     flat = [w for b in blocks for w in b]
@@ -785,7 +852,7 @@ def _check_image_memread() -> int:
         va = MR_A_VA + 4 * i
         if (w & 0x0F7F0000) == 0x051F0000 and ((w >> 12) & 0xF) != 15:
             target = va + 8 + (w & 0xFFF)
-            need(MR_A_VA + MR_IMAGE_LEN - 0x20 <= target < MR_A_VA + MR_IMAGE_LEN,
+            need(MR_A_VA + MR_IMAGE_LEN - 4 * MR_POOL_WORDS <= target < MR_A_VA + MR_IMAGE_LEN,
                  f"literal load at {va:#x} -> {target:#x} outside the pool")
         if (w >> 25) & 7 == 5 and (w >> 28) & 0xF not in (0xF,):
             off = w & 0xFFFFFF
@@ -794,7 +861,7 @@ def _check_image_memread() -> int:
             tgt = va + 8 + 4 * off
             need(MR_A_VA <= tgt < MR_A_VA + MR_CODE_SPAN,
                  f"branch at {va:#x} -> {tgt:#x} outside the image")
-    if L1READ:
+    if L1READ or M2READ:
         idx = MR_IMAGE_WORDS.index(0x4005B90C) if 0x4005B90C in MR_IMAGE_WORDS else -1
         need(0 <= idx <= len(MR_IMAGE_WORDS) - 5
              and MR_IMAGE_WORDS[idx - 1] == 0xE320F000
@@ -1103,9 +1170,13 @@ def plan_memread(mode: int, arg0: int, arg1: int) -> int:
     if mode not in (0, 1, 2):
         print(f"REFUSING: unknown memread mode {mode}")
         return 2
-    if mode not in (0, 1):
+    if mode not in (0, 1) and not (M2READ and mode == 2):
         print(f"REFUSING: unknown memread mode {mode}")
         return 2
+    if M2READ:
+        print(f"# T-261 mode-2 bounded-read image: src {arg0:#010x} len {arg1:#010x}; "
+              f"the model [{MR2_PAGE:#010x}, {MR2_PAGE + MR2_PAGE_LEN:#010x}); "
+              f"L2[0] at {MR2_L2_VA:#010x} must be {MR2_DESC:#010x}")
     if L1READ:
         print(f"# T-258 mode-1 L1-read image: {len(MR1_SPANS)} spans, {MR1_ARG1} words, "
               f"table VA {MR1_ARG0:#010x}; the spans are image constants (not host words)")
@@ -2446,6 +2517,10 @@ def main() -> int:
     ap.add_argument("--memread-l1", action="store_true",
                     help="T-258 mode-1 L1 read: the mode-1 image at layout B; reads the four "
                          "runtime L1 spans through the measured TTBR0 (implies --memread-b)")
+    ap.add_argument("--memread-c", action="store_true",
+                    help="T-261 mode-2 bounded read: the mode-2 image at layout B; reads "
+                         "--src/--len from the F88-measured 64-KB page at 0x3F000000 "
+                         "(implies --memread-b)")
     ap.add_argument("--stage", type=int, choices=(1, 2, 3), default=1,
                     help="T-249 stage: 1 = CP15+CPSR, 2 = L1 entries, 3 = bounded copy")
     ap.add_argument("--l1-start", type=lambda x: int(x, 0), default=0,
@@ -2463,11 +2538,15 @@ def main() -> int:
     args = ap.parse_args()
     if args.memread_l1:
         args.memread_b = True
+    if args.memread_c:
+        args.memread_b = True
     if args.memread_b:
         args.memread = True
         use_memread_layout_b()
         if args.memread_l1:
             use_l1_image()
+        if args.memread_c:
+            use_m2_image()
 
     variants = [name for name, on in (("--merged", args.merged), ("--readout", args.readout),
                                        ("--memread", args.memread)) if on]
@@ -2476,7 +2555,16 @@ def main() -> int:
         return 2
     mem_mode, mem_arg0, mem_arg1 = 0, 0, 0
     if args.memread:
-        if args.memread_l1:
+        if args.memread_c:
+            if (args.src % 4 or args.len % 4 or not (0 <= args.len <= MR2_MAXLEN)
+                    or not (MR2_PAGE <= args.src
+                            and args.src - MR2_PAGE + args.len <= MR2_PAGE_LEN)):
+                print(f"REFUSING: --src must lie in [{MR2_PAGE:#010x}, "
+                      f"{MR2_PAGE + MR2_PAGE_LEN:#010x}) and --len must be a "
+                      f"4-aligned value <= {MR2_MAXLEN:#x}")
+                return 2
+            mem_mode, mem_arg0, mem_arg1 = 2, args.src & 0xFFFFFFFF, args.len
+        elif args.memread_l1:
             mem_mode, mem_arg0, mem_arg1 = 1, MR1_ARG0, MR1_ARG1
         elif args.stage != 1:
             print("REFUSING: the amended Stage-1 image implements mode 0 only "
