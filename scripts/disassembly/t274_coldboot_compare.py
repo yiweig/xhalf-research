@@ -74,7 +74,11 @@ def header_checks(w):
     ok("counter is 0x5A5A0003 (seed+3, the two-pop pattern)",
        w[8] == 0x5A5A0003, "%#010x" % w[8])
     ok("RES_COUNT is 88 delivered words", w[10] == ROUND_LEN_WORDS, "%d" % w[10])
-    desc = w[14]
+    # the results area: +0x30 magic, +0x34 RES_ARG0, +0x38 RES_ARG1, +0x3C RES_DESC
+    ok("RES_MAGIC is the READ magic", w[12] == 0x52454144, "%#010x" % w[12])
+    ok("RES_ARG0 echoes the round's src", w[13] == ROUND_SRC_VA, "%#010x" % w[13])
+    ok("RES_ARG1 echoes the round's len", w[14] == 0x160, "%#010x" % w[14])
+    desc = w[15]
     passes = (desc & MASK) == DESC_EXP
     ok("RES_DESC passes the T-261 mask (recorded%s)"
        % ("" if desc == DESC_STATIC else "; NOT the static 0x3F005415 - record it"),

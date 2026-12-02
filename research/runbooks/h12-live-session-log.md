@@ -1134,3 +1134,52 @@ the committed capture; the word-wise check ran before anything was recorded;
    an earlier stage carrying the same block) is the named static follow-up.
 7. The independent validator pass follows per AGENTS.md (a consequential claim reversed).
 
+---
+
+## 36 (2026-12-02) — T-274, the cold-boot residency read (the ninth live round; owner-approved; the battery-out boot)
+
+Owner-approved (the 2026-12-02 serialization, round 1). Procedure: battery out >=10 minutes
+(the card stayed in, with EnablePTPAP.txt), reinsert, boot to the shooting screen, USB. First
+round of the session (the fresh counter seed).
+
+**The exclusivity prelude (the owner's precondition):** `ptpcamerad` does not exist on this
+macOS — the Image Capture device daemon is **`icdd`**; SIGTERM kills it but launchd relaunches
+it while the camera is attached, and `launchctl bootout` is blocked by SIP. The state as run:
+Image Capture.app and Photos.app quit; `icdd` present-but-clientless — the same daemon (up
+since Nov 22) was present through all eight prior rounds with every counter landing exactly,
+and the round's own tripwires (the counter at exactly seed+3; the code/family re-reads) would
+catch any interference.
+
+**The round (09:13-09:19, two pops, zero anomalies):** the startup reset + fresh session; the
+baseline (the heads, the placement stable/all-zero, the output region fresh, the COLDDATA
+tail 0x00000000, the sentinel clean); P1 written + verified (27 code + 26 output blocks, the
+T-249 image checks PASS); the merged gadget 0x40002740 installed + fresh. **Pop 1** (card-out
+09:15): heads 1088801592 -> 1088779416; the code re-verified; the family restored + read back
+PASS; reseat (09:17): the placement re-checked, the memory-read payload installed + fresh.
+**Pop 2** (card-out 09:18): **counter 0x5A5A0003 (seed+3, exactly the two-pop pattern),
+RES_STATE 1, RES_COUNT 88, RES_SUM 0x2ceb6668, RES_MAGIC "READ", the echoes
+0x3f000080/0x160, RES_DESC 0x3F005415 (the static word, a fourth live confirmation)**; the
+driver's sweep ALL PASS; the COLDDATA tail healthy; the family restored + verified; reseat
+(09:19): the output unchanged after the mount; the final hook block = the installed family
+`4005B8E4 4005B90C 4005B72C 40E62C58`; CloseSession 0x200a. **Zero collateral; the camera
+ends the round in stock state.**
+
+The capture extracted post-round (26 blocks via the validated Link: OpenSession + 0x1027
+Sends only, no writes): `research/captures/coldboot-stage3-capture-2026-12-02.txt`
+(SHA-256 daec6cecbd2431177896cdbd61f68cc6be442d4b1f7c3047a3f31d3da5652ce0).
+
+**THE VERDICT (the owner's pre-declaration): MATCH — all 88 words of
+[0x3F000080, 0x3F0001E0) equal the slice's [0x40E37C80, 0x40E37DE0)** (the word-wise
+t265-method comparison; the 35-overlap words 0..55: 56/56; the 32 newly-measured words
+[0x3F000160, 0x3F0001E0) also equal — the measured residency now [0x3F000080, 0x3F0001E0)).
+**The block is written on EVERY boot — not retention; the writer is a boot stage** (per
+F95: the loader's copy via the updater composition, or the staging copy's op-0xA content —
+the named static follow-up). T-267 W resolves from INCONCLUSIVE to: a boot-stage writer,
+mechanism pending the op-0xA model.
+
+**Correction (lead, same day):** the comparison script's first version read RES_DESC at word
+14 (the RES_ARG1 echo) — the driver's own sweep read the correct word (RES_DESC 0x3f005415
+PASS) and the verdict was unaffected (the data comparison starts at word 16); fixed (word 15
++ the magic/arg-echo checks added). The earlier prep commits' false "self-tested" claim was
+already corrected at 3f577d0; both corrections are retained here deliberately.
+
