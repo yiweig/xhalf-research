@@ -1974,6 +1974,55 @@ def check_r6(R: Report) -> None:
 
 
 # ---------------------------------------------------------------------------
+# The t258 suite must stay green against the doubly-amended tool
+# ---------------------------------------------------------------------------
+T258_SCRIPT = os.path.join("scripts", "disassembly", "t258_l1_read_payload.py")
+
+
+def check_t258_compat(R: Report) -> None:
+    """The T-261 follow-up: the T-258 suite survives this layer.
+
+    The T-258 script's applied-state model rebuilds its pre-amendment baseline by
+    reverse-applying its own ten hunks.  This amendment inserts into the same
+    regions (argparse, the memread dispatch, the plan header, the image check), so
+    that reconstruction is impossible; the T-258 script now detects the layer and
+    verifies its pinned behaviours directly instead (its R5.2a / R5.30-R5.34).
+    This check pins that behaviour: the suite must end green, name the layered
+    state, and never traceback.
+    """
+    path = os.path.join(repo_root(), T258_SCRIPT)
+    if not os.path.exists(path):
+        R.add("T1 the t258 suite is present", False, path)
+        return
+    try:
+        # full output (not --check): the sealed pins live in PASS detail lines
+        r = subprocess.run([sys.executable, "-I", path],
+                           capture_output=True, text=True, timeout=900)
+    except subprocess.TimeoutExpired:
+        R.add("T1 the t258 suite completes against the doubly-amended tool", False,
+              "timeout after 900 s")
+        return
+    out, err = r.stdout, r.stderr
+    summary = [ln for ln in out.splitlines() if ln.startswith("ALL ")]
+    fails = [ln for ln in out.splitlines() if ln.startswith("  FAIL ")]
+    R.add("T1 the t258 suite passes against the doubly-amended tool (rc 0, no FAIL, "
+          "no traceback)",
+          r.returncode == 0 and bool(summary) and not fails
+          and "Traceback" not in out + err,
+          f"rc {r.returncode}; {summary[0] if summary else 'no summary'}"
+          + (f"; fails {fails[:2]}" if fails else ""))
+    R.add("T2 the t258 suite names the layered state (it detects the T-261 amendment "
+          "instead of byte-reconstructing its baseline)",
+          "AMENDED + T-261" in out and "pinned behaviours" in out,
+          "`. R5 - STATE: AMENDED + T-261 (layered; pinned behaviours)` was printed")
+    R.add("T3 the t258 suite's pinned surfaces are the sealed ones "
+          "(a90068b0 / 066f4ae6 / b577f0d5 / 61d3bafe)",
+          all(x in out for x in ("a90068b0403ba6af", "066f4ae6a6366900",
+                                 "b577f0d59af98c0c", "61d3bafe83e78255")),
+          "the layered battery printed the four absolute pins")
+
+
+# ---------------------------------------------------------------------------
 def main() -> int:
     ap = argparse.ArgumentParser(description="T-261 mode-2 bounded-read payload (static)")
     ap.add_argument("--check", action="store_true", help="print failures + summary only")
@@ -2032,6 +2081,7 @@ def main() -> int:
     else:
         new_hash = None
     check_r6(R)
+    check_t258_compat(R)
 
     print("\n" + "=" * 78)
     if R.failed():

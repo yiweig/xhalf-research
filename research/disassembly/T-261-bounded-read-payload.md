@@ -1,7 +1,7 @@
 # T-261 — the mode-2 bounded-read payload (Phase A static design)
 
 **Task:** T-261 (Linear `XHF-448`). **Status:** static, read-only, offline; **no live round is authorised by this task**. Nothing here is a promotion; the lead owns canonical grades.
-**Script:** `python3 -I scripts/disassembly/t261_bounded_read_payload.py` → **122/122 checks PASS**, exit 0 (exit 1 = a self-check failed; exit 2 = slice/index/dependency). Two consecutive runs are byte-identical.
+**Script:** `python3 -I scripts/disassembly/t261_bounded_read_payload.py` → **126/126 checks PASS** against the applied tool, exit 0 (exit 1 = a self-check failed; exit 2 = slice/index/dependency). Two consecutive runs are byte-identical. **Revision 2 (2026-12-01):** the tool amendment was applied by the lead (HEAD `7870f6f`); this revision adds the T-258 compatibility pin (T1–T3) and records the T-258 suite's layered-state correction in §8.4. The image, the plan hash and R1–R4/R6 are unchanged.
 **Slice:** `firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin`, 14,910,464 B, SHA-256 `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923` (re-verified every run); index SHA-256 `323f6ed0…22a5` (verified; no index query is used — every claim below is raw-byte level). `VA = 0x40000000 + file offset` (**PROVISIONAL**, inherited).
 **Image (this task):** **106 words / 424 B**, entry **`0x40E4EF10`** (window offset `0x100E`, layout B), SHA-256 **`f394cb077d5d08e0d3fdab74af2a08c8952175c4a5b98369fa2374823682a2c8`**, hand encoder == clang byte for byte. The new tool plan hash is **`160502a24e58b95c4882d94fd6ca862619ebc40170db74ff5defad88e0a4963c`** (`--plan --memread-c --src 0x3f000b34 --len 0x160`).
 **Inputs:** the T-261 brief; T-249 and `scripts/disassembly/t249_memory_read.py` (the encoder, the interpreter, the request/result header); T-252/T-255/T-256/T-257 (the placement arc and F87); T-258/T-259 (the image-constant pattern, the post-apply-aware amendment style); **F88 (XHF-447 / T-260)** — the measured L1 read, the capture `research/captures/l1read-stage2-capture-2026-12-01.txt`, and the runbook decode (§31–33 of `research/runbooks/h12-live-session-log.md`); F72/XHF-431 (the refuted low-VA alias); `tools/h12/sidc-payload.py` at HEAD (unmodified, 125,094 B, with the T-258 rev-2 `--memread-l1` amendment applied).
@@ -23,7 +23,7 @@ A mode-2 image that fits the F87-proven 432-B layout-B span exists, at the *same
 | **R2** | The read path | **PASS** (static, with the measured F88 anchors) / **CONDITIONAL** (the runtime `L2[0]` word) | The reachable builder's chain re-derived from the slice: `L1[0x3F0]=0x3F006401` → coarse table at `0x3F006400` (domain 0) → **all 16 entries `0x3F005415`** → a 64-KB large page at `0x3F000000`, identity, **PL1 RW, XN=0, Normal WB-WA**. F88 measured the L1 word, the gate (`TTBR0 0x3F00404A`, `TTBCR 0x21`) and four successful reads inside that page. The payload closes the one unmeasured step (`L2[0]`) at runtime before the target read; the abort clause is pre-declared (§3.6). |
 | **R3** | The copy semantics | **PASS** | Data area `0x1A0 - 0x40 = 0x160 = 352 B = 88 words`; the T-249 `0x540` does not fit (superseded) and the tool's `0x140` chunk is a subset; word copy (`ldr r2,[r1],#4` / `str r2,[r0],#4`), end-exclusive unsigned loop, `RES_SUM` accumulated over exactly the copied words, `RES_COUNT` derived from the destination cursor. |
 | **R4** | The contract model | **PASS** (model) | Counter `seed+n` (n=3 on the remount pattern), `RES_STATE=1`, `RES_COUNT=88`, `RES_SUM` over the 88 words, `RES_DESC=0x3F005415`, the echoes; `n=0/1/2/3` executed; refusals `0xE0/0xE1/0xE2/0xE3` each with the read-count the design predicts. |
-| **R5** | The tool amendment (specified) | **PASS** | **Nine** anchored hunks; the **seven** sealed hashes byte-identical; the **four** check-image invariants byte-identical (`b577f0d5`, `61d3bafe`, `066f4ae6`, and the default `a375d2e7`); new plan hash `160502a2…963c`; stub rc 0 / rc 0 / mutation rc 115; the CLI refuses an out-of-model `--src`/`--len`; the script verifies the pre-apply **and** the post-apply state. |
+| **R5** | The tool amendment (specified) | **PASS** | **Nine** anchored hunks; the **seven** sealed hashes byte-identical; the **four** check-image invariants byte-identical (`b577f0d5`, `61d3bafe`, `066f4ae6`, and the default `a375d2e7`); new plan hash `160502a2…963c`; stub rc 0 / rc 0 / mutation rc 115; the CLI refuses an out-of-model `--src`/`--len`; the script verifies the pre-apply, the post-apply **and** the layered (T-258 + T-261) state, and the T-258 suite is pinned green against the layered tool (T1–T3, §8.4). |
 | **R6** | The contract wording | **PASS** (text in §7) | PASS / INCONCLUSIVE / FAIL / ANOMALY with the abort clause, plus the honest content note: the bytes at `0x3F000B34` are **not in the slice**, the read is the first look, and a descriptor or mapping-premise mismatch is a finding. |
 
 ---
@@ -257,7 +257,7 @@ The script runs the **real image words** in the T-249 interpreter against a two-
 
 **Stub round** (the real `_round_body_memread`, a fake `0x1027` window, the **real image executed** at the payload pop, R5.17–R5.21): layout B + the observed writer (`"USBSTR.TXT\0"` at `0x40E4EAB8`) → **rc 0**; layout B + a 200-character long name at object 0 → **rc 0**, `RES_COUNT = 88`, `RES_SUM = 0x8F000EF4`, `RES_DESC = 0x3F005415`; the mutation (the same round with the code at the superseded `0x40E4E900`, inside object 0's long-name buffer, plus the 200-character name) → **rc 115** (the post-merged-pop code check sees the smash); a target outside the page → the image check fails. The CLI refuses `--src 0x3F020000` and `--len 0x200` with rc 2 before any device access (R5.28/R5.29), and `--run --memread-c` still refuses without the owner-gate flag (R5.24).
 
-**Post-apply awareness:** the script detects an already-amended tool (`M2READ`, `MR2_IMAGE_WORDS`, `--memread-c`), rebuilds the pre-amendment baseline by reverse-applying the nine hunks, asserts `apply(baseline) == the tool`, and verifies the tool **at its real path** (R5.30). `--tool PATH` exercises that path against a staged copy without editing the repository's tool. Pre-apply 122/122 in the current state.
+**Post-apply awareness:** the script detects an already-amended tool (`M2READ`, `MR2_IMAGE_WORDS`, `--memread-c`), rebuilds the pre-amendment baseline by reverse-applying the nine hunks, asserts `apply(baseline) == the tool`, and verifies the tool **at its real path** (R5.30). `--tool PATH` exercises that path against a staged copy without editing the repository's tool. The current (doubly-amended) state runs **126/126**, including R5.30 and the T-258 compatibility pin T1–T3 (§8.4); the pre-apply state adds no R5.30 line.
 
 **One CLI wart, stated:** `--check-image --memread-c` still goes through the `--src`/`--len` validation, so it must be given the round's arguments (e.g. `--src 0x3f000b34 --len 0x160`). This is deliberate — the validation hunk is shared — and it is recorded here so the runbook line is exact.
 
@@ -362,12 +362,38 @@ T-258 §3.2's table lists "S=1" for `0x3F005415`. There is **no S bit in an L2 d
 4. **`RES_DESC`'s diagnostic value depends on the descriptor store landing**: the store is a plain `str` to `OUT+0x3C`, inside the unchanged output region and outside the FS writer targets (P6), but a `0xE3` that follows a *write* fault would be invisible; no such fault path exists (the write target is the payload's own RAM window).
 5. **The tool's stale `--len` help text** ("max 0x540") and the tool's "the 40 code blocks" verify-line literal are known cosmetics from T-249/T-257; the amendment does not touch them (minimal diff), and the mode-2 bound is enforced in code with its own message.
 
+### 8.4 The T-258 suite's layered-state correction (follow-up, 2026-12-01)
+
+**The failure.** With the T-261 amendment applied on top of T-258's, `t258_l1_read_payload.py --check` ended in a traceback instead of its rev-2 promise of a clean check:
+
+```
+File "scripts/disassembly/t258_l1_read_payload.py", line 1801, in main
+    hunks, baseline_src, patched_src, new_hash, applied = prep
+ValueError: not enough values to unpack (expected 5, got 3)
+```
+
+**Root cause.** The T-258 script's applied-state model verifies the singly-amended tool by *reconstructing* the pre-T-258 source (reverse-applying its ten hunks) and asserting `apply(baseline) == tool`. T-261's hunks insert into the same regions — the module-constant block, the image check, the literal-target bound, the plan header, the argparse block, the memread dispatch — so three of those ten `new` texts no longer occur verbatim (today only hunks 3, 6 and 10 survive), `reverse_hunks` raised, and the error path returned a 3-tuple to a caller that unpacks five.
+
+**The fix** (`scripts/disassembly/t258_l1_read_payload.py`, the only file changed outside this task's own paths):
+
+* a **layered-state detector** (`LATER_LAYERS` / `later_amendments` / `state_name`) recognises a known later amendment (`T-261`: `M2READ`, `MR2_IMAGE_WORDS`, `--memread-c`) and prints a clean state line — `` R5 - STATE: AMENDED + T-261 (layered; pinned behaviours)``;
+* in that state the script **stops trying to reconstruct any source** and verifies the T-258 pinned behaviours directly on the tool at its real path (R5.1/R5.30–R5.34): the six sealed hashes `649ba660 / b7cea08b / 48ed1b55 / 57cd29a0 / a375d2e7 / ab236587`, the **`--plan --memread-l1` pin `a90068b0…3decab`**, the three check-image invariants `b577f0d5…` / `61d3bafe…` / `066f4ae6…`, the owner-gate refusal, and the unchanged 416-B mode-1 image constants;
+* the source-level check becomes a *record* of which hunk texts survive (`3,6,10`, 3/10 today) with a floor (a state where none survives is a rewrite, not a layer);
+* the error path now returns a clean failure (`None` plus a message naming an undetectable state) instead of a short tuple, so **no traceback path remains**;
+* the pre-apply and singly-amended paths are untouched in semantics: `--tool` on a staged reverse-applied copy gives **103/103** (pre-apply) and **104/104** (singly amended, the rev-2 numbers), and the layered state gives **102/102**.
+
+**Pinned going forward** by T1–T3 in this task's script: the T-258 suite must exit 0 against the doubly-amended tool, print the layered state line, and print the four absolute pins.
+
+### 8.5 Scope note: `tests/t250-memory-read-validation.py` is stale, not a T-261 regression
+
+Running the older suites turned up one failure outside the T-258/T-261 surface: `t250` fails `A2.0/A2.1` (its hardcoded 146-word T-249 image and `IMG_SHA a6808ef2…`) and raises on `words[139]`. **It fails identically against the pre-T-261 tool** (`git show cce649c:tools/h12/sidc-payload.py`, demonstrated by pointing the test's tool load at that copy: A2.0, A2.1, A3.1, A3.2 fail and A3.3 raises `IndexError`). The suite is pinned to the superseded 584-B T-249 image, which T-252/T-255 replaced with the 93-word mode-0 image; it is **not** affected by this amendment and was not touched here. If the lead's battery still lists it, it needs its own re-baseline task.
+
 ---
 
 ## 9. Reproduction
 
 ```sh
-python3 -I scripts/disassembly/t261_bounded_read_payload.py              # 122 checks, full report
+python3 -I scripts/disassembly/t261_bounded_read_payload.py              # 126 checks, full report
 python3 -I scripts/disassembly/t261_bounded_read_payload.py --check      # failures + summary
 python3 -I scripts/disassembly/t261_bounded_read_payload.py --no-clang   # if clang is unavailable
 python3 -I scripts/disassembly/t261_bounded_read_payload.py --print-words
@@ -377,7 +403,7 @@ python3 -I scripts/disassembly/t261_bounded_read_payload.py --tool <copy>  # pos
 
 The script fails closed on the slice SHA-256/size and the index SHA-256; it rebuilds the image, re-derives the placement and the F88 chain from the bytes, applies the amendment **in memory** (and to temp copies of both the baseline and the patched source for the CLI battery, including the four check-image paths), runs the stub round with the real image words, and reads the committed F88 capture and runbook read-only. It writes nothing outside a temp directory and never opens the tool for writing. Two runs are byte-identical.
 
-**Hashes:** image `f394cb077d5d08e0d3fdab74af2a08c8952175c4a5b98369fa2374823682a2c8` (424 B, 106 words); new plan `160502a24e58b95c4882d94fd6ca862619ebc40170db74ff5defad88e0a4963c`; script `4cbb9e2055210489647cd8828e095a0ef0972b6f5c861c196eac83b9f9e0c85a` (two consecutive runs byte-identical).
+**Hashes:** image `f394cb077d5d08e0d3fdab74af2a08c8952175c4a5b98369fa2374823682a2c8` (424 B, 106 words); new plan `160502a24e58b95c4882d94fd6ca862619ebc40170db74ff5defad88e0a4963c`; script `c1ec7c194a5cb5b6155f3ab55768e4777740b290bb59d8fce66b23861918fa62` (two consecutive runs byte-identical).
 
 ---
 

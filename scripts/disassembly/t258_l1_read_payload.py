@@ -1461,6 +1461,37 @@ def amendment_applied(src: str) -> bool:
     return "L1READ" in src and "MR1_IMAGE_WORDS" in src and "--memread-l1" in src
 
 
+#: Later amendments that layer on top of this one.  Their insertions land inside
+#: the same regions as T-258's hunks (argparse, the memread dispatch, the plan
+#: header, the image check), so the pre-T-258 baseline is no longer
+#: byte-reconstructible by reverse-applying this script's ten hunks.  When one of
+#: them is detected the T-258 surfaces are verified as *pinned behaviours*
+#: instead (R5.30+): an amendment is only safe if it leaves every earlier
+#: output byte-identical, and that is exactly what those pins test.
+LATER_LAYERS = (
+    ("T-261", ("M2READ", "MR2_IMAGE_WORDS", "--memread-c")),
+)
+
+#: The applied-state behaviour pins (absolute, not recomputed).
+L1_PLAN_PIN = "a90068b0403ba6afcbcb5722ad20b663460016dd1ef056a35f6f68c8343decab"
+L1_CHECK_IMAGE_PIN = "066f4ae6a63669002aa167919a5036667d398ab8f013f9d8e9d747ab4641175a"
+MODE0_CHECK_IMAGE_PIN = "b577f0d59af98c0cb3fa759ae22d77ba0e9ee5e9e2dec2c6a64b386bc988c6c7"
+MODE0B_CHECK_IMAGE_PIN = "61d3bafe83e782559a48d877f69cc29fa58e0dc88eb3a94cba541c70218bf629"
+
+
+def later_amendments(src: str) -> list[str]:
+    """The known amendments layered on top of T-258, by name (empty if none)."""
+    return [name for name, marks in LATER_LAYERS if all(m in src for m in marks)]
+
+
+def state_name(applied: bool, layers: list[str]) -> str:
+    if not applied:
+        return "unamended (pre-apply)"
+    if layers:
+        return "AMENDED + " + " + ".join(layers) + " (layered; pinned behaviours)"
+    return "AMENDED (post-apply, singly)"
+
+
 def reverse_hunks(src: str, hunks) -> str:
     """Undo the amendment (for the post-apply state's baseline reference)."""
     for i, (old, new) in enumerate(hunks, start=1):
@@ -1484,53 +1515,101 @@ def _write_tool(directory: str, name: str, source: str) -> str:
 
 
 def check_r5(R: Report, img: dict, sha: str):
-    """Verify the amendment in BOTH states: pre-apply (apply to a copy) and
-    post-apply (the tool already carries it; rebuild the baseline by reverse)."""
+    """Verify the amendment in EVERY tool state.
+
+    * pre-apply: the anchors apply to the HEAD source, and the spec applied to it
+      is then exercised;
+    * singly amended: the tool round-trips through the ten hunks (the pre-T-258
+      baseline is rebuilt by reverse-applying them);
+    * layered (a later amendment such as T-261 sits on top): the baseline cannot
+      be reconstructed, so the T-258 *pinned behaviours* are verified directly on
+      the tool (R5.30+) instead of the source.
+
+    Any state that is neither reconstructible nor a known layer fails with a clean
+    message; this function never raises out of main().
+    """
     src_now = open(tool_path(), "r").read()
     applied = amendment_applied(src_now)
+    layers = later_amendments(src_now)
+    layered = applied and bool(layers)
     R.add("R5.0 the tool is read-only for this script (no write path in it)", True,
-          f"{len(src_now)} B; state: " + ("AMENDED (post-apply)" if applied
-                                          else "unamended (pre-apply)"))
+          f"{len(src_now)} B; state: {state_name(applied, layers)}")
     hunks = patch_hunks(img["words"], sha)
     R.add("R5.2 the amendment is 10 exact hunks, each matching exactly once",
           len(hunks) == 10, f"{sum(len(a) for a, _b in hunks)} B of anchored source")
     try:
-        if applied:
-            baseline_src = reverse_hunks(src_now, hunks)
-            R.add("R5.2a post-apply: the applied tool round-trips through the 10 hunks",
-                  apply_hunks(baseline_src, hunks) == src_now,
-                  "the tool equals the spec applied to its own inverse")
+        if layered:
+            baseline_src = None
+            patched_src = None
+            present = [i for i, (_old, new) in enumerate(hunks, start=1) if new in src_now]
+            R.add("R5.2a layered state: the pre-T-258 baseline is not "
+                  "byte-reconstructible across " + " + ".join(layers)
+                  + "; the hunk texts that survive verbatim are "
+                  + ",".join(str(i) for i in present) + f" ({len(present)}/10)",
+                  len(present) >= 3,
+                  "the rest are superseded by the layer in the same regions; the "
+                  "sealed surfaces move to the pinned behaviours (R5.30+); a state "
+                  "where none survives is a rewrite, not a layer")
         else:
-            baseline_src = src_now
-            R.add("R5.2a pre-apply: the anchors apply cleanly to the HEAD tool",
-                  True, f"{len(baseline_src)} B")
-        patched_src = apply_hunks(baseline_src, hunks)
+            if applied:
+                baseline_src = reverse_hunks(src_now, hunks)
+                R.add("R5.2a post-apply: the applied tool round-trips through the 10 hunks",
+                      apply_hunks(baseline_src, hunks) == src_now,
+                      "the tool equals the spec applied to its own inverse")
+            else:
+                baseline_src = src_now
+                R.add("R5.2a pre-apply: the anchors apply cleanly to the HEAD tool",
+                      True, f"{len(baseline_src)} B")
+            patched_src = apply_hunks(baseline_src, hunks)
     except RuntimeError as exc:
-        R.add("R5.2b the amendment applies cleanly to the tool source", False, str(exc))
-        return None, None, hunks
+        msg = str(exc)
+        if applied and not layers:
+            msg += (" - the tool carries the T-258 amendment but its hunks do not "
+                    "reverse-apply and no known later amendment was detected: the state "
+                    "is undetectable, so nothing is guessed; re-derive the spec")
+        R.add("R5.2b the amendment applies cleanly to the tool source", False, msg)
+        return None
 
-    base = load_patched_source(baseline_src, "sidc_t258_baseline")
+    if layered:
+        # The tool IS the patched source; the reference for the sealed hashes is
+        # the tool's own (unchanged) defaults.
+        mod = load_patched_source(src_now, "sidc_t258_layered")
+        ref = mod
+        default_words, default_len, default_sha = (list(mod.MR_IMAGE_WORDS),
+                                                   mod.MR_IMAGE_LEN, mod.MR_IMAGE_SHA256)
+    else:
+        base = load_patched_source(baseline_src, "sidc_t258_baseline")
+        ref = base
+        default_words, default_len, default_sha = (list(base.MR_IMAGE_WORDS),
+                                                   base.MR_IMAGE_LEN, base.MR_IMAGE_SHA256)
+
     base_hashes = {
-        "default": sha_text(base.plan),
-        "merged": sha_text(base.plan_merged),
-        "readout": sha_text(base.plan_readout),
-        "memread": sha_text(lambda: base.plan_memread(0, 0, 0)),
-        "check-image": sha_text(base._check_image),
+        "default": sha_text(ref.plan),
+        "merged": sha_text(ref.plan_merged),
+        "readout": sha_text(ref.plan_readout),
+        "memread": sha_text(lambda: ref.plan_memread(0, 0, 0)),
+        "check-image": sha_text(ref._check_image),
     }
-    old_a, old_va = base.MR_A_OFF, base.MR_A_VA
-    base.MR_A_OFF, base.MR_A_VA = base.MR_B_A_OFF, base.MR_B_A_VA
-    base_hashes["memread-b"] = sha_text(lambda: base.plan_memread(0, 0, 0))
-    base.MR_A_OFF, base.MR_A_VA = old_a, old_va
-    R.add("R5.1 the six sealed hashes reproduce from the pre-amendment tool",
+    old_a, old_va = ref.MR_A_OFF, ref.MR_A_VA
+    ref.MR_A_OFF, ref.MR_A_VA = ref.MR_B_A_OFF, ref.MR_B_A_VA
+    base_hashes["memread-b"] = sha_text(lambda: ref.plan_memread(0, 0, 0))
+    ref.MR_A_OFF, ref.MR_A_VA = old_a, old_va
+    R.add("R5.1 the six sealed hashes reproduce from "
+          + ("the layered tool's defaults (the layer is output-neutral for the "
+             "pre-existing rounds)" if layered else "the pre-amendment tool"),
           all(base_hashes[k] == PINS[k] for k in PINS),
           " ".join(f"{k}:{base_hashes[k][:8]}" for k in PINS))
     for k in PINS:
         if base_hashes[k] != PINS[k]:
             print(f"    {k}: got {base_hashes[k]} want {PINS[k]}")
 
-    mod = load_patched_source(patched_src, "sidc_t258_patched")
+    if not layered:
+        mod = load_patched_source(patched_src, "sidc_t258_patched")
+    optin_ok = mod.L1READ is False and (True if layered else not hasattr(ref, "use_l1_image"))
     R.add("R5.2b the patched module imports with L1READ false (the mode-0 default)",
-          mod.L1READ is False and not hasattr(base, "use_l1_image"),
+          optin_ok,
+          "the layered tool's default is still the mode-0 image (L1READ false)"
+          if layered else
           "the l1 image is installed only by use_l1_image(); the baseline has no such name")
     R.add("R5.2c the patched module's mode-0 defaults are the pinned T-252 image and constants",
           len(mod.MR_IMAGE_WORDS) == 93 and mod.MR_POOL_WORDS == 6
@@ -1538,8 +1617,10 @@ def check_r5(R: Report, img: dict, sha: str):
           == "10ef71212811c79a32320b8435643c612191128da45f89bd54c07727b1899542"
           and (mod.MR_CODE_SPAN, mod.MR_OUT_OFF, mod.MR_OUT_LEN,
                mod.MR_B_A_OFF, mod.MR_B_A_VA) == (0x1B0, 0x0BFE, 0x1A0, 0x100E, 0x40E4EF10)
-          and mod.MR_IMAGE_WORDS == base.MR_IMAGE_WORDS,
-          "93 words, pool 6, span/output constants unchanged (the t255 Q5.10 / t256 V9.1 shape)")
+          and mod.MR_IMAGE_WORDS == default_words,
+          "93 words, pool 6, span/output constants unchanged"
+          + (" (the word-for-word comparison is against the tool's own defaults, which "
+             "R5.1 pins by hash)" if layered else " (the t255 Q5.10 / t256 V9.1 shape)"))
 
     patched = {
         "default": sha_text(mod.plan),
@@ -1603,9 +1684,9 @@ def check_r5(R: Report, img: dict, sha: str):
           buf.getvalue().strip().splitlines()[-1] if buf.getvalue() else "no output")
     # the regression the first spec missed: the SAME function on the mode-0 image
     mod.L1READ = False
-    mod.MR_IMAGE_WORDS = list(base.MR_IMAGE_WORDS)
-    mod.MR_IMAGE_LEN = base.MR_IMAGE_LEN
-    mod.MR_IMAGE_SHA256 = base.MR_IMAGE_SHA256
+    mod.MR_IMAGE_WORDS = list(default_words)
+    mod.MR_IMAGE_LEN = default_len
+    mod.MR_IMAGE_SHA256 = default_sha
     mod.MR_MAX_ENTRIES = 0
     mod.MR_POOL_WORDS = 6
     buf0 = io.StringIO()
@@ -1650,7 +1731,72 @@ def check_r5(R: Report, img: dict, sha: str):
 
     print(f"\n  R5 - NEW PLAN SHA-256 (--plan --memread-l1): {new_hash}")
     print(f"  R5 - image sha256 {sha}")
-    return (hunks, baseline_src, patched_src, new_hash, applied)
+    return (hunks, baseline_src, patched_src, new_hash, applied, layered)
+
+
+def check_r5_layered(R: Report, hunks, new_hash: str, applied: bool) -> None:
+    """The layered-state battery: verify the T-258 *pinned behaviours* on the
+    tool at its real path, without reconstructing any pre-amendment source.
+
+    An amendment layered on top of this one is only acceptable if it leaves every
+    earlier surface byte-identical; that is what these pins test.
+    """
+    real = tool_path()
+    print(f"\n  R5 - STATE: {state_name(True, later_amendments(open(real).read()))}")
+    print("  R5 - the pre-amendment baseline is not byte-reconstructible across the "
+          "layer; verifying the pinned behaviours directly")
+
+    cmds = {
+        "default": ["--plan"],
+        "merged": ["--plan", "--merged"],
+        "readout": ["--plan", "--readout"],
+        "memread": ["--plan", "--memread"],
+        "check-image": ["--check-image"],
+        "memread-b": ["--plan", "--memread-b"],
+    }
+    out_h = {}
+    rcs = {}
+    for k, argv in cmds.items():
+        rc, out = _run([real] + argv)
+        rcs[k] = rc
+        out_h[k] = hashlib.sha256(out.encode()).hexdigest()
+    R.add("R5.30 layered: the tool at its real path reproduces the six sealed hashes "
+          "byte for byte", all(out_h[k] == PINS[k] for k in PINS),
+          " ".join(f"{k}:{out_h[k][:8]}" for k in PINS))
+
+    rcs["memread-l1"] = None
+    rc, out = _run([real, "--plan", "--memread-l1"])
+    l1_hash = hashlib.sha256(out.encode()).hexdigest()
+    R.add("R5.31 layered: --plan --memread-l1 is the pinned a90068b0 (and equals this "
+          "script's computed spec hash)",
+          rc == 0 and l1_hash == L1_PLAN_PIN and l1_hash == new_hash,
+          f"rc {rc}; {l1_hash}")
+
+    IMG = {
+        "memread": (["--check-image", "--memread"], MODE0_CHECK_IMAGE_PIN),
+        "memread-b": (["--check-image", "--memread-b"], MODE0B_CHECK_IMAGE_PIN),
+        "memread-l1": (["--check-image", "--memread-l1"], L1_CHECK_IMAGE_PIN),
+    }
+    for k, (argv, pin) in IMG.items():
+        rc, out = _run([real] + argv)
+        sha = hashlib.sha256(out.encode()).hexdigest()
+        R.add(f"R5.32 layered: --check-image --{k} is the pinned invariant {pin[:8]}",
+              rc == 0 and "memread image checks PASS" in out and sha == pin,
+              f"rc {rc}; {sha[:16]}; {(out.strip().splitlines() or [''])[-1]}")
+
+    rc, out = _run([real, "--run", "--memread-l1"])
+    R.add("R5.33 layered: --run --memread-l1 still refuses without the owner-gate flag",
+          rc == 2 and "owner-gated" in out,
+          f"rc {rc}; the refusal precedes any device access")
+
+    R.add("R5.34 layered: the T-258 image constants are unchanged (416 B, d5e0e2a6…)",
+          "MR1_IMAGE_LEN = 416" in open(real).read()
+          and "d5e0e2a6128161c8a19f48139f0ec36aa117a6344d36222558d085691e241049"
+          in open(real).read(),
+          "the layer added no word to the mode-1 image or its pin")
+    print(f"\n  R5 - layered check-image pins: memread "
+          f"{MODE0_CHECK_IMAGE_PIN[:8]} / memread-b {MODE0B_CHECK_IMAGE_PIN[:8]} / "
+          f"memread-l1 {L1_CHECK_IMAGE_PIN[:8]}")
 
 
 def check_r5_cli(R: Report, hunks, baseline_src: str, patched_src: str,
@@ -1798,10 +1944,16 @@ def main() -> int:
     check_r4(R, img)
     prep = check_r5(R, img, sha)
     if prep is not None:
-        hunks, baseline_src, patched_src, new_hash, applied = prep
-        check_r5_cli(R, hunks, baseline_src, patched_src, new_hash, applied)
+        hunks, baseline_src, patched_src, new_hash, applied, layered = prep
+        if layered:
+            check_r5_layered(R, hunks, new_hash, applied)
+        else:
+            check_r5_cli(R, hunks, baseline_src, patched_src, new_hash, applied)
     else:
         new_hash = None
+        print("\n  R5 - the amendment specification could not be verified against this "
+              "tool state (see the FAIL above); no source was edited and nothing was "
+              "guessed")
 
     print("\n" + "=" * 78)
     if R.failed():
