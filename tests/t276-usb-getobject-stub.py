@@ -34,7 +34,10 @@ VFS = 0x40E4E8A0
 REC = 0x40E4DF02
 K0_BASE = 0x40E4F158
 K1_BASE = 0x40E62C58
-PLAN_SHA = "6cb08cb1ab69cf00d0565e51911634b4a32f37597aeb286ebf83939cbfb8a225"
+# T-279 live model correction (2026-12-02): the GO_FIXED[0x124A] fourth word is
+# the K1 pool base (measured live), so the probe plan text changed: the pin moves
+# 6cb08cb1… (the model with the k0 pool base) -> 9d541595… (the corrected model).
+PLAN_SHA = "9d541595b176a07a0bd718e4c1b169330c8bebdc2dc593b670f686d1fe3848f7"
 LIVE_SHA = "ad70b7e38fc555abc5ec5fd8713d73103b176c11085e8b669be8d6bf3eea09a3"
 # T-276 apply compat (lead, 2026-12-02): the amendment was staged when this stub was
 # written, so the live tool had to be the unpatched T-271 state; after the lead applied
@@ -43,6 +46,7 @@ APPLIED_SHA = "6ca965f073b5d7e04956a39d91b43fb117c90d186fdab32c597a60f0b9adfd3b"
 # T-279 live fix (lead, 2026-12-02): the reader-contract fix moved the tool again;
 # accept the three known-good states (pre-apply / T-276-applied / reader-fixed).
 READER_FIX_SHA = "a33265db52f2662c3be3c2961cc6ac1f1037391b9d7676d60270f19506d2385d"
+GO_FIX_SHA = "6eb98034fcf9117f4092b74cc5d35ed4e7819384c9ebc246d50924a638cb7b28"
 
 CHECKS = 0
 FAILS: list[str] = []
@@ -64,7 +68,7 @@ def good_blocks():
         0x121A: [K0_BASE, 0, 0x2A0, 0x78],
         0x122A: [0x4005B8E4, 0x4005B90C, 0x4005B72C, K1_BASE],
         0x123A: [K1_BASE, 0, 0x18, 0x3C],
-        0x124A: [0x4005B8C4, 0, 0, K0_BASE],
+        0x124A: [0x4005B8C4, 0, 0, K1_BASE],  # T-279 live fix: the fourth word is the k1 pool base (measured), not the k0 pool base
     }
 
 
@@ -167,7 +171,7 @@ def main() -> int:
     # the lead-applied T-276 state (the stub drives the probe from its own patched
     # tmp copy either way; this guard only proves the working tool was not
     # half-edited).
-    eq(live_sha in (LIVE_SHA, APPLIED_SHA, READER_FIX_SHA), True,
+    eq(live_sha in (LIVE_SHA, APPLIED_SHA, READER_FIX_SHA, GO_FIX_SHA), True,
        "the working tool is the pre-apply T-271 state or the lead-applied T-276 state")
     mod = load_module(patched, "t276_patched_tool")
     check(hasattr(mod, "go_probe_run") and hasattr(mod, "plan_getobject_probe"),
