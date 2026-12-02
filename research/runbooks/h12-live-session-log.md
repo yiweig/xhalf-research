@@ -1349,3 +1349,51 @@ have asked the owner for 46.
    repeats; no blind retries on a stall (stop → record → the owner decides). The
    planned COLDDATA 64-Send burst is governed by exactly this rule, which is why it
    runs FIRST and alone.
+
+## 42 (2026-12-02) — T-287, THE APPROVED ONE-GO LIVE SESSION (the owner's go; camera up 14:44) — **ALL FOUR PHASES COMPLETE: 64/64 COLDDATA Sends + 11/11 armed rounds PASS, n==2 on every round, the slot restored+verified every round, ZERO card events, ~1 second of USB time.**
+
+- **Launch abort + fix (host-side, the §36-40 precedent):** the first launch aborted at
+  Send #1 on a driver bug — `link.read16` returns the raw 5-word reply `[pad, w0..w3]`
+  while the driver checked a 4-word shape; the code was 0x2001 (the read had SUCCEEDED).
+  Fixed to `io.read16` (the tool's own 4-word contract; commit `aefb06a`), battery-green,
+  relaunched. The aborted attempt was read-only throughout — nothing armed, nothing
+  written; the camera stock.
+- **The strict free-head check (T-286 §10, driver-level) held on every round** — with a
+  live observation: this boot's steady free head is **`0x40E62CA0` (node 3)**, not the
+  §40 boot's node 1 (`0x40E62C70`) — boot-to-boot pool-state variability, exactly why
+  the validator's contract compares against the measured head. `saved_r1 == free_head`
+  on all 11 rounds.
+- **Item 1 — the COLDDATA backup: landed with the pre-declared partial outcome.**
+  `research/captures/colddata-backup-2026-12-02.bin` (0x400 bytes, SHA
+  `9657f800…f036`). The checksum MATCHES (stored 0x4d == calc 0x4d — self-consistent);
+  **`+4/+6/+8 = (0,0,0)`, not the save path's (2,0,6) stamp** — T-211 §3.1 case 1
+  exactly: a future Clbt save would change the NAND file at exactly those fields (the
+  deterministic "version stamp" effect). The backup captures the RAM record (via the
+  0x1027 window); the NAND file is a separate object per T-211's reload/save cycle.
+  The backup is still the backup.
+- **Item 2 — B2': BOTH pre-declared questions answered.** (a) The 16 entries at
+  `0x3F006000..0x3F00603C` are **exactly `0x00005615` × 16 — INTACT** (large pages,
+  base PA 0, the boot-ROM window; T-267 §3's validated decode, first live observation;
+  the gap `0x3F006040..0x3F006400` all zero — the builder's zero-fill intact).
+  (b) The live L2 at `0x3F006400`: **type histogram {16 large pages, 240 faults};
+  L2[0..15] all identical `0x3F005415`** (the short-descriptor 16-slot replication
+  requirement confirmed live); **ZERO entries map any PA outside
+  `0x3F000000..0x3F010000`; ZERO entries with PA base 0.** Captures:
+  `b2p-window-tables-2026-12-02.bin` (2048 B, SHA `64e29f26…3170`).
+- **Item 2b — the `0x3F00C518` snapshot source: 36 bytes captured**
+  (`snap-3f00c518-2026-12-02.bin`, SHA `14f5ef4c…00ee`):
+  `00dc0098 00019026 02001000 00080080 00400005 00000800 00040000 00004654 0000421c`
+  — structured non-zero data; interpretation is follow-up material (T-284 N4: no writer
+  in either held slice).
+- **Item 3 — B1: the tail is the executor's CODE, live-confirmed.**
+  `b1-block-tail-2026-12-02.bin` (0x494 bytes, SHA `149948f8…e2c`): all 293 words
+  non-zero — A32 instructions from `0x3F0001E0` — with **"DRAM" at `0x3F000488` and
+  "PAR3" at `0x3F000484` both present** (the T-267 header words, live). The plan's
+  "mostly zero" expectation was wrong in the best way: the block tail is the
+  DRAMPAR3V executor's code library, corroborating F100's copy mechanism end-to-end
+  (the whole 0x674 block, code included, from the APP image tail).
+- **THE H13 HEADLINE:** the F99 answer now extends through the second level — no L1
+  entry and no L2 entry of the live TTBR0 tree exposes PA 0 or any out-of-window PA;
+  the reset builder's PA-0 table is confirmed still resident (the owner's C'
+  precondition). Promoted as Finding F101. The session log:
+  `research/captures/t287-session-2026-12-02.log`.

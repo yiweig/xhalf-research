@@ -1,0 +1,6 @@
+# T-287 capture rendering: research/captures/snap-3f00c518-2026-12-02.bin (36 bytes)
+# VA base 0x3f00c518; little-endian words; SHA-256 pinned in the runbook §42
+
+0x3f00c518  00dc0098 00019026 02001000 00080080               9800dc00269001000010000280000800
+0x3f00c528  00400005 00000800 00040000 00004654               05004000000800000000040054460000
+0x3f00c538  0000421c                                          1c420000
