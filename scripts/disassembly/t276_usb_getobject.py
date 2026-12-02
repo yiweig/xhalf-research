@@ -652,7 +652,7 @@ for va, want_off, label in (
 print("#   block 0x121A = [k0 free, k0 in-use, k0 stride 0x2A0, k0 capacity 0x78]")
 print("#   block 0x122A = [k0 hook, k0 +0x890, k0 finder, k1 pool base 0x40E62C58]")
 print("#   block 0x123A = [k1 free, k1 in-use, k1 stride 0x18, k1 capacity 0x3C]")
-print("#   block 0x124A = [k1 hook, 0, 0, k1 pool base 0x40E62C58]")  # T-279 live fix: measured 2026-12-02 (the model had the k0 pool base here)
+print("#   block 0x124A = [k1 hook 0x4005B8C4, 0, 0, a DYNAMIC pool field (measured 0x40E4F3F8 = K0_BASE+0x2A0, unpinned)]")  # T-279 live fix v2
 
 K0_BASE, K1_BASE = 0x40E4F158, 0x40E62C58
 K0_END, K1_END = K1_BASE, K1_BASE + 0x3C * 0x18

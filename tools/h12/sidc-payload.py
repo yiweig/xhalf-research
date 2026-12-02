@@ -1461,13 +1461,17 @@ GO_BLOCKS = (
     (0x121A, "k0 free / k0 in-use / k0 stride / k0 capacity"),
     (0x122A, "k0 hook / k0 +0x890 / k0 finder / k1 pool base"),
     (0x123A, "k1 free / k1 in-use / k1 stride / k1 capacity"),
-    (0x124A, "k1 hook / k1 +0x890 / k1 finder / k1 pool base"),
+    (0x124A, "k1 hook / k1 +0x890 (null) / k1 finder (null) / pool field (dynamic)"),
 )
 GO_FIXED = {
     0x122A: (0x4005B8E4, 0x4005B90C, 0x4005B72C, 0x40E62C58),
-    0x124A: (0x4005B8C4, 0x00000000, 0x00000000, 0x40E62C58),  # T-279 live fix: the fourth word is the K1 pool base (measured 2026-12-02), not the k0 pool base
 }
-GO_CONST = {0x121A: {2: 0x2A0, 3: 0x78}, 0x123A: {2: 0x18, 3: 0x3C}}
+# T-279 live fix v2 (2026-12-02): block 0x124A pins only the three hook-slot
+# words; the fourth word (VFS+0x8B8) is a DYNAMIC pool pointer (measured
+# 0x40E4F3F8 = K0_BASE+0x2A0 today), so it is unpinned like the free/in-use
+# heads and observed only through the before/after deltas.
+GO_CONST = {0x121A: {2: 0x2A0, 3: 0x78}, 0x123A: {2: 0x18, 3: 0x3C},
+           0x124A: {0: 0x4005B8C4, 1: 0x00000000, 2: 0x00000000}}
 GO_POOL = {0x121A: GO_K0_POOL, 0x123A: GO_K1_POOL}
 GO_STRIDE = {0x121A: 0x2A0, 0x123A: 0x18}
 GO_MAX_NODE = 91            # k0 nodes whose 16-byte block is inside the window
