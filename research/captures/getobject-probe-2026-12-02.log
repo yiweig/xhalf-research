@@ -1,0 +1,52 @@
+# T-279 — the read-only GetObject probe, the attempt log (2026-12-02)
+# The owner-approved round (incl. the (a) op-set extension). Seven runs;
+# the evidence file for the runbook §37 record. Nothing was ever armed.
+
+===== ATTEMPT 4 =====
+[09:30:21] reconnect: getobject probe: reset the port and open a fresh session
+[09:30:22] OpenSession OK (tid 1)
+[09:30:22] reconnect: fresh session (attempt 1/3)
+[09:30:22] # T-276 read-only GetObject probe (0x1027 Send only; no writes)
+[09:30:22] CloseSession -> 0x200a
+[09:30:22] VERDICT INCONCLUSIVE
+[09:30:22]   - GetObject 0x1009 -> 0x2013
+[09:30:22]   - GetObject did not complete; the model was not exercised
+[09:30:22]   handle 0x00000001; handles 11; GetObject {'code': 8211, 'bytes': 0}
+[09:30:22]   k0 in-use walk: 7 nodes, stop=window edge
+[09:30:22] CloseSession -> 0x200a
+
+===== ATTEMPT 5 =====
+[09:32:36] reconnect: getobject probe: reset the port and open a fresh session
+[09:32:37] OpenSession OK (tid 1)
+[09:32:37] reconnect: fresh session (attempt 1/3)
+[09:32:37] # T-276 read-only GetObject probe (0x1027 Send only; no writes)
+[09:32:37] CloseSession -> 0x200a
+[09:32:37] VERDICT INCONCLUSIVE
+[09:32:37]   - GetObject 0x1009 -> 0x2013
+[09:32:37]   - GetObject did not complete; the model was not exercised
+[09:32:37]   handle 0x00000001; handles 11; GetObject {'code': 8211, 'bytes': 0}
+[09:32:37]   k0 in-use walk: 7 nodes, stop=window edge
+[09:32:37] CloseSession -> 0x200a
+
+===== ATTEMPT 6 =====
+[09:48:21] reconnect: getobject probe: reset the port and open a fresh session
+[09:48:22] OpenSession OK (tid 1)
+[09:48:22] reconnect: fresh session (attempt 1/3)
+[09:48:22] # T-276 read-only GetObject probe (0x1027 Send only; no writes)
+[09:48:23] CloseSession best-effort failed (ignored): [Errno 60] Operation timed out
+[09:48:23] VERDICT INCONCLUSIVE
+[09:48:23]   - the control block moved before the GetObject (background activity)
+[09:48:23]   - probe aborted: unexpected packet type 8224 (code 0x2020)
+[09:48:23]   handle 0x00000003; handles 11; GetObject None
+[09:48:24] CloseSession best-effort failed (ignored): [Errno 60] Operation timed out
+
+===== ATTEMPT 7 =====
+[09:50:36] reconnect: getobject probe: reset the port and open a fresh session
+[09:50:46] reconnect: attempt 1/3 failed: [Errno 60] Operation timed out
+[09:50:46] reconnect: attempt 2/3 failed: [Errno 19] No such device (it may have been disconnected)
+[09:50:47] reconnect: attempt 3/3 failed: [Errno 19] No such device (it may have been disconnected)
+[09:50:47] ABORT: cannot open the camera: no session after 3 attempts: [Errno 19] No such device (it may have been disconnected)
+
+===== the owner's recovery note =====
+# After attempt 6 the camera was WEDGED; the owner had to PULL THE BATTERY.
+# The camera rebooted stock (fresh boot, counter reseeded).

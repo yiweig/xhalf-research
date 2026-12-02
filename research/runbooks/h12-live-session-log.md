@@ -1183,3 +1183,19 @@ PASS) and the verdict was unaffected (the data comparison starts at word 16); fi
 + the magic/arg-echo checks added). The earlier prep commits' false "self-tested" claim was
 already corrected at 3f577d0; both corrections are retained here deliberately.
 
+---
+
+## 37 (2026-12-02) — T-279, the read-only no-pop GetObject probe (owner-approved, incl. the (a) GetObjectInfo op-set extension) — OUTCOME: **FAIL per the pre-declared table: the camera WEDGED during the post-sweep GetObject phase and the owner had to PULL THE BATTERY.** The first camera hang of the program; host-read-only throughout (no writes anywhere, nothing armed at any point); the wedge cause UNKNOWN. The camera reboots stock (the battery pull = a fresh boot, the counter reseeded). The attempt log: `research/captures/getobject-probe-2026-12-02.log`.
+
+The seven attempts (each refusal was the probe's own guard working, pre-GetObject):
+1. (09:24) baseline mismatch — the live adapter's reader returned the raw 5-param reply instead of its documented `(code, [4 words])` contract (one word early); fixed to the nine-round-proven `params[1:5]` slice. The stub had modeled the contract, so T-278 could not see the adapter's violation (the self-consistency trap — the validation-process lesson).
+2-3. (09:26/09:28) the `GO_FIXED[0x124A]` model error (the fourth word expected the k0 pool base 0x40E4F158; the live value is a DYNAMIC pool pointer, measured 0x40E4F3F8 = K0_BASE+0x2A0). **The lead's own first correction (0x40E62C58) was wrong — a decimal misdecode of the probe's own output; attempt 3's refusal caught the lead.** v2 pins only the three hook-slot words, the fourth unpinned.
+4. (09:30) the full flow ran: baseline OK, 11 handles, **GetObject(0x00000001) DENIED 0x2013 — the smallest handle is the DCIM association**; the k0 walk: 7 nodes in use, window-edge stop.
+5. (09:32) the v3 JPEG-filtered query returned ALL 11 handles — **the camera ignores the GetObjectHandles ObjectFormat parameter** (a live-measured stack quirk).
+6. (09:48) the owner-approved (a) sweep: **the sweep worked (handles 1, 2 = associations, skipped; handle 3 = a file, chosen)**; the stability guard caught the control blocks moving — **the sweep's own opens warming the dentry cache: the first live observation of the F96/T-276 D2 k0 mechanism**; then the GetObject phase hit a desynced packet (typ 0x2020) and the probe aborted; the camera WEDGED (the close already timing out, Errno 60).
+7. (09:50) the camera off the bus (Errno 19) — the wedge's aftermath; the probe refused without touching it; the owner battery-pulled and rebooted.
+
+**The partial evidence (real, recorded):** the handles listing works (11 objects; the smallest handles are associations); a gettable object is chosen by the sweep (handle 3); the ordinary opens move the k0 control blocks (the dentry warm-up); the camera ignores the handles format filter. **The net-zero k1 model was NOT exercised** (the GetObject never delivered).
+
+**The tool's final state (all committed):** the probe mode v5 — the reader contract fix; the unpinned dynamic fourth word; the JPEG-filtered query + the unfiltered fallback; the owner-approved 0x1008 sweep; the post-sweep reference double-read (v5, so the sweep's legitimate dentry warm-up is reported, not refused). **Every live-round pin byte-identical throughout** (the default 649ba660…, the l1s 9319d56e…, the memread-c c3d366a9…); the probe plan pin b4017ea8…; the stub 94/94 — after **two honest corrections of premature claims** (afeb844 claimed "self-tested" with a syntax error; d83e061 claimed "stub 85 checks" while it crashed — both caught by the very next run and corrected in the commits).
+
