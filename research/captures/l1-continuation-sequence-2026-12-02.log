@@ -1,0 +1,237 @@
+reconnect: the L1 continuation sequence: open a fresh session
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/3)
+CONFIRM 0x123A (free/inuse/stride/cap): 0x00000000 0x40e62c70 0x00000000 0x00000018 0x0000003c
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 2 resume 0x0426: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x452
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 3 resume 0x0452: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x47e
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 4 resume 0x047e: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x4aa
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 5 resume 0x04aa: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x4d6
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 6 resume 0x04d6: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x502
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 7 resume 0x0502: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x52e
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 8 resume 0x052e: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x55a
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 9 resume 0x055a: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x586
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 10 resume 0x0586: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x5b2
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 11 resume 0x05b2: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x5de
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 12 resume 0x05de: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x60a
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 13 resume 0x060a: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x636
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 14 resume 0x0636: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x662
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 15 resume 0x0662: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x68e
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 16 resume 0x068e: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x6ba
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 17 resume 0x06ba: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x6e6
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 18 resume 0x06e6: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x712
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 19 resume 0x0712: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x73e
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 20 resume 0x073e: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x76a
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 21 resume 0x076a: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x796
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 22 resume 0x0796: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x7c2
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 23 resume 0x07c2: verdict PASS pairs 44 count 1030 sum 0x75339074 next 0x7ee
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+SEQ ROUND 24 resume 0x07ee: verdict PASS pairs 18 count 1030 sum 0x75339074 next 0x800
+SEQ COMPLETE: RES_NEXT == 0x800
+[13:29:55] CloseSession -> 0x200a
+SEQ TOTAL distinct pairs collected: 986 (indices 0x426..0x7ff)

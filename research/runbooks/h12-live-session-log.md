@@ -1269,3 +1269,37 @@ zero card events. **The remaining question is the accounting (which open made in
 FileDentry2FileID count statically, then either correct the n expectation (n==2 the
 deterministic path count) or find the real stray.
 
+---
+
+## 40 (2026-12-02) — T-272, the L1 continuation sequence, rounds 2-24 (owner pre-approved (a); the zero-pop trigger) — **THE COMPLETE RUNTIME L1 MAP, DUMPED WITH ZERO CARD EVENTS.** The log: `research/captures/l1-continuation-sequence-2026-12-02.log`; the map: `research/captures/l1-map-complete.json` (SHA-256 `a3a49196…a4aae`).
+
+One session (13:29, ~2 minutes for 23 rounds). First the T-283 named confirmation: one
+read-only 0x1027 at 0x123A — **the free head = node1 (`0x40E62C70`)** (the C4 prediction
+confirmed; the LIFO head is NOT the pool base), the in-use head 0. Then rounds 2-24 via the
+tool's own `go_zeropop_run(mode=3)` (the driver `scripts/disassembly/t272_l1s_sequence.py`,
+importing only the validated functions; the pairs collected in-process — the log never
+prints them and the next round overwrites the region): **every round PASS, n==2 on every
+round (the T-283 deterministic count live-confirmed TWENTY-THREE TIMES), the fingerprint
+RES_COUNT 1030 / RES_SUM 0x75339074 identical on every round, RES_NEXT chaining
+0x426 → 0x452 → … → 0x7ee → 0x800; the final round emitted 18 pairs and RES_NEXT == 0x800
+— THE COMPLETE TABLE.** The slot restored and verified every round; the dword3 fresh every
+arm; zero card events throughout; the camera stock.
+
+**THE COMPLETE MAP (1030 entries):**
+- **1024 sections — every single one IDENTITY-mapped (VA == PA), zero non-identity**;
+  512 of them executable (XN=0).
+- 1 page table: `L1[0x3F0] → 0x3F006400` (dom 0) — the F88/T-260 word, reproduced.
+- 5 type-3 entries at `L1[0x100..0x104]` — the memory-controller region
+  `0x10000000..0x10400000` (the chip-specific encoding, recorded raw).
+- **NO section maps PA 0; NO entries below L1[0x10]** (the T-260 low-VA faults hold).
+
+**THE H13 ACCEPTANCE-GATE ANSWER: on a COMPLETE dump (RES_NEXT == 0x800, the
+self-verified fingerprint held every round), PA 0 / the boot ROM is NOT reachable
+through the runtime first-level map — the low-VA region faults and every section is
+identity-mapped, so no L1 entry exposes low physical memory.**
+
+**The pop-free arc, end to end:** T-280 designed → T-281 validated → T-282 pilot-proven
+(the trigger live, twice) → T-283 corrected (n==2: one 0x1008 on a JPG = two opens) →
+this sequence: 23 rounds, ~2 minutes, ZERO card pops where the two-pop recipe would
+have asked the owner for 46.
+
