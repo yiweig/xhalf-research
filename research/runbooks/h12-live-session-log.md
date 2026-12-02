@@ -1074,3 +1074,33 @@ risk); the in-window payload class (the cache hazard stands).
 - **The evidence:** `research/captures/boundedread-stage3-*` (the run log + the 26-block
   capture, read back post-round; capture SHA-256 `6e630967…656a`, run log `4a4cc38a…eb6`).
 
+### 35. STAGE 3, ROUND 2 — THE PAGE-BASE READ: THE COPY HYPOTHESIS REFUTED; AN IPC HEADER FOUND (2026-12-01)
+
+- **The approval:** T-264 (XHF-453), the owner's go — the SAME T-262-validated image, new
+  range-checked arguments (`src 0x3f000000`, `len 0x160`); plan hash `e86394de…98b`.
+- **The round (one command, two pops, 18:10:05–18:14:04):** the baseline clean (the sentinel
+  zero again this boot); the merged pop (heads `1088768664 → 1088814360`; the code check PASS);
+  restore + reseat; the pre-payload check PASS; **the payload pop: the counter `0x5A5A0000 →
+  0x5A5A0003` (n=3), RES_STATE=1, the magic "READ", RES_COUNT=88, RES_SUM `0x93DCBE28`, the
+  echoes `0x3f000000/0x160`, RES_DESC = `0x3F005415` (the descriptor check passing a THIRD
+  time) — the eleven-check sweep PASS**; EXIT=0; zero collateral; the camera stock with the
+  card mounted.
+- **THE COMPARISON — the copy hypothesis REFUTED live:** the captured 88 words mismatch the
+  slice blob from the **first word** (the match-sum would be `0xBF944AD8`; measured
+  `0x93DCBE28`) — the APP's `0x674`-byte blob is **NOT resident at the alias base** in the
+  running state. The copy code at `0x400005F0` is dead in the APP's lifetime: its destination
+  is the live IPC header below — it cannot have run un-noticed.
+- **THE NEW ARTIFACT (the payoff): the page base holds a structured IPC/shared-memory
+  header:** word 0 zero; word 1 = `0x4950432D` ("IPC-"); word 2 = `0x0500000B`; word 3 =
+  `0x00000013` (19); word 4 = `0xABCDEF01`; words 5..87 mostly zeros (60/88 zero) — **the
+  base of the `0x3F000000` large page is the inter-core shared memory**, coherent with the
+  AMP dual-core architecture (the page tables embedded within it at `0x3F004000`/`0x3F006400`).
+  **F89's zeros at `0x3F000B34` recontextualized: that address is inside this region's empty
+  slot space, 0xB34 into the page** — not a code region at all.
+- **Scope:** the header's exact semantics (the fields, the channel/slot layout, the producers)
+  are UNKNOWN — the natural next static target; a mismatch is not a FAIL (pre-declared in the
+  contract); boot-time-only execution of the copy path remains possible but unobservable from
+  the APP, exactly as scoped at F89.
+- **The evidence:** `research/captures/boundedread-stage3b-*` (capture SHA-256
+  `7e07280a…0ad`, run log `2f5b8d1d…fba`).
+
