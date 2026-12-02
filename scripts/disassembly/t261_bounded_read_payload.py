@@ -1628,6 +1628,9 @@ def amendment_applied(src: str) -> bool:
     return "M2READ" in src and "MR2_IMAGE_WORDS" in src and "--memread-c" in src
 
 
+PRE_T268_TOOL_SHA256 = ("63a32293a572b72883e6cbe743a19d256d3ec859942d5f2b52bc9164a11dc972")
+
+
 def check_r5(R: Report, img: dict, sha: str):
     src_now = open(tool_path(), "r").read()
     applied = amendment_applied(src_now)
@@ -1637,12 +1640,38 @@ def check_r5(R: Report, img: dict, sha: str):
     hunks = patch_hunks(img["words"], sha)
     R.add("R5.1 the amendment is 9 exact hunks, each matching exactly once",
           len(hunks) == 9, f"{sum(len(a) for a, _b in hunks)} B of anchored source")
+    # T-268 layering compat (lead, 2026-12-01): the live tool now carries the later
+    # mode-3 amendment (--memread-l1s), whose inserted sweep dispatch lands inside
+    # this amendment's hunk-2 anchor region, so the R5.2 round-trip must run against
+    # the tool epoch this amendment was layered on. Reconstruct that epoch from git
+    # history, pin it to the recorded pre-T-268 tool SHA-256, and fail closed on any
+    # mismatch. A future later amendment must extend this epoch table.
+    src_epoch = src_now
+    epoch_note = "HEAD (no later amendment present)"
+    if "--memread-l1s" in src_now:
+        repo_root = os.path.dirname(os.path.dirname(os.path.dirname(tool_path())))
+        try:
+            r = subprocess.run(["git", "show", "a9d281e:tools/h12/sidc-payload.py"],
+                               capture_output=True, check=True, cwd=repo_root)
+        except (subprocess.CalledProcessError, OSError) as exc:
+            R.add("R5.2b the amendment applies cleanly to the tool source", False,
+                  "cannot reconstruct the pre-T-268 epoch: %s" % (exc,))
+            return None
+        if hashlib.sha256(r.stdout).hexdigest() != PRE_T268_TOOL_SHA256:
+            R.add("R5.2b the amendment applies cleanly to the tool source", False,
+                  "pre-T-268 epoch reconstruction mismatch: got "
+                  + hashlib.sha256(r.stdout).hexdigest()[:16]
+                  + " want " + PRE_T268_TOOL_SHA256[:16])
+            return None
+        src_epoch = r.stdout.decode()
+        epoch_note = "the pre-T-268 epoch (commit a9d281e, SHA-256 pinned)"
     try:
         if applied:
-            baseline_src = reverse_hunks(src_now, hunks)
+            baseline_src = reverse_hunks(src_epoch, hunks)
             R.add("R5.2 post-apply: the applied tool round-trips through the 9 hunks",
-                  apply_hunks(baseline_src, hunks) == src_now,
-                  "the tool equals the spec applied to its own inverse")
+                  apply_hunks(baseline_src, hunks) == src_epoch,
+                  "the tool equals the spec applied to its own inverse; round-trip "
+                  "epoch: " + epoch_note)
         else:
             baseline_src = src_now
             R.add("R5.2 pre-apply: the anchors apply cleanly to the HEAD tool",
