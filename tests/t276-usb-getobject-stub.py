@@ -88,13 +88,20 @@ class FakeIO:
 
     def __init__(self, pre, post=None, handles=None, obj_data=b"",
                  getobject_code=0x2001, handles_code=0x2001, extra=None,
-                 jpeg_handles=None):
+                 jpeg_handles=None, objinfo=None):
         self.pre = {k: list(v) for k, v in pre.items()}
         self.post = {k: list(v) for k, v in (post or pre).items()}
         self.handles = handles if handles is not None else struct.pack("<III", 2, 5, 3)
         # T-279 live fix v3: the JPEG-filtered reply (default two photo handles)
         self.jpeg_handles = (jpeg_handles if jpeg_handles is not None
                              else struct.pack("<II", 5, 3))
+        # T-279 live fix v4: scripted ObjectInfo replies (u32 storage, u16 format,
+        # u16 protection). Handle 2 is an ASSOCIATION so the sweep exercises
+        # skipping; handles 3/5 are files.
+        self.objinfo = (objinfo if objinfo is not None else
+                        {2: struct.pack("<IHH", 0x00010001, 0x3001, 0),
+                         3: struct.pack("<IHH", 0x00010001, 0x3800, 0),
+                         5: struct.pack("<IHH", 0x00010001, 0x3800, 0)})
         self.obj_data = obj_data
         self.getobject_code = getobject_code
         self.handles_code = handles_code
@@ -117,6 +124,11 @@ class FakeIO:
             if params[1] == 0x3800:
                 return self.handles_code, [], self.jpeg_handles
             return self.handles_code, [], self.handles
+        if op == 0x1008:
+            info = self.objinfo.get(params[0])
+            if info is None:
+                return 0x2019, [], b""
+            return 0x2001, [], info
         if op == 0x1009:
             self.phase = "post"
             return self.getobject_code, [], self.obj_data
@@ -223,9 +235,11 @@ def main() -> int:
     eq(res["verdict"], "K1_STABLE", "happy path verdict")
     eq(res["handle"], 3, "min handle chosen")
     eq(res["getobject"], {"code": 0x2001, "bytes": 0x1234}, "GetObject data discarded")
-    eq([c[0] for c in io_ok.cmds], [0x1007, 0x1009], "exactly one 0x1007 and one 0x1009")
+    eq([c[0] for c in io_ok.cmds], [0x1007, 0x1008, 0x1008, 0x1009],
+       "the filtered query, the sweep (assoc 2 skipped), the chosen 3, one GetObject")
     eq(io_ok.cmds[0][1], (0x00010001, 0x3800, 0), "GetObjectHandles params (the JPEG-filtered query)")
-    eq(io_ok.cmds[1][1], (3,), "GetObject params = the min handle")
+    eq(io_ok.cmds[1][1], (2,), "the sweep asks the smallest handle first")
+    eq(io_ok.cmds[3][1], (3,), "GetObject params = the chosen handle")
     check(all(off < 0x10000 for off in io_ok.reads), "every 1027 read is a Send")
 
     # --- 3b. the filtered-empty fallback: the unfiltered list is used --------
@@ -233,8 +247,19 @@ def main() -> int:
     res_f = mod.go_probe_run(io_f, emit=lambda *_: None)
     eq(res_f["verdict"], "K1_STABLE", "fallback verdict")
     eq(res_f["handle"], 3, "fallback min handle from the unfiltered list")
-    eq([c[0] for c in io_f.cmds], [0x1007, 0x1007, 0x1009],
-       "the filtered query, the unfiltered fallback, then one GetObject")
+    eq([c[0] for c in io_f.cmds], [0x1007, 0x1007, 0x1008, 0x1008, 0x1009],
+       "the filtered query, the unfiltered fallback, the sweep, one GetObject")
+
+    # --- 3c. no gettable object: every handle is an association -------------
+    io_a = FakeIO(good_blocks(),
+                  objinfo={h: struct.pack("<IHH", 0x00010001, 0x3001, 0)
+                           for h in (2, 3, 5)})
+    res_a = mod.go_probe_run(io_a, emit=lambda *_: None)
+    eq(res_a["verdict"], "INCONCLUSIVE", "all-associations verdict")
+    check(any("no non-association" in r for r in res_a["reasons"]),
+          "the no-gettable-object reason")
+    eq([c[0] for c in io_a.cmds], [0x1007, 0x1008, 0x1008, 0x1008],
+       "the full sweep with no GetObject")
 
     # --- 4. K0_ACTIVITY: a dentry insertion persists ------------------------
     post = good_blocks()

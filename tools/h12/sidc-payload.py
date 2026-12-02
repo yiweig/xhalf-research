@@ -1623,7 +1623,30 @@ def go_probe_run(io, emit=print):
         if not handles:
             res["reasons"].append("GetObjectHandles returned no handles")
             return res
-        h = min(handles)
+        # T-279 live fix v4 (owner-approved 2026-12-02): the camera ignores the
+        # ObjectFormat filter and the smallest handle is an association, so
+        # sweep GetObjectInfo (0x1008 -- the ordinary listing op; each call
+        # opens+closes a file, net-zero, nothing armed) over the handles in
+        # ascending order and choose the first NON-association object. The
+        # sweep precedes the pre-request control-block reads, so its opens
+        # stay outside the measured pre->post window.
+        h = None
+        res["objinfo"] = []
+        for cand in sorted(handles):
+            code, _params, odata = io.cmd_data(0x1008, [cand])
+            fmt = None
+            if code == 0x2001 and len(odata) >= 6:
+                fmt = struct.unpack("<H", odata[4:6])[0]
+            res["objinfo"].append({"handle": cand, "code": code, "format": fmt})
+            if fmt is not None and fmt != 0x3001:      # 0x3001 = association
+                h = cand
+                res["handle_format"] = fmt
+                break
+        if h is None:
+            res["reasons"].append(
+                "no non-association object among the %d handles "
+                "(GetObjectInfo sweep)" % len(handles))
+            return res
         res["handle"] = h
         pre = _go_blocks(io)
         res["blocks"]["pre"] = pre
@@ -1687,7 +1710,10 @@ class _GoLinkIO:
         return code, [int(w) & 0xFFFFFFFF for w in params[1:5]]
 
     def cmd_data(self, op, params, byte_cap=GO_BYTES_CAP):
-        if op not in (0x1007, 0x1009):
+        # T-279 v4 (owner-approved 2026-12-02): 0x1008 GetObjectInfo joins the
+        # read-only set for the selection sweep -- the ordinary listing op; each
+        # call opens+closes a file (net-zero, nothing armed).
+        if op not in (0x1007, 0x1008, 0x1009):
             raise ProbeAbort(f"the probe refuses op {op:#06x}")
         p = self._link._p
         if p is None:
@@ -1712,14 +1738,21 @@ def plan_getobject_probe() -> int:
     for off, label in GO_BLOCKS:
         _emit("CMD", OP_RDWR, [off], f"baseline re-read {label} [+0x{off:04X}]")
     _emit("STEP", comment="1 GetObjectHandles (0x1007): the JPEG-filtered query first "
-          "(format 0x3800), the unfiltered list only if it is empty; pick min(handle)")
+          "(format 0x3800), the unfiltered list only if it is empty; the handles "
+          "feed the 1b sweep")
     _emit("CMD", 0x1007, [0x00010001, 0x00003800, 0x00000000],
-          "GetObjectHandles(store 0x00010001); data phase parsed, min handle chosen")
+          "GetObjectHandles(store 0x00010001); data phase parsed")
+    _emit("STEP", comment="1b ObjectInfo sweep (0x1008, owner-approved): ask each "
+          "handle its format in ascending order; choose the first NON-association "
+          "object; the sweep's opens are ordinary net-zero traffic and precede "
+          "the measured window")
+    _emit("CMD", 0x1008, [0], "GetObjectInfo(handle) repeated until a non-association "
+          "object is found; NO window write")
     _emit("STEP", comment="2 pre-request control blocks")
     for off, label in GO_BLOCKS:
         _emit("CMD", OP_RDWR, [off], f"pre {label} [+0x{off:04X}]")
-    _emit("STEP", comment="3 ONE GetObject (0x1009) for the min handle; data discarded")
-    _emit("CMD", 0x1009, [0], "GetObject(handle = min of the 0x1007 list); NO window write")
+    _emit("STEP", comment="3 ONE GetObject (0x1009) for the CHOSEN handle; data discarded")
+    _emit("CMD", 0x1009, [0], "GetObject(handle = the first non-association found); NO window write")
     _emit("STEP", comment="4 post-request control blocks + bounded k0 in-use walk")
     for off, label in GO_BLOCKS:
         _emit("CMD", OP_RDWR, [off], f"post {label} [+0x{off:04X}]")
