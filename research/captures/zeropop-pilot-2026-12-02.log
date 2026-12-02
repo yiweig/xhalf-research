@@ -1,0 +1,60 @@
+# T-282 — the zero-pop pilot, the attempt log (2026-12-02)
+# Owner-approved. Attempt 0: the camera was off (auto-off) — the clean abort.
+# Attempts 1 and 2: IDENTICAL results (the icdd fresh-attach theory died on
+# attempt 2's identity); the n=2 second invocation is DETERMINISTIC, internal
+# to the round's own path. Zero card events in every attempt.
+
+===== ATTEMPT 0 =====
+[11:16:14] reconnect: zeropop: reset the port and open a fresh session
+[11:16:14] reconnect: attempt 1/3 failed: camera not found (04cb:030a)
+[11:16:15] reconnect: attempt 2/3 failed: camera not found (04cb:030a)
+[11:16:15] reconnect: attempt 3/3 failed: camera not found (04cb:030a)
+[11:16:15] ABORT: cannot open the camera: no session after 3 attempts: camera not found (04cb:030a)
+
+===== ATTEMPT 1 =====
+[11:16:55] reconnect: zeropop: reset the port and open a fresh session
+[11:16:56] OpenSession OK (tid 1)
+[11:16:56] reconnect: fresh session (attempt 1/3)
+[11:16:56] # T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+[11:16:56] P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+[11:16:56] P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+[11:16:56] P1: 27 k1 image + 26 request blocks written
+[11:16:56] ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+[11:16:56] P2: one 0x1008 fired the merged gadget; the pre-state did not move
+[11:16:56] ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+[11:16:56] P3: payload trigger 0x2001; n=2; verdict INCONCLUSIVE_ATTRIBUTION
+[11:16:56] RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+[11:16:56] CloseSession -> 0x200a
+[11:16:56] VERDICT INCONCLUSIVE_ATTRIBUTION
+[11:16:56]   - the counter shows n=2: a stray open fired the armed payload; the capture may be usable but the trigger is not attributed
+[11:16:56]   handle 0x3; fileType 14337; n 2
+[11:16:56] ROUND RESULT: MEMREAD PASS - counter 0x5a5a0002, words 15, sum 0x94240de9
+[11:16:56]   ENTRY FAIL  counter delta n == 1 (one payload invocation)  (n 2)
+[11:16:56]   ENTRY PASS  saved r1 is a k=1 pool node  (0x40e62c70)
+[11:16:56]   ENTRY FAIL  saved r1 is the k=1 head node (LIFO)  (0x40e62c70)
+[11:16:56]   ENTRY PASS  saved r0 is a non-zero FS record  (0x41871f80)
+[11:16:56] CloseSession -> 0x200a
+
+===== ATTEMPT 2 =====
+[11:17:58] reconnect: zeropop: reset the port and open a fresh session
+[11:17:59] OpenSession OK (tid 1)
+[11:17:59] reconnect: fresh session (attempt 1/3)
+[11:17:59] # T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+[11:17:59] P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+[11:17:59] P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+[11:17:59] P1: 27 k1 image + 26 request blocks written
+[11:17:59] ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+[11:17:59] P2: one 0x1008 fired the merged gadget; the pre-state did not move
+[11:17:59] ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+[11:17:59] P3: payload trigger 0x2001; n=2; verdict INCONCLUSIVE_ATTRIBUTION
+[11:17:59] RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+[11:17:59] CloseSession -> 0x200a
+[11:17:59] VERDICT INCONCLUSIVE_ATTRIBUTION
+[11:17:59]   - the counter shows n=2: a stray open fired the armed payload; the capture may be usable but the trigger is not attributed
+[11:17:59]   handle 0x3; fileType 14337; n 2
+[11:17:59] ROUND RESULT: MEMREAD PASS - counter 0x5a5a0002, words 15, sum 0x94240de9
+[11:17:59]   ENTRY FAIL  counter delta n == 1 (one payload invocation)  (n 2)
+[11:17:59]   ENTRY PASS  saved r1 is a k=1 pool node  (0x40e62c70)
+[11:17:59]   ENTRY FAIL  saved r1 is the k=1 head node (LIFO)  (0x40e62c70)
+[11:17:59]   ENTRY PASS  saved r0 is a non-zero FS record  (0x41871f80)
+[11:17:59] CloseSession -> 0x200a

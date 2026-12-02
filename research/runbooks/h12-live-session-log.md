@@ -1233,3 +1233,39 @@ approval; the consistency fingerprint (RES_COUNT 1030 / RES_SUM 0x75339074) must
 IDENTICAL in every round or the table moved (itself a finding). **The acceptance gate
 stands: the H13 reachability question is answered only on RES_NEXT == 0x800.**
 
+---
+
+## 39 (2026-12-02) — T-282, the zero-pop pilot (owner-approved; the first live use of the k=1 trigger) — **THE TRIGGER IS PROVEN; the verdict INCONCLUSIVE_ATTRIBUTION on a DETERMINISTIC n=2 that the icdd theory cannot explain.** The attempt log: `research/captures/zeropop-pilot-2026-12-02.log`.
+
+Attempt 0 (11:16:14): the camera off (the auto-off during the static hours) — the clean
+abort (rc 3, nothing touched). The owner powered on; attempt 1 (11:16:56) and attempt 2
+(11:17:59, icdd freshly killed, NO attach event) returned **byte-identical** results:
+
+- **P0:** the 0x124A baseline `4005B8C4 00000000 00000000 40E4F3F8` — the F98 dword3 fresh ✓.
+- **P0b:** the sweep found **handle 3 = a JPG (fileType 0x3801)** — the E2 gate live-confirmed;
+  its 0x1008 warmed the dentry.
+- **P1:** the k1 image + the request pre-state written. **ARM → the merged gadget: PASS**
+  (dword3 fresh); **P2: ONE 0x1008 fired the gadget; the pre-state (the counter) did not
+  move** ✓ (the gadget is resident code — no image involvement, verified).
+- **ARM → the payload: PASS**; **P3: ONE 0x1008 fired the payload — the CP15 request
+  EXECUTED and delivered (15 words, sum 0x94240de9); the saved r0 = a FS record
+  (0x41871f80); the saved r1 = 0x40E62C70 — NODE1, not node0** (the E3 mechanics visible:
+  node0 held by the lingering gadget-fire open — the one-cycle window).
+- **RESTORE: PASS — the installed k1 worker read back, dword3 fresh.** CloseSession 0x200a;
+  the camera stock. **ZERO card events in every attempt.**
+- **The verdict: INCONCLUSIVE_ATTRIBUTION (the pre-declared branch) — n=2:** one extra
+  image invocation besides the tool's P3 trigger. Attempt 1 blamed icdd's fresh-attach
+  listing; **attempt 2's identical result (no attach, icdd killed) refutes that — the
+  second invocation is DETERMINISTIC and internal to the round's own path.** The leading
+  hypothesis: the 0x1008 JPG handler's per-request file resolution invokes
+  FileDentry2FileID more than once (the T-276 census counted AllocNode CALL SITES, not
+  per-request counts). The captured CP15 data is valid (the request runs on the FIRST
+  invocation; the guard blocks the second — a memset-only no-op).
+
+**What stands:** the zero-pop trigger is live-proven end-to-end — an ordinary 0x1008
+fires the armed gadget and the armed payload, the request delivers, the slot restores,
+zero card events. **The remaining question is the accounting (which open made invocation
+#2), not the mechanism.** The named follow-up: pin the JPG-path per-request
+FileDentry2FileID count statically, then either correct the n expectation (n==2 the
+deterministic path count) or find the real stray.
+
