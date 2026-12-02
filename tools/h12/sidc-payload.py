@@ -387,6 +387,63 @@ def use_m2_image() -> None:
     MR_MAX_ENTRIES = 0
     MR_POOL_WORDS = 10
 
+# --- T-268 mode-3 sparse L1 dump (SELECTABLE, NOT the default) ---------------
+# One 416-byte A32 payload at the T-255 layout-B placement.  It scans all 2048
+# first-level descriptors of the measured TTBR0 table (VA 0x3F004000..0x3F006000,
+# TTBCR.N = 1, PD1 = 1) and emits every non-fault entry as an (index, descriptor)
+# pair into the unchanged 352-B data area (44 pairs per round), together with the
+# whole-table non-zero count, a 32-bit checksum over all 2048 words and the next
+# resume index (0x800 = the scan reached the end).  Before any table read it
+# re-checks TTBR0/TTBCR and reads L2[0] at VA 0x3F006400, which governs the whole
+# 64-KB page that contains the entire table.  Every existing mode's output is
+# unchanged: the new checks are gated on S1SREAD.
+S1SREAD = False
+S1S_MODE = 3                       # the only accepted mode
+S1S_ENTRIES = 2048                 # TTBCR.N = 1 -> 2^(12-N) first-level entries
+S1S_TABLE = 0x3F004000             # TTBR0 & 0xFFFFE000 (measured twice)
+S1S_TABLE_LEN = 0x2000             # 8 KB
+S1S_PAIR_WORDS = 2                 # (u32 index, u32 descriptor)
+S1S_PAIRS = 44                     # (MR_OUT_LEN - MR_DATA_OFF) // 8
+S1S_TOTAL_OFF = 0x28               # RES_COUNT = the total non-zero entry count
+S1S_SUM_OFF = 0x2C                 # RES_SUM = the sum over all 2048 words
+S1S_RESUME_OFF = 0x34              # RES_RESUME = the resume index this round used
+S1S_NEXT_OFF = 0x38                # RES_NEXT = next resume index (0x800 = done)
+S1S_RESUME_END = 0x800             # RES_NEXT when nothing is pending
+S1S_IMAGE_WORDS = [
+    0xE59FC174, 0xE58C0018, 0xE58C101C, 0xE59C3020, 0xE2833001, 0xE58C3020,
+    0xE59F2160, 0xE1530002, 0x1A000050, 0xE59C3000, 0xE59F2154, 0xE1530002,
+    0x1A000044, 0xE59C0004, 0xE3500003, 0x1A000041, 0xE59C1008, 0xE59C200C,
+    0xE59C3010, 0xE0833001, 0xE0833002, 0xE0833000, 0xE59F0128, 0xE0833000,
+    0xE59C0014, 0xE1530000, 0x1A000036, 0xE3510B02, 0x2A000036, 0xE58C1034,
+    0xEE123F10, 0xE59F0108, 0xE0033000, 0xE59F0104, 0xE1530000, 0x1A000031,
+    0xEE123F50, 0xE3530021, 0x1A00002E, 0xE2803B09, 0xE5930000, 0xE58C003C,
+    0xE59F30E4, 0xE0003003, 0xE59F00E0, 0xE1530000, 0x1A000028, 0xE59F10CC,
+    0xE281CA02, 0xE3A02000, 0xE3A00000, 0xE4913004, 0xE0822003, 0xE3530000,
+    0x12800001, 0xE151000C, 0x1AFFFFF9, 0xE59FC090, 0xE58C202C, 0xE58C0028,
+    0xE59C2008, 0xE2411A02, 0xE0811102, 0xE28C0040, 0xE280CF56, 0xE4913004,
+    0xE3530000, 0x0A000003, 0xE150000C, 0x8A000004, 0xE4802004, 0xE4803004,
+    0xE2822001, 0xE3520B02, 0x1AFFFFF5, 0xE59FC048, 0xE58C2038, 0xE59F3060,
+    0xE58C3030, 0xE3A03001, 0xE58C3024, 0xEA000007, 0xE3A020E0, 0xEA000004,
+    0xE3A020E1, 0xEA000002, 0xE3A020E2, 0xEA000000, 0xE3A020E3, 0xE58C2024,
+    0xE59C0018, 0xE59C101C, 0xE59FF000, 0xE320F000, 0x4005B90C, 0x40E4EB00,
+    0x5A5A0001, 0x52455100, 0x5A5A5A5A, 0xFFFFE000, 0x3F004000, 0xFFFF0033,
+    0x3F000011, 0x52454144,
+]
+S1S_IMAGE_LEN = 416
+S1S_IMAGE_SHA256 = "b139e2f18f39a28f230b4d7f42acb32c58894c8e8f971b3c6503898f8b727f41"
+
+
+def use_s1s_image() -> None:
+    """T-268: install the mode-3 sparse L1-dump image and its request constants."""
+    global S1SREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
+    global MR_POOL_WORDS
+    S1SREAD = True
+    MR_IMAGE_WORDS = list(S1S_IMAGE_WORDS)
+    MR_IMAGE_LEN = S1S_IMAGE_LEN
+    MR_IMAGE_SHA256 = S1S_IMAGE_SHA256
+    MR_MAX_ENTRIES = 0
+    MR_POOL_WORDS = 9
+
 # --- T-258 mode-1 L1-read variant (SELECTABLE, NOT the default) --------------
 # One 416-byte A32 payload at the T-255 layout-B placement.  A host-written
 # request block selects mode 1 only: the payload checks TTBR0/TTBCR, then reads
@@ -534,6 +591,104 @@ def mr_expected_count(mode: int, arg1: int) -> int:
     return arg1 // 4
 
 
+def s1s_pairs(flat: list[int]) -> list[tuple[int, int]]:
+    """Decode the emitted (index, descriptor) pairs from a capture.
+
+    The 352-B data area is zeroed by the host pre-state and the payload writes
+    only non-zero descriptors, so the first zero descriptor ends the run.
+    """
+    out: list[tuple[int, int]] = []
+    base = MR_DATA_OFF // 4
+    for k in range(S1S_PAIRS):
+        idx = flat[base + S1S_PAIR_WORDS * k]
+        desc = flat[base + S1S_PAIR_WORDS * k + 1]
+        if desc == 0:
+            break
+        out.append((idx, desc))
+    return out
+
+
+def sparse_sweep(state, blocks, n, mode: int, arg0: int, arg1: int) -> dict:
+    """T-268 mode 3: verify a sparse L1-dump capture and classify the round."""
+    checks: list[dict] = []
+
+    def add(name, ok, detail="", hard=True):
+        checks.append({"name": name, "ok": bool(ok), "detail": detail, "hard": hard})
+
+    if state is None or blocks is None:
+        return {"label": "INCONCLUSIVE", "checks": [],
+                "hard_failed": ["the read-back capture is incomplete"],
+                "counter": 0, "count": 0, "sum": 0, "data": [], "pairs": [], "next": 0}
+    counter = int(state[2]) & 0xFFFFFFFF
+    res_state = int(state[3]) & 0xFFFFFFFF
+    flat = mr_blocks_flat(blocks)
+    total = flat[S1S_TOTAL_OFF // 4]
+    total_sum = flat[S1S_SUM_OFF // 4]
+    magic = flat[MR_RES_MAGIC_OFF // 4]
+    resume = flat[S1S_RESUME_OFF // 4]
+    nxt = flat[S1S_NEXT_OFF // 4]
+    desc = flat[MR_RES_ARG1_OFF // 4 + 1]          # OUT+0x3C, RES_DESC
+    pairs = s1s_pairs(flat)
+    add("counter = seed + n (n >= 1)",
+        n is not None and counter == (MR_SEED + n) & 0xFFFFFFFF,
+        f"counter {counter:#010x}, n {n}")
+    add("RES_STATE = 1 (the first invocation completed the scan)",
+        res_state == MR_RES_DONE, f"state {res_state:#x}")
+    add("RES_MAGIC = 0x52454144", magic == MR_RES_MAGIC, f"magic {magic:#010x}")
+    add("RES_RESUME echoes the requested resume index", resume == arg0 & 0xFFFFFFFF,
+        f"{resume:#x} / {arg0:#x}")
+    add("RES_DESC is a 64-KB large page at 0x3F000000 with PL1 access",
+        (desc & 0xFFFF0003) == 0x3F000001 and (desc & 0x30) != 0,
+        f"RES_DESC {desc:#010x}")
+    add("RES_DESC equals the static 0x3F005415", desc == MR2_DESC, f"{desc:#010x}",
+        hard=False)
+    add("every emitted index is a first-level index in [0, 2048)",
+        all(0 <= i < S1S_ENTRIES for i, _d in pairs), f"{len(pairs)} pairs")
+    add("the emitted indices are strictly increasing (scan order)",
+        all(pairs[k][0] < pairs[k + 1][0] for k in range(len(pairs) - 1)))
+    add("every emitted index is at or after the resume index",
+        all(i >= (arg0 & 0xFFFFFFFF) for i, _d in pairs))
+    add("no more than the 44-pair capacity was published", len(pairs) <= S1S_PAIRS,
+        f"{len(pairs)} pairs")
+    add("RES_TOTAL >= the pairs emitted this round", total >= len(pairs),
+        f"total {total}, pairs {len(pairs)}")
+    if nxt == S1S_RESUME_END:
+        add("RES_NEXT = 2048: the scan reached the end of the table", True, "complete")
+        if (arg0 & 0xFFFFFFFF) == 0:
+            add("a complete resume-0 round emits exactly RES_TOTAL pairs",
+                total == len(pairs), f"total {total}, pairs {len(pairs)}")
+            add("RES_SUM = the checksum over the emitted descriptors (the whole table)",
+                total_sum == (sum(d for _i, d in pairs) & 0xFFFFFFFF),
+                f"{total_sum:#010x}")
+    else:
+        add("overflow: the round filled all 44 pairs", len(pairs) == S1S_PAIRS,
+            f"{len(pairs)} pairs")
+        add("RES_NEXT names the first non-zero index that did not fit",
+            bool(pairs) and (arg0 & 0xFFFFFFFF) <= nxt < S1S_ENTRIES
+            and nxt > pairs[-1][0],
+            f"next {nxt:#x}, last emitted {pairs[-1][0] if pairs else '-'}")
+    by_index = dict(pairs)
+    add("the T-260 L1[0x3F0] = 0x3F006401 page-table descriptor is reproduced",
+        by_index.get(0x3F0) == 0x3F006401, f"{by_index.get(0x3F0, 0):#010x}",
+        hard=False)
+    miss = [i for i in range(0x400, 0x420) if by_index.get(i) != ((i << 20) | 0x15406)]
+    add("the T-260 L1[0x400..0x41F] identity sections are reproduced", not miss,
+        f"missing/different: {[hex(i) for i in miss]}", hard=False)
+    add("no descriptor below L1[0x10] (the T-260 low-VA faults)",
+        not any(i < 0x10 for i, _d in pairs), "", hard=False)
+    hard_failed = [c["name"] for c in checks if c["hard"] and not c["ok"]]
+    structurally_empty = (res_state == 0 and magic != MR_RES_MAGIC and not pairs)
+    if not hard_failed:
+        label = "PASS"
+    elif structurally_empty:
+        label = "INCONCLUSIVE"
+    else:
+        label = "ANOMALY"
+    return {"label": label, "checks": checks, "hard_failed": hard_failed,
+            "counter": counter, "count": total, "sum": total_sum, "data": [],
+            "pairs": pairs, "state": res_state, "magic": magic, "next": nxt}
+
+
 def memread_sweep(state, blocks, n, mode: int, arg0: int, arg1: int) -> dict:
     """Verify the capture mechanically and classify the round.
 
@@ -543,6 +698,8 @@ def memread_sweep(state, blocks, n, mode: int, arg0: int, arg1: int) -> dict:
     to match the host request.  A structurally empty capture is INCONCLUSIVE;
     anything else is ANOMALY.
     """
+    if S1SREAD and mode == 3:
+        return sparse_sweep(state, blocks, n, mode, arg0, arg1)
     checks: list[dict] = []
 
     def add(name, ok, detail="", hard=True):
@@ -833,6 +990,16 @@ def _check_image_memread() -> int:
         need(MR2_PAGE <= MR2_SRC < MR2_PAGE + MR2_PAGE_LEN, "the mode-2 target left the page")
         need(MR2_L2_VA in range(MR2_PAGE, MR2_PAGE + MR2_PAGE_LEN),
              "the L2 read left the mode-2 page")
+    if S1SREAD:
+        need(len(MR_IMAGE_WORDS) * 4 == MR_IMAGE_LEN,
+             "the sparse-dump image length drifted")
+        need(S1S_PAIRS * 8 == MR_OUT_LEN - MR_DATA_OFF,
+             "the sparse-dump pair capacity is not the data area")
+        need(S1S_TABLE % S1S_TABLE_LEN == 0 and S1S_ENTRIES * 4 == S1S_TABLE_LEN,
+             "the L1 table is not the N=1 8-KB table")
+        need(MR2_PAGE <= S1S_TABLE
+             and S1S_TABLE + S1S_TABLE_LEN <= MR2_PAGE + MR2_PAGE_LEN,
+             "the L1 scan is not inside the pre-checked 64-KB page")
     blocks = mr_install_blocks()
     need(len(blocks) == MR_CODE_BLOCKS, "the install block count drifted")
     flat = [w for b in blocks for w in b]
@@ -861,7 +1028,7 @@ def _check_image_memread() -> int:
             tgt = va + 8 + 4 * off
             need(MR_A_VA <= tgt < MR_A_VA + MR_CODE_SPAN,
                  f"branch at {va:#x} -> {tgt:#x} outside the image")
-    if L1READ or M2READ:
+    if L1READ or M2READ or S1SREAD:
         idx = MR_IMAGE_WORDS.index(0x4005B90C) if 0x4005B90C in MR_IMAGE_WORDS else -1
         need(0 <= idx <= len(MR_IMAGE_WORDS) - 5
              and MR_IMAGE_WORDS[idx - 1] == 0xE320F000
@@ -1154,7 +1321,7 @@ def plan_readout() -> int:
 
 
 MR_MODE_NAME = {0: "CP15 + CPSR snapshot", 1: "runtime L1 entry dump",
-                2: "bounded memory copy"}
+                2: "bounded memory copy", 3: "sparse L1 dump (all non-fault entries)"}
 
 
 def plan_memread(mode: int, arg0: int, arg1: int) -> int:
@@ -1167,16 +1334,20 @@ def plan_memread(mode: int, arg0: int, arg1: int) -> int:
     fixed by (mode, arg0, arg1); the payload validates its checksum before any
     read and does work only on its first invocation.
     """
-    if mode not in (0, 1, 2):
+    if mode not in (0, 1, 2) and not (S1SREAD and mode == 3):
         print(f"REFUSING: unknown memread mode {mode}")
         return 2
-    if mode not in (0, 1) and not (M2READ and mode == 2):
+    if mode not in (0, 1) and not (M2READ and mode == 2) and not (S1SREAD and mode == 3):
         print(f"REFUSING: unknown memread mode {mode}")
         return 2
     if M2READ:
         print(f"# T-261 mode-2 bounded-read image: src {arg0:#010x} len {arg1:#010x}; "
               f"the model [{MR2_PAGE:#010x}, {MR2_PAGE + MR2_PAGE_LEN:#010x}); "
               f"L2[0] at {MR2_L2_VA:#010x} must be {MR2_DESC:#010x}")
+    if S1SREAD:
+        print(f"# T-268 mode-3 sparse L1-dump image: resume index {arg0} of "
+              f"{S1S_ENTRIES - 1}; table [{S1S_TABLE:#010x}, "
+              f"{S1S_TABLE + S1S_TABLE_LEN:#010x}); {S1S_PAIRS} pairs/round")
     if L1READ:
         print(f"# T-258 mode-1 L1-read image: {len(MR1_SPANS)} spans, {MR1_ARG1} words, "
               f"table VA {MR1_ARG0:#010x}; the spans are image constants (not host words)")
@@ -2375,6 +2546,9 @@ def _round_body_memread(link: "Link", state: dict[str, bool], confirm=None,
     if res is not None:
         log(f"post-payload result: count {res[0]}, sum {res[1]:#010x}, magic {res[2]:#010x}, "
             f"echo0 {res[3]:#010x}")
+    if S1SREAD and mode == 3 and res2 is not None:
+        log(f"post-payload sparse: total {res[0]}, sum {res[1]:#010x}, "
+            f"resume {res[3]}, next {res2[0]:#x}, desc {res2[1]:#010x}")
     log(f"post-payload heads: {heads_post}")
     if heads_pre is None or heads_post is None or heads_pre == heads_post:
         return fail(RC_MR_PAYLOAD_NO_FREE,
@@ -2521,6 +2695,13 @@ def main() -> int:
                     help="T-261 mode-2 bounded read: the mode-2 image at layout B; reads "
                          "--src/--len from the F88-measured 64-KB page at 0x3F000000 "
                          "(implies --memread-b)")
+    ap.add_argument("--memread-l1s", action="store_true",
+                    help="T-268 mode-3 sparse L1 dump: the mode-3 image at layout B; "
+                         "emits every non-fault first-level entry as (index, descriptor) "
+                         "from --resume, plus the whole-table count and checksum "
+                         "(implies --memread-b)")
+    ap.add_argument("--resume", type=lambda x: int(x, 0), default=0,
+                    help="--memread-l1s: the first L1 index to scan (0..2047, default 0)")
     ap.add_argument("--stage", type=int, choices=(1, 2, 3), default=1,
                     help="T-249 stage: 1 = CP15+CPSR, 2 = L1 entries, 3 = bounded copy")
     ap.add_argument("--l1-start", type=lambda x: int(x, 0), default=0,
@@ -2540,6 +2721,8 @@ def main() -> int:
         args.memread_b = True
     if args.memread_c:
         args.memread_b = True
+    if args.memread_l1s:
+        args.memread_b = True
     if args.memread_b:
         args.memread = True
         use_memread_layout_b()
@@ -2547,6 +2730,8 @@ def main() -> int:
             use_l1_image()
         if args.memread_c:
             use_m2_image()
+        if args.memread_l1s:
+            use_s1s_image()
 
     variants = [name for name, on in (("--merged", args.merged), ("--readout", args.readout),
                                        ("--memread", args.memread)) if on]
@@ -2555,7 +2740,12 @@ def main() -> int:
         return 2
     mem_mode, mem_arg0, mem_arg1 = 0, 0, 0
     if args.memread:
-        if args.memread_c:
+        if args.memread_l1s:
+            if not (0 <= args.resume < S1S_ENTRIES):
+                print(f"REFUSING: --resume must be 0..{S1S_ENTRIES - 1} (an L1 index)")
+                return 2
+            mem_mode, mem_arg0, mem_arg1 = S1S_MODE, args.resume, 0
+        elif args.memread_c:
             if (args.src % 4 or args.len % 4 or not (0 <= args.len <= MR2_MAXLEN)
                     or not (MR2_PAGE <= args.src
                             and args.src - MR2_PAGE + args.len <= MR2_PAGE_LEN)):
