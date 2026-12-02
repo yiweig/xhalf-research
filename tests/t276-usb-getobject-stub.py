@@ -36,6 +36,10 @@ K0_BASE = 0x40E4F158
 K1_BASE = 0x40E62C58
 PLAN_SHA = "6cb08cb1ab69cf00d0565e51911634b4a32f37597aeb286ebf83939cbfb8a225"
 LIVE_SHA = "ad70b7e38fc555abc5ec5fd8713d73103b176c11085e8b669be8d6bf3eea09a3"
+# T-276 apply compat (lead, 2026-12-02): the amendment was staged when this stub was
+# written, so the live tool had to be the unpatched T-271 state; after the lead applied
+# the patch verbatim, the live tool is the post-apply state. Accept either.
+APPLIED_SHA = "6ca965f073b5d7e04956a39d91b43fb117c90d186fdab32c597a60f0b9adfd3b"
 
 CHECKS = 0
 FAILS: list[str] = []
@@ -156,7 +160,12 @@ def main() -> int:
         return 1
     with open(LIVE_TOOL, "rb") as fh:
         live_sha = hashlib.sha256(fh.read()).hexdigest()
-    eq(live_sha, LIVE_SHA, "the working tool is still the T-271 state")
+    # T-276 apply compat (lead, 2026-12-02): accept the pre-apply T-271 state or
+    # the lead-applied T-276 state (the stub drives the probe from its own patched
+    # tmp copy either way; this guard only proves the working tool was not
+    # half-edited).
+    eq(live_sha in (LIVE_SHA, APPLIED_SHA), True,
+       "the working tool is the pre-apply T-271 state or the lead-applied T-276 state")
     mod = load_module(patched, "t276_patched_tool")
     check(hasattr(mod, "go_probe_run") and hasattr(mod, "plan_getobject_probe"),
           "the patched copy carries the new mode")
