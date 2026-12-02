@@ -1648,10 +1648,22 @@ def go_probe_run(io, emit=print):
                 "(GetObjectInfo sweep)" % len(handles))
             return res
         res["handle"] = h
+        # T-279 live fix v5 (2026-12-02): the sweep's own opens legitimately warm
+        # the dentry cache (k0 insertions persist -- the F94/T-276 mechanism, live
+        # in attempt 6), so the pre->post reference is taken AFTER the sweep with
+        # its own stability double-read, and the sweep-side movement (base ->
+        # pre) is REPORTED, not treated as suspicious background activity.
         pre = _go_blocks(io)
+        pre2 = _go_blocks(io)
         res["blocks"]["pre"] = pre
-        if pre != base:
-            res["reasons"].append("the control block moved before the GetObject (background activity)")
+        if pre2 != pre:
+            res["reasons"].append(
+                "the control block moved between the two post-sweep reference reads "
+                "(live background activity)")
+            return res
+        sweep_moved = [f"{off:#06x}" for off in sorted(pre) if pre[off] != base.get(off)]
+        if sweep_moved:
+            res["sweep_side_movement"] = sweep_moved
         code, params, data = io.cmd_data(0x1009, [h])
         res["getobject"] = {"code": code, "bytes": len(data)}
         post = _go_blocks(io)
@@ -1748,9 +1760,12 @@ def plan_getobject_probe() -> int:
           "the measured window")
     _emit("CMD", 0x1008, [0], "GetObjectInfo(handle) repeated until a non-association "
           "object is found; NO window write")
-    _emit("STEP", comment="2 pre-request control blocks")
+    _emit("STEP", comment="2 post-sweep reference control blocks (a stability "
+          "double-read; the sweep's own dentry warm-up is reported, not refused)")
     for off, label in GO_BLOCKS:
-        _emit("CMD", OP_RDWR, [off], f"pre {label} [+0x{off:04X}]")
+        _emit("CMD", OP_RDWR, [off], f"post-sweep reference {label} [+0x{off:04X}]")
+    for off, label in GO_BLOCKS:
+        _emit("CMD", OP_RDWR, [off], f"reference re-read {label} [+0x{off:04X}]")
     _emit("STEP", comment="3 ONE GetObject (0x1009) for the CHOSEN handle; data discarded")
     _emit("CMD", 0x1009, [0], "GetObject(handle = the first non-association found); NO window write")
     _emit("STEP", comment="4 post-request control blocks + bounded k0 in-use walk")

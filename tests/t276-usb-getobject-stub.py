@@ -47,7 +47,9 @@ K1_BASE = 0x40E62C58
 # describes the filtered-first flow, so the plan pin moves 32822989 -> below.
 # T-279 live fix v4 (the owner-approved 0x1008 sweep): the plan pin moves
 # b97c695b -> below (the sweep step is in the plan contract).
-PLAN_SHA = "3c09c6b152e884f317787fa1d51ff85ea69be1598c5bfbde12d9987bb8b8b4c4"
+# T-279 live fix v5 (the post-sweep reference double-read): the plan pin
+# moves 3c09c6b1 -> below (step 2 is now the double post-sweep reference).
+PLAN_SHA = "b4017ea82bbcaf40a778f2fd367a5e956cbc82879178e0faa394840a58069f9b"
 LIVE_SHA = "ad70b7e38fc555abc5ec5fd8713d73103b176c11085e8b669be8d6bf3eea09a3"
 # T-276 apply compat (lead, 2026-12-02): the amendment was staged when this stub was
 # written, so the live tool had to be the unpatched T-271 state; after the lead applied
@@ -61,6 +63,7 @@ GO_FIX2_SHA = "34a9d781042e4c9842aa1ed5b854e09be248da628d066d4847fef5208820988a"
 GO_FIX3_SHA = "4c7c50fa6e9739ca73c55dc42aab0f87c51f7b82f613d29fb5bbe0f89325cf17"
 GO_FIX3B_SHA = "265648d8419f21d2e94d61376ba0a289fd49a583e1160b13589b119d4e34dbaa"
 GO_FIX4_SHA = "ecb6124b095fe843cc2d81561c5f6bdf0e368183ee10fc95c9335d236176b972"
+GO_FIX5_SHA = "e51e9e0dc370f285cb6794267765589208bc9d233ac8c0d5c5ad315d75c765a3"
 
 CHECKS = 0
 FAILS: list[str] = []
@@ -206,7 +209,7 @@ def main() -> int:
     # the lead-applied T-276 state (the stub drives the probe from its own patched
     # tmp copy either way; this guard only proves the working tool was not
     # half-edited).
-    eq(live_sha in (LIVE_SHA, APPLIED_SHA, READER_FIX_SHA, GO_FIX_SHA, GO_FIX2_SHA, GO_FIX3_SHA, GO_FIX3B_SHA, GO_FIX4_SHA), True,
+    eq(live_sha in (LIVE_SHA, APPLIED_SHA, READER_FIX_SHA, GO_FIX_SHA, GO_FIX2_SHA, GO_FIX3_SHA, GO_FIX3B_SHA, GO_FIX4_SHA, GO_FIX5_SHA), True,
        "the working tool is the pre-apply T-271 state or the lead-applied T-276 state")
     mod = load_module(patched, "t276_patched_tool")
     check(hasattr(mod, "go_probe_run") and hasattr(mod, "plan_getobject_probe"),
