@@ -338,3 +338,49 @@ Self-check classes: slice re-hash/size pin; the AllocNode prologue/lock/pop/hook
 ## 8. Single best next experiment (one line)
 
 **Static:** resolve the pima default path for `0x1008` (does the USB personality implement it?) and the `0x202`/`0x204` services behind `0x405E6A18` — together they decide whether the owner's USB session has the ordinary→C4 ingress at all, without touching the device.
+
+---
+
+**Validation correction (lead, 2026-12-01, after T-273 — reach PASS; the V3 MECHANISM is
+corrected per the validator's falsification; `research/validation/T-273.md` +
+`tests/t273-ptp-allocnode-validation.py` @ `d31df70`, 384/384, re-run by the lead;
+Failure F93 carries the ledger; no other grade changes):**
+
+1. **§4.6 steps 2–3 and §1's consequence-2 phrasing — the pool mechanism is WITHDRAWN.** The
+   family tail `0x4005B90C` is the installed **+0x890 worker** (T-234 §2.3), entered directly
+   by the payload's `ldr pc,[pc,#0]` — it never enters `FreeNode (0x4005C490)`. Its body
+   `[0x4005B90C, 0x4005B9F4)` has **no `#0x87C` access and no VFS literal** (the validator's
+   full store scan): three tree-link stores (`0x4005B9A4 streq [parent+8]`, `0x4005B9E8
+   str [prev+4]`, the callee's `[node+0x24]=0` + the conditional `[node+0x20]` flush);
+   success `mov r0,#1`; assertion `mvn r0,#0` (−1). The pool push lives in FreeNode AFTER
+   the worker (`0x4005C5A8/AC/B0`) and does not run at C4. **"Node on both lists /
+   `free+in_use==120` broken" does not follow — withdrawn.**
+2. **The corrected C4 incompatibility (the verdict stands — the family still fails C4
+   unmodified):** installed at C4, `0x4005B90C` would (a) **not memset** the popped node
+   (AllocNode relies on its hook to initialise it; stale free-list fields remain), (b) attempt
+   a **tree unlink through the popped node's stale `[node+0xC]` parent / `[node+4]` sibling
+   links** (the root fast path `0x4005B940–94C` is unlikely for a free-pool node), and (c) on
+   its assertion paths return **−1, which C4 accepts as success** (`bne`), silently appending
+   a node whose tree surgery failed. For the RO/MR images the problem is larger than one
+   literal: they snapshot *live* node fields at the +0x890 site, whereas at C4 the fields
+   are stale (the memset happens in the worker *after* the payload). **The rebuild conclusion
+   stands** (the base shim needs its tail literal rebuilt to `0x4005B8E4`); "the return value
+   is not the blocker" stands.
+3. **§3.2 citation fix:** the word at `0x405807E4` is `add r1,sp,#0x154` (not
+   `ldr r1,[r6,#0x194]`); the chain is unaffected (T-273 V2 PASS).
+4. **§6.1 N2:** the REG census is **25** (all BL), not 30; the `movw r0` service forms
+   (`0x206/0x20E/0x20F`) were omitted. The no-`0x1008/0x1009` conclusion is unchanged.
+5. **§3.2/§6.1 N4:** the `0x202/0x204` **dispatcher is a static jump table**
+   (`0x202→0x405E6A50`, `0x204→0x405E6A74` — resolved addresses); the callee semantics
+   remain UNKNOWN.
+6. **§5.1(b) phrasing:** "first-invocation one-shot" overstates the base shim — it is a
+   per-invocation `ctr++` + tail (the RO image snapshots the first 8). The material point
+   stands: ordinary traffic advancing the counter / consuming snapshot slots before the
+   intended pop confounds the declared outcome (at best INCONCLUSIVE, the wrong node
+   described). Say **"counter/snapshot advance"**.
+7. **The validator's new evidence recorded:** the exact USB file-API census is
+   **23 = 17 BL + 5 BL + 1 B** (`0x402F271C` — the census must count B alongside BL); the
+   exFAT open call pinned `0x4005ED40 bl 0x40033664`; `FsOpenFile_S`'s record call
+   `0x4003368C bl 0x4005BED0`; the `0x1004` generic-arm target
+   `0x40580410 bhs 0x40582AC8`.
+
