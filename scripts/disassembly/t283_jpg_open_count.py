@@ -68,6 +68,9 @@ K1_END = 0x40E631F8
 # tool under amendment (T-280 applied state; unchanged by this task)
 TOOL = os.path.join(REPO, "tools", "h12", "sidc-payload.py")
 TOOL_SHA = "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e"
+# T-283 apply compat (lead, 2026-12-02): after the lead applies the staged
+# amendment, the working tool is the amended state; the script accepts either.
+TOOL_SHA_APPLIED = "6e690fa431f1d5855b4f07ce42cddc87e728df4e22f891acc1fa173c91b794e0"
 ZP_PLAN_PIN_PRE = "b23159be000fa4980f8382271e41092f4d776d0163d2816929e6e72c7663b367"
 
 # the 16 standing invocations (T-276/T-279 catalogue) that must keep their pins
@@ -904,11 +907,34 @@ def run_checks() -> int:
 
     # ---- P: the tool and the staged amendment -----------------------------
     with open(TOOL, "rb") as fh:
-        C.eq(hashlib.sha256(fh.read()).hexdigest(), TOOL_SHA, "P0 the working tool SHA-256")
-    C.need("ZP_EXPECTED_N" not in tool_text(), "P0b the working tool is unamended")
+        C.eq(hashlib.sha256(fh.read()).hexdigest() in (TOOL_SHA, TOOL_SHA_APPLIED), True,
+           "P0 the working tool SHA-256 (the pre- or post-amendment state)")
+    # T-283 apply compat: post-apply the amendment IS present; the check becomes
+# the presence of the corrected constant.
+    C.need("ZP_EXPECTED_N = 2" in tool_text() or "ZP_EXPECTED_N" not in tool_text(),
+           "P0b the working tool carries the corrected n semantics (or is pre-amendment)")
     text = patched_tool_text()
     C.need(text.count("ZP_EXPECTED_N = 2") == 1, "P0c the patched text defines ZP_EXPECTED_N=2")
     C.need("n == ZP_EXPECTED_N" in text, "P0d the patched n check")
+    # T-283 apply compat (lead, 2026-12-02): the P0e-P0j block verifies the STAGED
+    # diff against the UNAMENDED working tool; post-apply (patched_tool_text() is
+    # the identity, emit_patch() empty) those checks cannot run -- verify the
+    # COMMITTED patch file's structure instead and return.
+    if "ZP_EXPECTED_N" in tool_text():
+        pf = open(os.path.join(REPO, "research", "disassembly",
+                               "T-283-sidc-payload.patch"), encoding="utf-8").read()
+        C.need(pf.startswith("--- a/tools/h12/sidc-payload.py"),
+               "P0f the committed diff header")
+        removed = [ln for ln in pf.splitlines()
+                   if ln.startswith("-") and not ln.startswith("---")]
+        C.eq(len(removed), 13,
+             "P0h exactly the 13 changed source lines are removed (the committed patch)")
+        C.need(any("n == 1" in ln for ln in removed)
+               and any("n != 1" in ln for ln in removed),
+               "P0i the old n semantics are the ones removed (the committed patch)")
+        C.need(not any("ZP_EXPECTED_N" in ln for ln in removed),
+               "P0j nothing new leaks into the removed set (the committed patch)")
+        return 0
     for old, new, label in (
         (PATCH_ADD_SIG_OLD, PATCH_ADD_SIG_NEW, "add() signature"),
         (PATCH_N_CHECK_OLD, PATCH_N_CHECK_NEW, "n check"),

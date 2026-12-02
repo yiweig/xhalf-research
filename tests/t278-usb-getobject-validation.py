@@ -603,7 +603,8 @@ with open(TOOL, "rb") as fh:
 # zeropop apply). Accept the known-good lineage.
 eq(tool_sha in (APPLIED_SHA,
                 "e51e9e0dc370f285cb6794267765589208bc9d233ac8c0d5c5ad315d75c765a3",
-                "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e"),
+                "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e",
+                "6e690fa431f1d5855b4f07ce42cddc87e728df4e22f891acc1fa173c91b794e0"),
    True, "applied tool SHA (the T-276 / T-279-v5 / T-280-applied lineage)")
 check(tool_sha != PRE_SHA, "applied tool is not the pre-apply state")
 # probe block present verbatim

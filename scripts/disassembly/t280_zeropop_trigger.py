@@ -867,7 +867,7 @@ def s1_pins_current() -> None:
     # T-280 apply compat (lead, 2026-12-02): accept the pre-apply v5 state OR
     # the lead-applied T-280 state (the applied tool IS the patched copy).
     got_sha = hashlib.sha256(open(TOOL, "rb").read()).hexdigest()
-    C.eq(got_sha in (TOOL_SHA_PRE, "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e"), True,
+    C.eq(got_sha in (TOOL_SHA_PRE, "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e", "6e690fa431f1d5855b4f07ce42cddc87e728df4e22f891acc1fa173c91b794e0"), True,
          "E5.0 the working tool is the T-279 v5 state or the lead-applied T-280 state")
     for args, want in PINS:
         out = subprocess.run([PY, "-I", TOOL] + args, capture_output=True, text=True)
@@ -1606,7 +1606,11 @@ class _FakeFirmware:
         if fmt is None:
             return 0x2013, [], b""
         if fmt == 0x3801:
-            self.open_count += 1
+            # T-283 (2026-12-02): one 0x1008 on a JPG opens the file TWICE (the
+            # header-read open + the dataset-tail stat), so the armed slot fires
+            # twice per request.
+            self.open_count += 2
+            self._fire()
             self._fire()
         data = b"\x00" * 4 + struct.pack("<H", fmt) + b"\x00" * 0x2E
         if self.scenario == "gadget_fail" and self.slot[0] == 0x40002740:
@@ -1706,7 +1710,7 @@ def stub_battery() -> None:
     C.eq(res["verdict"], "PASS", "E5.14 happy path PASS")
     C.eq(res["handle"], 3, "E5.15 the first JPG handle is chosen")
     C.eq(fw.ops[:2], [0x1007, 0x1008], "E5.16 the sweep starts with 0x1007/0x1008")
-    C.eq(res["n"], 1, "E5.17 the counter delta is n=1")
+    C.eq(res["n"], 2, "E5.17 the counter delta is n=2 (two opens per 0x1008)")
     C.eq(fw.slot, [0x4005B8C4, 0, 0, fw.slot[3]], "E5.18 the slot is restored")
     C.eq(len(fw.slot_writes), 3, "E5.19 three 0x124A writes (gadget, payload, restore)")
     C.eq([w[0] for _o, w in fw.slot_writes],

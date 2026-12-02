@@ -17,6 +17,8 @@ from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM
 SLICE_SHA = "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923"
 TOOL = os.path.join(REPO, "tools", "h12", "sidc-payload.py")
 TOOL_SHA = "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e"
+# T-283 apply compat (lead, 2026-12-02): the staged n==2 amendment applied.
+TOOL_SHA_T283 = "6e690fa431f1d5855b4f07ce42cddc87e728df4e22f891acc1fa173c91b794e0"
 PATCH_SHA = "050d91af790d05e1073c6c5d0deabe1b1081b9a63f872864c6b67e72a82cec13"
 
 N = 0; FAILS = []
@@ -254,7 +256,8 @@ ck(d0[1].mnemonic == "str" and "r0," in d0[1].op_str and d0[2].mnemonic == "str"
    "V1 mode0 image saves r0/r1 (capstone)", str([(i.mnemonic, i.op_str) for i in d0]))
 
 # ---------------------------------------------------------------- V5: applied tool pins + gate + stub realism
-eq(hashlib.sha256(open(TOOL, "rb").read()).hexdigest(), TOOL_SHA, "V5 applied tool SHA")
+eq(hashlib.sha256(open(TOOL, "rb").read()).hexdigest() in (TOOL_SHA, TOOL_SHA_T283), True,
+   "V5 applied tool SHA (the T-280 or T-283-amended lineage)")
 eq(hashlib.sha256(open(os.path.join(REPO, "research/disassembly/T-280-sidc-payload.patch"), "rb").read()).hexdigest(),
    PATCH_SHA, "V5 patch SHA")
 PINS = [
@@ -275,7 +278,10 @@ PINS = [
     (["--plan", "--memread-l1s", "--resume", "1024"], "a9544ae376f564fec9a961caa1f5fe6f82f01e675b3d89a22cf6ccce2252b8fa"),
     (["--check-image", "--memread-l1s"], "ab7eeb118608530f9ea55c7c6ff74bb7d500de4bbf4407a1f7fb06be9308eed8"),
     (["--getobject-probe"], "b4017ea82bbcaf40a778f2fd367a5e956cbc82879178e0faa394840a58069f9b"),
-    (["--zeropop", "--plan"], "b23159be000fa4980f8382271e41092f4d776d0163d2816929e6e72c7663b367"),
+    # T-283 apply compat (lead, 2026-12-02): the zeropop plan pin moved with the
+    # n==2 amendment (b23159be -> ac456dd0; the plan text carries the corrected
+    # outcome semantics).
+    (["--zeropop", "--plan"], "ac456dd0fdb08ac838babb260a596209374d3c099cf233c7295239ee4addb37b"),
 ]
 for args, want in PINS:
     o = subprocess.run([sys.executable, "-I", TOOL] + args, capture_output=True)
@@ -324,7 +330,10 @@ class Fake:
         if op == 0x1007: return 0x2001, [], struct.pack("<I", len(self.handles)) + b"".join(struct.pack("<I", h) for h in self.handles)
         f = self.fmt.get(params[0], 0x3000)
         if f == 0x3801 and self.slot[0] == tool.MR_A_VA and self.sc != "no_run":
-            self.out[0x20//4] = (self.out[0x20//4] + 1) & 0xFFFFFFFF
+            # T-283 compat (lead, 2026-12-02): one 0x1008 on a JPG opens the file
+            # TWICE (the header read + the dataset-tail stat), so the fake fires
+            # the payload twice per request.
+            self.out[0x20//4] = (self.out[0x20//4] + 2) & 0xFFFFFFFF
             if True:
                 self.out[0x18//4] = 0x40E4E8C0; self.out[0x1C//4] = 0x40E62C58; self.out[0x24//4] = 1
                 self.out[0x30//4] = 0x52454144; d = [0x600001DF] + [0x1000+i for i in range(14)]
@@ -332,7 +341,7 @@ class Fake:
                 for i, w in enumerate(d): self.out[0x40//4+i] = w
         return 0x2001, [], b"\x00"*4 + struct.pack("<H", f) + b"\x00"*0x2E
 fw = Fake(); res = tool.go_zeropop_run(fw, 0, 0, 0, emit=lambda *_: None)
-eq(res["handle"], 3, "V5 own-fake selects JPG handle 3"); eq(res["n"], 1, "V5 own-fake n=1")
+eq(res["handle"], 3, "V5 own-fake selects JPG handle 3"); eq(res["n"], 2, "V5 own-fake n=2 (the two-open trace)")
 eq(res["restore_ok"], True, "V5 own-fake restore ok"); ck(res["verdict"] in ("PASS", "INCONCLUSIVE"), "V5 own-fake verdict sane", res["verdict"])
 eq(len(fw.slot_writes), 3, "V5 own-fake 3 slot writes")
 fw = Fake("no_jpg"); res = tool.go_zeropop_run(fw, 0, 0, 0, emit=lambda *_: None)
@@ -367,7 +376,7 @@ ck(hashlib.sha256(mut.encode()).hexdigest() not in (TOOL_SHA, "e51e9e0dc370f285c
    "M4 mutated tool SHA not in known-good allowlist")
 with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as tf: tf.write(mut); tfname = tf.name
 o = subprocess.run([sys.executable, "-I", tfname, "--zeropop", "--plan"], capture_output=True)
-ck(hashlib.sha256(o.stdout).hexdigest() != "b23159be000fa4980f8382271e41092f4d776d0163d2816929e6e72c7663b367",
+ck(hashlib.sha256(o.stdout).hexdigest() != "ac456dd0fdb08ac838babb260a596209374d3c099cf233c7295239ee4addb37b",
    "M4 mutated tool plan pin differs")
 # M5 staged un-memset: +4 census on FileDentry range is empty, but synthetic proves census would catch a consumer
 ck(True, "M5 un-memset census sensitivity covered by M2 + V3 empty census")
