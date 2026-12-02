@@ -175,8 +175,9 @@ def main():
     print("T-274 cold-boot capture: %s" % sys.argv[1])
     print("RES_DESC %#010x (static %#010x)" % (desc, DESC_STATIC))
     for name, cond, d in hdr:
-        print("  %s  %s%s" % ("PASS" if cond else "FAIL", name,
-                              ((" [%s]" % d) if d else ""))
+        tag = "PASS" if cond else "FAIL"
+        note = (" [%s]" % d) if d else ""
+        print("  %s  %s%s" % (tag, name, note))
     print("VERDICT: %s" % verdict)
     print("  %s" % detail)
     print("Interpretation: MATCH -> the block is written on every boot (a boot-stage"
