@@ -1303,3 +1303,49 @@ identity-mapped, so no L1 entry exposes low physical memory.**
 this sequence: 23 rounds, ~2 minutes, ZERO card pops where the two-pop recipe would
 have asked the owner for 46.
 
+
+## 41 (2026-12-02) — The owner's three corrections, recorded and verified
+
+1. **The L1[0x100..0x104] decode CORRECTED — they are NOT reserved encodings.** The owner
+   supplied the decode; the lead verified it field-for-field: bits[1:0] = 0b11 is a valid
+   ARMv7-A short-descriptor **section with PXN=1** (the v7 PXN extension's descriptor; the
+   "type-3 (reserved-encoding)" label in §38–§40 / F99 was wrong). The five live values
+   (`l1-map-complete.json`, unchanged, decimal 268502039…272696343): **0x10010417 /
+   0x10110417 / 0x10210417 / 0x10310417 / 0x10410417** — each an identity section: base PA
+   0x10000000 / 0x10100000 / 0x10200000 / 0x10300000 / 0x10400000; TEX=000, C=0, B=1 →
+   **Shareable Device memory** (S=1 at bit[16] also set); **AP=01 (bits[11:10]) → PL1 RW,
+   PL0 no access**; domain 0 (bits[8:5]); NS=0; nG=0; **XN=1 (bit[4]); PXN=1 (carried by
+   the 0b11 type encoding itself)** — **MMIO sections**, the runtime's own Device-memory map
+   of the memory-controller region (the T-267 op-1 register bank). Verified against the
+   owner-cited DDI 0406C B3.5.1 short-descriptor L1 format as transcribed field-for-field
+   in the Linux arm32 hardware definitions (`arch/arm/include/asm/pgtable-2level-hwdef.h`:
+   `PMD_TYPE_SECT=(2<<0)`, `PMD_SECT_PXN=(1<<0)` v7 — the 0b11 encoding, `PMD_SECT_XN=(1<<4)`,
+   AP[11:10], TEX[14:12], `PMD_SECT_APX=(1<<15)`, `PMD_SECT_S=(1<<16)`, domain[8:5],
+   `PMD_SECT_CACHEABLE=(1<<3)`, `PMD_SECT_BUFFERABLE=(1<<2)`); the ARM developer page for
+   DDI 0406C B3.5.1 confirms the section but is JS-rendered (not text-extractable from this
+   environment). Behaviorally corroborated: the entries are live in the running MMU and the
+   region is actively accessed by the firmware's own register-bank code — a fault/reserved
+   encoding would abort those accesses. The base field [31:20] is intact in the 0b11
+   encoding, so **the map data was correct throughout and the H13 answer is UNAFFECTED**
+   (identity sections; no PA-0 mapping). The runtime map is therefore: 1024 identity
+   sections + 1 page table + 5 identity Device-MMIO sections — **all defined encodings**.
+   (Also corrected the same session, T-285 DISC-1: the parenthetical "512 executable" was
+   wrong — the map is **1024 XN=0 / 0 XN=1**, verified by the lead's recount + T-285's C4.)
+
+2. **The H13 answer's scope RESTATED: FIRST LEVEL ONLY.** The one page-table entry
+   `L1[0x3F0] → 0x3F006400` covers 256 second-level entries (1 KB); only **L2[0]** has
+   been read (the 64 KB large page at PA `0x3F000000`). Entries 1..255 are UNREAD; a
+   second-level entry could in principle map a PA outside `0x3F000000..0x3F00FFFF`, PA 0
+   included. The B2' read (T-287, the approved live plan) closes exactly this gap before
+   any stronger claim is made.
+
+3. **T-279 RETIRED + the owner's wedge hypothesis recorded.** No probe retry (the k=1
+   gate it was clearing was superseded by the zero-pop pilot, T-282). The owner-side
+   hypothesis for the one camera wedge: a **host-side protocol desync** — the
+   multi-packet GetObject data phase (the "typ 0x2020" containers in the attempt log)
+   suspected not fully drained before the next command. **Standing rule for every
+   future live round:** any op with a data phase is fully drained and verified before the
+   next command; the first use of any data-phase op runs solo; no unverified
+   repeats; no blind retries on a stall (stop → record → the owner decides). The
+   planned COLDDATA 64-Send burst is governed by exactly this rule, which is why it
+   runs FIRST and alone.
