@@ -45,7 +45,9 @@ K1_BASE = 0x40E62C58
 # 32822989 -> the v3 pin below (the filtered 0x1007 query is in the plan text).
 # T-279 live fix v3 (the JPEG-filtered selection): the plan printer now
 # describes the filtered-first flow, so the plan pin moves 32822989 -> below.
-PLAN_SHA = "b97c695b69590b09580d73745a50fb34d8a55f726275851e83eadf50f54b6c96"
+# T-279 live fix v4 (the owner-approved 0x1008 sweep): the plan pin moves
+# b97c695b -> below (the sweep step is in the plan contract).
+PLAN_SHA = "3c09c6b152e884f317787fa1d51ff85ea69be1598c5bfbde12d9987bb8b8b4c4"
 LIVE_SHA = "ad70b7e38fc555abc5ec5fd8713d73103b176c11085e8b669be8d6bf3eea09a3"
 # T-276 apply compat (lead, 2026-12-02): the amendment was staged when this stub was
 # written, so the live tool had to be the unpatched T-271 state; after the lead applied
@@ -58,6 +60,7 @@ GO_FIX_SHA = "6eb98034fcf9117f4092b74cc5d35ed4e7819384c9ebc246d50924a638cb7b28"
 GO_FIX2_SHA = "34a9d781042e4c9842aa1ed5b854e09be248da628d066d4847fef5208820988a"
 GO_FIX3_SHA = "4c7c50fa6e9739ca73c55dc42aab0f87c51f7b82f613d29fb5bbe0f89325cf17"
 GO_FIX3B_SHA = "265648d8419f21d2e94d61376ba0a289fd49a583e1160b13589b119d4e34dbaa"
+GO_FIX4_SHA = "ecb6124b095fe843cc2d81561c5f6bdf0e368183ee10fc95c9335d236176b972"
 
 CHECKS = 0
 FAILS: list[str] = []
@@ -92,9 +95,11 @@ class FakeIO:
         self.pre = {k: list(v) for k, v in pre.items()}
         self.post = {k: list(v) for k, v in (post or pre).items()}
         self.handles = handles if handles is not None else struct.pack("<III", 2, 5, 3)
-        # T-279 live fix v3: the JPEG-filtered reply (default two photo handles)
+        # T-279 live fix v3/v4: the JPEG-filtered reply. COUNT-PREFIXED like the
+        # real GetObjectHandles data (u32 count, then the handles): count 2,
+        # handles [5, 3] -- the sweep asks 3 first and it is a file.
         self.jpeg_handles = (jpeg_handles if jpeg_handles is not None
-                             else struct.pack("<II", 5, 3))
+                             else struct.pack("<III", 2, 5, 3))
         # T-279 live fix v4: scripted ObjectInfo replies (u32 storage, u16 format,
         # u16 protection). Handle 2 is an ASSOCIATION so the sweep exercises
         # skipping; handles 3/5 are files.
@@ -201,7 +206,7 @@ def main() -> int:
     # the lead-applied T-276 state (the stub drives the probe from its own patched
     # tmp copy either way; this guard only proves the working tool was not
     # half-edited).
-    eq(live_sha in (LIVE_SHA, APPLIED_SHA, READER_FIX_SHA, GO_FIX_SHA, GO_FIX2_SHA, GO_FIX3_SHA, GO_FIX3B_SHA), True,
+    eq(live_sha in (LIVE_SHA, APPLIED_SHA, READER_FIX_SHA, GO_FIX_SHA, GO_FIX2_SHA, GO_FIX3_SHA, GO_FIX3B_SHA, GO_FIX4_SHA), True,
        "the working tool is the pre-apply T-271 state or the lead-applied T-276 state")
     mod = load_module(patched, "t276_patched_tool")
     check(hasattr(mod, "go_probe_run") and hasattr(mod, "plan_getobject_probe"),
@@ -235,31 +240,34 @@ def main() -> int:
     eq(res["verdict"], "K1_STABLE", "happy path verdict")
     eq(res["handle"], 3, "min handle chosen")
     eq(res["getobject"], {"code": 0x2001, "bytes": 0x1234}, "GetObject data discarded")
-    eq([c[0] for c in io_ok.cmds], [0x1007, 0x1008, 0x1008, 0x1009],
-       "the filtered query, the sweep (assoc 2 skipped), the chosen 3, one GetObject")
+    eq([c[0] for c in io_ok.cmds], [0x1007, 0x1008, 0x1009],
+       "the filtered query, ONE sweep ask (3 is a file), one GetObject")
     eq(io_ok.cmds[0][1], (0x00010001, 0x3800, 0), "GetObjectHandles params (the JPEG-filtered query)")
-    eq(io_ok.cmds[1][1], (2,), "the sweep asks the smallest handle first")
-    eq(io_ok.cmds[3][1], (3,), "GetObject params = the chosen handle")
+    eq(io_ok.cmds[1][1], (3,), "the sweep asks the smallest handle first (3 < 5)")
+    eq(io_ok.cmds[2][1], (3,), "GetObject params = the chosen handle")
     check(all(off < 0x10000 for off in io_ok.reads), "every 1027 read is a Send")
 
     # --- 3b. the filtered-empty fallback: the unfiltered list is used --------
-    io_f = FakeIO(good_blocks(), jpeg_handles=b"")
+    io_f = FakeIO(good_blocks(), jpeg_handles=b"",
+                  handles=struct.pack("<IIII", 3, 2, 5, 3))
     res_f = mod.go_probe_run(io_f, emit=lambda *_: None)
     eq(res_f["verdict"], "K1_STABLE", "fallback verdict")
-    eq(res_f["handle"], 3, "fallback min handle from the unfiltered list")
+    eq(res_f["handle"], 3, "fallback handle from the unfiltered list (2 is an association)")
     eq([c[0] for c in io_f.cmds], [0x1007, 0x1007, 0x1008, 0x1008, 0x1009],
-       "the filtered query, the unfiltered fallback, the sweep, one GetObject")
+       "the filtered query, the unfiltered fallback, the sweep (assoc 2 skipped, "
+       "3 chosen), one GetObject")
 
     # --- 3c. no gettable object: every handle is an association -------------
     io_a = FakeIO(good_blocks(),
+                  jpeg_handles=struct.pack("<III", 2, 5, 3),
                   objinfo={h: struct.pack("<IHH", 0x00010001, 0x3001, 0)
-                           for h in (2, 3, 5)})
+                           for h in (3, 5)})
     res_a = mod.go_probe_run(io_a, emit=lambda *_: None)
     eq(res_a["verdict"], "INCONCLUSIVE", "all-associations verdict")
     check(any("no non-association" in r for r in res_a["reasons"]),
           "the no-gettable-object reason")
-    eq([c[0] for c in io_a.cmds], [0x1007, 0x1008, 0x1008, 0x1008],
-       "the full sweep with no GetObject")
+    eq([c[0] for c in io_a.cmds], [0x1007, 0x1008, 0x1008],
+       "the full sweep of the filtered list, no GetObject")
 
     # --- 4. K0_ACTIVITY: a dentry insertion persists ------------------------
     post = good_blocks()
