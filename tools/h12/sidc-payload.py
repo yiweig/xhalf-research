@@ -1600,12 +1600,24 @@ def go_probe_run(io, emit=print):
         if base2 != base:
             res["reasons"].append("the control block moved between two baseline reads")
             return res
-        code, params, data = io.cmd_data(0x1007, [0x00010001, 0, 0])
+        # T-279 live fix v3 (2026-12-02): the smallest handle on this camera is
+        # the DCIM association object (GetObject 0x1009 -> 0x2013, measured);
+        # ask for JPEG objects (format 0x3800) first and fall back to the
+        # unfiltered list only when the filtered query yields nothing.
+        code, params, data = io.cmd_data(0x1007, [0x00010001, 0x3800, 0])
         res["handles_code"] = code
-        if code != 0x2001:
-            res["reasons"].append(f"GetObjectHandles 0x1007 -> {code:#06x}")
-            return res
-        handles, how = _go_parse_handles(data)
+        handles, how = [], "no filtered reply"
+        if code == 0x2001:
+            handles, how = _go_parse_handles(data)
+            res["handles_filter"] = "0x3800"
+        if not handles:
+            code, params, data = io.cmd_data(0x1007, [0x00010001, 0, 0])
+            res["handles_code"] = code
+            if code != 0x2001:
+                res["reasons"].append(f"GetObjectHandles 0x1007 -> {code:#06x}")
+                return res
+            handles, how = _go_parse_handles(data)
+            res["handles_filter"] = "none"
         res["handles"] = handles
         res["handles_parse"] = how
         if not handles:
@@ -1699,8 +1711,9 @@ def plan_getobject_probe() -> int:
     _emit("STEP", comment="0b stability double-read")
     for off, label in GO_BLOCKS:
         _emit("CMD", OP_RDWR, [off], f"baseline re-read {label} [+0x{off:04X}]")
-    _emit("STEP", comment="1 GetObjectHandles (0x1007); pick min(handle)")
-    _emit("CMD", 0x1007, [0x00010001, 0x00000000, 0x00000000],
+    _emit("STEP", comment="1 GetObjectHandles (0x1007): the JPEG-filtered query first "
+          "(format 0x3800), the unfiltered list only if it is empty; pick min(handle)")
+    _emit("CMD", 0x1007, [0x00010001, 0x00003800, 0x00000000],
           "GetObjectHandles(store 0x00010001); data phase parsed, min handle chosen")
     _emit("STEP", comment="2 pre-request control blocks")
     for off, label in GO_BLOCKS:

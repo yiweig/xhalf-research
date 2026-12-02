@@ -41,7 +41,11 @@ K1_BASE = 0x40E62C58
 # (measured 0x40E4F3F8 = K0_BASE+0x2A0), unpinned like the heads; the plan pin
 # moves again: 6cb08cb1 (the k0-pool-base model) -> 9d541595 (the v1 k1-pool-base
 # model, wrong) -> 32822989 (the v2 unpinned model, measured-verified).
-PLAN_SHA = "32822989c754c4570a48a832e9e1da931fe6feac6943b23d6d7e6e354fc26b3d"
+# T-279 live fix v3 (the JPEG-filtered object selection): the plan pin moves
+# 32822989 -> the v3 pin below (the filtered 0x1007 query is in the plan text).
+# T-279 live fix v3 (the JPEG-filtered selection): the plan printer now
+# describes the filtered-first flow, so the plan pin moves 32822989 -> below.
+PLAN_SHA = "b97c695b69590b09580d73745a50fb34d8a55f726275851e83eadf50f54b6c96"
 LIVE_SHA = "ad70b7e38fc555abc5ec5fd8713d73103b176c11085e8b669be8d6bf3eea09a3"
 # T-276 apply compat (lead, 2026-12-02): the amendment was staged when this stub was
 # written, so the live tool had to be the unpatched T-271 state; after the lead applied
@@ -52,6 +56,8 @@ APPLIED_SHA = "6ca965f073b5d7e04956a39d91b43fb117c90d186fdab32c597a60f0b9adfd3b"
 READER_FIX_SHA = "a33265db52f2662c3be3c2961cc6ac1f1037391b9d7676d60270f19506d2385d"
 GO_FIX_SHA = "6eb98034fcf9117f4092b74cc5d35ed4e7819384c9ebc246d50924a638cb7b28"
 GO_FIX2_SHA = "34a9d781042e4c9842aa1ed5b854e09be248da628d066d4847fef5208820988a"
+GO_FIX3_SHA = "4c7c50fa6e9739ca73c55dc42aab0f87c51f7b82f613d29fb5bbe0f89325cf17"
+GO_FIX3B_SHA = "265648d8419f21d2e94d61376ba0a289fd49a583e1160b13589b119d4e34dbaa"
 
 CHECKS = 0
 FAILS: list[str] = []
@@ -81,10 +87,14 @@ class FakeIO:
     """Scripted probe adapter: 0x1027 Send reads and command/data phases."""
 
     def __init__(self, pre, post=None, handles=None, obj_data=b"",
-                 getobject_code=0x2001, handles_code=0x2001, extra=None):
+                 getobject_code=0x2001, handles_code=0x2001, extra=None,
+                 jpeg_handles=None):
         self.pre = {k: list(v) for k, v in pre.items()}
         self.post = {k: list(v) for k, v in (post or pre).items()}
         self.handles = handles if handles is not None else struct.pack("<III", 2, 5, 3)
+        # T-279 live fix v3: the JPEG-filtered reply (default two photo handles)
+        self.jpeg_handles = (jpeg_handles if jpeg_handles is not None
+                             else struct.pack("<II", 5, 3))
         self.obj_data = obj_data
         self.getobject_code = getobject_code
         self.handles_code = handles_code
@@ -103,6 +113,9 @@ class FakeIO:
     def cmd_data(self, op, params):
         self.cmds.append((op, tuple(params)))
         if op == 0x1007:
+            # T-279 live fix v3: the filtered query (format 0x3800) is issued first
+            if params[1] == 0x3800:
+                return self.handles_code, [], self.jpeg_handles
             return self.handles_code, [], self.handles
         if op == 0x1009:
             self.phase = "post"
@@ -176,7 +189,7 @@ def main() -> int:
     # the lead-applied T-276 state (the stub drives the probe from its own patched
     # tmp copy either way; this guard only proves the working tool was not
     # half-edited).
-    eq(live_sha in (LIVE_SHA, APPLIED_SHA, READER_FIX_SHA, GO_FIX_SHA, GO_FIX2_SHA), True,
+    eq(live_sha in (LIVE_SHA, APPLIED_SHA, READER_FIX_SHA, GO_FIX_SHA, GO_FIX2_SHA, GO_FIX3_SHA, GO_FIX3B_SHA), True,
        "the working tool is the pre-apply T-271 state or the lead-applied T-276 state")
     mod = load_module(patched, "t276_patched_tool")
     check(hasattr(mod, "go_probe_run") and hasattr(mod, "plan_getobject_probe"),
@@ -211,9 +224,17 @@ def main() -> int:
     eq(res["handle"], 3, "min handle chosen")
     eq(res["getobject"], {"code": 0x2001, "bytes": 0x1234}, "GetObject data discarded")
     eq([c[0] for c in io_ok.cmds], [0x1007, 0x1009], "exactly one 0x1007 and one 0x1009")
-    eq(io_ok.cmds[0][1], (0x00010001, 0, 0), "GetObjectHandles params")
+    eq(io_ok.cmds[0][1], (0x00010001, 0x3800, 0), "GetObjectHandles params (the JPEG-filtered query)")
     eq(io_ok.cmds[1][1], (3,), "GetObject params = the min handle")
     check(all(off < 0x10000 for off in io_ok.reads), "every 1027 read is a Send")
+
+    # --- 3b. the filtered-empty fallback: the unfiltered list is used --------
+    io_f = FakeIO(good_blocks(), jpeg_handles=b"")
+    res_f = mod.go_probe_run(io_f, emit=lambda *_: None)
+    eq(res_f["verdict"], "K1_STABLE", "fallback verdict")
+    eq(res_f["handle"], 3, "fallback min handle from the unfiltered list")
+    eq([c[0] for c in io_f.cmds], [0x1007, 0x1007, 0x1009],
+       "the filtered query, the unfiltered fallback, then one GetObject")
 
     # --- 4. K0_ACTIVITY: a dentry insertion persists ------------------------
     post = good_blocks()
@@ -251,7 +272,7 @@ def main() -> int:
     io_h = FakeIO(good_blocks(), handles_code=0x2013)
     res = mod.go_probe_run(io_h, emit=lambda *_: None)
     eq(res["verdict"], "INCONCLUSIVE", "handles failure verdict")
-    eq([c[0] for c in io_h.cmds], [0x1007], "no 0x1009 after a handles failure")
+    eq([c[0] for c in io_h.cmds], [0x1007, 0x1007], "no 0x1009 after both handles queries fail")
 
     # --- 8. GetObject failure is recorded, not silently PASS --------------
     io_g = FakeIO(good_blocks(), getobject_code=0x2013)
