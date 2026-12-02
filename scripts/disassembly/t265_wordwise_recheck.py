@@ -48,7 +48,7 @@ def main():
         first9 = [i.mnemonic for i in ins[:9]]
         expect9 = ["mrc", "mcr", "isb", "dsb", "orr", "orr", "mcr", "isb", "bx"]
         tgts_in = [int(i.op_str[1:], 0) for i in ins
-                   if i.mnemonic in ("b", "bl", "bne", "beq", "blx")
+                   if i.mnemonic in ("b", "bl", "bne", "beq", "blx", "blo")
                    and i.op_str.startswith("#")
                    and 0x3F000000 <= int(i.op_str[1:], 0) < 0x3F000674]
         ok("C2 words 32..87 decode as A32 (>=50 insns, the SCTLR/TLBIALL/I+Z+C sequence, in-block branches)",
