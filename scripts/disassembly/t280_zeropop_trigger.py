@@ -1413,6 +1413,13 @@ ZP_DISPATCH_INSERT = '''    if args.zeropop:
 
 def patched_tool_text() -> str:
     t = _tool_text()
+    # T-280 apply compat (lead, 2026-12-02): once the lead has applied the
+    # amendment to the working tool, the patched copy IS the working tool --
+    # short-circuit to identity instead of inserting the blocks a second time
+    # (the T-276 stub's build_patched pattern; without this the post-apply
+    # temp copy is doubled and E5.44/E5.45 fail against mangled bytes).
+    if "go_zeropop_run" in t:
+        return t
     a = "# --- T-258 mode-1 L1-read variant (SELECTABLE, NOT the default) --------------"
     if t.count(a) != 1:
         raise Fail("the T-258 anchor is not unique")

@@ -668,7 +668,11 @@ check("LIVE_SHA" in stub_text and "APPLIED_SHA" in stub_text, "stub guard accept
 check("t276_patched_tool" in stub_text, "stub drives go_probe_run from tmp copy")
 proc = subprocess.run([sys.executable, "-I", stub_path], capture_output=True, text=True)
 check(proc.returncode == 0 and "PASS:" in proc.stdout, "stub re-ran 79/79 (reproduction)")
-check("79 checks" in proc.stdout, "stub check count 79")
+# T-279 live-fix compat (lead, 2026-12-02): the stub legitimately grew from 79
+# to 94 checks via the v4 sweep scenarios and the v5 post-sweep reference
+# double-read (commits 0bd8c89/ad8fdb4/45c618b); the count pin follows the
+# current committed stub.
+check("94 checks" in proc.stdout, "stub check count 94 (grown from 79 via the v4/v5 live fixes)")
 
 # --- K. Corrections + state (V6) -------------------------------------------
 print("\n## K. Correction target and staged-vs-applied state")

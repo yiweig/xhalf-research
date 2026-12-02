@@ -444,6 +444,91 @@ def use_s1s_image() -> None:
     MR_MAX_ENTRIES = 0
     MR_POOL_WORDS = 9
 
+
+# --- T-280 zero-pop k=1 trigger (SELECTABLE, owner-gated) -------------------
+# The k=1 AllocNode hook grain (window offset 0x124A, VA 0x40E4F14C) is consumed
+# by EVERY successful file open:
+#   posix_open -> [descriptor+0x38] -> FsOpenFile_S -> FileDentry2FileID
+#   -> AllocNode(rec, 1) -> ldr r3,[VFS+0x8AC] ; blx r3
+# so one ordinary PTP file open is a zero-card-pop trigger.  The USB
+# GetObjectInfo 0x1008 handler opens the object only when its extension-mapped
+# fileType is 0x3801 (JPG/jpg in the mapper table at 0x40B4AEC4), and its single
+# wrapped-open site is 0x402E9BF8.  The round is:
+#   P0   baseline 0x124A + the request/output region (stability double-reads)
+#   P0b  GetObjectHandles, then one 0x1008 per handle until the reply fileType
+#        is 0x3801; the slot is UNARMED and the chosen object's 0x1008 is the
+#        dentry warm-up (the trigger opens then hit the in-memory tree)
+#   P1   write the k=1-tail image + the request pre-state; verify
+#   P2   RMW-arm the merged cache gadget 0x40002740, fire with ONE 0x1008
+#   P3   RMW-arm the payload, fire with ONE 0x1008; capture
+#   P4   RMW-restore the installed k=1 worker; verify
+# Every 16-B write at 0x124A copies dwords 1-3 from the read taken IMMEDIATELY
+# before it.  Dword 3 (VA 0x40E4F158) is K0_BASE, the k0 pool's node-0 link word
+# (a live list word, never a constant: Failure F98).  The 16-B block is the
+# transport's fixed write granularity (write16), so the fresh read is mandatory.
+#
+# The un-memset node, bounded (T-280 E3): the merged gadget does no memset, so
+# the k=1 node popped at P2 keeps one un-initialised word (+4) until the P3
+# allocation pops the same LIFO head and the payload's tail (0x4005B8C4) memsets
+# all 0x18 bytes.  AllocNode writes +0; FileDentry2FileID writes +8/+0xC/+0x10/
+# +0x14; the close's validate/unlink/push and every FsRead/FsWrite path touch
+# +0/+8/+0xC/+0x10/+0x14 only.  The incoherence is one node (k1 node 0, the pool
+# base) for one open-close cycle per round.
+ZP_HOOK_OFF = 0x124A
+ZP_WORKER = 0x4005B8C4
+ZP_K1_POOL = (0x40E62C58, 0x40E631F8)
+ZP_K1_HEAD = 0x40E62C58
+ZP_JPG = 0x3801
+ZP_RES_BLOCKS = 0x1A0 // 16       # 26 request/output blocks
+
+
+def zp_image() -> list[int]:
+    # the selected memread image with its tail literal rebuilt to the k=1 worker
+    words = [int(w) & 0xFFFFFFFF for w in MR_IMAGE_WORDS]
+    idx = [i for i, w in enumerate(words) if w == TAIL_TARGET]
+    if len(idx) != 1:
+        raise RuntimeError(f"the tail literal {TAIL_TARGET:#010x} occurs {len(idx)} times")
+    words[idx[0]] = ZP_WORKER
+    return words
+
+
+def zp_image_bytes() -> bytes:
+    return b"".join(struct.pack("<I", w) for w in zp_image())
+
+
+def zp_install_blocks() -> list[list[int]]:
+    words = zp_image() + [0] * ((MR_CODE_SPAN - MR_IMAGE_LEN) // 4)
+    return [words[4 * i: 4 * i + 4] for i in range(MR_CODE_BLOCKS)]
+
+
+def _check_image_zeropop() -> int:
+    rc = _check_image_memread()
+    words = zp_image()
+    img = zp_image_bytes()
+    idx = [i for i, w in enumerate(MR_IMAGE_WORDS) if w == TAIL_TARGET][0]
+    print(f"k1-tail image: {len(words)} words, {len(img)} B, tail index {idx} "
+          f"({MR_A_VA + 4 * idx:#010x}) -> {ZP_WORKER:#010x}")
+    print(f"k1-tail image sha256: {hashlib.sha256(img).hexdigest()}")
+    fails = []
+
+    def need(ok, msg):
+        if not ok:
+            fails.append(msg)
+            print(f"FAIL: {msg}")
+
+    need(sum(1 for a, b in zip(words, MR_IMAGE_WORDS) if a != b) == 1,
+         "the k1 image differs from the selected image in more than one word")
+    need(words[idx] == ZP_WORKER, "the tail word is not the k1 worker")
+    need(words[idx - 2] == 0xE59FF000 and words[idx - 1] == 0xE320F000,
+         "the ldr pc,[pc,#0] + NOP tail sequence is not at tail-2/tail-1")
+    need(words[idx + 1] == MR_OUT_VA,
+         "the request-block literal after the tail is not MR_OUT_VA")
+    need(MR_A_VA % 4 == 0, "the k1 image entry is not A32-aligned")
+    need(not (MR_A_OFF <= ZP_HOOK_OFF < MR_A_OFF + 4 * len(words)),
+         "the k1 image overlaps the 0x124A grain")
+    return rc | (1 if fails else 0)
+
+
 # --- T-258 mode-1 L1-read variant (SELECTABLE, NOT the default) --------------
 # One 416-byte A32 payload at the T-255 layout-B placement.  A host-written
 # request block selects mode 1 only: the payload checks TTBR0/TTBCR, then reads
@@ -3039,6 +3124,370 @@ def run_live(restore_only: bool, merged: bool = False,
             pass
         link.close()
 
+
+def plan_zeropop(mode: int, arg0: int, arg1: int) -> int:
+    print("# T-280 zero-pop k=1 trigger - DRY RUN. No USB access. No window writes.")
+    print(f"# slot: window 0x{ZP_HOOK_OFF:04X} (VA {REC_BASE + ZP_HOOK_OFF:#010x}); "
+          f"installed worker {ZP_WORKER:#010x}; k1 pool [{ZP_K1_POOL[0]:#010x}, "
+          f"{ZP_K1_POOL[1]:#010x})")
+    print(f"# k1 image: {len(zp_image())} words at VA {MR_A_VA:#010x} (layout B, the T-255")
+    print(f"#   safe span outside both name buffers); request/result at {MR_OUT_VA:#010x};")
+    print(f"#   tail literal -> {ZP_WORKER:#010x}")
+    print("# trigger: ONE 0x1008 GetObjectInfo on a JPG object (reply fileType 0x3801).")
+    print("#   The camera's extension table (0x40B4AEC4) maps JPG/jpg -> 0x3801; the")
+    print("#   handler opens only that type at 0x402E9BF8 -> wrapped open 0x401B8D08.")
+    print("# Every 0x124A write is a 16-B RMW; dword 3 comes from the read immediately")
+    print("# before the write (K0_BASE's node-0 link word; Failure F98).")
+    print(f"# pooled-argument image: {MR_IMAGE_LEN} B sha256 {MR_IMAGE_SHA256}")
+    _emit("STEP", comment="P0 OpenSession + 0x124A baseline (stability double-read)")
+    _emit("CMD", OP_OPEN, [1], "OpenSession(1)")
+    _emit("CMD", OP_RDWR, [ZP_HOOK_OFF], "baseline k1 hook grain [+0x124A]")
+    _emit("CMD", OP_RDWR, [ZP_HOOK_OFF], "baseline re-read [+0x124A] (must equal)")
+    _plan_emit_reads("output baseline read #1", MR_OUT_OFF, ZP_RES_BLOCKS)
+    _emit("CMD", OP_RDWR, [ZP_HOOK_OFF], "separator read: 0x124A")
+    _plan_emit_reads("output baseline read #2 (must equal)", MR_OUT_OFF, ZP_RES_BLOCKS)
+    print()
+    _emit("STEP", comment="P0b handles + one 0x1008 per handle until fileType 0x3801 (UNARMED)")
+    _emit("CMD", 0x1007, [0x00010001, 0x00003800, 0x00000000],
+          "GetObjectHandles(store 0x00010001); unfiltered if empty")
+    _emit("CMD", 0x1008, [0], "GetObjectInfo(handle) per handle; reply[4:6] is the fileType")
+    print()
+    _emit("STEP", comment="P1 write the k1 image and the request pre-state; verify")
+    _plan_emit_writes("WRITE k1 image block", MR_A_OFF, zp_install_blocks())
+    _plan_emit_reads("verify k1 image block", MR_A_OFF, MR_CODE_BLOCKS)
+    _plan_emit_writes("WRITE request block", MR_OUT_OFF, mr_prestate_blocks(mode, arg0, arg1))
+    _plan_emit_reads("verify request block", MR_OUT_OFF, ZP_RES_BLOCKS)
+    print()
+    _emit("STEP", comment="P2 RMW-arm the merged gadget 0x40002740 and fire ONE 0x1008")
+    _emit("CMD", OP_RDWR, [ZP_HOOK_OFF], "fresh 0x124A read (the dword-3 source)")
+    _emit("CMD", OP_RDWR, [0x10000 | ZP_HOOK_OFF, MERGED_GADGET, 0, 0, 0],
+          "write [merged gadget, pre1, pre2, pre3]")
+    _emit("CMD", OP_RDWR, [ZP_HOOK_OFF], "verify the gadget arm")
+    _emit("CMD", 0x1008, [0], "TRIGGER 1: GetObjectInfo(JPG handle) - fires the gadget")
+    _emit("CMD", OP_RDWR, [ZP_HOOK_OFF], "post-gadget 0x124A read")
+    _emit("CMD", OP_RDWR, [MR_OUT_OFF], "the pre-state MUST NOT have moved")
+    print()
+    _emit("STEP", comment="P3 RMW-arm the payload and fire ONE 0x1008")
+    _emit("CMD", OP_RDWR, [ZP_HOOK_OFF], "fresh 0x124A read (the dword-3 source)")
+    _emit("CMD", OP_RDWR, [0x10000 | ZP_HOOK_OFF] + [MR_A_VA, 0, 0, 0],
+          "write [payload, pre1, pre2, pre3]")
+    _emit("CMD", OP_RDWR, [ZP_HOOK_OFF], "verify the payload arm")
+    _emit("CMD", 0x1008, [0], "TRIGGER 2: GetObjectInfo(JPG handle) - runs the payload")
+    _plan_emit_reads("capture the request/result region", MR_OUT_OFF, ZP_RES_BLOCKS)
+    print()
+    _emit("STEP", comment="P4 RMW-restore the installed k1 worker and verify")
+    _emit("CMD", OP_RDWR, [ZP_HOOK_OFF], "fresh 0x124A read (the dword-3 source)")
+    _emit("CMD", OP_RDWR, [0x10000 | ZP_HOOK_OFF, ZP_WORKER, 0, 0, 0],
+          "write [worker, 0, 0, fresh3]")
+    _emit("CMD", OP_RDWR, [ZP_HOOK_OFF], "verify the restore")
+    _emit("CMD", OP_CLOSE, [], "CloseSession")
+    print("# pre-declared outcomes:")
+    print("#  PASS       : the payload ran once (counter seed+1, RES_STATE 1) and saved r1")
+    print("#               is a k1 pool node; the sweep's hard checks pass")
+    print("#  INCONCLUSIVE: no 0x3801 handle, the trigger did not open, or n=0; a pass is")
+    print("#               not claimed and no retry is authorised")
+    print("#  INCONCLUSIVE_ATTRIBUTION: n>1 (a stray open fired the armed payload); the")
+    print("#               capture may still be usable but the trigger is not attributed")
+    print("#  ANOMALY    : the pre-state moved at the gadget fire, an entry-state surprise,")
+    print("#               or the slot did not stay at the written target")
+    print("#  FAIL_RESTORE: the restore did not verify - do NOT reseat; power-cycle")
+    print("#  (a camera hang is the T-279 wedge class: battery pull, stock reboot)")
+    print("# dry run complete - nothing was sent")
+    return 0
+
+
+def _zp_verdict(res):
+    return res.get("verdict", "INCONCLUSIVE")
+
+
+def _zp_restore(io, emit) -> tuple[bool, tuple | None]:
+    code, blk = io.read16(ZP_HOOK_OFF)
+    if code != 0x2001 or blk is None or len(blk) != 4:
+        emit(f"RESTORE: the 0x124A read failed ({code:#06x})")
+        return False, None
+    words = [ZP_WORKER, 0, 0, int(blk[3]) & 0xFFFFFFFF]
+    code, _ = io.write16(ZP_HOOK_OFF, words)
+    code2, back = io.read16(ZP_HOOK_OFF)
+    ok = (code == 0x2001 and code2 == 0x2001 and back is not None
+          and list(back) == words)
+    emit("RESTORE 0x124A: " + ("PASS - read back as the installed k1 worker, dword3 "
+                               f"{words[3]:#010x}" if ok else
+                               "FAIL - the slot did not read back as restored"))
+    return ok, (tuple(back) if back is not None else None)
+
+
+def go_zeropop_run(io, mode: int, arg0: int, arg1: int, emit=print) -> dict:
+    # P0/P0b/P1/P2/P3, then the restore-first finally.  `io` supplies
+    # read16(off) -> (code, [4 words]), write16(off, words) -> (code, params),
+    # cmd_data(op, params) -> (code, params, data).  It never sends 0x1025.
+    res = {"verdict": "INCONCLUSIVE", "reasons": [], "handle": None, "format": None,
+           "objinfo": [], "blocks": {}, "state": None, "sweep": None,
+           "entry_checks": [], "restore_ok": None, "n": None}
+    armed = False
+
+    def read_blk(off):
+        code, blk = io.read16(off)
+        if code != 0x2001 or blk is None or len(blk) != 4:
+            return None
+        return tuple(int(w) & 0xFFFFFFFF for w in blk)
+
+    def read_blocks(off, count):
+        out = []
+        for i in range(count):
+            b = read_blk(off + 16 * i)
+            if b is None:
+                return None
+            out.append(b)
+        return out
+
+    def arm(target, expect0):
+        code, blk = io.read16(ZP_HOOK_OFF)
+        if code != 0x2001 or blk is None or len(blk) != 4:
+            res["reasons"].append(f"the 0x124A read before the {target:#010x} arm failed")
+            return False
+        blk = [int(w) & 0xFFFFFFFF for w in blk]
+        if blk[0] != expect0:
+            res["reasons"].append(
+                f"the slot holds {blk[0]:#010x}, expected {expect0:#010x} before arming "
+                f"{target:#010x}")
+            return False
+        if blk[1] != 0 or blk[2] != 0:
+            res["reasons"].append(
+                f"the k1 +0x890/finder slots are not zero ({blk[1]:#010x}, {blk[2]:#010x})")
+            return False
+        words = [target, blk[1], blk[2], blk[3]]
+        code, _ = io.write16(ZP_HOOK_OFF, words)
+        code2, back = io.read16(ZP_HOOK_OFF)
+        ok = (code == 0x2001 and code2 == 0x2001 and back is not None
+              and list(back) == words)
+        emit(f"ARM 0x124A <- {target:#010x}: {'PASS' if ok else 'FAIL'} "
+             f"(dword3 {blk[3]:#010x} from the fresh read)")
+        if not ok:
+            res["reasons"].append(f"the {target:#010x} arm did not read back")
+        return ok
+
+    try:
+        emit("# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)")
+        base = read_blk(ZP_HOOK_OFF)
+        if base is None:
+            raise ProbeAbort("the 0x124A baseline read failed")
+        res["blocks"]["baseline"] = base
+        if base[0] != ZP_WORKER or base[1] != 0 or base[2] != 0:
+            res["reasons"].append(
+                "the 0x124A baseline is not the installed k=1 block: "
+                + " ".join(f"{w:08X}" for w in base))
+            return res
+        base2 = read_blk(ZP_HOOK_OFF)
+        if base2 != base:
+            res["reasons"].append("the 0x124A block moved between two baseline reads")
+            return res
+        emit(f"P0: 0x124A = {' '.join(f'{w:08X}' for w in base)} "
+             f"(dword3 = the k0 node-0 link; recorded, never pinned)")
+        o1 = read_blocks(MR_OUT_OFF, ZP_RES_BLOCKS)
+        o2 = read_blocks(MR_OUT_OFF, ZP_RES_BLOCKS)
+        if o1 is None or o2 is None or o1 != o2:
+            res["reasons"].append("the request/output region is not stable")
+            return res
+        # P0b: handles, then one 0x1008 per handle until the reply fileType is 0x3801
+        handles = []
+        code, _params, data = io.cmd_data(0x1007, [0x00010001, 0x3800, 0])
+        if code == 0x2001:
+            handles, _how = _go_parse_handles(data)
+        if not handles:
+            code, _params, data = io.cmd_data(0x1007, [0x00010001, 0, 0])
+            if code != 0x2001:
+                res["reasons"].append(f"GetObjectHandles 0x1007 -> {code:#06x}")
+                return res
+            handles, _how = _go_parse_handles(data)
+        res["handles"] = handles
+        if not handles:
+            res["reasons"].append("GetObjectHandles returned no handles")
+            return res
+        chosen = None
+        for cand in sorted(handles):
+            code, _params, odata = io.cmd_data(0x1008, [cand])
+            fmt = None
+            if code == 0x2001 and len(odata) >= 6:
+                fmt = struct.unpack("<H", odata[4:6])[0]
+            res["objinfo"].append({"handle": cand, "code": code, "format": fmt})
+            if fmt == ZP_JPG:
+                chosen = cand
+                res["format"] = fmt
+                break
+        if chosen is None:
+            res["reasons"].append(
+                "no handle answered GetObjectInfo with fileType 0x3801 (JPG); the 0x1008 "
+                "handler does not open any other type, so the k=1 trigger is unavailable")
+            return res
+        res["handle"] = chosen
+        emit(f"P0b: handle {chosen:#x} is JPG (0x3801); its 0x1008 is the dentry warm-up")
+        # P1
+        blocks = zp_install_blocks()
+        for i, blk in enumerate(blocks):
+            code, _ = io.write16(MR_A_OFF + 16 * i, list(blk))
+            if code != 0x2001:
+                res["reasons"].append(f"k1 image block {i} write -> {code:#06x}")
+                return res
+        got = read_blocks(MR_A_OFF, MR_CODE_BLOCKS)
+        if got is None or [list(b) for b in got] != blocks:
+            res["reasons"].append("the k1 image did not read back")
+            return res
+        pre_blocks = [list(b) for b in mr_prestate_blocks(mode, arg0, arg1)]
+        for i, blk in enumerate(pre_blocks):
+            code, _ = io.write16(MR_OUT_OFF + 16 * i, list(blk))
+            if code != 0x2001:
+                res["reasons"].append(f"request block {i} write -> {code:#06x}")
+                return res
+        got = read_blocks(MR_OUT_OFF, ZP_RES_BLOCKS)
+        if got is None or [list(b) for b in got] != pre_blocks:
+            res["reasons"].append("the request pre-state did not read back")
+            return res
+        emit(f"P1: {MR_CODE_BLOCKS} k1 image + {ZP_RES_BLOCKS} request blocks written")
+        # P2: the merged gadget
+        armed = True
+        if not arm(MERGED_GADGET, ZP_WORKER):
+            return res
+        code, _params, _data = io.cmd_data(0x1008, [chosen])
+        res["gadget_trigger"] = code
+        if code != 0x2001:
+            res["reasons"].append(f"the gadget trigger 0x1008 -> {code:#06x}")
+            return res
+        g2 = read_blk(ZP_HOOK_OFF)
+        if g2 is None or g2[0] != MERGED_GADGET or g2[1] != 0 or g2[2] != 0:
+            res["reasons"].append("the 0x124A slot did not stay at the merged gadget")
+            return res
+        res["blocks"]["post_gadget"] = g2
+        out1 = read_blocks(MR_OUT_OFF, ZP_RES_BLOCKS)
+        if out1 is None or [list(b) for b in out1] != pre_blocks:
+            res["reasons"].append(
+                "the request pre-state moved at the gadget fire - the payload must not "
+                "have run")
+            res["verdict"] = "ANOMALY"
+            return res
+        emit("P2: one 0x1008 fired the merged gadget; the pre-state did not move")
+        # P3: the payload
+        if not arm(MR_A_VA, MERGED_GADGET):
+            return res
+        code, _params, _data = io.cmd_data(0x1008, [chosen])
+        res["payload_trigger"] = code
+        out2 = read_blocks(MR_OUT_OFF, ZP_RES_BLOCKS)
+        st = read_blk(MR_STATE_OFF)
+        res["state"] = st
+        if code != 0x2001:
+            res["reasons"].append(f"the payload trigger 0x1008 -> {code:#06x}")
+            return res
+        if out2 is None or st is None:
+            res["reasons"].append("the post-payload capture read failed")
+            return res
+        n = None
+        if st[2] >= MR_SEED and st[2] - MR_SEED < 0x10000:
+            n = st[2] - MR_SEED
+        res["n"] = n
+        sweep = memread_sweep(st, [list(b) for b in out2], n, mode, arg0, arg1)
+        res["sweep"] = sweep
+
+        def add(name, ok, detail=""):
+            res["entry_checks"].append({"name": name, "ok": bool(ok), "detail": detail})
+
+        add("counter delta n == 1 (one payload invocation)", n == 1, f"n {n}")
+        add("saved r1 is a k=1 pool node",
+            st is not None and ZP_K1_POOL[0] <= st[1] < ZP_K1_POOL[1],
+            f"{st[1]:#010x}" if st is not None else "-")
+        add("saved r1 is the k=1 head node (LIFO)", st is not None and st[1] == ZP_K1_HEAD,
+            f"{st[1]:#010x}" if st is not None else "-")
+        add("saved r0 is a non-zero FS record", st is not None and st[0] != 0,
+            f"{st[0]:#010x}" if st is not None else "-")
+        entry_bad = [c["name"] for c in res["entry_checks"] if not c["ok"]]
+        if n == 0:
+            res["verdict"] = "INCONCLUSIVE"
+            res["reasons"].append("the payload did not run (counter still the seed)")
+        elif n != 1:
+            res["verdict"] = "INCONCLUSIVE_ATTRIBUTION"
+            res["reasons"].append(
+                f"the counter shows n={n}: a stray open fired the armed payload; the "
+                "capture may be usable but the trigger is not attributed")
+        elif entry_bad:
+            res["verdict"] = "ANOMALY"
+            res["reasons"].append("entry-state surprise: " + "; ".join(entry_bad))
+        else:
+            res["verdict"] = sweep["label"]
+        emit(f"P3: payload trigger 0x2001; n={n}; verdict {res['verdict']}")
+        return res
+    except ProbeAbort as exc:
+        res["reasons"].append(f"probe aborted: {exc}")
+        return res
+    finally:
+        if armed:
+            ok, back = _zp_restore(io, emit)
+            res["restore_ok"] = ok
+            if not ok:
+                res["verdict"] = "FAIL_RESTORE"
+                res["reasons"].append(
+                    "the 0x124A restore did not verify - do NOT reseat; the slot may hold "
+                    "a host target (power-cycle recovers the RAM-only state)")
+
+
+class _ZpLinkIO:
+    # live adapter: 0x1027 Send reads, the fixed 4-word 0x1027 Write at 0x124A,
+    # and the raw transport for the 0x1007/0x1008 data phases
+    def __init__(self, link):
+        self._link = link
+
+    def read16(self, off):
+        code, params = self._link.read16(off)
+        return code, [int(w) & 0xFFFFFFFF for w in params[1:5]]
+
+    def write16(self, off, words):
+        ok = (off == ZP_HOOK_OFF
+              or MR_A_OFF <= off < MR_A_OFF + MR_CODE_SPAN
+              or MR_OUT_OFF <= off < MR_OUT_OFF + ZP_RES_BLOCKS * 16)
+        if not ok:
+            raise ProbeAbort(f"the zero-pop round writes only 0x{ZP_HOOK_OFF:04X}, the "
+                             f"image [{MR_A_OFF:#06x}, {MR_A_OFF + MR_CODE_SPAN:#06x}) "
+                             f"and the request region, not {off:#06x}")
+        return self._link.write16(off, list(words))
+
+    def cmd_data(self, op, params, byte_cap=GO_BYTES_CAP):
+        if op not in (0x1007, 0x1008):
+            raise ProbeAbort(f"the zero-pop round refuses op {op:#06x}")
+        p = self._link._p
+        if p is None:
+            raise ProbeAbort("no live transport")
+        return _go_cmd_data(p, op, params, byte_cap)
+
+
+def run_zeropop_live(mode: int, arg0: int, arg1: int) -> int:
+    mod = _load_writer()
+    link = Link(factory=mod.PtpUsb, port_reset=_usb_port_reset, log_fn=log)
+    try:
+        try:
+            link.reconnect("zeropop: reset the port and open a fresh session")
+        except LinkLost as exc:
+            log(f"ABORT: cannot open the camera: {exc}")
+            return 3
+        try:
+            res = go_zeropop_run(_ZpLinkIO(link), mode, arg0, arg1, emit=log)
+        finally:
+            link.close_session()
+        log(f"VERDICT {res['verdict']}")
+        for r in res["reasons"]:
+            log(f"  - {r}")
+        if res.get("handle") is not None:
+            log(f"  handle {res['handle']:#x}; fileType {res.get('format')}; n {res.get('n')}")
+        sweep = res.get("sweep")
+        if sweep:
+            log(memread_result_line(sweep))
+        for c in res.get("entry_checks", []):
+            log(f"  ENTRY {'PASS' if c['ok'] else 'FAIL'}  {c['name']}  ({c['detail']})")
+        return (0 if res["verdict"] in ("PASS", "INCONCLUSIVE_ATTRIBUTION") else 1)
+    finally:
+        try:
+            link.close_session()
+        except Exception:
+            pass
+        link.close()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="T-236 payload round (owner-gated; dry-run default)")
     ap.add_argument("--plan", action="store_true", help="print every command; send nothing")
@@ -3085,6 +3534,8 @@ def main() -> int:
                     help="required with --run/--restore: Phase B needs explicit owner approval")
     ap.add_argument("--getobject-probe", action="store_true",
                     help="T-276 read-only probe: four 0x1027 Send block reads, GetObjectHandles, one GetObject (data discarded), re-read; no window write")
+    ap.add_argument("--zeropop", action="store_true",
+                    help="T-280 zero-pop k=1 trigger: arm the 0x124A grain (merged gadget then payload), fire each with ONE 0x1008 on a JPG object, capture, restore; implies --memread mode 0 unless a variant is selected")
     args = ap.parse_args()
     if args.getobject_probe:
         if (args.plan or args.check_image or args.merged or args.readout or args.memread
@@ -3155,6 +3606,31 @@ def main() -> int:
                 print(f"REFUSING: --src and --len must be 4-aligned; --len <= 0x{MR_CHUNK:X}")
                 return 2
             mem_mode, mem_arg0, mem_arg1 = 2, args.src & 0xFFFFFFFF, args.len
+    if args.zeropop:
+        if args.merged or args.readout or args.restore or args.getobject_probe:
+            print("REFUSING: --zeropop is not combinable with --merged/--readout/"
+                  "--restore/--getobject-probe")
+            return 2
+        if not args.memread:
+            mem_mode, mem_arg0, mem_arg1 = 0, 0, 0
+        if not args.memread_b:
+            # T-255: layout A (0x9FE) is inside object 0's 0x200-byte long-name
+            # buffer; the zero-pop round always uses the safe middle span.
+            use_memread_layout_b()
+        if args.plan or args.check_image:
+            rc = 0
+            if args.check_image:
+                rc |= _check_image_zeropop()
+            if args.plan:
+                rc |= plan_zeropop(mem_mode, mem_arg0, mem_arg1)
+            return rc
+        if args.run:
+            if not args.i_understand_this_is_owner_gated:
+                print("REFUSING: --zeropop --run requires "
+                      "--i-understand-this-is-owner-gated")
+                return 2
+            return run_zeropop_live(mem_mode, mem_arg0, mem_arg1)
+        return plan_zeropop(mem_mode, mem_arg0, mem_arg1)
     if args.plan or args.check_image:
         rc = 0
         if args.check_image:
