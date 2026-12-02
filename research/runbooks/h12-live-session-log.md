@@ -1199,3 +1199,37 @@ The seven attempts (each refusal was the probe's own guard working, pre-GetObjec
 
 **The tool's final state (all committed):** the probe mode v5 — the reader contract fix; the unpinned dynamic fourth word; the JPEG-filtered query + the unfiltered fallback; the owner-approved 0x1008 sweep; the post-sweep reference double-read (v5, so the sweep's legitimate dentry warm-up is reported, not refused). **Every live-round pin byte-identical throughout** (the default 649ba660…, the l1s 9319d56e…, the memread-c c3d366a9…); the probe plan pin b4017ea8…; the stub 94/94 — after **two honest corrections of premature claims** (afeb844 claimed "self-tested" with a syntax error; d83e061 claimed "stub 85 checks" while it crashed — both caught by the very next run and corrected in the commits).
 
+---
+
+## 38 (2026-12-02) — T-272, the sparse L1 dump, round 1 of the sequence (the tenth live round; owner-approved on the fresh battery-pull boot) — **PASS-CONTINUED per the §8.4 branch: OVERFLOW.** The runtime table holds **1030 non-zero entries** — the §33 model (33) was wrong by 31×.
+
+The round (09:56-10:00, two pops, zero anomalies, on the fresh boot): the baseline clean;
+P1 written+verified (27 code + 26 output blocks); the merged pop (heads 1088765304 ->
+1088818392, the code re-verified, the family restored+verified); the reseat placement
+re-checked; the mode-3 payload installed+fresh; the payload pop: **counter 0x5A5A0003
+(exactly seed+3), RES_STATE 1, RES_COUNT 1030, RES_SUM 0x75339074, RES_RESUME 0,
+RES_NEXT 0x426 (the first non-zero index that did not fit — overflow), RES_DESC 0x3F005415
+(the static word, a FIFTH live confirmation)**; the sweep ALL PASS — the 44 pairs in scan
+order at the capacity, **every §33 descriptor reproduced exactly (the L1[0x3F0]
+page-table word 0x3F006401 and the 32 identity sections; missing/different: [])**, no
+descriptor below L1[0x10]; the family restored+verified; the output unchanged after the
+reseat; the final hook block = the installed family; CloseSession 0x200a. Zero collateral;
+the camera ends the round in stock state. The capture:
+`research/captures/sparse-l1-round1-capture-2026-12-02.txt`.
+
+**The round-1 decode (the first 44 pairs — the complete low half, indices 0..0x425):**
+- `L1[0x100..0x104]`: five TYPE-3 (reserved-encoding) descriptors mapping VA
+  0x10000000..0x10400000 — the memory-controller register region (T-267's op-1 bank at
+  0x10000000; the chip-specific encoding is PROVISIONAL, recorded raw).
+- `L1[0x3F0]`: the page-table pointer 0x3F006400, domain 0 (the F88/T-260 word).
+- `L1[0x400..0x425]`: **38 identity sections (VA=PA 0x40000000..0x425FFFFF), AP=1 PL1 RW,
+  domain 0, XN=0 EXECUTABLE, S=1 shared** — the executable identity span.
+- Nothing else in the low half; **the remaining 986 entries live at indices >= 0x426
+  (VA >= 0x42600000) — the upper half holds ~96% of the runtime map.**
+
+**The continuation math (the owner's decision):** ~23 more rounds at 44 pairs each
+(~46 card pops, ~4 minutes per round), the same validated recipe, each as its own quick
+approval; the consistency fingerprint (RES_COUNT 1030 / RES_SUM 0x75339074) must be
+IDENTICAL in every round or the table moved (itself a finding). **The acceptance gate
+stands: the H13 reachability question is answered only on RES_NEXT == 0x800.**
+
