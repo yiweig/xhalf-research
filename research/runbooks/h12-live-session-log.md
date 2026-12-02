@@ -1397,3 +1397,21 @@ have asked the owner for 46.
   the reset builder's PA-0 table is confirmed still resident (the owner's C'
   precondition). Promoted as Finding F101. The session log:
   `research/captures/t287-session-2026-12-02.log`.
+
+## 43 (2026-12-02) — The reports index regenerated at HEAD `a8aef38`
+
+- **258 entries across 16 sections** (the prior generation: `112f35e`, 251 entries, the
+  no-pop static line). The header narrative closes THE ZERO-POP LIVE ARC: T-286 (the
+  formal T-283 pass), T-284 → F100 (the writer mechanism), T-285 (the map annotation +
+  the lead's adjudications), T-287 → F101 (the complete second-level map; the H13 answer
+  through both TTBR0 levels; the C' precondition). Disassembly 121 → 124, Independent
+  validation 75 → 77, Tooling 4 → 5, and the new **Session plans** section carries the
+  approved T-287 plan.
+- **The generation is now a committed, deterministic script:**
+  `scripts/analysis/reports_index.py` — the section config and the pinned-SHA
+  blob-link format of the 2026-11-22/11-30/12-02 generations;
+  `--sha <full-HEAD> --header-file <file>`. Verified before the update: 12 section
+  counts unchanged against the prior generation.
+- The Linear document `Reports index — X half research` (id `815105d1…8ee2`) updated
+  in place; the readback verified: 16/16 section headers exact, 258/258 links pinned to
+  `a8aef38e…`, zero stale `112f35e` links, both spot-checks present, the footer intact.
