@@ -613,3 +613,29 @@ smallest on-device step that can prove the trigger (restore verified, `n = 1`,
 `saved_r1 = 0x40E62C58`, the sweep PASS) and it simultaneously live-checks the `0x3801`-only
 open gate by recording every handle's format. If it passes, run the L1 continuation round at
 `--resume 0x426` with the same mode; the ~46 pops become zero card events.
+
+---
+
+**Validation addendum (lead, 2026-12-02, after T-281 — PASS, V1–V6 re-derived; the sealed
+report `research/validation/T-281.md` + `tests/t281-zeropop-validation.py` (143/143, the
+lead re-ran) @ `613bf27`; three record-level amendments, no design change):**
+
+1. **(A) The §3.1 gate word is a print typo:** the report prints `E3013380` (which decodes
+   to 0x1380); the actual word at `0x402E9B00` is **`E3033801` (`movw r3,#0x3801`)** — the
+   script and the value were always correct; the prose hex was transcribed wrong.
+2. **(B) The pre-declared outcome table aligned to the code (the load-bearing alignment
+   before the pilot):** the HOST-side pre-arm refusals (the baseline stability mismatch,
+   the no-JPG case) return verdict **INCONCLUSIVE** in the implementation — and that is
+   the correct semantics per the standing precedent (the T-279 probe's decision table: the
+   baseline/stability/handles failures → INCONCLUSIVE, aborting before anything fires),
+   with **REFUSED reserved for the PAYLOAD's own in-image precondition refusals** (the
+   T-261 0xE0–0xE3 class). The §7 prose's use of REFUSED for the pre-arm branches is
+   superseded by this alignment.
+3. **(C) The stub-bypass honesty note (per the validator's V5):** the t280 stub bypasses
+   `_ZpLinkIO` — the same structural shape as the T-279 self-consistency trap — BUT the
+   bypassed adapter's `read16` is verbatim the nine-round-live-proven `params[1:5]` slice
+   (the validator tested it against the raw `[pad, w0..w3]` form), and the validator's own
+   independent fake drives the applied module directly, with a **mutated-framing fake
+   (the format at [6:8]) refused** — the trap's lesson checked and closed. Recorded here so
+   future readers see the structure and its mitigation.
+
