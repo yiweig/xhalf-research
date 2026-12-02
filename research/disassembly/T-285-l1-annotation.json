@@ -1,0 +1,1052 @@
+{
+  "schema": "t285-l1-annotation/v1",
+  "generated_by": {
+    "script": "scripts/disassembly/t285_annotate.py",
+    "script_sha256": "0b579669a1782c3129297f78807dc5c2bc10bfc9ca733a30047a51a77ca8be03"
+  },
+  "source_map": {
+    "path": "research/captures/l1-map-complete.json",
+    "sha256": "a3a49196db8ee4217e13d3b9935bec8dd8aebafaf4d428276c70b64c992a4aae",
+    "entries": 1030,
+    "sum": "0x75339074",
+    "finding": "F99 / Linear XHF-482 -- the complete runtime TTBR0 map (T-272 rounds 1-24)"
+  },
+  "decode_rules": {
+    "isa": "ARMv7-A short-descriptor L1 (DDI 0406C B3.5.1)",
+    "section": "bits[1:0]=0b10, or 0b11 = section with PXN in bit0; base[31:20]; AP[1:0]=[11:10]; AP[2]=[15]; TEX=[14:12]; C=[3]; B=[2]; domain=[8:5]; XN=[4]; S=[16]; nG=[17]; NS=[19]",
+    "page_table": "bits[1:0]=0b01; base[31:10]; domain=[8:5]; NS=[19]; PXN=[2]",
+    "large_page": "bits[1:0]=0b01; base[31:16]; XN=[15]; TEX=[14:12]; nG=[11]; S=[10]; AP[2]=[9]; AP[1:0]=[5:4]; C=[3]; B=[2]",
+    "ap_encoding": {
+      "0b000": "PL1 RW / PL0 no access",
+      "0b001": "PL1 RW / PL0 RW",
+      "0b010": "PL1 RO / PL0 no access",
+      "0b011": "PL1 RO / PL0 RO",
+      "0b101": "PL1 RO / PL0 no access",
+      "0b110": "PL1 RO / PL0 RO",
+      "0b111": "PL1 RO / PL0 RO"
+    },
+    "note": "TRE=0 and TEX[2]=1 route the memory type through PRRR/NMRR; XN is independent of that (T-218 \u00a74)."
+  },
+  "totals": {
+    "entries": 1030,
+    "identity_sections": 1024,
+    "non_identity_sections": 0,
+    "xn_clear_executable": 1024,
+    "xn_set": 0,
+    "ap_rw_pl1_pl0": 900,
+    "ap_ro_pl1": 124,
+    "mmio_sections": 5,
+    "page_table_entries": 1
+  },
+  "address_space": [
+    {
+      "va": [
+        "0x00000000",
+        "0x10000000"
+      ],
+      "l1": [
+        "0x000",
+        "0x0FF"
+      ],
+      "label": "Unmapped \u2014 L1[0x000..0x0FF] absent; PA 0 / the boot ROM is not reachable through TTBR0",
+      "grade": "CONFIRMED",
+      "evidence": "Finding F99: no section maps PA 0, no entries below L1[0x10]; the committed map's lowest key is 0x100. T-260 low-VA faults."
+    },
+    {
+      "va": [
+        "0x10500000",
+        "0x3F000000"
+      ],
+      "l1": [
+        "0x105",
+        "0x3EF"
+      ],
+      "label": "Unmapped \u2014 L1[0x105..0x3EF] absent",
+      "grade": "CONFIRMED",
+      "evidence": "Committed map: no keys in this range."
+    },
+    {
+      "va": [
+        "0x3F100000",
+        "0x40000000"
+      ],
+      "l1": [
+        "0x3F1",
+        "0x3FF"
+      ],
+      "label": "Unmapped \u2014 L1[0x3F1..0x3FF] absent (the service window is exactly 1 MiB)",
+      "grade": "CONFIRMED",
+      "evidence": "Committed map: no keys in this range; L2 covers 16 x 64 KiB = 1 MiB."
+    },
+    {
+      "va": [
+        "0x80000000",
+        "0x100000000"
+      ],
+      "l1": [
+        "0x800",
+        "0xFFF"
+      ],
+      "label": "TTBR1 range \u2014 PD1=1 (TTBCR=0x21), TTBR1 walks disabled => fault for every VA >= 0x80000000",
+      "grade": "CONFIRMED",
+      "evidence": "T-218 \u00a72.1 / T-051: TTBCR=0x21 => N=1, PD0=0, PD1=1; the committed map ends at index 0x7FF."
+    }
+  ],
+  "entry_spans": [
+    {
+      "id": "SPAN-MMIO",
+      "l1": [
+        "0x100",
+        "0x104"
+      ],
+      "entries": 5,
+      "va": [
+        "0x10000000",
+        "0x10500000"
+      ],
+      "label": "Peripheral / memory-controller MMIO \u2014 5 x 1 MiB Device sections",
+      "category": "mmio",
+      "grade": "CONFIRMED",
+      "content_grade": "CONFIRMED",
+      "evidence": [
+        "Finding F99 (Linear XHF-482) + Failure F99 (Linear XHF-483, the CORRECTED decode): L1[0x100..0x104] = 0x10010417/0x10110417/0x10210417/0x10310417/0x10410417 \u2014 valid 0b11 PXN short-descriptor sections, identity PAs 0x10000000..0x10500000.",
+        "T-267 \u00a74.2: the DRAMPAR3V op-1 records select a 4 KiB register bank at 0x10000000 | ((halfword & 0x1F) << 12) (32 sub-banks); op-1 register bank = 0x10000000.",
+        "T-017 (T017-5): the firmware's own {name,address} table at 0x40B307D0 names Chip revision ID 0x10000100, GLOB 0x100002FC, CPU 0x10001FFC, CDSP 0x100020FC, CQ 0x100110FC, DMA 0x100037FC, STORAGE 0x100047FC, USB 0x10005FFC, AUDIO 0x10006FFC, FRONT 0x100090FC, DISP 0x1000AFFC, FD 0x1000BCFC \u2014 all in section 0x100.",
+        "T-218 \u00a73/\u00a72.1: 0x10000100 chip-revision byte and 0x10015000 DRAM-size strap.",
+        "function-index 0x400017C0 / rea-first-pass: one-time MMIO init writes 0x10402000 and 0x10401400..0x1040141C (section 0x104)."
+      ],
+      "notes": "Each entry: type=0b11 (section+PXN), base[31:20]=index => identity; TEX=000 C=0 B=1 S=1 => Shareable Device (Device is architecturally shareable); AP[2:0]=001 => PL1 RW / PL0 RW; domain 0; NS=0; XN=1 and PXN=1 => not executable at either level; DACR=1 (client) so the AP field is enforced. Note: Failure F99 states 'PL1 RW, PL0 no access' for AP=01; the field bits are right but AP[2]=0+AP[1:0]=01 is encoding 0b001 = PL0 RW (see report \u00a76.2). Only section 0x100 and 0x104 carry cited register anchors; 0x101..0x103 are mapped but their device identities are UNKNOWN."
+    },
+    {
+      "id": "SPAN-LOWWIN",
+      "l1": [
+        "0x3F0",
+        "0x3F0"
+      ],
+      "entries": 1,
+      "va": [
+        "0x3F000000",
+        "0x3F100000"
+      ],
+      "label": "Low-window service page \u2014 L1[0x3F0] -> L2 at 0x3F006400 (16 x 64 KiB identity large pages)",
+      "category": "page-table",
+      "grade": "CONFIRMED",
+      "content_grade": "CONFIRMED",
+      "evidence": [
+        "Finding F99: L1[0x3F0] = 0x3F006401 (type 0b01 coarse table, base 0x3F006400, domain 0), live-dumped in all 24 rounds; the same word the in-image builder writes.",
+        "T-051 \u00a72: TTBR0 = 0x3F00404A (table base 0x3F004000); the builder at 0x400010EC..0x40001100 fills 0x3F006400 with 16 x 0x3F005415 and zeroes to 0x3F0067FC; 0x40001124 writes L1[0x3F0] = 0x3F006401.",
+        "T-267 \u00a73: the 64 KiB window 0x3F000000..0x3F010000 is the reset stack (sp = 0x3F010000) and page-table home from the first APP instructions.",
+        "T-261 / T-268 \u00a70: L2[0] at VA 0x3F006400 is live-read before every table scan and required to be (w & 0xFFFF0033) == 0x3F000011, i.e. 0x3F005415."
+      ],
+      "notes": "The L1 entry governs the whole 1 MiB VA window. L2[0] (VA 0x3F000000..0x3F00FFFF) is live-confirmed as 0x3F005415: 64 KiB large page, base 0x3F000000 (identity), XN=0 (executable), AP[2:0]=001 (PL1 RW / PL0 RW), TEX=101 C=0 B=1 S=1. L2[1..15] (0x3F010000..0x3F100000) rest on the in-image builder only => PROVISIONAL mapping. The table itself (0x3F004000) and the L2 (0x3F006400) both lie inside the 64 KiB page that L2[0] maps, so the map covers its own tables."
+    },
+    {
+      "id": "SPAN-APP-LOW",
+      "l1": [
+        "0x400",
+        "0x40D"
+      ],
+      "entries": 14,
+      "va": [
+        "0x40000000",
+        "0x40E00000"
+      ],
+      "label": "APP image, first 14 MiB \u2014 iCatos/ThreadX partition (identity, RW, executable)",
+      "category": "app-image",
+      "grade": "CONFIRMED",
+      "content_grade": "CONFIRMED",
+      "evidence": [
+        "T-267/T-216/T-283: the APP slice is 14,910,464 B (0xE38400) with link VA 0x40000000 + file offset; the image is therefore [0x40000000, 0x40E38400).",
+        "Finding F99 + T-218 \u00a72.2: every section 0x400..0x7FF decodes identically (0x<index>15406): identity base, XN=0, AP[2:0]=001, TEX=101 C=0 B=1 S=1.",
+        "T-201 \u00a73.5: effective partition mem=124M icatmem=896M sharemem=4M; the iCatos window is PA 0x40000000..0x78000000 (896 MiB) and the APP lives at its base.",
+        "H12 live rounds (T-282/T-283/T-272): payload images placed at 0x40E4EF10 executed on the ThreadX core \u2014 direct live evidence that this identity span is executable."
+      ],
+      "notes": "Byte-level content of 0x40000000..0x40E00000 is the APP image (vectors at 0x40000000, code, rodata, .data such as the partition block 0x40D5DC40). Cacheability is UNKNOWN: SCTLR.TRE=0 and TEX[2]=1 route the memory type through PRRR/NMRR, which neither held image programs (T-218 \u00a74). XN is descriptor-level and independent of that."
+    },
+    {
+      "id": "SPAN-APP-BSS",
+      "l1": [
+        "0x40E",
+        "0x40E"
+      ],
+      "entries": 1,
+      "va": [
+        "0x40E00000",
+        "0x40F00000"
+      ],
+      "label": "APP image tail + runtime data: relocation template, BSS, COLDDATA, VFS, node pools",
+      "category": "runtime-data",
+      "grade": "CONFIRMED",
+      "content_grade": "CONFIRMED",
+      "evidence": [
+        "Slice end 0x40E38400 (T-267/T-216); section 0x40E decoded live as 0x40e15406 (T-218 computed 0x40E15406; the live map reproduces it).",
+        "Sub-spans below carry the exact citations (T-218-12, T-051, T-216, T-221, T-236, T-283, T-045, T-054, T-225, T-268)."
+      ],
+      "notes": "This is the densest annotated entry: the image's last 0x38400 bytes, the 0x674-byte relocation template, the BSS, the 0x400-byte COLDDATA record, the VFS object, the k=0/k=1 node pools, and the research-tool staging used by the live rounds."
+    },
+    {
+      "id": "SPAN-ICATOS-REST",
+      "l1": [
+        "0x40F",
+        "0x77F"
+      ],
+      "entries": 881,
+      "va": [
+        "0x40F00000",
+        "0x78000000"
+      ],
+      "label": "iCatos/ThreadX partition remainder \u2014 explicitly unlabeled",
+      "category": "partition-remainder",
+      "grade": "CONFIRMED",
+      "content_grade": "UNKNOWN",
+      "evidence": [
+        "T-201 \u00a73.5: the iCatos partition is 896 MiB from PA 0x40000000 (0x400..0x77F).",
+        "Finding F99: all 881 sections are identity, XN=0, AP[2:0]=001."
+      ],
+      "notes": "Bulk bucket, not a guess: the mapping is confirmed, the contents are not. Two cited objects live in this span (0x40F129A8 drive-2 mount status, T-225; 0x40FD0D50 USB/PTP dispatcher struct, T-045), so it is used as RAM above the APP's BSS.",
+      "falsifiable_check": "A constant-address reference census over this range (the T-216 method) would either populate the bucket or bound it as unreferenced. Not done here."
+    },
+    {
+      "id": "SPAN-LINUX-MEM",
+      "l1": [
+        "0x780",
+        "0x7FB"
+      ],
+      "entries": 124,
+      "va": [
+        "0x78000000",
+        "0x7FC00000"
+      ],
+      "label": "Linux 'mem=' window, 124 MiB \u2014 identity, PL1 read-only",
+      "category": "partition",
+      "grade": "CONFIRMED",
+      "content_grade": "CONFIRMED",
+      "evidence": [
+        "T-201 \u00a73.4/\u00a73.5: the statically reached section writer 0x400013B0 is called with r1=field0 (mem=0x7C=124), r0=field1 (icatmem=0x380=896) and r2=0x1D406, writing L1[0x400+896 .. +123] = 0x780..0x7FB as (index<<20)|0x1D406.",
+        "The live map has exactly that: 124 sections 0x780..0x7FB with 0x<index>1d406 (AP[2:0]=101, PL1 RO / PL0 no access) \u2014 an independent confirmation of T-201's partition arithmetic from the live table.",
+        "T-201 \u00a74: sharemem base 0x7FC00000 follows from mem+icatmem = 1020 MiB."
+      ],
+      "notes": "These PAs are the Linux core's RAM (kernel view VA 0xA0000000 -> PA 0x40000000 for the iCatos window; mem=124M is Linux's own). ThreadX maps it read-only, which is consistent with not writing another core's memory. What occupies the window is Linux's business and is UNKNOWN from the held bytes."
+    },
+    {
+      "id": "SPAN-SHAREMEM",
+      "l1": [
+        "0x7FC",
+        "0x7FF"
+      ],
+      "entries": 4,
+      "va": [
+        "0x7FC00000",
+        "0x80000000"
+      ],
+      "label": "sharemem, 4 MiB \u2014 identity, PL1 RW",
+      "category": "partition",
+      "grade": "CONFIRMED",
+      "content_grade": "CONFIRMED",
+      "evidence": [
+        "T-201 \u00a73.4: the second 0x400013B0 call site (0x40003344) uses field2 (sharemem=4) at start 0x400+mem+icatmem = 0x7FC with 0x15406 (PL1 RW).",
+        "Live map: 0x7FC..0x7FF = 0x<index>15406, exactly 4 entries.",
+        "T-201 \u00a74: Linux maps the same PA at VA 0xF1100000 (share_memsize_setup)."
+      ],
+      "notes": "The 4 MiB shared window between the ThreadX and Linux cores. Which buffers live there is UNKNOWN (the Linux side's /dev/sharemem interface is described in T-201 \u00a74.4; the ThreadX consumers were not part of this cross-reference)."
+    }
+  ],
+  "sub_spans": [
+    {
+      "parent": "SPAN-MMIO",
+      "va": [
+        "0x10000000",
+        "0x10100000"
+      ],
+      "bytes": 1048576,
+      "label": "Peripheral register bank (GLOB/CPU/CDSP/DMA/STORAGE/USB/AUDIO/FRONT/DISP/FD; CQ at 0x100110FC)",
+      "grade": "CONFIRMED",
+      "evidence": "T-017 T017-5 name/address table at 0x40B307D0; T-267 \u00a74.2 op-1 bank; T-218 0x10000100/0x10015000."
+    },
+    {
+      "parent": "SPAN-MMIO",
+      "va": [
+        "0x10100000",
+        "0x10200000"
+      ],
+      "bytes": 1048576,
+      "label": "Device MMIO section 0x101 \u2014 unlabeled",
+      "grade": "UNKNOWN",
+      "evidence": "Mapped as a 0b11 Device section by the live map; no cited register anchor."
+    },
+    {
+      "parent": "SPAN-MMIO",
+      "va": [
+        "0x10200000",
+        "0x10300000"
+      ],
+      "bytes": 1048576,
+      "label": "Device MMIO section 0x102 \u2014 unlabeled",
+      "grade": "UNKNOWN",
+      "evidence": "Mapped as a 0b11 Device section by the live map; no cited register anchor."
+    },
+    {
+      "parent": "SPAN-MMIO",
+      "va": [
+        "0x10300000",
+        "0x10400000"
+      ],
+      "bytes": 1048576,
+      "label": "Device MMIO section 0x103 \u2014 unlabeled",
+      "grade": "UNKNOWN",
+      "evidence": "Mapped as a 0b11 Device section by the live map; no cited register anchor."
+    },
+    {
+      "parent": "SPAN-MMIO",
+      "va": [
+        "0x10400000",
+        "0x10500000"
+      ],
+      "bytes": 1048576,
+      "label": "Device MMIO section 0x104 \u2014 init block 0x10401400..0x1040141C / 0x10402000 (role UNKNOWN)",
+      "grade": "CONFIRMED",
+      "evidence": "function-index 0x400017C0 (one-time MMIO init) and rea-first-pass \u00a73: 0x40001804=0x10402000, writes 0x10401400..0x1040141C."
+    },
+    {
+      "parent": "SPAN-LOWWIN",
+      "va": [
+        "0x3F000000",
+        "0x3F000080"
+      ],
+      "bytes": 128,
+      "label": "IPC mailbox head overlaid on the resident block (memset + 0x4950432D magic)",
+      "grade": "CONFIRMED",
+      "evidence": "T-267 \u00a73 (measured head is the IPC mailbox); F90."
+    },
+    {
+      "parent": "SPAN-LOWWIN",
+      "va": [
+        "0x3F000080",
+        "0x3F000674"
+      ],
+      "bytes": 1524,
+      "label": "Resident DRAMPAR3V / DRAM-parameter + PM library block (0x674-byte copy tail)",
+      "grade": "CONFIRMED",
+      "evidence": "T-267 \u00a71.1/\u00a74; F90; F97/T-274 (88 words of [0x3F000080,0x3F0001E0) byte-equal to [0x40E37C80,0x40E37DE0) after a cold boot)."
+    },
+    {
+      "parent": "SPAN-LOWWIN",
+      "va": [
+        "0x3F000674",
+        "0x3F004000"
+      ],
+      "bytes": 14732,
+      "label": "Staging block remainder (host-gated 0x4000-byte memcpy destination; 0x200 header + 0x3E00 payload convention)",
+      "grade": "CONFIRMED",
+      "evidence": "T-051 \u00a72: APP 0x401E1FB0..0x401E1FBC memcpy(0x3F000000, base+0x800, 0x4000); UPD 0x4000F1F0..0x4000F200."
+    },
+    {
+      "parent": "SPAN-LOWWIN",
+      "va": [
+        "0x3F004000",
+        "0x3F006000"
+      ],
+      "bytes": 8192,
+      "label": "TTBR0 first-level table \u2014 2048 walked entries x 4 B (16 KiB allocation, upper half unused with TTBCR.N=1)",
+      "grade": "CONFIRMED",
+      "evidence": "T-051 \u00a72 (TTBR0=0x3F00404A); T-268 \u00a72 (scans indices 0..2047 at 0x3F004000..0x3F006000); T-218 \u00a72.1."
+    },
+    {
+      "parent": "SPAN-LOWWIN",
+      "va": [
+        "0x3F006000",
+        "0x3F006400"
+      ],
+      "bytes": 1024,
+      "label": "L2 table for VA 0 \u2014 16 x 0x00005615 (PA-0 64 KiB large page); dormant at runtime because L1[0] is 0",
+      "grade": "PROVISIONAL",
+      "evidence": "T-051 \u00a72 builder bytes (0x400010A8..0x400010BC); T-161 T161-C5 (base PA 0, AP=101 PL1 RO). Runtime dormancy: the live map has no L1[0] entry.",
+      "falsifiable_check": "A live read of L1[0] (index 0 at 0x3F004000) returns 0; already true in the committed map. To test the builder path, read the chip-revision byte 0x10000100."
+    },
+    {
+      "parent": "SPAN-LOWWIN",
+      "va": [
+        "0x3F006400",
+        "0x3F006800"
+      ],
+      "bytes": 1024,
+      "label": "L2 table for VA 0x3F000000 \u2014 16 x 0x3F005415 identity large pages (L2[0] live-confirmed; L2[1..15] builder-only)",
+      "grade": "CONFIRMED",
+      "evidence": "T-261 R5.2b / T-268 \u00a70 L2[0] pre-check (0x3F005415 read live every round); T-051 \u00a72 builder fill 0x400010EC..0x400010FC."
+    },
+    {
+      "parent": "SPAN-LOWWIN",
+      "va": [
+        "0x3F006800",
+        "0x3F008000"
+      ],
+      "bytes": 6144,
+      "label": "Above the two L2 tables \u2014 unlabeled (the builder's zero-fill ends at 0x3F0067FC)",
+      "grade": "UNKNOWN",
+      "evidence": "T-051 \u00a72 (remainder zeroed to 0x3F0063FC / 0x3F0067FC); no cited object above 0x3F006800."
+    },
+    {
+      "parent": "SPAN-LOWWIN",
+      "va": [
+        "0x3F008000",
+        "0x3F00D000"
+      ],
+      "bytes": 20480,
+      "label": "Unlabeled interior of the service window",
+      "grade": "UNKNOWN",
+      "evidence": "No cited object in the prior art."
+    },
+    {
+      "parent": "SPAN-LOWWIN",
+      "va": [
+        "0x3F00D000",
+        "0x3F00D014"
+      ],
+      "bytes": 20,
+      "label": "Boot handoff block (5 words, written immediately before the stub blx)",
+      "grade": "CONFIRMED",
+      "evidence": "T-051 \u00a72: writers APP 0x401EB37C..0x401EB394, UPD 0x4001233C..0x40012354; readers 0x401ED070/0x400123DC/0x400012C0."
+    },
+    {
+      "parent": "SPAN-LOWWIN",
+      "va": [
+        "0x3F00D014",
+        "0x3F00E2C0"
+      ],
+      "bytes": 4780,
+      "label": "Unlabeled interior of the service window",
+      "grade": "UNKNOWN",
+      "evidence": "No cited object in the prior art."
+    },
+    {
+      "parent": "SPAN-LOWWIN",
+      "va": [
+        "0x3F00E2C0",
+        "0x3F00E2D8"
+      ],
+      "bytes": 24,
+      "label": "DRAM-parameter control struct (block reads [0x3F00E2C0+0xC/+0x10]; APP stores +0xC/+0x10/+0x14/+0x18)",
+      "grade": "CONFIRMED",
+      "evidence": "T-267 \u00a74.3 (literals 0x3F0005F8/0x3F000630 = 0x3F00E2C0; APP 0x400490B4..0x40049358)."
+    },
+    {
+      "parent": "SPAN-LOWWIN",
+      "va": [
+        "0x3F00E2D8",
+        "0x3F00F000"
+      ],
+      "bytes": 3368,
+      "label": "Unlabeled interior of the service window",
+      "grade": "UNKNOWN",
+      "evidence": "No cited object in the prior art."
+    },
+    {
+      "parent": "SPAN-LOWWIN",
+      "va": [
+        "0x3F00F000",
+        "0x3F010000"
+      ],
+      "bytes": 4096,
+      "label": "Banked exception stacks (IRQ/FIQ/ABT/UND) below sp = 0x3F010000",
+      "grade": "CONFIRMED",
+      "evidence": "T-051 \u00a72: APP 0x40000ED4..0x40000EEC, UPD 0x40000354..0x4000038C (sp_irq=sp-0x710 / -0x800 etc.)."
+    },
+    {
+      "parent": "SPAN-LOWWIN",
+      "va": [
+        "0x3F010000",
+        "0x3F100000"
+      ],
+      "bytes": 983040,
+      "label": "Remaining 15 x 64 KiB of the 1 MiB window \u2014 mapped by the builder, contents UNKNOWN",
+      "grade": "PROVISIONAL",
+      "evidence": "T-051 \u00a72 (16 x 0x3F005415 fill); only L2[0] has been read live.",
+      "falsifiable_check": "Read L2[1..15] at 0x3F006404..0x3F00643C with the validated 0x1027 read; any non-0x3F005415/non-fault word falsifies the builder-only fill."
+    },
+    {
+      "parent": "SPAN-APP-LOW",
+      "va": [
+        "0x40000000",
+        "0x40000020"
+      ],
+      "bytes": 32,
+      "label": "A32 exception vector table (VBAR = 0x40000000)",
+      "grade": "CONFIRMED",
+      "evidence": "T-017/T-267 \u00a71.1: image byte 0 is the A32 exception vector table; VBAR built at 0x40000F2C/F30."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E00000",
+        "0x40E37C00"
+      ],
+      "bytes": 228352,
+      "label": "APP image tail \u2014 code/rodata/data (last 0x37C00 bytes of the slice)",
+      "grade": "CONFIRMED",
+      "evidence": "Slice end 0x40E38400; T-218 \u00a75.4; T-267 \u00a71.1."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E37C00",
+        "0x40E38400"
+      ],
+      "bytes": 2048,
+      "label": "Image tail = DRAMPAR3V relocation template (source of the 0x674 copy to 0x3F000000), wiped after the copy",
+      "grade": "CONFIRMED",
+      "evidence": "T-267 \u00a71.1 (copy [0x40E37C00,0x40E38274) -> [0x3F000000,0x3F000674)); T-218-12 (not in-place code; switch table 0x40E37D70 = 0x3F0001AC arithmetic)."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E38400",
+        "0x40E48C60"
+      ],
+      "bytes": 67680,
+      "label": "BSS \u2014 zero-initialised runtime data (unlabeled interior)",
+      "grade": "UNKNOWN",
+      "evidence": "BSS begins at the image end; the in-image loader zero-fills [0x40E37C00,0x40E68880) (T-267 \u00a71.1, re-derived here), but that path is host-gated (T267-S1n)."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E48C60",
+        "0x40E48D54"
+      ],
+      "bytes": 244,
+      "label": "CPU1 fastboot register-restore blob (0xF4 bytes; PRRR/NMRR source)",
+      "grade": "CONFIRMED",
+      "evidence": "T-054 (memcpy(0x40E48C60, device-staging, 0xF4) at 0x400079A0); T-218 \u00a72.4 (0x40007F2C/0x40007F34/0x40007F40 read [0x40E48C60+0xE4/+0xE8])."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E48D54",
+        "0x40E4AEB8"
+      ],
+      "bytes": 8548,
+      "label": "BSS \u2014 unlabeled interior",
+      "grade": "UNKNOWN",
+      "evidence": "No cited object."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4AEB8",
+        "0x40E4AEC8"
+      ],
+      "bytes": 16,
+      "label": "Heap/allocator descriptor (r1=[+8], r2=[+0xC] before the 0x8000-byte allocation call)",
+      "grade": "CONFIRMED",
+      "evidence": "T-045 (allocator wrapper 0x40020D28: ldr r3,=0x40E4AEB8; ldr r1,[r3,#8]; ldr r2,[r3,#0xC]; bl 0x40020C6C); T-168 (init by the RTOS start cluster)."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4AEC8",
+        "0x40E4DF02"
+      ],
+      "bytes": 12346,
+      "label": "BSS \u2014 unlabeled interior (~120 KiB)",
+      "grade": "UNKNOWN",
+      "evidence": "No cited object span; the region is between the allocator descriptor and the COLDDATA record."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4DF02",
+        "0x40E4E302"
+      ],
+      "bytes": 1024,
+      "label": "COLDDATA record (0x400 bytes) \u2014 persisted calibration/boot record",
+      "grade": "CONFIRMED",
+      "evidence": "T-211/T-213/T-216 \u00a70: REC=[0x40E4DF02,0x40E4E302); fields +0x68 FgBootType, +0x6A FgUsbMode, +0x74 RawSaveMode, +0xC4 language."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4E302",
+        "0x40E4E334"
+      ],
+      "bytes": 50,
+      "label": "Record tail / first BSS words (50 bytes) \u2014 classification only",
+      "grade": "PROVISIONAL",
+      "evidence": "T-216 \u00a73 census row [0x40E4E2AE,0x40E4E313] (record tail -> first BSS words).",
+      "falsifiable_check": "Resolve which of these words belong to the record by the record's own 0x400 bound; the bound is exact, this row is the census label."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4E334",
+        "0x40E4E478"
+      ],
+      "bytes": 324,
+      "label": "SD/MMC driver descriptor (0x40E4E3E0) + neighbours; callback slot 0x40E4E3F4",
+      "grade": "CONFIRMED",
+      "evidence": "T-216 \u00a74.1: +0x10 flag get/set at 0x4004B8B8; +0x14 installer 0x4004B8E0 (caller 0x400BC518); blx consumers 0x4004EFC0/0x4004F948/0x4004FE54; +0x8 name pointer 0x40D6546F 'SD'."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4E478",
+        "0x40E4E4A2"
+      ],
+      "bytes": 42,
+      "label": "BSS \u2014 unlabeled interior",
+      "grade": "UNKNOWN",
+      "evidence": "No cited object."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4E4A2",
+        "0x40E4E5B0"
+      ],
+      "bytes": 270,
+      "label": "Second storage/FAT object cluster; includes the 4 dereferenced context pointer slots 0x40E4E564/E570/E574/E578",
+      "grade": "PROVISIONAL",
+      "evidence": "T-216 \u00a73 census row + \u00a74.3 (slots dereferenced 175/51/35/35 times; writers 0x4004EACC/0x40051EBC/0x4005204C/0x400522D0).",
+      "falsifiable_check": "Resolve the object's fields by following one writer (0x40051EBC) to its structure definition; the pointer-slot fact is already DIRECT, the object role is not."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4E5B0",
+        "0x40E4E5D8"
+      ],
+      "bytes": 40,
+      "label": "BSS \u2014 unlabeled interior",
+      "grade": "UNKNOWN",
+      "evidence": "No cited object."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4E5D8",
+        "0x40E4E768"
+      ],
+      "bytes": 400,
+      "label": "Per-object field cluster (12 addresses at struct+0x20, stride 0x28)",
+      "grade": "PROVISIONAL",
+      "evidence": "T-216 \u00a73 census row (0x40E4E5D8, E600, E628 ... E768, 1 address each, 2-5 refs).",
+      "falsifiable_check": "Name the owning array by its writer; the stride is measured, the semantics are not."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4E768",
+        "0x40E4E810"
+      ],
+      "bytes": 168,
+      "label": "BSS \u2014 unlabeled interior",
+      "grade": "UNKNOWN",
+      "evidence": "No cited object."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4E810",
+        "0x40E4E87C"
+      ],
+      "bytes": 108,
+      "label": "VFS node fields (25 addresses, 234 refs)",
+      "grade": "CONFIRMED",
+      "evidence": "T-216 \u00a73/\u00a74.2 (VFS node fields; FileInfo/VfsResource)."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4E87C",
+        "0x40E4E8A0"
+      ],
+      "bytes": 36,
+      "label": "BSS \u2014 unlabeled interior",
+      "grade": "UNKNOWN",
+      "evidence": "No cited object."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4E8A0",
+        "0x40E4E8B0"
+      ],
+      "bytes": 16,
+      "label": "VFS object (VfsResource) head \u2014 record-array base and 32-byte-stride records",
+      "grade": "CONFIRMED",
+      "evidence": "T-216 \u00a74.2: 87 pool refs in 38 functions; 0x4005BE34..0x4005BE3C installs 0x4005B8E4 at +0x88C; T-221 (record 0/1 pools)."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4E8B0",
+        "0x40E4EB00"
+      ],
+      "bytes": 592,
+      "label": "BSS \u2014 unlabeled interior (between the VFS object and the tool output block)",
+      "grade": "UNKNOWN",
+      "evidence": "No cited object."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4EB00",
+        "0x40E4ECA0"
+      ],
+      "bytes": 416,
+      "label": "Research-tool output block (26 x 16 B; the 0x1027 readback target of T-268/T-272)",
+      "grade": "CONFIRMED",
+      "evidence": "T-268 \u00a72.1 (output [0x40E4EB00,0x40E4ECA0), data at +0x40, 352 B); the round-1/continuation captures were read from here."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4ECA0",
+        "0x40E4EF10"
+      ],
+      "bytes": 624,
+      "label": "BSS \u2014 unlabeled interior",
+      "grade": "UNKNOWN",
+      "evidence": "No cited object."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4EF10",
+        "0x40E4F0B0"
+      ],
+      "bytes": 416,
+      "label": "Research-tool L1-dump payload image (104 words, layout B; executed live in rounds 1-24)",
+      "grade": "CONFIRMED",
+      "evidence": "T-268 \u00a72.1 (image [0x40E4EF10,0x40E4F0B0), span to 0x40E4F0C0); T-272 rounds; the H12 live trigger."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4F0B0",
+        "0x40E4F118"
+      ],
+      "bytes": 104,
+      "label": "BSS \u2014 unlabeled interior (note: object 1's +0x400 block at 0x40E4F0E8)",
+      "grade": "UNKNOWN",
+      "evidence": "T-268 \u00a72.1 (upper boundary: object 1's +0x400 block at 0x40E4F0E8)."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4F118",
+        "0x40E4F154"
+      ],
+      "bytes": 60,
+      "label": "VFS record head + function-pointer slots: +0x878/87C/88C/890/894 (k=0) and +0x898/89C/8AC (k=1)",
+      "grade": "CONFIRMED",
+      "evidence": "T-230/T-233/T-234: +0x87C=0x40E4F11C head, +0x878=0x40E4F118 pool base; +0x88C=0x40E4F12C slot; +0x898=0x40E4F138; +0x8AC=0x40E4F14C (window 0x124A). T-283 \u00a72."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4F154",
+        "0x40E4F158"
+      ],
+      "bytes": 4,
+      "label": "4-byte padding between the VFS record block and pool 0",
+      "grade": "UNKNOWN",
+      "evidence": "T-221: pool 0 base 0x40E4F158; the 4 bytes before it have no cited use."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E4F158",
+        "0x40E62C58"
+      ],
+      "bytes": 80640,
+      "label": "VFS node pool 0 (k=0): 120 nodes x 0x2A0 B",
+      "grade": "CONFIRMED",
+      "evidence": "T-221/T-236: pool [0x40E4F158,0x40E62C58), stride 0x2A0, count 0x78; base stored at VFS+0x878 (0x4005BE18/1C)."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E62C58",
+        "0x40E631F8"
+      ],
+      "bytes": 1440,
+      "label": "VFS node pool 1 (k=1): 60 nodes x 0x18 B; node 0 = 0x40E62C58, node 1 = 0x40E62C70 (live free head)",
+      "grade": "CONFIRMED",
+      "evidence": "T-283 \u00a75.2 / T-221: [0x40E62C58,0x40E631F8), stride 0x18, count 0x3C; live saved r1 = 0x40E62C70 (T-282/T-283/T-272 round 1)."
+    },
+    {
+      "parent": "SPAN-APP-BSS",
+      "va": [
+        "0x40E631F8",
+        "0x40F00000"
+      ],
+      "bytes": 642568,
+      "label": "BSS/data above the node pools \u2014 unlabeled (note: the in-image loader's zero-fill ends at 0x40E68880)",
+      "grade": "UNKNOWN",
+      "evidence": "T-267 \u00a71.1 loader bounds [0x40E37C00,0x40E68880), re-derived; live objects exist above that (0x40F129A8, 0x40FD0D50), so the bound is not the end of runtime data."
+    }
+  ],
+  "anchors": [
+    {
+      "address": "0x40D5DC40",
+      "label": "Partition block {mem,icatmem,sharemem} = {0x7C,0x380,4} (in-image .data)",
+      "grade": "CONFIRMED",
+      "evidence": "T-018 \u00a73; T-201 \u00a73.5."
+    },
+    {
+      "address": "0x40F129A8",
+      "label": "Drive-2 last-mount-succeeded word (media-error latch)",
+      "grade": "CONFIRMED",
+      "evidence": "T-225: written only in MountStoreMemory 0x405365FC."
+    },
+    {
+      "address": "0x40FD0D50",
+      "label": "USB/PTP dispatcher struct (heap-base field at +0x20)",
+      "grade": "CONFIRMED",
+      "evidence": "T-045: 16 literal users 0x401E1230..0x401E20F4; +0x20 = malloc(0x10000) at 0x401E15A0/15A8."
+    },
+    {
+      "address": "0x40E13DEC",
+      "label": "A table written by InitClbtData (role UNKNOWN)",
+      "grade": "PROVISIONAL",
+      "evidence": "T-211 S8 (InitClbtData stores to 0x40E13DEC besides the record); not further resolved."
+    },
+    {
+      "address": "0x413E3310",
+      "label": "0x1027 staging buffer (T-216 CTL-3/4 literal)",
+      "grade": "CONFIRMED",
+      "evidence": "T-216 \u00a710 self-check CTL-3/4."
+    },
+    {
+      "address": "0x413E3D98",
+      "label": "UI state store by InitClbtData (role UNKNOWN)",
+      "grade": "PROVISIONAL",
+      "evidence": "T-211 S8."
+    }
+  ],
+  "fault_gaps": [
+    {
+      "va": [
+        "0x00000000",
+        "0x10000000"
+      ],
+      "l1": [
+        "0x000",
+        "0x0FF"
+      ],
+      "label": "Unmapped \u2014 L1[0x000..0x0FF] absent; PA 0 / the boot ROM is not reachable through TTBR0",
+      "grade": "CONFIRMED",
+      "evidence": "Finding F99: no section maps PA 0, no entries below L1[0x10]; the committed map's lowest key is 0x100. T-260 low-VA faults."
+    },
+    {
+      "va": [
+        "0x10500000",
+        "0x3F000000"
+      ],
+      "l1": [
+        "0x105",
+        "0x3EF"
+      ],
+      "label": "Unmapped \u2014 L1[0x105..0x3EF] absent",
+      "grade": "CONFIRMED",
+      "evidence": "Committed map: no keys in this range."
+    },
+    {
+      "va": [
+        "0x3F100000",
+        "0x40000000"
+      ],
+      "l1": [
+        "0x3F1",
+        "0x3FF"
+      ],
+      "label": "Unmapped \u2014 L1[0x3F1..0x3FF] absent (the service window is exactly 1 MiB)",
+      "grade": "CONFIRMED",
+      "evidence": "Committed map: no keys in this range; L2 covers 16 x 64 KiB = 1 MiB."
+    },
+    {
+      "va": [
+        "0x80000000",
+        "0x100000000"
+      ],
+      "l1": [
+        "0x800",
+        "0xFFF"
+      ],
+      "label": "TTBR1 range \u2014 PD1=1 (TTBCR=0x21), TTBR1 walks disabled => fault for every VA >= 0x80000000",
+      "grade": "CONFIRMED",
+      "evidence": "T-218 \u00a72.1 / T-051: TTBCR=0x21 => N=1, PD0=0, PD1=1; the committed map ends at index 0x7FF."
+    }
+  ],
+  "coverage": {
+    "entry_coverage": [
+      [
+        "0x100",
+        "0x104",
+        "SPAN-MMIO"
+      ],
+      [
+        "0x3f0",
+        "0x3f0",
+        "SPAN-LOWWIN"
+      ],
+      [
+        "0x400",
+        "0x40d",
+        "SPAN-APP-LOW"
+      ],
+      [
+        "0x40e",
+        "0x40e",
+        "SPAN-APP-BSS"
+      ],
+      [
+        "0x40f",
+        "0x77f",
+        "SPAN-ICATOS-REST"
+      ],
+      [
+        "0x780",
+        "0x7fb",
+        "SPAN-LINUX-MEM"
+      ],
+      [
+        "0x7fc",
+        "0x7ff",
+        "SPAN-SHAREMEM"
+      ]
+    ],
+    "entries_covered": 1030,
+    "entries_total": 1030,
+    "uncovered": []
+  },
+  "label_counts": {
+    "entry_spans": {
+      "CONFIRMED": 7,
+      "PROVISIONAL": 0,
+      "UNKNOWN": 0
+    },
+    "entry_content": {
+      "CONFIRMED": 149,
+      "PROVISIONAL": 0,
+      "UNKNOWN": 881
+    },
+    "sub_spans": {
+      "CONFIRMED": 24,
+      "UNKNOWN": 19,
+      "PROVISIONAL": 5
+    },
+    "sub_span_bytes": {
+      "CONFIRMED": 2442028,
+      "UNKNOWN": 3913252,
+      "PROVISIONAL": 984784
+    }
+  },
+  "discrepancies": [
+    {
+      "id": "DISC-1",
+      "claim": "Finding F99's parenthetical '512 executable' is not reproducible from the committed map.",
+      "computed": "1024 of 1024 sections have XN=0 (bit 4 clear); 0 have XN=1. Executable-by-descriptor count = 1024, not 512.",
+      "basis": "Mechanical decode of every section word in research/captures/l1-map-complete.json (script check C4); cross-checked against T-218-5 (0x40E15406 => XN=0) and the live word 0x40e15406.",
+      "impact": "No impact on F99's identity-map / no-PA-0 conclusion. The parenthetical should be corrected or explained (it may count a different property)."
+    },
+    {
+      "id": "DISC-2",
+      "claim": "Failure F99's AP sentence for L1[0x100..0x104] says 'AP=01 (bits[11:10]) -> PL1 RW, PL0 no access'.",
+      "computed": "AP[2]=bit15=0 and AP[1:0]=bits[11:10]=01 => AP[2:0]=0b001 => PL1 RW / PL0 RW (DDI 0406C; same convention as T-218 \u00a73.2 and T-161's AP=101 correction). Executability is unaffected (XN=1, PXN=1).",
+      "basis": "Bit decode of 0x10010417..0x10410417; compare T-218 \u00a73.2 ('AP[2:0]=001 => PL1 RW, PL0 RW') and T-161 (AP=101 => PL1 RO / PL0 no access).",
+      "impact": "A precision correction only: the entries are still Device MMIO, PL1 RW, non-executable. PL0 would also have read/write access under AP=001, which is worth recording honestly."
+    }
+  ],
+  "open_questions": [
+    {
+      "id": "U1",
+      "question": "Why is L1[0] zero at runtime, when in-image code can write it?",
+      "detail": "Two in-image mechanisms write L1[0]: the chip-rev-gated partial builder 0x400010E4 (str 0x3F006001, reached only when byte[0x10000100]==0) and the map helper at 0x4000186c (0x40001870 ldr r2,=0x1D406 -> 0x40001878 str r2,[0x3F004000], followed by TLB invalidate). That helper has no direct B/BL/BLX(imm) target in the slice but is reached indirectly: literal 0x401EB3F0 = 0x4000186c, loaded at 0x401EB2F8 and called at 0x401EB2FC inside the boot-stub wrapper. A complementary clear helper at 0x40001840 (0x40001844 ldr r2,=0x3F004000; 0x4000184c str r3,[r2] with r3=0, TLB invalidate) has exactly one direct branch caller (0x40003b34). The live map's L1[0]=0 is therefore consistent with (a) the chip-rev gate skipping the builder, (b) a later clear by 0x40001840, or (c) both. Not decided here.",
+      "grade": "UNKNOWN",
+      "falsifiable_check": "Read byte 0x10000100 live (a 0x1027 read of the first MMIO section) and resolve the caller of 0x40003b34; both are static/read-only."
+    },
+    {
+      "id": "U2",
+      "question": "What occupies the 881 unlabeled iCatos sections (0x40F..0x77F)?",
+      "detail": "Only two objects are cited (0x40F129A8, 0x40FD0D50). A constant-address census over the range would separate used from unreferenced.",
+      "grade": "UNKNOWN",
+      "falsifiable_check": "T-216-style census anchored on the 0x40F..0x77F address range."
+    },
+    {
+      "id": "U3",
+      "question": "Are L2[1..15] of the service window exactly the builder's 16 x 0x3F005415 at runtime?",
+      "detail": "L2[0] is live-confirmed; the other 15 entries rest on the in-image builder.",
+      "grade": "PROVISIONAL",
+      "falsifiable_check": "One validated 0x1027 read of 0x3F006404..0x3F00643C."
+    }
+  ],
+  "checks": [
+    {
+      "id": "C1",
+      "ok": true,
+      "detail": "count=1030 sum=0x75339074 (live fingerprint 0x75339074)"
+    },
+    {
+      "id": "C2",
+      "ok": true,
+      "detail": "runs=[['0x100', '0x104'], ['0x3f0', '0x3f0'], ['0x400', '0x7ff']]"
+    },
+    {
+      "id": "C3",
+      "ok": true,
+      "detail": "sections=1024 non-identity=0"
+    },
+    {
+      "id": "C4",
+      "ok": true,
+      "detail": "XN=1 count=0; AP=001 count=900; AP=101 count=124"
+    },
+    {
+      "id": "C5",
+      "ok": true,
+      "detail": "RO window 0x780..0x7fb; RW tail 0x7fc"
+    },
+    {
+      "id": "C6",
+      "ok": true,
+      "detail": "words=['0x10010417', '0x10110417', '0x10210417', '0x10310417', '0x10410417']"
+    },
+    {
+      "id": "C7",
+      "ok": true,
+      "detail": "all 5 decode as 0b11 PXN sections, TEX=000 C=0 B=1 S=1 AP=001 XN=1 PXN=1 dom0"
+    },
+    {
+      "id": "C8",
+      "ok": true,
+      "detail": "L1[0x3F0]=0x3f006401 base=0x3f006400 domain=0"
+    },
+    {
+      "id": "C10",
+      "ok": true,
+      "detail": "covered=1030 missing=[] extra=[] overlap=[]"
+    },
+    {
+      "id": "C11",
+      "ok": true,
+      "detail": "entry-span counts {'SPAN-MMIO': 5, 'SPAN-LOWWIN': 1, 'SPAN-APP-LOW': 14, 'SPAN-APP-BSS': 1, 'SPAN-ICATOS-REST': 881, 'SPAN-LINUX-MEM': 124, 'SPAN-SHAREMEM': 4} sum=1030"
+    },
+    {
+      "id": "C12",
+      "ok": true,
+      "detail": "sub-spans=48 bad-parent=[] overlap=[]"
+    },
+    {
+      "id": "C13",
+      "ok": true,
+      "detail": "entry spans + fault gaps tile 0x0..0x100000000 (11 pieces)"
+    },
+    {
+      "id": "C15",
+      "ok": true,
+      "detail": "bad grades=[]"
+    }
+  ],
+  "checks_failed": 0
+}
