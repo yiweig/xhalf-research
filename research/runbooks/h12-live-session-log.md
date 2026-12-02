@@ -1104,3 +1104,33 @@ risk); the in-window payload class (the cache hazard stands).
 - **The evidence:** `research/captures/boundedread-stage3b-*` (capture SHA-256
   `7e07280a…0ad`, run log `2f5b8d1d…fba`).
 
+**Correction (2026-12-01, lead, after the external review of §35 — every item verified from
+the committed capture; the word-wise check ran before anything was recorded;
+`scripts/disassembly/t265_wordwise_recheck.py`, 4/4 PASS):**
+
+1. **The zero count was inverted:** **28/88 words are zero** (60 was the NON-zero count) — a
+   transcription inversion of the decode output. §35's "60/88 zero" is wrong.
+2. **Words 32..87 are resident A32** (capstone-verified, 56 clean instructions): the
+   SCTLR-read → TLBIALL → isb/dsb → I+Z+C enable → SCTLR-write routine at
+   `[0x3F000080, 0x3F0000A0)`, then a record parser at `0x3F0000A4+` (two magic compares via
+   `[pc,#0x3d4]`, u16-length-chained records, a halfword checksum), its branches targeting
+   `0x3F00047C`/`0x3F000634`/`0x3F00064C` — all inside the 0x674-byte block.
+3. **The decisive word-wise check: MATCH.** All 56 words of `[0x3F000080, 0x3F000160)` equal
+   the slice's `[0x40E37C80, 0x40E37D60)` — the T-161-C3 loader's copy source at offsets
+   0x80..0x160; the head `[0x3F000000, +0x80)` matches nothing (0/32) — the **IPC-mailbox
+   overlay** (T-130: the Linux zImage memsets 0x80 bytes at `0xF1000000` = PA `0x3F000000`
+   and writes the `0x4950432D` magic). **The 0x674-byte loader block IS RESIDENT at runtime
+   — the copy ran this boot; §35's "copy hypothesis REFUTED" is REVERSED.** A single
+   whole-range sum could not distinguish "not resident" from "resident with an overlaid
+   head" — the review's method lesson stands: **compare/decode word-wise, never rely on one
+   sum or a zero count.**
+4. **The IPC header is prior art** (T-130 §273/§316, T-134's PA mapping, linux-ipc-bridge's
+   `0xABCDEF01` handshake): §35 measured it live — **a corroboration, not a new artifact.**
+5. **F89's zeros at `0x3F000B34` corrected:** the address lies 0x4C0 past the resident
+   block's end (`0x3F000674`) — consistent with the block ending there; §35's "empty slot
+   space" framing is withdrawn.
+6. **"The copy code is dead in the APP's lifetime" — withdrawn pending the stage trace**:
+   which stage writes `0x3F000000` this boot (the T-161-C3 loader path at `0x40000338`, or
+   an earlier stage carrying the same block) is the named static follow-up.
+7. The independent validator pass follows per AGENTS.md (a consequential claim reversed).
+
