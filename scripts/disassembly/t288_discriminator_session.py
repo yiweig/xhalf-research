@@ -44,6 +44,7 @@ import importlib.util
 import json
 import struct
 import sys
+import time
 
 PREDECL = "research/disassembly/T-288-predecl.json"
 OUT_BIN = "research/captures/f100-discriminator-2026-12-02.bin"
@@ -191,7 +192,26 @@ def run_live(mod):
                 print("T288 STOP: the STRICT free-head check failed even though the "
                       "verdict passed — abort attribution", flush=True)
                 return 1
-            data = sw.get("data") or []
+            # the §46 wedge mitigation: the inter-round read-back burst (the
+            # pattern of every non-wedging session: T-287's 11 rounds, the C'
+            # sessions' 9) + an explicit settling pause after each round's P4.
+            # The read-back also serves as the capture: the data extracted from
+            # the output region directly, cross-checked against the sweep's view.
+            rb = []
+            for i in range(mod.MR_OUT_BLOCKS):
+                c, b = io.read16(mod.MR_OUT_OFF + 16 * i)
+                if c != 0x2001 or not b or len(b) != 4:
+                    print(f"T288 ABORT: the read-back block {i} -> {c:#06x}", flush=True)
+                    return 1
+                rb.append([int(w) & 0xFFFFFFFF for w in b])
+            flat = [w for blk in rb for w in blk]
+            data_rb = flat[mod.MR_DATA_OFF // 4: mod.MR_DATA_OFF // 4 + ln // 4]
+            sw_data = (sw.get("data") or [])[:ln // 4]
+            print(f"T288 READBACK {name}: the read-back "
+                  f"{'MATCHES' if data_rb == sw_data else 'DIFFERS'} the sweep's data",
+                  flush=True)
+            time.sleep(0.5)   # the settling pause before the next round
+            data = data_rb
             parts[name if not name.endswith(("_p1", "_p2")) else
                   name.rsplit("_p", 1)[0]] = parts.get(
                       name.rsplit("_p", 1)[0], b"") + struct.pack(
