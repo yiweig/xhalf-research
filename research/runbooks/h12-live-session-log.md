@@ -1578,3 +1578,69 @@ have asked the owner for 46.
   task over the image + the safe-class diffs), and the discriminator's
   completion waits for the fixed mechanism. The camera recovers stock on the
   pull (the owner's hands).
+
+## 48 (2026-12-02) — THE EXTERNAL REVIEW ADOPTED: the m2w wedges were MY payload bug (w45), not a camera mystery. §46/§47 corrected; the image fixed + gated. Commit 6d02d8a.
+
+- **The defect (the review's §1, verified from the committed bytes):** w45 was
+  `E59CC038` = `ldr ip,[ip,#0x38]` — the count loaded into the REQUEST-BLOCK
+  BASE — a one-nibble encoding error (Rd=0xC=ip, while my own comment claimed
+  `ldr r3`). Entry-1 matches (gate_outputs) pass on the FIRST loop iteration
+  at w44 and never touch w45 — **why every gate_outputs round passed and
+  read back correct, three boots over**. An entry>1 match passes through w45
+  once (ip=4); then `add r0,ip,#0x40` makes the copy destination VA 0x44 —
+  L1[0] is a fault section at runtime (F99/F101) — and the first copy `str`
+  takes the data abort inside AllocNode with the VFS lock held → the fatal
+  exception → the persistent red LED.
+- **The stall point (the review's §2, verified in ALL THREE logs):** each
+  session ends at the adc round's `ARM 0x124A <- 0x40e4ef10: PASS` followed
+  by a bulk_write USBTimeoutError with **no P3 line** — the crash is AT the
+  entry-2 payload's P3 trigger (the 0x1008 write that fires the payload).
+  The first log shows the same shape: the re-pin P3 ✓, the gate_outputs P3 ✓,
+  then the adc ARM with no P3. §46's "the stalled op was a single
+  request-response read" was WRONG; §47's "delayed crash at the next round's
+  first P0 read" was WRONG.
+- **The corrections (the review's §3):** §47's "SYSTEMATIC delayed-crash
+  trigger … root cause UNKNOWN" → the root cause IS the w45 encoding defect,
+  and the crash is immediate at the entry>1 trigger. "The pacing hypothesis
+  refuted" → MOOT (pacing was never the variable). "The m2w round class is
+  UNSAFE on this camera" → the IMAGE was defective; the mechanism (mode-2
+  zero-pop reads of 0x40000xxx) is NOT implicated — the m2/m4/m4c rounds
+  with the identical P0-P4 machinery never crashed, dozens of times. The
+  T-279 GetObject wedge stays a SEPARATE, unexplained incident (no payload
+  armed there).
+- **The second defect (found BY the new gate during the fix):** the count was
+  never stored back — w45 reloaded 4 from the slot every iteration and w46
+  decremented only the register copy — so a NON-MATCHING request could never
+  terminate (the refusal path unreachable; the emulation showed a junk pool
+  pair (0x3F004000, 0xFFFF0033) "matching" and sending the copy to an
+  arbitrary source). The review's §1 consequence model named this; a
+  one-nibble w45 fix alone did not cure it.
+- **The fix (the review's §5, exactly as specified):** w45 → `E59C3038`
+  (`ldr r3,[ip,#0x38]` — ip invariant) + the NEW w47 store-back
+  (`str r3,[ip,#0x38]`) — **107 words / 428 B** (the m4c precedent
+  placement, 27 install blocks); the five head literal offsets (w0/w6/w10/
+  w22/w33) each +4; w44's pass branch → w58; the pool's table literal →
+  0x40E4EFD8; the tail byte-identical to the mode-2 image's (every internal
+  branch/literal offset unchanged — both ends shifted together; w49's
+  `0xEA000022` happens to target the shifted refusal exactly). The m2w
+  image SHA `108d1ad9…0ce7f`; its k1-tail `cdd0ce86…5e9e7`.
+- **THE §4 PROCESS RULE (standing, from the review):** every new or patched
+  payload image must pass an INSTRUCTION-LEVEL EMULATION at its live address,
+  with the live entry registers and the request block, for EVERY request the
+  session will send plus a non-matching request, BEFORE any live arm.
+  Implemented: `tests/t288-emulation.py` (58/0, deterministic) + the
+  driver's `preflight_s4` (run_live REFUSES to arm without it). A structural
+  audit that pins words and branch targets cannot see an image's own
+  register bug — the 39/0 audit passed the defective image. The gate's own
+  construction caught two of MY emulator bugs (the branch-before-pc-guard
+  order; the S-bit flags) — each fixed and recorded in the file.
+- **The negative controls (the validator must be able to fail):** P8
+  replants the defective word and asserts the gate faults exactly as
+  observed live — entry 1 unaffected (the historical mystery explained);
+  entry>1 and non-matching fault at the first ip-relative store on the
+  destroyed base (VA 0x3C at the store-back; the historical image's signature
+  was the copy store at VA 0x44).
+- **The battery is now ELEVEN suites** (the §4 gate added); all green at
+  `6d02d8a`. The tool lineage: `01dccd58…` → `c073ad8d…` (the pins'
+  regex-derived update — my hand-copied SHA had one hex character wrong and
+  failed closed, correctly).
