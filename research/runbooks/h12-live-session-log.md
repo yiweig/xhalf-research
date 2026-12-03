@@ -2243,3 +2243,57 @@ log (hardware observation); then a boot-ROM image (hardware acquisition).
 
 No live rounds were approved or run in this phase; the camera stays stock and
 un-armed.
+
+## 60 (2026-12-03) — THE H13 PHASE COMPLETE: T-297 VALIDATED + PROMOTED (Finding F104) and T-298 VALIDATED NEGATIVE — the PA-0 thread CLOSED AND PARKED at the unheld boot ROM. Static only; no live rounds.
+
+**T-297 (XHF-505, @ 4040d39 + the validation @ 6ee64f7):** the first stage's
+cold-boot selection mapped instruction-accurately and validated — promoted as
+**Finding F104 (XHF-507)** with one falsified scoped negative recorded
+(**Failure F104, XHF-508**: the 0x10001300 writer exists at 0x40000240 inside
+the function 0x40000200, dispatched via the table word 0x400124D8 — the gate
+value stays UNKNOWN on reachability grounds; if the writer runs at cold boot,
+the decision takes the BOOT arm). The H13 deliverable — the recovery-route
+table — validated unchanged: **exactly one automatic volatile APP-independent
+route in the held first stage: a non-.brn file at the strap-derived card name**
+(the default "D:\firmware.brn" is .brn → the persistent card ISP; no non-.brn
+file is reachable automatically without the strap name); the :DEF_FW2 boot is
+volatile but APP-dependent (NOT a recovery route); the .brn card ISP and the
+monitor's rsv*/nand*/sd*/emmc*/spi*/write/fmt commands are PERSISTENT hazards
+behind the owner gate. The automatic boot runs six persistent RawCBoot records
+(':RAWCBOOTn', the 0x2A0 stride) before the :DEF_FW2 literal fallback; failures
+never retry and never try :DEF_FW1; a failed NAND RSV validation (the 0xBEEF
+signature at +8, ldrb [+0x40]==0x32) suppresses the automatic boot entirely.
+
+**T-298 (XHF-506, @ 7621cd7 + the cfc672c .init.text coverage fix + the
+validation @ 8757b9d): NEGATIVE — the held set is CLOSED (scoped); the PA-0
+thread is PARKED. UPHELD on every load-bearing claim.** The kernel (Linux
+3.18.11, Thumb-2, stext 0x90008000) installs its vectors to an ALLOCATED DRAM
+page via a remap (early_trap_init copies only through its r4 argument;
+paging_init allocates 0x2000 B and maps VA 0xFFFF0000 — and VA 0 under
+SCTLR.V==0 — to that page's pfn; ZERO VBAR writes in the Image); the low-store
+censuses: ZERO resolved low stores in code over 917,680 kernel instructions
+(the validator's deliberately stricter STM-inclusive byte-complete sweep found
+the same 6 .text literal-pool hits and nothing more; 15 copy calls, 0 low) and
+ZERO of the UPD's 1,502 resolved stores into [0,0x10000) — the 0x4006b1a4 RMW
+of 0x10004054 (lead-verified from the raw words: LDRH/BIC/ORR/STRH on the
+0x10004000 base, the +0x54 halfword) is a boot-source/slot selector, not a
+remap; no write to 0x10000100. The timing rests on the stronger legs: the
+kernel runs only via the APP's release edge (0x4000148C, in the APP image — so
+it follows the APP load on any release path) and keeps its own page tables —
+it can be neither the T3/T4 installer nor the T5 clearer; the validation
+restated the "post-scheduler via ipc_power" leg as INCONCLUSIVE-as-worded
+without affecting the verdict. The remaining discriminators are outside
+static analysis of the held set: the parked UART boot log
+(console=ttyS0,115200) and a boot-ROM image — hardware classes behind their
+own approval gates. No further PA-0 live work opens; H-a vs H-b stays OPEN at
+the unheld actor.
+
+**The menu for the owner (nothing runs without the word):** (1) the STATIC
+dispatch-table trace at 0x400124D8's neighborhood in the UPD slice (which
+cold-boot path invokes the 0x40000200 gate writer, if any — offline, cheap);
+(2) the RawCBoot record dump (slot 0 at minimum) — an owner-gated LIVE
+read-only round via the proven memread family, discriminating the two
+measured-boot mechanisms (record vs literal fallback); (3) the parked UART
+boot log (hardware observation, its own approval class); (4) a pause. No live
+rounds were approved or run in this phase; the camera stock and un-armed
+throughout.
