@@ -1913,3 +1913,46 @@ and confirmed byte-exactly.
   If it still returns zeros -> H-c eliminated and the page is genuinely
   zero at steady state (H-a/H-b); the next discriminator would then be an
   early-cold-boot read of PA 0. **No write test designed.**
+
+## 54 (2026-12-03) — T-292's VALIDATION: V2-V5 PASS; V1's census count corrected (NINE low-stores — the lead verified the ninth directly); the conclusion STANDS; and the validator's own adjacent claim REJECTED by the lead's bit-verification.
+
+**The validation:** @@research/validation/T-292.md@@ (SHA @@112545a6...d84@@) +
+@@tests/t292-pa0-validation.py@@ (SHA @@4f5b5c27...a3f@@, **105 checks, 0
+failed**, deterministic x2 on the lead's own runs) — the validator's own
+decoders, a whole-slice census with constant propagation, positive and
+negative controls.
+
+- **V2-V5 ALL PASS** — the UPD first-stage boot chain (17 words byte-exact),
+  the caller census (the gate's only caller @@[0x40000340]@@; all three blx
+  0xB34 sites with r3-provenance), the C' payload's maintenance census
+  (exactly 2x DCCMVAU + 2x TLBIMVA; NO CP15 write between the map ISB and
+  the read loop; no c7,c5/c6/c14 anywhere — H-c's basis confirmed), and the
+  vector-table absence from every held component.
+- **V1's census count corrected — there are NINE in-APP low stores, not
+  eight.** The ninth is the conditional @@strne r4,[r3]@@ at 0x401D0168
+  (r3=0x23C0; a guarded LENGTH write). The lead's own decode confirms it:
+  @@mov r3,#0x23C0@@ at 0x401D015C -> @@ldr r2,[r3]; cmp r2,#0@@ ->
+  @@strne r4,[r3]@@. **The held-writer FAIL conclusion STANDS** — the ninth
+  is not a vector writer and would fault under the PL1-RO descriptor; the
+  T-292 report carries a dated VALIDATION ADDENDUM with the corrected
+  enumeration.
+- **The validator's own S2.3 adjacent claim REJECTED by the lead's
+  bit-verification.** It asserted that T-261's "@@0x3F005415@@:
+  AP[1:0]=01 -> PL1 RW" ignores AP[2] "(bit 9 = 1)". The lead's direct
+  computation: **0x3F005415's bit 9 is 0** (@@0x5415@@ = ...0100 at
+  bits[11:8]) -> AP[2:0] = 001 -> **PL1 RW: T-261's label is CORRECT**. The
+  bit-9=1 word is the LOW page's @@0x00005615@@ — a DIFFERENT descriptor,
+  whose 0b101 was already correctly recorded by T-051 (the only slip there
+  is T-051's cosmetic "(PL0 RO)" parenthetical — 101 is PL1 RO / PL0 none;
+  the bit value was right and every consequential use read the value). The
+  two descriptors must not be conflated: the 0x3F000000 page (0x3F005415,
+  RW) vs the low PA-0 page (0x5615, RO).
+- **The validator's own disclosed iteration defects** (its census's
+  media-check on immediate stores, the cc-suffix handling, the lsr alias,
+  the post-index writebacks — found and fixed during its own verification,
+  with the final census carrying controls): the honest pattern, on the
+  record like T-293's validator before it.
+- **The menu is unchanged:** the invalidate-then-read C' variant remains
+  the decisive H-c discriminator (both the investigator and the validator
+  name it), alongside the F103 staged-payload read — both pure reads,
+  both owner-gated.
