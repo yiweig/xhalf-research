@@ -1,10 +1,6 @@
 {
   "mcp": {
     "servers": {
-      "notion": {
-        "type": "remote",
-        "url": "https://mcp.notion.com/mcp"
-      },
       "linear": {
         "type": "remote",
         "url": "https://mcp.linear.app/mcp"
@@ -12,41 +8,6 @@
     }
   },
   "permissions": [
-    {
-      "action": "notion_*create*",
-      "resource": "*",
-      "effect": "deny"
-    },
-    {
-      "action": "notion_*update*",
-      "resource": "*",
-      "effect": "deny"
-    },
-    {
-      "action": "notion_*delete*",
-      "resource": "*",
-      "effect": "deny"
-    },
-    {
-      "action": "notion_*move*",
-      "resource": "*",
-      "effect": "deny"
-    },
-    {
-      "action": "notion_*restore*",
-      "resource": "*",
-      "effect": "deny"
-    },
-    {
-      "action": "notion_*convert*",
-      "resource": "*",
-      "effect": "deny"
-    },
-    {
-      "action": "notion_*upload*",
-      "resource": "*",
-      "effect": "deny"
-    },
     {
       "action": "edit",
       "resource": "*",
