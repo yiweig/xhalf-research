@@ -18,7 +18,7 @@ SLICE_SHA = "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923"
 SLICE_SIZE = 14910464
 INDEX_SHA = "323f6ed04818b07226d69912e5a008dab27c1e7365acc9f19bbcf806cdb322a5"
 TOOL = os.path.join(REPO, "tools", "h12", "sidc-payload.py")
-TOOL_SHA = "c073ad8d4ac94201e136ff7354e3c54dbe8d9471bfb2b7e8f108c956d2f035da"   # the T-288 selector-hygiene fix moved the file hash; then the 2026-12-02 external-review fix (the w45 ip-invariant load + the w47 count store-back)
+TOOL_SHA = "c4d9a2895b2002942d441fce85dd95bcec9a880c02470be9c5ab12f416ccc62e"   # the T-288 selector-hygiene fix moved the file hash; then the 2026-12-02 external-review fix (the w45 ip-invariant load + the w47 count store-back)
 T283_SHA_PUBLISHED = None  # report hash recomputed below, not pinned here
 
 N = 0; FAILS = []

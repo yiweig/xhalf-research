@@ -871,7 +871,7 @@ def s1_pins_current() -> None:
      "7a335fb307f172c1bd8d0f2bf0c8c3235fb0809d0cf5f717207a28dc019ee738",
      "258c50dd78f6c9d4ab764fb685e7ebba4d0590fdb458aae39d68d769b4aa9e39",
      "14b92e23779ac843236489908f24edd16ae638c8e2269110178e5a9331fab0bb",
-     "c073ad8d4ac94201e136ff7354e3c54dbe8d9471bfb2b7e8f108c956d2f035da"), True,
+     "c4d9a2895b2002942d441fce85dd95bcec9a880c02470be9c5ab12f416ccc62e"), True,
          "E5.0 the working tool is the T-279 v5 / T-280 / T-289 / T-288 / T-289c / T-288R state")
     for args, want in PINS:
         out = subprocess.run([PY, "-I", TOOL] + args, capture_output=True, text=True)

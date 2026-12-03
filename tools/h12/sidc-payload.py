@@ -290,6 +290,13 @@ MR_A_OFF = PLACE_OFF                     # 0x09FE
 MR_A_VA = PLACE_VA                       # 0x40E4E900
 MR_CODE_SPAN = 0x1B0                     # 27 x 16-B install blocks; ends 0x40E4EAB0
 MR_CODE_BLOCKS = MR_CODE_SPAN // 16      # 27
+# T-294: the install footprint is PER-SELECTION. Every proven image keeps this
+# default byte-identically; use_m4i_image alone installs a longer span (the
+# MR4I constants below) whose end 0x40E4F0D0 stays inside the censused gap
+# 0x1216 and clear of the 0x123A/0x124A grains. All operational sites use
+# MR_IMAGE_SPAN / MR_IMAGE_BLOCKS (the current selection's footprint).
+MR_IMAGE_SPAN = MR_CODE_SPAN
+MR_IMAGE_BLOCKS = MR_CODE_BLOCKS
 MR_IMAGE_LEN = 372                       # 93 words
 MR_IMAGE_SHA256 = "10ef71212811c79a32320b8435643c612191128da45f89bd54c07727b1899542"
 MR_OUT_OFF = 0x0BFE                      # VA 0x40E4EB00 (the T-245 live-proven output)
@@ -379,9 +386,13 @@ MR2_IMAGE_SHA256 = "f394cb077d5d08e0d3fdab74af2a08c8952175c4a5b98369fa2374823682
 def use_m2_image() -> None:
     """T-261: install the mode-2 bounded-read image and its request constants."""
     global M2READ, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS, M2WREAD
+    global MR_POOL_WORDS, M2WREAD, M4READ, M4CREAD, M4IREAD
     M2READ = True
     M2WREAD = False   # the selectors are mutually exclusive (the T-288 relaunch fix)
+    M4READ = M4CREAD = M4IREAD = False   # the full exclusivity (the T-294 driver switches mid-process)
+    global MR_IMAGE_SPAN, MR_IMAGE_BLOCKS
+    MR_IMAGE_SPAN = MR_CODE_SPAN            # the default footprint
+    MR_IMAGE_BLOCKS = MR_CODE_BLOCKS
     MR_IMAGE_WORDS = list(MR2_IMAGE_WORDS)
     MR_IMAGE_LEN = MR2_IMAGE_LEN
     MR_IMAGE_SHA256 = MR2_IMAGE_SHA256
@@ -435,9 +446,13 @@ MR4_IMAGE_SHA256 = "2f583e99103733c1209724c1e63aad33eebd15e171f63e6aef7d003c0c3e
 def use_m4_image() -> None:
     """T-289: install the mode-4 C' one-shot PA-0 read image."""
     global M4READ, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS, M4CREAD
+    global MR_POOL_WORDS, M4CREAD, M2READ, M2WREAD, M4IREAD
     M4READ = True
     M4CREAD = False   # the selectors are mutually exclusive (the T-288 relaunch fix)
+    M2READ = M2WREAD = M4IREAD = False   # the full exclusivity (the T-294 driver switches mid-process)
+    global MR_IMAGE_SPAN, MR_IMAGE_BLOCKS
+    MR_IMAGE_SPAN = MR_CODE_SPAN            # the default footprint
+    MR_IMAGE_BLOCKS = MR_CODE_BLOCKS
     MR_IMAGE_WORDS = list(MR4_IMAGE_WORDS)
     MR_IMAGE_LEN = MR4_IMAGE_LEN
     MR_IMAGE_SHA256 = MR4_IMAGE_SHA256
@@ -505,9 +520,13 @@ MR2W_IMAGE_SHA256 = "108d1ad932549bf5819a84cda12aacde225e7d3f9b080ffc3194573283c
 def use_m2w_image() -> None:
     """T-288: install the mode-2 whitelist variant (the loader's own record)."""
     global M2WREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS, M2READ
+    global MR_POOL_WORDS, M2READ, M4READ, M4CREAD, M4IREAD
     M2WREAD = True
     M2READ = False    # the selectors are mutually exclusive (the T-288 relaunch fix)
+    M4READ = M4CREAD = M4IREAD = False   # the full exclusivity (the T-294 driver switches mid-process)
+    global MR_IMAGE_SPAN, MR_IMAGE_BLOCKS
+    MR_IMAGE_SPAN = MR_CODE_SPAN            # the default footprint
+    MR_IMAGE_BLOCKS = MR_CODE_BLOCKS
     MR_IMAGE_WORDS = list(MR2W_IMAGE_WORDS)
     MR_IMAGE_LEN = MR2W_IMAGE_LEN
     MR_IMAGE_SHA256 = MR2W_IMAGE_SHA256
@@ -529,6 +548,7 @@ def use_m2w_image() -> None:
 # 0x160 chunk keeps RES_COUNT == 88 correct).  The rounds read the handler
 # bodies (the reset handler at 0x200 etc.) -- never outside [0, 0x10000).
 M4CREAD = False
+M4IREAD = False
 MR4C_IMAGE_WORDS = [
     0xE59FC188, 0xE58C0018, 0xE58C101C, 0xE59C3020, 0xE2833001, 0xE58C3020,
     0xE59F2174, 0xE1530002, 0x1A000055, 0xE10F2000, 0xE58C2038, 0xF10C00C0,
@@ -555,9 +575,13 @@ MR4C_IMAGE_SHA256 = "76a9fef7dc3115357c8a30cd69232c6cdf0dbb1d917f6f5d725c314e67d
 def use_m4c_image() -> None:
     """T-289: install the mode-4 C' continuation image (the host-chosen start)."""
     global M4CREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS, M4READ
+    global MR_POOL_WORDS, M4READ, M2READ, M2WREAD, M4IREAD
     M4CREAD = True
     M4READ = False    # the selectors are mutually exclusive (the T-288 relaunch fix)
+    M2READ = M2WREAD = M4IREAD = False   # the full exclusivity (the T-294 driver switches mid-process)
+    global MR_IMAGE_SPAN, MR_IMAGE_BLOCKS
+    MR_IMAGE_SPAN = MR_CODE_SPAN            # the default footprint
+    MR_IMAGE_BLOCKS = MR_CODE_BLOCKS
     MR_IMAGE_WORDS = list(MR4C_IMAGE_WORDS)
     MR_IMAGE_LEN = MR4C_IMAGE_LEN
     MR_IMAGE_SHA256 = MR4C_IMAGE_SHA256
@@ -615,6 +639,9 @@ def use_s1s_image() -> None:
     global S1SREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
     global MR_POOL_WORDS
     S1SREAD = True
+    global MR_IMAGE_SPAN, MR_IMAGE_BLOCKS
+    MR_IMAGE_SPAN = MR_CODE_SPAN            # the default footprint
+    MR_IMAGE_BLOCKS = MR_CODE_BLOCKS
     MR_IMAGE_WORDS = list(S1S_IMAGE_WORDS)
     MR_IMAGE_LEN = S1S_IMAGE_LEN
     MR_IMAGE_SHA256 = S1S_IMAGE_SHA256
@@ -680,8 +707,8 @@ def zp_image_bytes() -> bytes:
 
 
 def zp_install_blocks() -> list[list[int]]:
-    words = zp_image() + [0] * ((MR_CODE_SPAN - MR_IMAGE_LEN) // 4)
-    return [words[4 * i: 4 * i + 4] for i in range(MR_CODE_BLOCKS)]
+    words = zp_image() + [0] * ((MR_IMAGE_SPAN - MR_IMAGE_LEN) // 4)
+    return [words[4 * i: 4 * i + 4] for i in range(MR_IMAGE_BLOCKS)]
 
 
 def _check_image_zeropop() -> int:
@@ -710,6 +737,64 @@ def _check_image_zeropop() -> int:
     need(not (MR_A_OFF <= ZP_HOOK_OFF < MR_A_OFF + 4 * len(words)),
          "the k1 image overlaps the 0x124A grain")
     return rc | (1 if fails else 0)
+
+
+MR4I_IMAGE_WORDS = [
+    0xE59FC19C, 0xE58C0018, 0xE58C101C, 0xE59C3020, 0xE2833001, 0xE58C3020,
+    0xE59F2188, 0xE1530002, 0x1A00005A, 0xE10F2000, 0xE58C2038, 0xF10C00C0,
+    0xE59C0004, 0xE59C1008, 0xE59C200C, 0xE3500004, 0x13A020E0, 0x1A00004E,
+    0xE3510000, 0x13A020E0, 0x1A00004B, 0xE3520E16, 0x13A020E0, 0x1A000048,
+    0xEE122F10, 0xE59F3140, 0xE1520003, 0x13A020E2, 0x1A000043, 0xEE122F50,
+    0xE3520021, 0x13A020E2, 0x1A00003F, 0xEE132F10, 0xE3520001, 0x13A020E2,
+    0x1A00003B, 0xE59F1120, 0xE3052615, 0xE3A00010, 0xE4913004, 0xE1530002,
+    0x13A020E4, 0x1A000034, 0xE2500001, 0x1AFFFFF9, 0xE59F30F0, 0xE5932000,
+    0xE58C2034, 0xE3520000, 0x13A020E3, 0x1A00002C, 0xE59F20DC, 0xE5832000,
+    0xEE073F3B, 0xF57FF04F, 0xE3A00000, 0xEE080F37, 0xF57FF04F, 0xF57FF06F,
+    0xE3A00D05, 0xEE070F3E, 0xE2500040, 0x2AFFFFFC, 0xF57FF04F, 0xF57FF06F,   # the NEW w60-65 DCCIMVAC sweep (T-294; assembler-verified)
+    0xE28C0040, 0xE3A01000, 0xE3A0C000, 0xE3510E16, 0x2A000003, 0xE4912004,
+    0xE4802004, 0xE08CC002, 0xEAFFFFF9, 0xE1A0200C, 0xE59FC06C, 0xE58C202C,
+    0xE3A00058, 0xE58C0028, 0xE59F2070, 0xE58C2030, 0xE3A02001, 0xE58C2024,
+    0xE3A02000, 0xE5832000, 0xEE073F3B, 0xF57FF04F, 0xE3A00000, 0xEE080F37,
+    0xF57FF04F, 0xF57FF06F, 0xE5932000, 0xE58C203C, 0xE3520000, 0x13A020E5,
+    0x0A000000, 0xE58C2024, 0xE59C2038, 0xE121F002, 0xE59C0018, 0xE59C101C,
+    0xE59FF000, 0xE320F000, 0x4005B90C, 0x40E4EB00, 0x5A5A0001, 0x3F00404A,
+    0x3F004000, 0x3F006001, 0x52454144, 0x3F006000,]
+MR4I_IMAGE_SPAN = 0x1C0                  # 28 blocks; ends 0x40E4F0D0 (the censused gap 0x1216; the grains clear)
+MR4I_IMAGE_BLOCKS = 28
+MR4I_IMAGE_LEN = 448
+MR4I_IMAGE_SHA256 = "93beb5c8a5f1589bac3b62e514db30a65eb49783746924af76d213f4475897b1"
+
+
+def use_m4i_image() -> None:
+    """T-294: the mode-4 C' PA-0 read with the DCCIMVAC sweep (the H-c discriminator).
+
+    The T-292 analyst's + the validator's spec (XHF-500): the map's ISB is
+    followed by a six-line DCCIMVAC (c7,c14,1) sweep over the 64-B-aligned
+    [0,0x180) -- the lines 0x140 down to 0x00 via a carry-exit down-counter
+    (assembler-verified: clang + capstone agree on every word) -- then DSB; ISB;
+    the read loop unchanged.  The sweep is the ONLY new CP15 form; the
+    map/restore tail is byte-identical to the m4's.  The span grows
+    0x1B0 -> 0x1C0 (this image fills it exactly; every other image pads
+    16 B more of zeros inside the censused gap).  Risk class: READ.
+    """
+    global M4IREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
+    global MR_POOL_WORDS, M4READ, M4CREAD, M2READ, M2WREAD, L1READ
+    M4IREAD = True
+    M4READ = False
+    M4CREAD = False
+    M2READ = False
+    M2WREAD = False
+    L1READ = False    # the full exclusivity (the T-294 driver switches mid-process)
+    global MR_IMAGE_SPAN, MR_IMAGE_BLOCKS
+    MR_IMAGE_SPAN = MR_CODE_SPAN            # the default footprint
+    MR_IMAGE_BLOCKS = MR_CODE_BLOCKS
+    MR_IMAGE_WORDS = list(MR4I_IMAGE_WORDS)
+    MR_IMAGE_LEN = MR4I_IMAGE_LEN
+    MR_IMAGE_SHA256 = MR4I_IMAGE_SHA256
+    MR_MAX_ENTRIES = 0
+    MR_POOL_WORDS = 7
+    MR_IMAGE_SPAN = MR4I_IMAGE_SPAN       # the T-294 footprint: 28 blocks (the only longer install)
+    MR_IMAGE_BLOCKS = MR4I_IMAGE_BLOCKS
 
 
 # --- T-258 mode-1 L1-read variant (SELECTABLE, NOT the default) --------------
@@ -754,8 +839,12 @@ MR1_IMAGE_SHA256 = "d5e0e2a6128161c8a19f48139f0ec36aa117a6344d36222558d085691e24
 def use_l1_image() -> None:
     """T-258: install the mode-1 L1-read image and its request constants."""
     global L1READ, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS
+    global MR_POOL_WORDS, M2READ, M2WREAD, M4READ, M4CREAD, M4IREAD
     L1READ = True
+    M2READ = M2WREAD = M4READ = M4CREAD = M4IREAD = False
+    global MR_IMAGE_SPAN, MR_IMAGE_BLOCKS
+    MR_IMAGE_SPAN = MR_CODE_SPAN            # the default footprint
+    MR_IMAGE_BLOCKS = MR_CODE_BLOCKS
     MR_IMAGE_WORDS = list(MR1_IMAGE_WORDS)
     MR_IMAGE_LEN = MR1_IMAGE_LEN
     MR_IMAGE_SHA256 = MR1_IMAGE_SHA256
@@ -815,8 +904,8 @@ def mr_image() -> bytes:
 
 def mr_install_blocks() -> list[list[int]]:
     """The 40 x 16-B install blocks: the image, then zero padding to 0x280."""
-    words = list(MR_IMAGE_WORDS) + [0] * ((MR_CODE_SPAN - MR_IMAGE_LEN) // 4)
-    return [words[4 * i:4 * i + 4] for i in range(MR_CODE_BLOCKS)]
+    words = list(MR_IMAGE_WORDS) + [0] * ((MR_IMAGE_SPAN - MR_IMAGE_LEN) // 4)
+    return [words[4 * i:4 * i + 4] for i in range(MR_IMAGE_BLOCKS)]
 
 
 def mr_request_check(mode: int, arg0: int, arg1: int, arg2: int = 0) -> int:
@@ -1250,7 +1339,7 @@ def _check_image_memread() -> int:
     img = mr_image()
     sha = hashlib.sha256(img).hexdigest()
     print(f"memread image: {len(MR_IMAGE_WORDS)} words, {len(img)} B, "
-          f"{MR_CODE_BLOCKS} x 16-B install blocks, entry {MR_A_VA:#010x}")
+          f"{MR_IMAGE_BLOCKS} x 16-B install blocks, entry {MR_A_VA:#010x}")
     print(f"memread image sha256: {sha}")
     fails: list[str] = []
 
@@ -1264,7 +1353,7 @@ def _check_image_memread() -> int:
     need(MR_A_OFF % 4 == 2, "window offset is not 2 mod 4")
     need(MR_A_OFF >= RECORD_HI, "the code would be written below the COLDDATA record")
     if MR_A_OFF < MR_OUT_OFF:
-        need(MR_A_OFF + MR_CODE_SPAN <= MR_OUT_OFF, "the code install would overlap the output region")
+        need(MR_A_OFF + MR_IMAGE_SPAN <= MR_OUT_OFF, "the code install would overlap the output region")
     else:
         need(MR_OUT_OFF + MR_OUT_LEN <= MR_A_OFF, "the code install would overlap the output region")
     need(MR_OUT_VA % 16 == 0 and MR_OUT_LEN % 16 == 0,
@@ -1342,6 +1431,31 @@ def _check_image_memread() -> int:
         need(W[62:63] == list(MR4_IMAGE_WORDS[62:63]), "the m4c checksum init drifted")
         need(W[66:69] == list(MR4_IMAGE_WORDS[65:68]), "the m4c loop body drifted")
         need(sum(1 for w in W if w == 0x4005B90C) == 1, "the m4c tail literal count")
+    if M4IREAD:
+        W = MR_IMAGE_WORDS
+        need(len(W) * 4 == MR_IMAGE_LEN == MR4I_IMAGE_LEN,
+             "the m4i image length drifted")
+        need(MR_POOL_WORDS == 7, "the m4i pool size drifted")
+        need(MR_A_OFF + MR_IMAGE_SPAN <= 0x1216,
+             "the code span exceeds the censused gap (the m4i growth check)")
+        need(list(W[66:]) == list(MR4_IMAGE_WORDS[60:]),
+             "the m4i tail drifted from the mode-4 image")
+        need(W[60] == 0xE3A00D05 and W[61] == 0xEE070F3E
+             and W[62] == 0xE2500040 and W[63] == 0x2AFFFFFC
+             and W[64] == 0xF57FF04F and W[65] == 0xF57FF06F,
+             "the m4i DCCIMVAC sweep drifted (the six-line down-counter)")
+        need((W[61] >> 16) & 0xF == 7 and (W[61] & 0xF) == 14
+             and ((W[61] >> 5) & 7) == 1 and ((W[61] >> 12) & 0xF) == 0,
+             "the m4i sweep word is not DCCIMVAC c7,c14,1 with r0")
+        need(sum(1 for w in W if (w >> 24) == 0xEE and (w & 0xF) == 14
+                 and ((w >> 16) & 0xF) == 7) == 1,
+             "the m4i must add exactly ONE c7,c14,1 CP15 word")
+        for _i, _w in ((0, 0xE59FC19C), (6, 0xE59F2188), (8, 0x1A00005A),
+                       (17, 0x1A00004E), (20, 0x1A00004B), (23, 0x1A000048),
+                       (25, 0xE59F3140), (28, 0x1A000043), (32, 0x1A00003F),
+                       (36, 0x1A00003B), (37, 0xE59F1120), (43, 0x1A000034),
+                       (46, 0xE59F30F0), (51, 0x1A00002C), (52, 0xE59F20DC)):
+            need(W[_i] == _w, f"the m4i shifted head word {_i} drifted")
     if M4READ:
         need(len(MR_IMAGE_WORDS) * 4 == MR_IMAGE_LEN, "the mode-4 image length drifted")
         need(MR_IMAGE_LEN == MR4_IMAGE_LEN, "the mode-4 image is not the pinned length")
@@ -1367,11 +1481,11 @@ def _check_image_memread() -> int:
              and S1S_TABLE + S1S_TABLE_LEN <= MR2_PAGE + MR2_PAGE_LEN,
              "the L1 scan is not inside the pre-checked 64-KB page")
     blocks = mr_install_blocks()
-    need(len(blocks) == MR_CODE_BLOCKS, "the install block count drifted")
+    need(len(blocks) == MR_IMAGE_BLOCKS, "the install block count drifted")
     flat = [w for b in blocks for w in b]
     need(flat[:len(MR_IMAGE_WORDS)] == list(MR_IMAGE_WORDS),
          "the install blocks do not start with the image")
-    need(flat[len(MR_IMAGE_WORDS):] == [0] * ((MR_CODE_SPAN - MR_IMAGE_LEN) // 4),
+    need(flat[len(MR_IMAGE_WORDS):] == [0] * ((MR_IMAGE_SPAN - MR_IMAGE_LEN) // 4),
          "the install padding is not zero")
     pre = mr_prestate_blocks(0, 0, 0)
     need(len(pre) == MR_OUT_BLOCKS, "the output pre-state block count drifted")
@@ -1392,9 +1506,9 @@ def _check_image_memread() -> int:
             if off & 0x800000:
                 off -= 1 << 24
             tgt = va + 8 + 4 * off
-            need(MR_A_VA <= tgt < MR_A_VA + MR_CODE_SPAN,
+            need(MR_A_VA <= tgt < MR_A_VA + MR_IMAGE_SPAN,
                  f"branch at {va:#x} -> {tgt:#x} outside the image")
-    if L1READ or M2READ or S1SREAD or M4READ or M2WREAD or M4CREAD:
+    if L1READ or M2READ or S1SREAD or M4READ or M2WREAD or M4CREAD or M4IREAD:
         idx = MR_IMAGE_WORDS.index(0x4005B90C) if 0x4005B90C in MR_IMAGE_WORDS else -1
         need(0 <= idx <= len(MR_IMAGE_WORDS) - 5
              and MR_IMAGE_WORDS[idx - 1] == 0xE320F000
@@ -1732,15 +1846,15 @@ def plan_memread(mode: int, arg0: int, arg1: int) -> int:
     print(f"# T-252 amended memory-read round (mode {mode}: {MR_MODE_NAME[mode]}) - DRY RUN.")
     print(f"# slice REC={REC_BASE:#010x}; nothing below 0x{RECORD_HI:X}; op 0x1027 only.")
     print(f"# image {MR_IMAGE_LEN} B ({len(MR_IMAGE_WORDS)} words) sha256 {MR_IMAGE_SHA256}")
-    print(f"# code off={MR_A_OFF:#06x} VA={MR_A_VA:#010x}; {MR_CODE_BLOCKS} x 16-B blocks")
+    print(f"# code off={MR_A_OFF:#06x} VA={MR_A_VA:#010x}; {MR_IMAGE_BLOCKS} x 16-B blocks")
     print(f"# output off={MR_OUT_OFF:#06x} VA={MR_OUT_VA:#010x}; {MR_OUT_LEN} B = "
           f"{MR_OUT_BLOCKS} x 16-B blocks; data at +0x{MR_DATA_OFF:X}")
     print(f"# the output ends 0x{0x40E4ECE8 - (MR_OUT_VA + MR_OUT_LEN):X} B below the VFS+0x448 sentinel "
           f"(the FUN_4005c3b4 literal target); the sentinel block is read at P0/P4")
     print(f"# request: mode={mode} arg0={arg0:#010x} arg1={arg1:#010x} "
           f"check={mr_request_check(mode, arg0, arg1):#010x}; counter seed {MR_SEED:#010x}")
-    print(f"# {MR_CODE_BLOCKS + MR_OUT_BLOCKS + 4} write commands: "
-          f"{MR_CODE_BLOCKS} code + {MR_OUT_BLOCKS} output + 2 hook installs "
+    print(f"# {MR_IMAGE_BLOCKS + MR_OUT_BLOCKS + 4} write commands: "
+          f"{MR_IMAGE_BLOCKS} code + {MR_OUT_BLOCKS} output + 2 hook installs "
           f"+ 2 restores.")
     print("# Every write is a fixed offset + fixed value, verified by read-back; the")
     print("# hook family is restored and verified BEFORE every reseat cue.")
@@ -1750,11 +1864,11 @@ def plan_memread(mode: int, arg0: int, arg1: int) -> int:
     _emit("CMD", OP_RDWR, [HOOK_OFF], "baseline: hook block [+0x122A] (must be the family)")
     _emit("CMD", OP_RDWR, [RO_HEADS_OFF], "baseline: free head / in-use head [+0x121A]")
     _emit("CMD", OP_RDWR, [MR_A_OFF], "code read #1 (stability)")
-    _emit("CMD", OP_RDWR, [MR_A_OFF + 16 * (MR_CODE_BLOCKS - 1)],
+    _emit("CMD", OP_RDWR, [MR_A_OFF + 16 * (MR_IMAGE_BLOCKS - 1)],
           "code tail block read #1 (stability)")
     _emit("CMD", OP_RDWR, [HOOK_OFF], "separator read: hook block")
     _emit("CMD", OP_RDWR, [MR_A_OFF], "code read #2 (must equal #1)")
-    _emit("CMD", OP_RDWR, [MR_A_OFF + 16 * (MR_CODE_BLOCKS - 1)],
+    _emit("CMD", OP_RDWR, [MR_A_OFF + 16 * (MR_IMAGE_BLOCKS - 1)],
           "code tail block read #2 (must equal #1)")
     _plan_emit_reads("output stability read #1", MR_OUT_OFF, MR_OUT_BLOCKS)
     _emit("CMD", OP_RDWR, [HOOK_OFF], "separator read: hook block")
@@ -1763,7 +1877,7 @@ def plan_memread(mode: int, arg0: int, arg1: int) -> int:
     print()
     _emit("STEP", comment="1 write + verify the 27 code blocks and the 26 output pre-state blocks")
     _plan_emit_writes("WRITE code block", MR_A_OFF, mr_install_blocks())
-    _plan_emit_reads("verify code block", MR_A_OFF, MR_CODE_BLOCKS)
+    _plan_emit_reads("verify code block", MR_A_OFF, MR_IMAGE_BLOCKS)
     _plan_emit_writes("WRITE output pre-state block", MR_OUT_OFF,
                       mr_prestate_blocks(mode, arg0, arg1))
     _plan_emit_reads("verify output block", MR_OUT_OFF, MR_OUT_BLOCKS)
@@ -1773,14 +1887,14 @@ def plan_memread(mode: int, arg0: int, arg1: int) -> int:
           f"install merged gadget {MERGED_GADGET:#010x} in [+0x890]")
     _emit("CMD", OP_RDWR, [HOOK_OFF], "verify hook = merged gadget")
     _emit("CMD", OP_RDWR, [MR_A_OFF], "freshness: code first block")
-    _emit("CMD", OP_RDWR, [MR_A_OFF + 16 * (MR_CODE_BLOCKS - 1)], "freshness: code last block")
+    _emit("CMD", OP_RDWR, [MR_A_OFF + 16 * (MR_IMAGE_BLOCKS - 1)], "freshness: code last block")
     _emit("CMD", OP_RDWR, [RO_HEADS_OFF], "pre-merged-pop heads")
     _emit("PAUSE", comment="OWNER: remove the card (card-OUT unmount); the merged pop runs")
     _emit("CMD", OP_RDWR, [RO_HEADS_OFF], "post-merged-pop heads (MUST differ from pre)")
     _emit("CMD", OP_RDWR, [MR_STATE_OFF],
           "post-merged-pop state: save_r0/save_r1/counter/state (counter MUST be the seed)")
     _plan_emit_reads("post-merged-pop output (must equal the P1 pre-state)", MR_OUT_OFF, MR_OUT_BLOCKS)
-    _plan_emit_reads("post-merged-pop code", MR_A_OFF, MR_CODE_BLOCKS)
+    _plan_emit_reads("post-merged-pop code", MR_A_OFF, MR_IMAGE_BLOCKS)
     _emit("CMD", OP_RDWR, [HOOK_OFF], "post-merged-pop hook block")
     _emit("CMD", OP_RDWR, [0x10000 | HOOK_OFF] + FAMILY,
           "RESTORE the installed hook family BEFORE the reseat")
@@ -1789,12 +1903,12 @@ def plan_memread(mode: int, arg0: int, arg1: int) -> int:
     _plan_emit_reads("post-mount output (must equal the P1 pre-state)", MR_OUT_OFF, MR_OUT_BLOCKS)
     print()
     _emit("STEP", comment="3 the payload pop under the memory-read payload, then the 88-block capture")
-    _plan_emit_reads("pre-payload code", MR_A_OFF, MR_CODE_BLOCKS)
+    _plan_emit_reads("pre-payload code", MR_A_OFF, MR_IMAGE_BLOCKS)
     _emit("CMD", OP_RDWR, [0x10000 | HOOK_OFF] + hook_block(MR_A_VA),
           f"install the memory-read payload {MR_A_VA:#010x} in [+0x890]")
     _emit("CMD", OP_RDWR, [HOOK_OFF], "verify hook = memory-read payload")
     _emit("CMD", OP_RDWR, [MR_A_OFF], "freshness: code first block")
-    _emit("CMD", OP_RDWR, [MR_A_OFF + 16 * (MR_CODE_BLOCKS - 1)], "freshness: code last block")
+    _emit("CMD", OP_RDWR, [MR_A_OFF + 16 * (MR_IMAGE_BLOCKS - 1)], "freshness: code last block")
     _emit("CMD", OP_RDWR, [RO_HEADS_OFF], "pre-payload heads")
     _emit("PAUSE", comment="OWNER: remove the card (the payload runs once per freed node)")
     _emit("CMD", OP_RDWR, [MR_STATE_OFF], "COUNTER/RES_STATE read (+0xC96)")
@@ -3134,7 +3248,7 @@ def _round_body_memread(link: "Link", state: dict[str, bool], confirm=None,
         return None if b is None else (b[0], b[1])
 
     def code_blocks_ok(label: str) -> bool:
-        got = read_blocks(MR_A_OFF, MR_CODE_BLOCKS)
+        got = read_blocks(MR_A_OFF, MR_IMAGE_BLOCKS)
         want = [tuple(b) for b in mr_install_blocks()]
         ok = got is not None and got == want
         log(f"{label}: {'PASS' if ok else 'FAIL'} - the 40 code blocks "
@@ -3144,7 +3258,7 @@ def _round_body_memread(link: "Link", state: dict[str, bool], confirm=None,
     def freshness(label: str) -> bool:
         want = mr_install_blocks()
         b0 = read_block(MR_A_OFF)
-        b1 = read_block(MR_A_OFF + 16 * (MR_CODE_BLOCKS - 1))
+        b1 = read_block(MR_A_OFF + 16 * (MR_IMAGE_BLOCKS - 1))
         ok = b0 == tuple(want[0]) and b1 == tuple(want[-1])
         log(f"{label}: code freshness {'PASS' if ok else 'FAIL'}")
         return ok
@@ -3174,10 +3288,10 @@ def _round_body_memread(link: "Link", state: dict[str, bool], confirm=None,
         return fail(RC_MR_BASELINE, "the baseline heads read failed", restore_first=False)
     log(f"baseline heads: free {heads0[0]:#010x}, in-use {heads0[1]:#010x}")
     c1 = read_block(MR_A_OFF)
-    t1 = read_block(MR_A_OFF + 16 * (MR_CODE_BLOCKS - 1))
+    t1 = read_block(MR_A_OFF + 16 * (MR_IMAGE_BLOCKS - 1))
     _ = read_block(HOOK_OFF)
     c2 = read_block(MR_A_OFF)
-    t2 = read_block(MR_A_OFF + 16 * (MR_CODE_BLOCKS - 1))
+    t2 = read_block(MR_A_OFF + 16 * (MR_IMAGE_BLOCKS - 1))
     if c1 is None or t1 is None or c2 is None or t2 is None or c1 != c2 or t1 != t2:
         return fail(RC_MR_STABILITY,
                     "the placement is not stable (the first/last block changed)",
@@ -3226,7 +3340,7 @@ def _round_body_memread(link: "Link", state: dict[str, bool], confirm=None,
     if got is None or [tuple(b) for b in got] != pre:
         return fail(RC_MR_WRITE, "the output pre-state did not read back",
                     restore_first=False)
-    log(f"P1: {MR_CODE_BLOCKS} code + {MR_OUT_BLOCKS} output blocks written and verified")
+    log(f"P1: {MR_IMAGE_BLOCKS} code + {MR_OUT_BLOCKS} output blocks written and verified")
 
     # -- P2 the merged pop: the payload must NOT run -------------------------
     if not install(MERGED_GADGET, f"merged gadget {MERGED_GADGET:#010x}"):
@@ -3458,7 +3572,7 @@ def plan_zeropop(mode: int, arg0: int, arg1: int) -> int:
     print()
     _emit("STEP", comment="P1 write the k1 image and the request pre-state; verify")
     _plan_emit_writes("WRITE k1 image block", MR_A_OFF, zp_install_blocks())
-    _plan_emit_reads("verify k1 image block", MR_A_OFF, MR_CODE_BLOCKS)
+    _plan_emit_reads("verify k1 image block", MR_A_OFF, MR_IMAGE_BLOCKS)
     _plan_emit_writes("WRITE request block", MR_OUT_OFF, mr_prestate_blocks(mode, arg0, arg1))
     _plan_emit_reads("verify request block", MR_OUT_OFF, ZP_RES_BLOCKS)
     print()
@@ -3634,7 +3748,7 @@ def go_zeropop_run(io, mode: int, arg0: int, arg1: int, emit=print) -> dict:
             if code != 0x2001:
                 res["reasons"].append(f"k1 image block {i} write -> {code:#06x}")
                 return res
-        got = read_blocks(MR_A_OFF, MR_CODE_BLOCKS)
+        got = read_blocks(MR_A_OFF, MR_IMAGE_BLOCKS)
         if got is None or [list(b) for b in got] != blocks:
             res["reasons"].append("the k1 image did not read back")
             return res
@@ -3648,7 +3762,7 @@ def go_zeropop_run(io, mode: int, arg0: int, arg1: int, emit=print) -> dict:
         if got is None or [list(b) for b in got] != pre_blocks:
             res["reasons"].append("the request pre-state did not read back")
             return res
-        emit(f"P1: {MR_CODE_BLOCKS} k1 image + {ZP_RES_BLOCKS} request blocks written")
+        emit(f"P1: {MR_IMAGE_BLOCKS} k1 image + {ZP_RES_BLOCKS} request blocks written")
         # P2: the merged gadget
         armed = True
         if not arm(MERGED_GADGET, ZP_WORKER):
@@ -3756,11 +3870,11 @@ class _ZpLinkIO:
 
     def write16(self, off, words):
         ok = (off == ZP_HOOK_OFF
-              or MR_A_OFF <= off < MR_A_OFF + MR_CODE_SPAN
+              or MR_A_OFF <= off < MR_A_OFF + MR_IMAGE_SPAN
               or MR_OUT_OFF <= off < MR_OUT_OFF + ZP_RES_BLOCKS * 16)
         if not ok:
             raise ProbeAbort(f"the zero-pop round writes only 0x{ZP_HOOK_OFF:04X}, the "
-                             f"image [{MR_A_OFF:#06x}, {MR_A_OFF + MR_CODE_SPAN:#06x}) "
+                             f"image [{MR_A_OFF:#06x}, {MR_A_OFF + MR_IMAGE_SPAN:#06x}) "
                              f"and the request region, not {off:#06x}")
         return self._link.write16(off, list(words))
 

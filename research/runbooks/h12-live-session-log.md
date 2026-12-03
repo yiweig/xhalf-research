@@ -1956,3 +1956,74 @@ negative controls.
   the decisive H-c discriminator (both the investigator and the validator
   name it), alongside the F103 staged-payload read — both pure reads,
   both owner-gated.
+
+## 55 (2026-12-03) — T-294 BUILD COMPLETE: the m4i (the C'-invalidate variant) built, assembler-verified, audited, emulated, and driven — with the mid-build design correction (the span growth refactored to PER-SELECTION so every proven image keeps its byte-identical footprint).
+
+**The image:** the m4i — 112 words / 448 B, SHA @@93beb5c8...97b1@@; its k1-tail
+@@c5d20068...f52@@; entry unchanged @@0x40E4EF10@@. The spec per the T-292
+analyst's + the validator's handoffs: the map's ISB followed by the six-line
+DCCIMVAC sweep over the 64-B-aligned [0,0x180) — the lines @@0x140@@ down to
+@@0x00@@ via a CARRY-EXIT down-counter (@@mov r0,#0x140; mcr c7,c14,1;
+subs r0,#0x40; bhs; dsb; isb@@) — then the m4's read loop byte-identical.
+**The encodings are assembler-settled** (clang + capstone agree on every word):
+the DCCIMVAC @@0xEE070F3E@@; the canonical @@mov r0,#0x140@@ = @@0xE3A00D05@@
+(clang's rotation — my hand-encode 0xE3A00F50 was equivalent but non-canonical);
+@@subs@@/@@bhs@@/@@dsb@@/@@isb@@ exact. **The naive-bne defect is demonstrated
+in the gate's negative control:** a bne-form sweep exits at the 0x40
+iteration's zero result and MISSES the 0x00 line (5 lines, not 6) — the exact
+class the carry-exit exists to avoid.
+
+**THE MID-BUILD DESIGN CORRECTION (recorded plainly):** the K=6 insertion
+needs 448 B > the 432-B install span, so the first build grew the GLOBAL span
+0x1B0 -> 0x1C0 — which moved EVERY proven image's install footprint and all
+the runtime-output pins (the battery exposed it immediately: seven suites).
+**The right design: the PER-SELECTION footprint** — @@MR_IMAGE_SPAN@@ defaults
+to the proven @@0x1B0@@ for every existing image (verified: the m2's and the
+default's plan/check outputs restore BYTE-IDENTICALLY against the pre-m4i
+tool, and all seven suites pass again WITHOUT touching their pins), and
+@@use_m4i_image@@ alone installs its @@0x1C0@@/28 (the end 0x40E4F0D0 —
+inside the censused gap 0x1216, clear of the 0x123A/0x124A grains). The
+selectors now carry the full mutual-exclusivity resets (the dual-read driver
+switches the m2 <-> the m4i mid-process; verified green across the switch
+matrix).
+
+**The gates (both new-battery members):**
+- @@tests/t294-m4i-image-audit.py@@ (55/0, deterministic x2): the
+  construction independently recomputed from the m4's own list (the 15 head
+  deltas, the tail equivalence), every branch/literal target, the sweep's
+  capstone cross-decode + the field extraction + the semantic model + the
+  bne negative control, the CP15 census (exactly ONE new word form), the
+  map/restore integrity, the selector matrix, and the proven-images-unchanged
+  SHAs.
+- @@tests/t294-m4i-emulation.py@@ (33/0, deterministic x2): the S4
+  instruction-level emulation of the WHOLE m4i flow — the saves, the seed gate
+  (the n==2 no-op: no CP15, three stores), the mode/args gates, the
+  TTBR0/TTBCR/DACR pre-checks, the 16-word L2 check, the L1[0]==0
+  precondition, the map + its maintenance, **the sweep's exact six-VA
+  sequence asserted**, the 88-word read through the modeled low page (the
+  canary proving the translation path), the result slots, the verified
+  restore, and the tail — plus all eight refusal paths (0xE0/0xE2/0xE3/0xE4
+  each with no CP15 writes and the map untouched), the planted-bne defect
+  FAILING the sweep assertion, and the stuck-restore @@0xE5@@ path. The
+  emulator's new forms are empirically named: @@0xF10C00C0@@ = @@cpsid if@@
+  (the interrupt mask — NOT an ADDW; capstone settled it), the MOVW, the
+  MRS/MSR pair, and the CP15 read/write model.
+
+**A cosmetic correction found during the build:** the first-stage map
+helper's @@0xEE073F35@@ is @@ICIMVAU@@ (c7,c5,1 — invalidate the I-cache
+line by VA), NOT the BPIALL T-291/§53 recorded; clang assembles the true
+BPIALL (c7,c5,6) as @@0xEE070FD5@@. The maintenance CLASS (a TLB invalidate +
+an I-cache invalidate + the barriers) and every safety argument stand; only
+the op's name was wrong.
+
+**The driver:** @@scripts/disassembly/t294_dual_read_session.py@@ — the
+S4 pre-flight (both images' checks + both gates, subprocess), the re-pin,
+**experiment 2 first** (2 m4i rounds with the H-c decision printed from the
+captured data), then **experiment 1** (the 46 m2 chunks over
+[0x3F000200,0x3F004000) — 45 x 0x160 + the 0x20 tail), the read-back burst +
+the strict free-head contract + the settling pause each round, the capture +
+the offline C4 +0x40 fold vs the captured 0x9732. The stops unchanged.
+
+**The battery is FIFTEEN suites, all green.** The lineage: the tool
+@@c4d9a289...@@ (the tenth move). The plan doc stands as approved; the only
+amendment is the per-selection footprint note above.
