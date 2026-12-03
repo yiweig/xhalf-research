@@ -870,8 +870,9 @@ def s1_pins_current() -> None:
     C.eq(got_sha in (TOOL_SHA_PRE, "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e", "6e690fa431f1d5855b4f07ce42cddc87e728df4e22f891acc1fa173c91b794e0",
      "7a335fb307f172c1bd8d0f2bf0c8c3235fb0809d0cf5f717207a28dc019ee738",
      "258c50dd78f6c9d4ab764fb685e7ebba4d0590fdb458aae39d68d769b4aa9e39",
-     "14b92e23779ac843236489908f24edd16ae638c8e2269110178e5a9331fab0bb"), True,
-         "E5.0 the working tool is the T-279 v5 / T-280 / T-289 / T-288 / T-289c-applied state")
+     "14b92e23779ac843236489908f24edd16ae638c8e2269110178e5a9331fab0bb",
+     "01dccd584ddf8984263e74dbac776d966a60aa06ec5e056634eee168aeab21cc"), True,
+         "E5.0 the working tool is the T-279 v5 / T-280 / T-289 / T-288 / T-289c / T-288R state")
     for args, want in PINS:
         out = subprocess.run([PY, "-I", TOOL] + args, capture_output=True, text=True)
         got = hashlib.sha256(out.stdout.encode()).hexdigest()

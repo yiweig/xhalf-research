@@ -379,8 +379,9 @@ MR2_IMAGE_SHA256 = "f394cb077d5d08e0d3fdab74af2a08c8952175c4a5b98369fa2374823682
 def use_m2_image() -> None:
     """T-261: install the mode-2 bounded-read image and its request constants."""
     global M2READ, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS
+    global MR_POOL_WORDS, M2WREAD
     M2READ = True
+    M2WREAD = False   # the selectors are mutually exclusive (the T-288 relaunch fix)
     MR_IMAGE_WORDS = list(MR2_IMAGE_WORDS)
     MR_IMAGE_LEN = MR2_IMAGE_LEN
     MR_IMAGE_SHA256 = MR2_IMAGE_SHA256
@@ -434,8 +435,9 @@ MR4_IMAGE_SHA256 = "2f583e99103733c1209724c1e63aad33eebd15e171f63e6aef7d003c0c3e
 def use_m4_image() -> None:
     """T-289: install the mode-4 C' one-shot PA-0 read image."""
     global M4READ, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS
+    global MR_POOL_WORDS, M4CREAD
     M4READ = True
+    M4CREAD = False   # the selectors are mutually exclusive (the T-288 relaunch fix)
     MR_IMAGE_WORDS = list(MR4_IMAGE_WORDS)
     MR_IMAGE_LEN = MR4_IMAGE_LEN
     MR_IMAGE_SHA256 = MR4_IMAGE_SHA256
@@ -486,8 +488,9 @@ MR2W_IMAGE_SHA256 = "55844b9f20a94ccbcffb500be30d0fadc6a7fe77f509f890a26084fa7bf
 def use_m2w_image() -> None:
     """T-288: install the mode-2 whitelist variant (the loader's own record)."""
     global M2WREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS
+    global MR_POOL_WORDS, M2READ
     M2WREAD = True
+    M2READ = False    # the selectors are mutually exclusive (the T-288 relaunch fix)
     MR_IMAGE_WORDS = list(MR2W_IMAGE_WORDS)
     MR_IMAGE_LEN = MR2W_IMAGE_LEN
     MR_IMAGE_SHA256 = MR2W_IMAGE_SHA256
@@ -535,8 +538,9 @@ MR4C_IMAGE_SHA256 = "76a9fef7dc3115357c8a30cd69232c6cdf0dbb1d917f6f5d725c314e67d
 def use_m4c_image() -> None:
     """T-289: install the mode-4 C' continuation image (the host-chosen start)."""
     global M4CREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS
+    global MR_POOL_WORDS, M4READ
     M4CREAD = True
+    M4READ = False    # the selectors are mutually exclusive (the T-288 relaunch fix)
     MR_IMAGE_WORDS = list(MR4C_IMAGE_WORDS)
     MR_IMAGE_LEN = MR4C_IMAGE_LEN
     MR_IMAGE_SHA256 = MR4C_IMAGE_SHA256

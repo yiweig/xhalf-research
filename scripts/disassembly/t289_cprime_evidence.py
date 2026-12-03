@@ -50,7 +50,7 @@ PIN = {
     CAP1B: "aad828f7c94a569d4400dea949adb3e93b8af8d3071de1f8a76379ab7e5ec7aa",
     CAP1C: "811c45082f1f13260196785aba4e1280358ac20e7f407835415817c24e9b0315",
     SLICE: "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
-    TOOL: "14b92e23779ac843236489908f24edd16ae638c8e2269110178e5a9331fab0bb",   # the T-289c apply (the layout constants are unchanged)
+    TOOL: "01dccd584ddf8984263e74dbac776d966a60aa06ec5e056634eee168aeab21cc",   # the T-288 selector fix (the layout constants are unchanged)
 }
 
 # The measured values (the design's gate constants)

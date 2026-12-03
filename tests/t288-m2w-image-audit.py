@@ -149,6 +149,14 @@ for code, why in ((0xE0, "mode/args"), (0xE1, "the whitelist refusal")):
     ck("MEMREAD REFUSED" in line and "ANOMALY" not in line,
        f"P4d the REFUSED result line for {code:#x} (the T-290 fix)", line[:60])
 
+# ---- P5a: the selector hygiene (the T-288 relaunch regression) ----
+tool.use_m2_image()
+ck(tool.M2READ is True and tool.M2WREAD is False,
+   "P5a1 use_m2_image sets M2READ and clears M2WREAD")
+tool.use_m2w_image()
+ck(tool.M2READ is False and tool.M2WREAD is True,
+   "P5a2 use_m2w_image sets M2WREAD and clears M2READ (the ANOMALY fix)")
+
 # ---- P5: the zero-pop integration ----
 zp = tool.zp_image()
 idx = [i for i, w in enumerate(zp) if w == tool.ZP_WORKER]

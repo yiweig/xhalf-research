@@ -71,6 +71,7 @@ T283_SHA = "6e690fa431f1d5855b4f07ce42cddc87e728df4e22f891acc1fa173c91b794e0"
 T289_SHA = "7a335fb307f172c1bd8d0f2bf0c8c3235fb0809d0cf5f717207a28dc019ee738"    # the T-289 mode-4 C' tool-mode apply
 T288_SHA = "258c50dd78f6c9d4ab764fb685e7ebba4d0590fdb458aae39d68d769b4aa9e39"    # the T-288 whitelist-variant apply
 T289C_SHA = "14b92e23779ac843236489908f24edd16ae638c8e2269110178e5a9331fab0bb"   # the T-289c continuation apply
+T288R_SHA = "01dccd584ddf8984263e74dbac776d966a60aa06ec5e056634eee168aeab21cc"  # the T-288 selector-hygiene fix
 
 CHECKS = 0
 FAILS: list[str] = []
@@ -216,7 +217,7 @@ def main() -> int:
     # the lead-applied T-276 state (the stub drives the probe from its own patched
     # tmp copy either way; this guard only proves the working tool was not
     # half-edited).
-    eq(live_sha in (LIVE_SHA, APPLIED_SHA, READER_FIX_SHA, GO_FIX_SHA, GO_FIX2_SHA, GO_FIX3_SHA, GO_FIX3B_SHA, GO_FIX4_SHA, GO_FIX5_SHA, T280_SHA, T283_SHA, T289_SHA, T288_SHA, T289C_SHA), True,
+    eq(live_sha in (LIVE_SHA, APPLIED_SHA, READER_FIX_SHA, GO_FIX_SHA, GO_FIX2_SHA, GO_FIX3_SHA, GO_FIX3B_SHA, GO_FIX4_SHA, GO_FIX5_SHA, T280_SHA, T283_SHA, T289_SHA, T288_SHA, T289C_SHA, T288R_SHA), True,
        "the working tool is the pre-apply T-271 state or the lead-applied T-276 state")
     mod = load_module(patched, "t276_patched_tool")
     check(hasattr(mod, "go_probe_run") and hasattr(mod, "plan_getobject_probe"),
