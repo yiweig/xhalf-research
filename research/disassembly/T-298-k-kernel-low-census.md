@@ -10,9 +10,9 @@ instruction. The legacy repository was not read.
 
 **Deliverables (this task only):** this report and
 `scripts/disassembly/t298_kernel_low_census.py` — SHA-256
-`b9c85144fe7527e19e43373b0abc61c80f55946d0cd0e1fff23e7c12e2d23463`;
+`47596749f446f2fb2237a68080b19172c407f792de7b8b2ed712db17de8b8e85`;
 **89 checks, 0 failed**, exit 0; two consecutive runs byte-identical, output SHA-256
-`83e7f5e8f0af7e37bd87ac3ac5a160234f3b5d22f67d746577b06df4d99bc9ad`.
+`769429a8336c0243ba3fe3affb95eabc9ffb39a9ac0d95a99896e09619a79462`.
 
 **The question in one line:** does any *held* image contain a writer or remap actor
 for physical `[0x0, 0x10000)` or the vector page, or is the held set closed,
@@ -25,11 +25,11 @@ leaving the unheld pre-UPD boot ROM as the only actor?
 **NO held image contains such an actor — the held set is CLOSED (scoped).** The
 decompressed Linux 3.18.11 kernel Image (Thumb-2) contains **no store in its code
 whose resolved destination is a physical address in `[0, 0x10000)`**: a
-path-sensitive constant-address census over 850,391 instructions finds 61
+path-sensitive constant-address census over 917,680 instructions finds 65
 resolved low-address store words, and every one of them lies inside the kernel's
-**data** sections (58 in `.rodata`, 2 in `__ex_table`, 1 in `.notes`); a raw
-linear sweep of the 2.18-MB code band adds six textual hits, every one a
-literal-pool word decoded as an instruction. The kernel's vector-page install is
+**data** sections (60 in `.rodata`, 2 in `__ex_table`, 1 in `.notes`, 2 in
+`.init.data`); a raw linear sweep of the `.text` + `.init.text` code bands adds
+six textual hits, every one a literal-pool word decoded as an instruction. The kernel's vector-page install is
 instruction-verified to target an **allocated page in Linux DRAM**, not PA 0:
 `early_trap_init` poisons and copies through its argument pointer, and
 `paging_init` passes `early_alloc_aligned(0x2000, 0x2000)` to it before mapping
@@ -52,8 +52,8 @@ no further PA-0 live work is opened.
 | **T298-1** | Inputs match their pinned sizes/SHA-256; the zImage decompresses in memory to the pinned 3,486,368-B Image (`d3e1cfb1…28a87`); the script fails closed on any mismatch. | **PASS** (89-check gate; `xhalf.Slice` for the UPD) |
 | **T298-2** | The Image is Linux 3.18.11, a **Thumb-2** build: entry `0x90008000 E28F9001` (`add r9,pc,#1`) → `0x90008004 E12FFF19` (`bx r9`) → Thumb at `0x90008008`; kallsyms decodes 31,617 symbols; `stext=0x90008000`, `_etext=0x9031b2b4`, `PAGE_OFFSET=0x90000000`. | **PASS** (instruction/word facts) |
 | **T298-3** | The kernel's vector-page install writes an **allocated page**: `early_trap_init(vectors_base)` supplies the poison loop and all three copies from its argument `r4`; `paging_init` allocates `0x2000` B (`early_alloc_aligned`), calls `early_trap_init` with that pointer, and maps VA `0xFFFF0000` and (if `SCTLR.V==0`) VA `0` to its pfn. | **PASS** (instruction-accurate) |
-| **T298-4** | **No kernel code store resolves to `[0, 0x10000)`.** The census finds 0 such stores in the code band; 61 resolved low-address stores exist only in `.rodata`/`__ex_table`/`.notes`; the code-band linear backstop's six hits are all literal-pool data. | **PASS (scoped census)** |
-| **T298-5** | No VBAR/MVBAR write (`mcr p15,*,c12,c0,0/1`) and no `memcpy`/`memset`/`memmove`/`copy_page` call with a low constant destination argument anywhere in the Image. | **PASS (absence, scoped)** |
+| **T298-4** | **No kernel code store resolves to `[0, 0x10000)`.** The census finds 0 such stores in `.text` or `.init.text`; 65 resolved low-address stores exist only in data sections; the code-band linear backstop's six hits are all literal-pool data. | **PASS (scoped census)** |
+| **T298-5** | No VBAR/MVBAR write (`mcr p15,*,c12,c0,0/1`) and no `memcpy`/`memset`/`memmove`/`__memzero`/`copy_page` call with a low constant destination argument anywhere in the Image. | **PASS (absence, scoped)** |
 | **T298-6** | The UPD has **0** stores into `[0,0x10000)`; its 765 resolved system-window (`0x10000000..0x11000000`) writes include the boot-decision helper's 16-bit RMW at `0x10004054` (boot source/slot, masks `0x70`/`0x82`), not a low-window remap; no write to `0x10000100` (chip revision). | **PASS (scoped)** |
 | **T298-7** | The kernel is not the T3/T4 PA-0 installer and not the T5 clearer: it is CPU1 Linux, released after the scheduler; its page tables are its own (no identity map of PA 0), and the vector page it installs is its own allocated page. | **PASS (mechanism); PROVISIONAL (runtime load address)** |
 | **T298-8** | The held executable set is closed for constant-address low stores, low vector installs and VBAR writes; the only **named** unheld stage is the pre-UPD boot ROM. | **PASS (scoped) / PROVISIONAL ("only actor")** |
@@ -166,7 +166,7 @@ Image):
 9031d95c  04f50051    add.w r1,r4,#0x2000
 9031d960  c4f8e03f    str.w r3,[r4,#0xfe0]    ; sigreturn trampoline, still inside r4's page
 9031d964  bde81040    pop.w {r4,lr}
-9031d968  f4f4eabe    b.w  0x90012740        ; flush_icache_range(vectors_base, +0x2000)
+9031d968  f4f4eabe    b.w  0x90012740        ; v7_coherent_user_range(vectors_base, +0x2000)
 ```
 
 Every write in `early_trap_init` is indexed by **`r4` = its argument**. There is
@@ -218,19 +218,36 @@ branch is the page-table-clearing loop counter: `0x9031ed5c cbz r5` /
 Image; the kernel uses the SCTLR.V/vector-page mechanism, not a hardware
 vector-base register.
 
+### 4.1 Small function index (kernel; the UPD side is in §6)
+
+File offset = VA − `0x90008000`; "direct xrefs" = `BL`/`BLX` sites seen by the
+census (indirect/initcall callers are not counted).
+
+| VA / file offset | Tentative role | Evidence | Confidence | Direct xrefs |
+|---|---|---|---|---|
+| `0x90008000` / `0x0` | `stext`: A32 entry that switches to Thumb | `E28F9001`; `E12FFF19`; `F007` at +8 | HIGH | — |
+| `0x90008088` / `0x88` | `__create_page_tables`: zeroes/builds the pgdir at `PHYS_OFFSET+0x4000`; identity + linear map | zero loop `0x9000809A…`; `0x900080DA` index `0x900`; stores `0x900080E8/0x900080EC` | HIGH | 1 (`0x90008064`) |
+| `0x9031D916` / `0x315916` | `early_trap_init`: poison + 3 copies into its argument page; `vectors_page` = arg | `0x9031D922`, `0x9031D934/942/952`, `0x9031D960` | HIGH | 1 (`0x9031ED4A`) |
+| `0x9031E86C` / `0x31686C` | `paging_init` (inlined `devicemaps_init`): alloc + map `0xFFFF0000` / optional VA 0 | `0x9031ED3E…0x9031EDCA` | HIGH | 1 (`0x9031D73C`, `setup_arch`) |
+| `0x9031E358` / `0x316358` | `early_alloc_aligned`: `__va(memblock_alloc)`; `__va` stub is pv-patched | `0x9031E360` in `__pv_table`; `__memzero` call at `0x9031E36A` | HIGH | 5 |
+| `0x9031E3BC` / `0x3163BC` | `create_mapping`: installs the vector mappings | 3 calls from `paging_init`; descriptor writes | HIGH | 7 |
+| `0x9031D0D4` / `0x3150D4` | `vectors_user_mapping_init_page`: per-mm user mapping of the same page | pfn from `vectors_page`; refcount ops | MEDIUM (no low write) | 0 (initcall pointer) |
+
 ---
 
 ## 5. The low-store census
 
 ### 5.1 Method and coverage
 
-* Seeds: every one of the **26,929** kallsyms symbols inside
-  `[_stext, _etext) = [0x900081c0, 0x9031b2b4)`, plus the Thumb entry
-  `0x90008008`; every direct `B`/`BL`/`BLX`/`cbz`/`cbnz` target is followed.
-* Result: **850,391 instructions visited**, covering **1,811,252 distinct bytes
-  of the 2,179,072-byte code band `[0x90008000, 0x9021c000)` = 83.1%** (the
-  remaining bytes are literal pools, unreached function-pointer-only leaves and
-  inline tables; the linear backstop below covers 100% of the bytes textually).
+* Seeds: every one of the **28,285** kallsyms symbols inside
+  `[_stext, __init_end) = [0x900081c0, 0x90330000)` (this includes `.init.text`,
+  where the vector install lives), plus the Thumb entry `0x90008008`; every
+  direct `B`/`BL`/`BLX`/`cbz`/`cbnz` target is followed.
+* Result: **917,680 instructions visited**, covering **1,890,996 of the
+  2,179,072 `.text` bytes (86.8%) and 46,512 of the 56,652 `.init.text` bytes
+  (82.1%) — 86.7% of the combined code bands** (the remainder is literal pools,
+  unreached function-pointer-only leaves and inline tables; the linear backstop
+  below covers 100% of the bytes textually).
 * The tracker resolves only **constant** effective addresses. Constants are
   dropped at calls, at conditional-branch fall-throughs, inside IT blocks and at
   any unmodelled write; `cbz`/`cbnz` kill only the tested register on the
@@ -238,20 +255,21 @@ vector-base register.
   cbz r0,skip; str r1,[r0]` pattern is not reported, because the store arm has
   `r0 != 0`).
 
-### 5.2 Result: 0 in code, 61 in data
+### 5.2 Result: 0 in code, 65 in data
 
 | Class | Sites | Where |
 |---|---|---|
-| Resolved low-address store words in the **code band** | **0** | — |
-| Resolved low-address store words in data | **61** | 58 in `.rodata` `[0x9021c000,0x902ff000)`, 2 in `__ex_table` `[0x902ff000,0x902ffd50)`, 1 in `.notes` `[0x9031b290,0x9031b2b4)` |
+| Resolved low-address store words in the **code bands** (`.text` + `.init.text`) | **0** | — |
+| Resolved low-address store words in data | **65** | 60 in `.rodata` `[0x9021c000,0x902ff000)`, 2 in `__ex_table` `[0x902ff000,0x902ffd50)`, 1 in `.notes` `[0x9031b290,0x9031b2b4)`, 2 in `.init.data` `[0x9032a02c,0x90330000)` |
 | Code-band **linear** sweep hits (coverage backstop) | 6 | all literal-pool words; none is a CFG-visited instruction |
 | A32 linear sweep (whole Image) | 1 | `0x9022af34`, inside `.rodata` (bytes `84 00 00 00`) |
 
-The 61 data hits are string/table bytes decoded as instructions, e.g.
+The 65 data hits are string/table bytes decoded as instructions, e.g.
 `0x9021c0f4 strb r6,[r0,#9]` (bytes `46 72` = "Fr" in `linux_banner`), the
 `onfi_sdr_timings` tables (`0x90230858`, literal `25000`), `__func__`/`msg` string
-blobs, `__ksymtab_*` entries, and the two `__ex_table` entries
-(`0x902ff450/0x902ff470`). They are not code and carry no writer semantics.
+blobs, `__ksymtab_*` entries, the two `__ex_table` entries
+(`0x902ff450/0x902ff470`), the `.notes` word at `0x9031b2a4`, and two `.init.data`
+words (`0x9032e3ac/0x9032e464`). They are not code and carry no writer semantics.
 
 The six code-band linear hits are all literal pools, verified by byte context:
 
@@ -266,10 +284,10 @@ The six code-band linear hits are all literal pools, verified by byte context:
 
 ### 5.3 Complementary checks
 
-* **Literal-pool load census.** The visited code loads 33 pool values in
+* **Literal-pool load census.** The visited code loads 36 pool values in
   `[1,0x10000)` (page sizes, masks, counts — e.g. `0x1000`); **none is used as a
   store base** in the same block (0 code hits above).
-* **Copy-call destinations.** Five calls to `memcpy`/`memset`/`memmove`/
+* **Copy-call destinations.** Calls to `memcpy`/`memset`/`memmove`/`__memzero`/
   `copy_page` occur in the visited blocks; **none has a low constant destination
   argument**. The vector-install copies carry the allocated pointer in `r0`.
 * **Controls (same matcher).** A planted Thumb `movw r0,#0x400; str r1,[r0]` is
@@ -287,7 +305,7 @@ exists". The blind spots, stated precisely:
 * a computed pointer that happens to equal `0x0..0xFFFF` at runtime;
 * DMA and other bus masters, CPU0/other cores, and the unheld boot ROM;
 * code not reached from any kallsyms symbol or direct call (function-pointer-only
-  callbacks), and the ~17% of code-band bytes not visited (the path-insensitive
+  callbacks), and the ~13% of code-band bytes not visited (the path-insensitive
   linear backstop covers their bytes but cannot resolve dataflow);
 * the SquashFS **plaintext** (not decompressed; separate approval) and any other
   NAND stage not named by the container records.
@@ -334,6 +352,14 @@ Same tracker in A32 mode over the hash-pinned UPD slice (`VA = 0x40000000 + off`
   `0x10004054` RMW above. The `0x4006b000–0x4006c000` cluster writes 17 distinct
   STORAGE-block registers in `0x10004000–0x10004fff` (NAND/flash controller
   init), all small field values.
+
+Small index (UPD; file offset = VA − `0x40000000`):
+
+| VA / file offset | Tentative role | Evidence | Confidence | Direct xrefs |
+|---|---|---|---|---|
+| `0x4006B1A4` / `0x6B1A4` | 16-bit RMW of `0x10004054` (boot source/slot) | `ldr r3,=0x10004000`; `ldrh`/`bic`/`orr`/`strh` | HIGH | 3 (`0x4000FA2C`, `0x4000FB3C`, `0x40038114`) |
+| `0x4000F270` / `0xF270` | boot/ISP entry; default entry `0x40000000` | `push {…}`; `moveq r1,#0x40000000` | MEDIUM | — |
+| `0x4000FC70` / `0xFC70` | boot helper (entry `0x40016C4C` chain) | `push {r4,r5,r6,lr}`; `bl 0x40016C4C` | LOW / UNKNOWN | — |
 
 **Scoped negative.** No UPD write targets a register identified by our evidence as
 a low-address remap/alias control. The registers' individual roles are **UNKNOWN**
@@ -390,15 +416,15 @@ python3 -I scripts/disassembly/t298_kernel_low_census.py            # 89 checks,
 python3 -I scripts/disassembly/t298_kernel_low_census.py --quiet    # SUMMARY checks=89 failed=0
 ```
 
-* Script SHA-256: `b9c85144fe7527e19e43373b0abc61c80f55946d0cd0e1fff23e7c12e2d23463`.
+* Script SHA-256: `47596749f446f2fb2237a68080b19172c407f792de7b8b2ed712db17de8b8e85`.
 * Output SHA-256 (two consecutive runs byte-identical):
-  `83e7f5e8f0af7e37bd87ac3ac5a160234f3b5d22f67d746577b06df4d99bc9ad`.
+  `769429a8336c0243ba3fe3affb95eabc9ffb39a9ac0d95a99896e09619a79462`.
 * Input gate: zImage size+SHA, gzip EOF, Image size+SHA; UPD via `xhalf.Slice`.
   Nothing is written under `firmware/`; the Image exists only in memory.
-* Check groups: P0 provenance; P1 kernel identity + address model + 44-byte
-  absence; P2 vector install (22 word checks); P3 `__pv_table` proof; P4 census
-  (0 code hits, 61 data hits, 6 linear backstop hits, 1 A32 data hit, no VBAR,
-  no low copy-call); P5 controls (5); P6 UPD classification (10).
+* Check groups: P0 provenance (4); P1 kernel identity + address model + 44-byte
+  absence (22); P2 vector install (31 word checks); P3 `__pv_table` proof (6);
+  P4 census (10; 0 code hits, 65 data hits, 6 linear backstop hits, 1 A32 data
+  hit, no VBAR, no low copy-call); P5 controls (6); P6 UPD classification (10).
 
 ---
 

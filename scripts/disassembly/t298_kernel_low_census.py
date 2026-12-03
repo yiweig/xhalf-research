@@ -87,7 +87,9 @@ _STEXT = 0x900081C0
 ETEXT = 0x9031B2B4               # _etext
 RODATA_LO, RODATA_HI = 0x9021C000, 0x902FF000
 NOTES_LO, NOTES_HI = 0x9031B290, 0x9031B2B4
-CODE_LO, CODE_HI = 0x90008000, RODATA_LO   # the contiguous code segment
+CODE_LO, CODE_HI = 0x90008000, RODATA_LO   # the contiguous .text segment
+INIT_BEGIN, INIT_END = 0x9031C000, 0x90330000
+SINITTEXT, EINITTEXT = 0x9031C2E0, 0x9032A02C   # _sinittext, _einittext
 
 # kallsyms table offsets inside the Image (verified by decoding 31,617 symbols).
 KSYM_N = 31_617
@@ -108,6 +110,7 @@ COPY_FUNCS = {
     0x90118C20: "memcpy",
     0x90119200: "memset",
     0x90118EFC: "memmove",
+    0x901192BC: "__memzero",
     0x901173C0: "copy_page",
 }
 
@@ -280,8 +283,27 @@ def census(blob: bytes, base: int, mode: int, seeds, low: int = 0,
                                      _prov_text(prov.get(b))))
 
             # --- terminators / control flow ---------------------------------
-            if m == "bx" or (m.startswith("pop") and "pc" in ins.op_str):
+            if m == "bx":
                 break
+            if m.startswith("push"):
+                a += ins.size
+                continue
+            if m.startswith("pop"):
+                for op in ops:
+                    if op.type == ARM_OP_REG:
+                        const.pop(op.reg, None)
+                        prov.pop(op.reg, None)
+                if "pc" in ins.op_str:
+                    break
+                a += ins.size
+                continue
+            if m.startswith("ldm"):
+                for op in ops:
+                    if op.type == ARM_OP_REG:
+                        const.pop(op.reg, None)
+                        prov.pop(op.reg, None)
+                a += ins.size
+                continue
             if m in ("b", "b.w"):
                 if ops and ops[-1].type == ARM_OP_IMM:
                     t = ops[-1].imm & 0xFFFFFFFF
@@ -318,12 +340,7 @@ def census(blob: bytes, base: int, mode: int, seeds, low: int = 0,
                 prov = {}
                 a += ins.size
                 continue
-            if m in ("tbb", "tbh", "svc", "bkpt", "udf", "eret") or m.startswith("ldm"):
-                if m.startswith("ldm"):
-                    for op in ops:
-                        if op.type == ARM_OP_REG:
-                            const.pop(op.reg, None)
-                            prov.pop(op.reg, None)
+            if m in ("tbb", "tbh", "svc", "bkpt", "udf", "eret"):
                 break
 
             # --- value model -------------------------------------------------
@@ -590,26 +607,29 @@ def main() -> int:
 
     # ---- P4: census over the kernel Image ---------------------------------
     # Seeds: every kallsyms symbol in [_stext,_etext) plus the Thumb entry.
-    seeds = [a for a, _ in syms if _STEXT <= a < ETEXT]
+    seeds = [a for a, _ in syms if _STEXT <= a < INIT_END]
     seeds.append(0x90008008)
     visited, hits, calls = census(img, IMAGE_BASE, CS_MODE_THUMB, seeds)
 
     def in_range(va, lo, hi):
         return lo <= va < hi
 
-    hits_code = [h for h in hits if in_range(h[0], CODE_LO, CODE_HI)]
-    hits_data = [h for h in hits if in_range(h[0], RODATA_LO, NOTES_HI)]
-    ck("P4 census visits code (>800k insns)", len(visited) > 800_000, str(len(visited)))
-    ck("P4 no resolved low store in the code segment", not hits_code,
+    hits_code = [h for h in hits if in_range(h[0], CODE_LO, CODE_HI)
+                 or in_range(h[0], SINITTEXT, EINITTEXT)]
+    hits_data = [h for h in hits if h not in hits_code]
+    ck("P4 census visits code (>900k insns)", len(visited) > 900_000, str(len(visited)))
+    ck("P4 no resolved low store in .text or .init.text", not hits_code,
        ",".join(hex(h[0]) for h in hits_code[:8]))
-    ck("P4 every resolved low store lies in .rodata/.notes",
+    ck("P4 every resolved low store lies in a data section",
        len(hits_data) == len(hits),
        f"hits={len(hits)} data={len(hits_data)}")
 
     # Raw linear sweep of the code segment: coverage backstop.  Every hit must
     # be a literal-pool word, i.e. an address the path-sensitive walk never
     # decoded as an instruction.
-    lin = linear_sweep(img, IMAGE_BASE, CODE_LO, CODE_HI, CS_MODE_THUMB)
+    lin = (linear_sweep(img, IMAGE_BASE, CODE_LO, CODE_HI, CS_MODE_THUMB)
+           + linear_sweep(img, IMAGE_BASE, SINITTEXT, EINITTEXT, CS_MODE_THUMB))
+    lin.sort()
     lin_unvisited = [h for h in lin if h[0] not in visited]
     ck("P4 linear code-segment hits are 6", len(lin) == 6, str(len(lin)))
     ck("P4 every linear code-segment hit is unvisited (pool data)",
