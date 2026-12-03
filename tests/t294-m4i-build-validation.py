@@ -28,7 +28,7 @@ EMU_PATH = os.path.join(REPO, "tests", "t294-m4i-emulation.py")
 DRIVER_PATH = os.path.join(REPO, "scripts", "disassembly", "t294_dual_read_session.py")
 
 TOOL_SHA = "fef478a8694102e19d5b3361afef80f7e90bebbd8a689c3f244e96751999b662"
-AUDIT_SHA = "cee020ed5175208e9dfa388f4d78882f3cdcfbdc74f1e0bf5d5dab09517c9f63"
+AUDIT_SHA = "27b024d88919dd0913a84d29edea560645b0cdf85f99c50db708b9c294da9f19"
 EMU_SHA = "49f047b7e7930eeed77b1e2374ace4b6decd32fb4df9a2009d2c23b673c33f35"
 DRIVER_SHA = "854dc40fba54cf0cde1b0aa6c4bcd149b2b8081a754b120a547793bb35c9de0a"   # the post-fix driver (the fold corrected 2026-12-03 per this validation)
 
