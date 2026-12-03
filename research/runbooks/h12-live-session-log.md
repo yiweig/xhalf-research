@@ -1499,3 +1499,45 @@ have asked the owner for 46.
   for the deeper ROM answered NEGATIVELY for the app mapping (the handler
   bodies + the service pair are NOT reachable there). The camera ends the
   rounds stock; every L1[0] write restored and verified.
+
+## 46 (2026-12-02) — THE F100 DISCRIMINATOR: THE ANOMALY DIAGNOSIS, THE RELAUNCH, AND THE SECOND WEDGE (the persistent-red LED; the owner's battery pull)
+
+- **The first attempt (20:50):** the re-pin round PASS; the first whitelist
+  round (the gate outputs) returned ANOMALY. **The read-only recovery (no
+  writes, no arming) proved the round had SUCCEEDED on the wire:** the
+  recovered capture held the loader's gate outputs — `AD0=0x00063600`,
+  **`AD4=0x000071C2 = 29122 = exactly the APP image size in 512-B units**,
+  `AD8=0x200`, `ADC=0x39310` (the post-checksum accumulator) — and the
+  offline sweep on the same bytes PASSED all seven checks. **The gate RAN on a
+  real header this boot: branch 1 (all zeros) ELIMINATED.** The ANOMALY was
+  the tool's: the image selectors were not mutually exclusive (the re-pin's
+  `M2READ` leaked into the whitelist round's sweep, whose mode-2 `RES_DESC`
+  check then fired on the m2w end-stash at +0x3C). Fixed (the selectors now
+  clear each other; the regression checks P5a1/P5a2 in the t288 audit 39/0);
+  the fifth lineage move `14b92e23… → 01dccd58…`; all ten suites green;
+  committed @ `94a13cf`.
+- **The relaunch (20:54):** the re-pin PASS + **the gate-outputs round PASS —
+  the recovery's values confirmed a second time** — then, at the next round's
+  first P0 read, a **USB write timeout**: the camera stopped responding. The
+  driver exited uncaught (the exception-handling gap — noted below); nothing
+  was armed (the last completed round's restore had verified; the stalled op
+  was a plain read).
+- **The owner's report: the camera unresponsive, the LED stuck on persistent
+  red — the battery pulled.** The second wedge incident of the program (the
+  T-279 class); the cause UNKNOWN (this one does NOT fit the T-279
+  multi-packet-drain hypothesis cleanly — the stalled op was a single
+  request-response read, after a burst of 26 read-backs that the T-287 and
+  C' sessions ran without incident ~20 times). The persistent-red LED is a
+  new datum: the camera's own state machine was stuck, not merely the USB
+  layer. The recovery: the battery pull — volatile-only, the known class.
+- **The state:** the gate outputs twice-banked on the old boot; the
+  discriminator OPEN (branches 2 vs 3 await the window snapshot
+  `[0x40000C80,+0x200)` + the ADC word + the second snapshot). The fresh boot
+  re-runs the loader (F92/F97) — the record re-populates; the full five-chunk
+  round on the fresh boot is a complete fresh sample. **The relaunch awaits
+  the owner's camera-up.**
+- **The driver gaps to fix before the next attempt:** (1) the uncaught
+  `USBTimeoutError` — the driver must catch, print the STOP line, and close
+  cleanly; (2) the log filename per attempt (the first attempt's log was
+  overwritten by the relaunch — the values survive in the `94a13cf` commit +
+  the twice-confirmed reads; the next attempts use distinct names).
