@@ -1858,3 +1858,58 @@ AND/ORR fold) against the captured @@0x9732/0x5859@@, and checking the
 payload start / +0x10 = 0x6FA. This closes the C4 high-byte blind spot (the
 payload was never captured) and the payload-length question in ONE round.
 **Risk class: a pure read — the same 64-KiB page the gate read; owner-gated.**
+
+## 53 (2026-12-03) — T-292 (Brief X) LANDED: the PA-0 question's shape — the callers are NOT dead (H-d REFUTED, the lead's own UPD-side decode confirms); no held image can write PA 0 (H-a's held-writer leg FAIL); H-b leads for the steady state; H-c honestly INCONCLUSIVE; the T-291 state-6 scope correction recorded.
+
+**The report:** @@research/disassembly/T-292-pa0.md@@ +
+@@scripts/disassembly/t292_pa0.py@@ (SHA @@2557273d...f27f@@, **81 checks,
+0 failed**, deterministic x2 on the lead's own runs). The lead's direct
+review: the first stage's sites re-decoded from the hash-pinned UPD slice
+and confirmed byte-exactly.
+
+- **H-d (the callers are dead) — FAIL, REFUTED.** The first stage's normal
+  boot path: @@bl 0x400007C0@@ at **0x4000F778** installs
+  @@L1[0] = 0x0001D406@@ (the literal at 0x400007EC; the table address
+  @@0x3F004000@@ at 0x400007F0; the full DMB/DSB/TLBIMVA/BPIALL/DSB/ISB
+  maintenance in the helper) — **the same identity VA-0 -> PA-0 descriptor
+  the APP's own helper uses** — then @@movw r3,#0xB34; blx r3@@ at
+  **0x400124A0**, the second call at **0x400124BC** (the 0x40000200
+  entry), and the continuation @@blx r4@@ into the loaded image. The
+  0xB34 service is CALLED at boot time under a live PA-0 mapping.
+- **H-a (PA 0 = RAM written at boot, later cleared) — FAIL for the held
+  writer; PROVISIONAL for volatile content.** No held image contains a
+  store resolving to [0,0x10000) at runtime (the APP's 8 low stores are
+  cold-path null writes); BOTH held VA-0 descriptors are PL1 RO, so
+  neither the UPD nor the APP can write PA 0. The call needs code at PA
+  0xB34 at boot and the same PA reads zero later — the writer/clearer is
+  an unheld stage or bus master.
+- **H-b (a visibility switch) — PROVISIONAL/UNKNOWN, the leading
+  steady-state shape:** a PL1-RO low page no held stage can write + a
+  boot-time call that needs PA-0 code + a later all-zero read is most
+  naturally an earlier-stage/ROM visibility change. No held code writes a
+  named remap register; the mechanism (boot ROM/strap, unheld) is UNKNOWN.
+- **H-c (stale cache) — INCONCLUSIVE.** The C' read genuinely lacks a
+  target-line invalidate (only the table-line DCCMVAU + TLBIMVA; no
+  c7,c14,1 / c7,c6,1 / c7,c5,x over the target) — but a zero line for
+  0xB34 would have to be cached after boot, and a missed read would fetch
+  the same memory. Not excluded; least parsimonious.
+- **THE T-291 CORRECTION (T291-5's scope):** "the backdoor's blx 0xB34 is
+  not reached in the APP context" holds ONLY for the HOST-DRIVEN state-6
+  path; the NORMAL BOOT enters 0x40000200 via the first stage's
+  0x400124BC and the call EXECUTES. T-289 S3's "executes through a PA-0
+  descriptor" is RESTORED for the boot-time call (the service body and
+  the steady-state page remain undetermined). Recorded as Failure F101.
+- **P5:** the captured PA-0 vector table is NOT a byte copy of any held
+  image (the exact 11-word sequence and the eight-target table absent
+  everywhere); the only same-shape table is the UPD's own at file 0, with
+  a DIFFERENT target layout (0x340/0x248/0x258/0x278/0x288/0x29C/0x304,
+  FIQ 0x2A0).
+- **The single best next experiment (the analyst's, risk-classed a READ,
+  same live-read gate as T-289c):** the **invalidate-then-read C'
+  variant** — insert @@DCCIMVAC@@ (c7,c14,1) over the 64-B-aligned
+  [0,0x160) between the map ISB (word 59) and the read loop (word 63),
+  then DSB; ISB, read as now. Maps PA 0 read-only, performs a
+  cache-maintenance op, reads, unmaps; writes NO PA-0 memory and NO MMIO.
+  If it still returns zeros -> H-c eliminated and the page is genuinely
+  zero at steady state (H-a/H-b); the next discriminator would then be an
+  early-cold-boot read of PA 0. **No write test designed.**
