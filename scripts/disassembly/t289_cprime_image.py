@@ -92,7 +92,7 @@ OBJ1_PLUS_400 = 0x40E4F0E8    # object 1's live +0x400 block (upper hard boundar
 OBJ1_NAME_END = 0x40E4EEF8    # object 1's short-name field end (lower boundary)
 
 TOOL = "tools/h12/sidc-payload.py"
-TOOL_SHA256 = "01dccd584ddf8984263e74dbac776d966a60aa06ec5e056634eee168aeab21cc"   # the T-288 selector fix (the fit constants are unchanged)
+TOOL_SHA256 = "c073ad8d4ac94201e136ff7354e3c54dbe8d9471bfb2b7e8f108c956d2f035da"   # the T-288 selector fix (the fit constants are unchanged); then the 2026-12-02 external-review fix (the w45 ip-invariant load + the w47 count store-back)
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 

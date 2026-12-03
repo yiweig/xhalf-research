@@ -5,6 +5,14 @@ Decides whether the APP loader (a) wrote the resident block on the measured boot
 by reading the loader's own record through the mode-2 whitelist variant
 (T-284 sections 4-5; the pre-declaration research/disassembly/T-288-predecl.json).
 
+2026-12-02 (the external review): the m2w image is the FIXED variant (107
+words / 428 B; the w45 ip-invariant count load + the w47 count store-back;
+the committed w45 defect -- ldr ip,[ip,#0x38] -- caused the three live
+crashes at the entry>1 payload trigger). run_live() refuses to arm unless
+the S4 pre-flight passes: the tool's own image checks + the instruction-
+level emulation gate tests/t288-emulation.py (every session request + a
+non-matching request + the negative controls).
+
 The session, one Link/_ZpLinkIO connection (the t272/t287 pattern):
   round 0  the ORIGINAL mode-2 image (use_m2_image): one window read
            (src=0x3F006400, len=0x10) -- the unchanged image's TTBR0/TTBCR/L2[0]
@@ -42,7 +50,9 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 import struct
+import subprocess
 import sys
 import time
 
@@ -131,7 +141,44 @@ def plan_only(mod):
     return 0
 
 
+def preflight_s4(mod):
+    """The S4 gate (the 2026-12-02 external review): no live arm until the
+    image's own checks AND the instruction-level emulation pass.  The
+    structural audit passed the committed w45 defect (ldr ip instead of
+    ldr r3) -- three live camera crashes; the emulation gate is mandatory
+    for every new or patched payload image."""
+    mod.use_memread_layout_b()
+    mod.use_m2w_image()
+    if mod._check_image_zeropop() != 0:
+        print("T288 PREFLIGHT FAIL: the tool's m2w/k1-tail image checks failed",
+              flush=True)
+        return False
+    # the driver is two levels deep (scripts/disassembly/) -> three dirnames
+    gate = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        "tests", "t288-emulation.py")
+    try:
+        r = subprocess.run([sys.executable, "-I", gate],
+                           capture_output=True, text=True)
+    except OSError as e:
+        print(f"T288 PREFLIGHT FAIL: the emulation gate could not run: {e}",
+              flush=True)
+        return False
+    if r.returncode != 0:
+        print("T288 PREFLIGHT FAIL: the S4 emulation gate failed -- no arm:",
+              flush=True)
+        print((r.stdout or "")[-2000:], flush=True)
+        print((r.stderr or "")[-2000:], flush=True)
+        return False
+    print("T288 PREFLIGHT PASS: the image checks + the S4 emulation gate green "
+          "(every session request + the refusal + the negative controls)",
+          flush=True)
+    return True
+
+
 def run_live(mod):
+    if not preflight_s4(mod):
+        return 2
     writer = mod._load_writer()
     link = mod.Link(factory=writer.PtpUsb, port_reset=mod._usb_port_reset,
                     log_fn=print)

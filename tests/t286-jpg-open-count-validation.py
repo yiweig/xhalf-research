@@ -18,7 +18,7 @@ SLICE_SHA = "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923"
 SLICE_SIZE = 14910464
 INDEX_SHA = "323f6ed04818b07226d69912e5a008dab27c1e7365acc9f19bbcf806cdb322a5"
 TOOL = os.path.join(REPO, "tools", "h12", "sidc-payload.py")
-TOOL_SHA = "01dccd584ddf8984263e74dbac776d966a60aa06ec5e056634eee168aeab21cc"   # the T-288 selector-hygiene fix moved the file hash
+TOOL_SHA = "c073ad8d4ac94201e136ff7354e3c54dbe8d9471bfb2b7e8f108c956d2f035da"   # the T-288 selector-hygiene fix moved the file hash; then the 2026-12-02 external-review fix (the w45 ip-invariant load + the w47 count store-back)
 T283_SHA_PUBLISHED = None  # report hash recomputed below, not pinned here
 
 N = 0; FAILS = []
@@ -41,7 +41,7 @@ print(f"slice verified {sl.sha256} size {sl.size}")
 eq(hashlib.sha256(open(os.path.join(REPO, "research/tooling/firmware-2.00-app-index.json"), "rb").read()).hexdigest(),
    INDEX_SHA, "P01 index SHA matches INDEX.md")
 eq(hashlib.sha256(open(TOOL, "rb").read()).hexdigest(), TOOL_SHA,
-   "P02 tool SHA 01dccd58...1cc (the T-288-relaunch lineage)")
+   "P02 tool SHA c073ad8d...5da (the T-288-relaunch lineage, then the 2026-12-02 external-review fix)")
 
 # blob for own whole-slice scan
 blob = sl.read(0, sl.size)

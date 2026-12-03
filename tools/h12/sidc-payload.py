@@ -446,43 +446,60 @@ def use_m4_image() -> None:
 
 
 # --- T-288 mode-2 whitelist variant (SELECTABLE, NOT the default) -------------
-# The same 424-B mode-2 image with words 33..56 (the window-page range check +
-# the TTBR0/TTBCR/L2[0] pre-checks) replaced IN PLACE by the whitelist loop and
-# its 4-entry table: the loader's own record, exactly the owner's four ranges
-# (the gate outputs AD0..ADC, the ADC snapshot word, the 0x200-B staged-window
-# snapshot, the 0x24-B second snapshot) - all inside the identity-mapped
-# L1[0x400] Normal PL1 RW section (the T-272 map).  The image length and every
-# branch target outside the patch window are UNCHANGED, so the placement and
-# the zero-pop tail contract hold by construction.  The loop uses only
-# r0/r3 scratch + the +0x38/+0x3C result slots (unchecked by the m2w sweep
-# branch; the PASS path overwrites +0x34/+0x38 with the standard echoes).
-# Driver-selected only (use_m2w_image); no CLI flag; all existing pins intact.
+# The mode-2 image with words 33..56 (the window-page range check + the
+# TTBR0/TTBCR/L2[0] pre-checks) replaced by the whitelist loop and its 4-entry
+# table: the loader's own record, exactly the owner's four ranges (the gate
+# outputs AD0..ADC, the ADC snapshot word, the 0x200-B staged-window snapshot,
+# the 0x24-B second snapshot) - all inside the identity-mapped L1[0x400]
+# Normal PL1 RW section (the T-272 map).
+#
+# 2026-12-02 (the external review of commits 668ba2b/76138fe): the committed
+# w45 was E59CC038 (ldr ip,[ip,#0x38]) - the count loaded into the
+# request-block base - so an entry>1 pass computed the copy destination from
+# the destroyed ip (VA 0x44) and the first str took the data abort: three live
+# camera crashes.  The rewrite fixes BOTH review findings: (1) w45 is
+# E59C3038 (ldr r3,[ip,#0x38] - ip invariant across the loop); (2) w47 is a
+# NEW store-back (str r3,[ip,#0x38]) so the count slot actually decrements -
+# the old loop reloaded 4 every iteration and NEVER terminated on a
+# non-matching request (the refusal path was unreachable; the S4 emulation
+# gate caught this second defect during the fix).
+# The +1 word shifts the table/tail/pool: 107 words / 428 B (the m4c
+# precedent placement, 27 x 16-B install blocks); the five head literal
+# offsets (w0/w6/w10/w22/w33) each +4; w44's pass branch -> w58; the pool's
+# table literal -> 0x40E4EFD8.  The tail w58..w95 is byte-identical to the
+# mode-2 image's w57..w94; every internal branch/literal offset inside the
+# shifted region is unchanged (both ends moved together).  The other images
+# (mode-0/1/2/4/m4c, the k1-tail base) are untouched.
+# Driver-selected only (use_m2w_image); no CLI flag.  REQUIRED before any
+# live arm: tests/t288-emulation.py (the S4 instruction-level gate) - it
+# executes this image for every session request + a non-matching request and
+# negative-controls the committed defect class.
 # Pre-declaration: research/disassembly/T-288-predecl.json (the static bytes
 # are all zeros; the decision table is fully pre-determined).
 M2WREAD = False
 MR2W_RANGES = ((0x40000AD0, 0x40000AE0), (0x40000C40, 0x40000C44),
                (0x40000C80, 0x40000E80), (0x40000E80, 0x40000EA4))
 MR2W_IMAGE_WORDS = [
-    0xE59FC178, 0xE58C0018, 0xE58C101C, 0xE59C3020, 0xE2833001, 0xE58C3020,
-    0xE59F2164, 0xE1530002, 0x1A000051, 0xE59C3000, 0xE59F2158, 0xE1530002,
+    0xE59FC17C, 0xE58C0018, 0xE58C101C, 0xE59C3020, 0xE2833001, 0xE58C3020,
+    0xE59F2168, 0xE1530002, 0x1A000051, 0xE59C3000, 0xE59F215C, 0xE1530002,
     0x1A000044, 0xE59C0004, 0xE3500002, 0x1A000041, 0xE59C1008, 0xE59C200C,
-    0xE59C3010, 0xE0833001, 0xE0833002, 0xE0833000, 0xE59F012C, 0xE0833000,
+    0xE59C3010, 0xE0833001, 0xE0833002, 0xE0833000, 0xE59F0130, 0xE0833000,
     0xE59C0014, 0xE1530000, 0x1A000036, 0xE3110003, 0x1A000036, 0xE3120003,
-    0x1A000034, 0xE3520E16, 0x8A000032, 0xE59F0104, 0xE0813002, 0xE58C303C,
+    0x1A000034, 0xE3520E16, 0x8A000032, 0xE59F0108, 0xE0813002, 0xE58C303C,
     0xE3A03004, 0xE58C3038, 0xE4903004, 0xE1510003, 0xE4903004, 0x3A000002,
-    0xE0623003, 0xE1530001, 0x2A00000B, 0xE59CC038, 0xE2533001, 0x1AFFFFF5,
-    0xEA000022, 0x40000AD0, 0x40000AE0, 0x40000C40, 0x40000C44, 0x40000C80,
-    0x40000E80, 0x40000E80, 0x40000EA4, 0xE0813002, 0xE28C0040, 0xE3A0C000,
-    0xE1510003, 0x2A000003, 0xE4912004, 0xE4802004, 0xE08CC002, 0xEAFFFFF9,
-    0xE1A0200C, 0xE59FC06C, 0xE58C202C, 0xE040300C, 0xE2433040, 0xE1A03123,
-    0xE58C3028, 0xE59C1008, 0xE58C1034, 0xE59C200C, 0xE58C2038, 0xE59F2068,
-    0xE58C2030, 0xE3A02001, 0xE58C2024, 0xEA000008, 0xE3A020E0, 0xEA000004,
-    0xE3A020E1, 0xEA000002, 0xE3A020E2, 0xEA000000, 0xE3A020E3, 0xE58C2024,
-    0xEAFFFFFF, 0xE59C0018, 0xE59C101C, 0xE59FF000, 0xE320F000, 0x4005B90C,
-    0x40E4EB00, 0x5A5A0001, 0x52455100, 0x5A5A5A5A, 0x40E4EFD4, 0xFFFFE000,
-    0x3F004000, 0xFFFF0033, 0x3F000011, 0x52454144,]
-MR2W_IMAGE_LEN = 424
-MR2W_IMAGE_SHA256 = "55844b9f20a94ccbcffb500be30d0fadc6a7fe77f509f890a26084fa7bfc4a69"
+    0xE0623003, 0xE1530001, 0x2A00000C, 0xE59C3038, 0xE2533001, 0xE58C3038,   # w45 FIXED (was E59CC038 = ldr ip); w47 NEW: the count store-back (the review's S5)
+    0x1AFFFFF4, 0xEA000022, 0x40000AD0, 0x40000AE0, 0x40000C40, 0x40000C44,
+    0x40000C80, 0x40000E80, 0x40000E80, 0x40000EA4, 0xE0813002, 0xE28C0040,
+    0xE3A0C000, 0xE1510003, 0x2A000003, 0xE4912004, 0xE4802004, 0xE08CC002,
+    0xEAFFFFF9, 0xE1A0200C, 0xE59FC06C, 0xE58C202C, 0xE040300C, 0xE2433040,
+    0xE1A03123, 0xE58C3028, 0xE59C1008, 0xE58C1034, 0xE59C200C, 0xE58C2038,
+    0xE59F2068, 0xE58C2030, 0xE3A02001, 0xE58C2024, 0xEA000008, 0xE3A020E0,
+    0xEA000004, 0xE3A020E1, 0xEA000002, 0xE3A020E2, 0xEA000000, 0xE3A020E3,
+    0xE58C2024, 0xEAFFFFFF, 0xE59C0018, 0xE59C101C, 0xE59FF000, 0xE320F000,
+    0x4005B90C, 0x40E4EB00, 0x5A5A0001, 0x52455100, 0x5A5A5A5A, 0x40E4EFD8,
+    0xFFFFE000, 0x3F004000, 0xFFFF0033, 0x3F000011, 0x52454144,]
+MR2W_IMAGE_LEN = 428
+MR2W_IMAGE_SHA256 = "108d1ad932549bf5819a84cda12aacde225e7d3f9b080ffc3194573283c0ce7f"
 
 
 def use_m2w_image() -> None:
@@ -1277,20 +1294,32 @@ def _check_image_memread() -> int:
         need(MR_IMAGE_LEN == MR2W_IMAGE_LEN, "the m2w image is not the pinned length")
         need(MR_POOL_WORDS == 11, "the m2w pool size drifted")
         want_tbl = [w for lo, hi in MR2W_RANGES for w in (lo, hi)]
-        need(list(MR_IMAGE_WORDS[49:57]) == want_tbl,
+        need(list(MR_IMAGE_WORDS[50:58]) == want_tbl,
              "the m2w whitelist table drifted from the owner's four ranges")
-        need(MR_IMAGE_WORDS[100] == MR_B_A_VA + 4 * 49,
-             "the m2w table literal is not the table VA at pool[100]")
-        need(MR_IMAGE_WORDS[33] == 0xE59F0104,
-             "the m2w table load is not the pool[100] literal form")
-        need(MR_IMAGE_WORDS[44] == 0x2A00000B, "the m2w pass branch drifted")
-        need(MR_IMAGE_WORDS[48] == 0xEA000022, "the m2w refusal branch drifted")
-        need(list(MR_IMAGE_WORDS[:33]) == list(MR2_IMAGE_WORDS[:33]),
-             "the m2w prefix drifted from the mode-2 image")
-        need(list(MR_IMAGE_WORDS[57:100]) == list(MR2_IMAGE_WORDS[57:100]),
+        need(MR_IMAGE_WORDS[101] == MR_B_A_VA + 4 * 50,
+             "the m2w table literal is not the table VA at pool[101]")
+        need(MR_IMAGE_WORDS[33] == 0xE59F0108,
+             "the m2w table load is not the pool[101] literal form")
+        need(MR_IMAGE_WORDS[45] == 0xE59C3038,
+             "the m2w counter load must be ldr r3,[ip,#0x38] -- the ip-invariant pin "
+             "(the 2026-12-02 external-review bug was E59CC038 = ldr ip)")
+        need(MR_IMAGE_WORDS[47] == 0xE58C3038,
+             "the m2w count store-back must be str r3,[ip,#0x38] -- without it the "
+             "count slot never decrements and the refusal path is unreachable")
+        need(MR_IMAGE_WORDS[48] == 0x1AFFFFF4, "the m2w loop-back branch drifted")
+        need(MR_IMAGE_WORDS[44] == 0x2A00000C, "the m2w pass branch drifted")
+        need(MR_IMAGE_WORDS[49] == 0xEA000022, "the m2w refusal branch drifted")
+        want_pref = list(MR2_IMAGE_WORDS[:33])
+        for _i, _w in ((0, 0xE59FC17C), (6, 0xE59F2168), (10, 0xE59F215C),
+                       (22, 0xE59F0130)):
+            want_pref[_i] = _w
+        need(list(MR_IMAGE_WORDS[:33]) == want_pref,
+             "the m2w prefix drifted from the mode-2 image (the four pool-offset "
+             "literals are the only permitted deltas)")
+        need(list(MR_IMAGE_WORDS[58:101]) == list(MR2_IMAGE_WORDS[57:100]),
              "the m2w suffix drifted from the mode-2 image")
-        need(MR_IMAGE_WORDS[95:100] == MR2_IMAGE_WORDS[95:100]
-             and list(MR_IMAGE_WORDS[101:]) == list(MR2_IMAGE_WORDS[101:]),
+        need(list(MR_IMAGE_WORDS[96:101]) == list(MR2_IMAGE_WORDS[95:100])
+             and list(MR_IMAGE_WORDS[102:]) == list(MR2_IMAGE_WORDS[101:]),
              "the m2w pool drifted outside the table literal")
     if M4CREAD:
         W = MR_IMAGE_WORDS
