@@ -57,7 +57,7 @@ import sys
 import time
 
 PREDECL = "research/disassembly/T-288-predecl.json"
-OUT_BIN = "research/captures/f100-discriminator-2026-12-02.bin"
+OUT_BIN = "research/captures/f100-discriminator-2026-12-03.bin"
 
 # (src, len) -- every chunk fits ONE whitelist range (the loop requires it)
 CHUNKS = [
