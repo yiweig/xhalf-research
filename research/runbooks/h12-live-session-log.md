@@ -1748,3 +1748,70 @@ All decodes: the hash-verified 2.00 APP slice (@@xhalf.load_slice('app')@@, SHA
   0x40000404); the finish path polls the MMIO status
   (@@ldrb [0x10000000+0x911]@@ & 0xF0 == 0xE0 at 0x40000748-54) before the
   final continuation.
+
+## 51 (2026-12-03) — T-293 (Brief Y) LANDED: the staged header is the NAND RESERVED-BLOCK header; the §49 magic reading CORRECTED ("NAND RSV", not "NAND SRV"); the field map at printf-label grade; the gate tie-in exact.
+
+**The report:** @@research/disassembly/T-293-boot-header.md@@ +
+@@scripts/disassembly/t293_boot_header.py@@ (SHA @@696486c0...14b4@@,
+**151 checks, 0 failed**, deterministic x2 on the lead's own runs). The lead's
+direct review: the correction + the blkSize reader + the finalizer store all
+re-decoded from the hash-pinned slice and confirmed.
+
+- **THE S49 CORRECTION (verified directly by the lead):** the magic is
+  **"NAND RSV"** — the captured word @@0x56535220@@ is LE bytes
+  @@20 52 53 56@@ = @@' RSV'@@ — and the APP's own constant at
+  **0x40AF0E05** is @@b'NAND RSV'@@. My S49 rendering ("NAND SRV"), the
+  faa777c/e6ac14d commit texts, the capture .txt annotation, and the XHF
+  day-notes all carry the wrong reading; the §49 conclusion (a real staged
+  record) is UNAFFECTED — only the ASCII reading changes.
+- **The header is the NAND reserved-block header, field-mapped at the
+  firmware's own printf-label grade:** @@+0x00 asciiName@@, @@+0x08
+  signature@@ (0xBEEF), **@@+0x0C blkSize@@ = 0x40000**, +0x10 the staged
+  payload length (writer PASS; **0x6FA == the container's DRAMPAR3V block
+  size** — the owner's DETECTED note upgraded to PROVISIONAL-strong; the
+  reader UNKNOWN), @@+0x14@@/@@+0x18@@ the area-boundary/top-block pair
+  (the finalizer computes them exactly: +0x14 = the four-field sum = 0x31B;
+  +0x18 = +0x24 - +0x3C = 0x800), @@+0x1C/+0x20@@ the image-0/1 sizes
+  (0xE38400 = the APP size -> AD4), @@+0x40@@ the block checksum with the
+  low byte forced to 0x32 (the validator checks ONLY that byte, printing
+  "NAND header chksum err"), @@+0x174 nrOfSwapBlk@@ = 5. **Geometry
+  self-consistent: nrBlks x blkSize = 0x800 x 0x40000 = 512 MiB; 64
+  pages/block.**
+- **The gate tie-in is EXACT (the lead's own decode confirms):** the gate
+  reads the header at **0x3F000000** (@@ldr r2,[0x3F00000C]@@ at
+  0x4000082C = blkSize) and **AD8 = blkSize >> 9 = 0x40000 >> 9 = 0x200 —
+  the measured AD8 exactly**, so S50's AD8 floor ((AD8<<9) < 0xBAC) is a
+  byte floor on blkSize itself; the strap-selected pair (the @@tst r0,#2@@
+  knob arm: @@+0x14/+0x18@@ -> AD0, @@+0x1C/+0x20@@ -> AD4) reproduces the
+  measured @@AD0/AD4/AD8 = 0x63600/0x71C2/0x200@@ exactly, and the OTHER
+  strap arm yields AD4 = 0 -> the bail — reinforcing the pre-declared
+  branch-2 decision. Note the two copies: the gate consumes the header at
+  0x3F000000 (the resident block's head — later overlaid by the IPC mailbox
+  at runtime, F90-consistent), while rounds 3-4 read the loader's record
+  COPY at 0x40000C80.
+- **The ADC low-halfword match has NO mechanism (T293-9):** ADC = 0x000B3FA3
+  is the loader's byte-sum accumulator; +0x44 = 0x3FA3 is an activation
+  tag — different writers, different inputs, no reader compares them. The
+  owner's second DETECTED note is scoped to a coincidence.
+- **The second snapshot's two functions (T293-11, PASS):** the 0x24-B record
+  is the multiboot NAND context (copied by the loader from 0x3F00C518 to
+  0x40000E80); **0x40029578 = the multiboot NAND read, BCH-ECC path**;
+  **0x40029B9C = the multiboot multi-page read, AFR ECC-status path** —
+  selected by FUN_40029314 from IDs 0x4654/0x421C.
+- **The writer chain (T293-10, PASS as a code path):** NAND method 1 =
+  build (FUN_400C7930), 3 = activate (FUN_400C808C), 7 = header+payload
+  write (FUN_400C7F14), 0xA = reserved-block read (FUN_400C72A4 — the same
+  method number the first stage issues as op 0xA); the commit finalizer
+  FUN_400C7394 checksums and calls a per-block callback indirectly. The
+  updater carries the same set. Five independently derived capture values
+  match this code exactly — but **no measured write exists: the actual
+  medium writer is PROVISIONAL/UNKNOWN**.
+- **The H13 bearing:** the header is what tells the first stage what to load
+  and from where — now mapped field-level, with the loader's own reader
+  sites pinned.
+- **The single best next experiment (the analyst's, risk-classed as a
+  read):** one owner-gated bounded read of the staged payload
+  **[0x3F000200, 0x3F000900)** (the same 64-KiB page the gate read):
+  confirms "DRAMPAR3V", len == [+0x10] = 0x6FA, and lets +0x40/+0x4A be
+  recomputed from the firmware's own bytes. Static fallback: repeat the
+  finalizer arithmetic census on the 1.01/1.20/1.30 APP slices.
