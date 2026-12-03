@@ -2162,3 +2162,84 @@ agent) run in parallel, one validator at a time. The early-cold-boot live read
 (the old item 2) is DEFERRED — it comes back to the owner ONLY if T-296 finds a
 reachable point that differs from the reads already done. NO live rounds are
 approved by the owner's message; none were run.
+
+## 59 (2026-12-03) — THE T-295 VALIDATION RECONCILED: THE FOLD'S UXTH TRUNCATION FOUND — the C4 checksum REPRODUCED EXACTLY from the firmware's own bytes; T-293 C4's blind spot CLOSED. And T-296: the early-cold-boot PA-0 read is UNREACHABLE (FAIL) — item 2 does not return to the owner.
+
+**The T-295 validation (the independent validator, @ 5e73585 — research/validation/T-295.md
++ tests/t295-validation.py, 102 checks/0, deterministic x2): the agent's bottom line
+OVERTURNED, and the corrected result closes the question.**
+- **T295-1 PASS confirmed and strengthened:** the surviving tail is byte-exact on
+  ALL 0x286 B — the validator closed the agent's 2-byte loop gap (the final
+  half-word is FF FF on both sides).
+- **T295-2/3 OVERTURNED:** the finalizer's byte-sum helper returns a UXTH-truncated
+  16-bit sum (E6FF0072 uxth r0,r2 at 0x40057D60); the tail [0x400C76D4,0x400C76F0)
+  operates on S = bsum & 0xFFFF. Under the firmware-true fold, variant (a) — the
+  banked header + the FULL container DRAMPAR3V at +0x200 + zeros beyond —
+  reproduces BOTH captured half-words: +0x40 = 0x9732 AND +0x4A = 0x5859, at the
+  unique S16 = 0x95B8 (exactly one value in 0..0xFFFF yields the pair). Variant
+  (b) still fails (0xA232).
+- **T295-4 dissolved:** the band [0x1946C,0x1956A], the 0x4E..0x14C deficit, and
+  all five header-field candidates were wrong-fold artifacts (all fold to 0x9632
+  under the true fold); the +0x2C/+0x10 rejections verified but moot; the
+  activation's own finalizer call (EBFFFC89 at 0x400C8168) makes the tags story
+  implausible regardless. **The §57 "post-write runtime field updates" hypothesis
+  is DEAD — no deficit exists; the banked header IS the write-time summed state.**
+- **T295-5 confirmed with the full decode:** the extent = the whole 0x4000 block
+  (r1 = 0x4000); +0x4A zeroed before the sum (E1C434BA at 0x400C76CC), rewritten
+  after (strh at 0x400C7704) — and now PREDICTED (0x5859), not merely stated.
+- **Lead-side verification before reconciliation:** the helper/finalizer words
+  re-read at the cited sites (identical, both chains); the +0x40 fold and the
+  +0x4A chain recomputed independently — 0x9732 / 0x5859 both confirmed.
+
+**The corrected end-to-end result:** the staged payload = the container's
+DRAMPAR3V block (the tail byte-exact CONFIRMED; the head's byte-sum pinned by the
+unique-S16 two-field match — byte-verbatim head identity stays PROVISIONAL pending
+a write-time head read, now low-value); the write-time beyond-payload region was
+ALL ZERO (proven, not inferred); and the banked header's 0x9732/0x5859 is the
+exact finalizer output on that block. **T-293 C4's blind spot is CLOSED.**
+Failure F103 records the fold-model defect chain: the §56 restatement dropped the
+UXTH truncation when moving from the T-294 validator's spec to the driver; the
+owner's Task-Z formula, my driver (line 221), and the T-295 agent all inherited
+it; the t294 reconciliation test could not catch it (its samples were all
+≤16-bit).
+
+**The tooling fixed in lockstep (this commit):** the driver's C4 recompute now
+truncates to S16 before the exact tail (and prints S16); the t294
+build-validation's drv_fold mirrors the truncation, C5.8 pins the truncation
+line in the driver source, and two >16-bit regression samples (0x195B8 → 0x9732;
+0x28413 → 0x8532) make the old full-sum model FAIL the suite — the 16-bit-only
+exhaustive proof can no longer mask it. The battery SIXTEEN suites all green
+(the build-validation now 161 checks); tests/t295-validation.py (102) and the new
+tests/t296-early-pa0.py (66) both green.
+
+**The T-296 verdict (the disassembly-analyst, @ 1ea4478 —
+research/disassembly/T-296-e-early-pa0.md + tests/t296-early-pa0.py, 66 checks/0,
+deterministic x2): FAIL — no host-reachable point precedes the PA-0 change; the
+early-cold-boot read as imagined is UNREACHABLE under our mechanisms.** The
+timeline reconstructed end-to-end: the UPD boot fn 0x4000F270 maps
+L1[0]=0x0001D406 (VA0→PA0, RO) at 0x4000F778; the APP backdoor gates the 0x674
+resident-block copy to 0x3F000000 and 0x4000063C blx 0xB34; the APP reset
+0x40000EC0 → builder 0x400010A0 maps PA 0 (L1[0]=0x3F006001 → L2 0x5615), MMU
+on, board init, then **0x40003B34 bl 0x40001840 CLEARS L1[0] — an UNMAP, no
+content write — before the scheduler**; USB/PTP/the zero-pop k=1 hook are all
+later. The earliest host code is exactly where the C'/m4i rounds already read —
+nothing differs on a fresh boot or a power-on connect (the arming path lives at
+0x40E00000+, no PA-0 touch; round 1 closed within the boot minute). The VFS
+boot-mount hooks (+0x890/+0x8AC) run HELD workers, not host code; "pre-arm"
+means nothing (RAM is volatile; no pre-USB write channel). The 44-byte
+vector-window sequence is ABSENT from every held input (the APP, the UPD, the
+zImage, the decompressed Linux Image, the Squashfs, the whole container) — the
+runtime table's installer is OUTSIDE the held images (the unheld pre-UPD boot
+ROM or a runtime construct by it); the runtime page is a vectors-only residue.
+**Per the owner's gate: the early-cold-boot live read (item 2) DOES NOT return —
+no reachable point differs from the reads already done.** Lead-side spot
+verification: the vector sequence re-searched (absent in the APP/UPD/container),
+the clear site re-read (the APP slice: app[0x3B34] = EBFFF741 → bl 0x40001840),
+the agent's 66-check test rerun green x2. The named discriminators for H-a vs
+H-b (the owner's menu): the offline static low-store + vector-page-install
+census over the decompressed Linux kernel Image (with the UPD boot/ISP path's
+system-controller writes classified in the same pass); then the parked UART boot
+log (hardware observation); then a boot-ROM image (hardware acquisition).
+
+No live rounds were approved or run in this phase; the camera stays stock and
+un-armed.

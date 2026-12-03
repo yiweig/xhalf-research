@@ -30,7 +30,7 @@ DRIVER_PATH = os.path.join(REPO, "scripts", "disassembly", "t294_dual_read_sessi
 TOOL_SHA = "fef478a8694102e19d5b3361afef80f7e90bebbd8a689c3f244e96751999b662"
 AUDIT_SHA = "27b024d88919dd0913a84d29edea560645b0cdf85f99c50db708b9c294da9f19"
 EMU_SHA = "49f047b7e7930eeed77b1e2374ace4b6decd32fb4df9a2009d2c23b673c33f35"
-DRIVER_SHA = "854dc40fba54cf0cde1b0aa6c4bcd149b2b8081a754b120a547793bb35c9de0a"   # the post-fix driver (the fold corrected 2026-12-03 per this validation)
+DRIVER_SHA = "4a587954236ab9ef545ff51353851867bf2fd8816bd569500096ae49528ff590"   # the post-S59 driver (the fold UXTH-truncation fixed 2026-12-03 per the T-295 validation)
 
 N = 0
 FAILS = []
@@ -471,11 +471,12 @@ ck(cap2 == ["uxtb", "add", "add", "and", "add"], "C5.7 capstone agrees on transf
    str(cap2))
 ck("block[0x40:0x42]" in drv_src and "block[0x4A:0x4C]" in drv_src
    and "sum(block)" in drv_src and "0x4000 - len(hdr)" in drv_src
-   and "r3 = bsum & 0xFF" in drv_src
-   and "(bsum >> 8) + 0x100" in drv_src
-   and "((bsum + r2) & 0xFF00) | 0x32" in drv_src,
-   "C5.8 driver zeroes +0x40/+0x4A, sums 0x4000 block, folds the EXACT tail "
-   "(the 2026-12-03 fix: uxtb/add/add#0x100/and/add before the FF00|0x32)")
+   and "s16 = bsum & 0xFFFF" in drv_src
+   and "r3 = s16 & 0xFF" in drv_src
+   and "(s16 >> 8) + 0x100" in drv_src
+   and "((s16 + r2) & 0xFF00) | 0x32" in drv_src,
+   "C5.8 driver zeroes +0x40/+0x4A, sums the 0x4000 block, truncates to S16, "
+   "folds the EXACT tail (the S59 UXTH fix per the T-295 validation)")
 
 def fw_fold(s16):
     s16 &= 0xFFFF
@@ -490,20 +491,30 @@ def fw_fold(s16):
 
 
 def drv_fold(sfull):
-    # RECONCILED 2026-12-03: the lead fixed the driver to the firmware's exact
-    # tail (the validator's original drv_fold was the broken (S&FF00)|0x32 the
-    # C5.9 failures made machine-visible). This model is now the exact tail:
-    #   uxtb r3,r0; add r2,r3,r0,lsr#8; add r2,#0x100; and r2,#0xFF00;
-    #   add r0,r2,r0; and r0,#0xFF00; orr r0,#0x32   [0x400C76D4,0x400C76F0)
-    r3 = sfull & 0xFF
-    r2 = (r3 + (sfull >> 8) + 0x100) & 0xFF00
-    return ((sfull + r2) & 0xFF00) | 0x32
+    # RECONCILED 2026-12-03 (S59, the T-295 validation): the driver's fold now
+    # truncates to the helper's UXTH 16-bit return (E6FF0072 at 0x40057D60)
+    # BEFORE the exact tail [0x400C76D4,0x400C76F0). The earlier full-sum model
+    # was a wrong-model artifact (the 0x8732/0x9832-class results).
+    s16 = sfull & 0xFFFF
+    r3 = s16 & 0xFF
+    r2 = (r3 + (s16 >> 8) + 0x100) & 0xFF00
+    return ((s16 + r2) & 0xFF00) | 0x32
 
 
-# with the fixed driver, full-halfword equality HOLDS for every sum:
+# with the S59 driver, the fold is the firmware's UXTH-truncated tail:
 for s in (0x0000, 0x1234, 0x9732):
     ck(fw_fold(s) == drv_fold(s), f"C5.9 fw fold == drv fold at sum {s:#06x}",
        f"fw {fw_fold(s):#06x} drv {drv_fold(s):#06x}")
+# the S59 regression -- >16-bit sums where the old full-sum model (no &0xFFFF)
+# diverged; it computed 0x9832 / 0x8732 here and would FAIL these checks:
+ck(drv_fold(0x195B8) == 0x9732 and fw_fold(0x195B8) == 0x9732,
+   "C5.9 S59 regression: the write-time DRAMPAR3V rebuild sum 0x195B8 folds "
+   "to the captured 0x9732 under the UXTH truncation",
+   f"drv {drv_fold(0x195B8):#06x} fw {fw_fold(0x195B8):#06x}")
+ck(drv_fold(0x28413) == 0x8532 and fw_fold(0x28413) == 0x8532,
+   "C5.9 S59 regression: the S57 banked-view sum 0x28413 folds to 0x8532 "
+   "under the UXTH truncation (the old 0x8732 was the wrong-model artifact)",
+   f"drv {drv_fold(0x28413):#06x} fw {fw_fold(0x28413):#06x}")
 n_eq = sum(1 for s in range(0x10000) if fw_fold(s) == drv_fold(s))
 ck(n_eq == 0x10000, "C5.9 exhaustive: all sums agree full-halfword", f"eq={n_eq}")
 ck(all((fw_fold(s) & 0xFF) == 0x32 and (drv_fold(s) & 0xFF) == 0x32
