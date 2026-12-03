@@ -71,7 +71,7 @@ T283_SHA = "6e690fa431f1d5855b4f07ce42cddc87e728df4e22f891acc1fa173c91b794e0"
 T289_SHA = "7a335fb307f172c1bd8d0f2bf0c8c3235fb0809d0cf5f717207a28dc019ee738"    # the T-289 mode-4 C' tool-mode apply
 T288_SHA = "258c50dd78f6c9d4ab764fb685e7ebba4d0590fdb458aae39d68d769b4aa9e39"    # the T-288 whitelist-variant apply
 T289C_SHA = "14b92e23779ac843236489908f24edd16ae638c8e2269110178e5a9331fab0bb"   # the T-289c continuation apply
-T288R_SHA = "c4d9a2895b2002942d441fce85dd95bcec9a880c02470be9c5ab12f416ccc62e"  # the T-288 selector-hygiene fix; then the 2026-12-02 external-review fix (the w45 ip-invariant load + the w47 count store-back)
+T288R_SHA = "fef478a8694102e19d5b3361afef80f7e90bebbd8a689c3f244e96751999b662"  # the T-288 selector-hygiene fix; then the 2026-12-02 external-review fix (the w45 ip-invariant load + the w47 count store-back)
 
 CHECKS = 0
 FAILS: list[str] = []

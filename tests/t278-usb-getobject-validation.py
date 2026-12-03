@@ -608,7 +608,7 @@ eq(tool_sha in (APPLIED_SHA,
                 "7a335fb307f172c1bd8d0f2bf0c8c3235fb0809d0cf5f717207a28dc019ee738",
                 "258c50dd78f6c9d4ab764fb685e7ebba4d0590fdb458aae39d68d769b4aa9e39",
                 "14b92e23779ac843236489908f24edd16ae638c8e2269110178e5a9331fab0bb",
-                "c4d9a2895b2002942d441fce85dd95bcec9a880c02470be9c5ab12f416ccc62e"),
+                "fef478a8694102e19d5b3361afef80f7e90bebbd8a689c3f244e96751999b662"),
    True, "applied tool SHA (the T-276..T-289c / T-288R lineage)")
 check(tool_sha != PRE_SHA, "applied tool is not the pre-apply state")
 # probe block present verbatim

@@ -8,7 +8,7 @@ the gates' decoders. Read-only: writes only a temp copy of the pre-m4i
 tool (via `git show`, read-only) outside the repo.
 
 Pinned inputs (exit 2 on mismatch):
-  tools/h12/sidc-payload.py SHA-256 c4d9a2895b2002942d441fce85dd95bcec9a880c02470be9c5ab12f416ccc62e
+  tools/h12/sidc-payload.py SHA-256 fef478a8694102e19d5b3361afef80f7e90bebbd8a689c3f244e96751999b662
   APP slice via xhalf.load_slice('app') SHA-256 80350bd2...923 (14910464 B)
 
 Run: python3 -I tests/t294-m4i-build-validation.py
@@ -27,7 +27,7 @@ AUDIT_PATH = os.path.join(REPO, "tests", "t294-m4i-image-audit.py")
 EMU_PATH = os.path.join(REPO, "tests", "t294-m4i-emulation.py")
 DRIVER_PATH = os.path.join(REPO, "scripts", "disassembly", "t294_dual_read_session.py")
 
-TOOL_SHA = "c4d9a2895b2002942d441fce85dd95bcec9a880c02470be9c5ab12f416ccc62e"
+TOOL_SHA = "fef478a8694102e19d5b3361afef80f7e90bebbd8a689c3f244e96751999b662"
 AUDIT_SHA = "cee020ed5175208e9dfa388f4d78882f3cdcfbdc74f1e0bf5d5dab09517c9f63"
 EMU_SHA = "49f047b7e7930eeed77b1e2374ace4b6decd32fb4df9a2009d2c23b673c33f35"
 DRIVER_SHA = "854dc40fba54cf0cde1b0aa6c4bcd149b2b8081a754b120a547793bb35c9de0a"   # the post-fix driver (the fold corrected 2026-12-03 per this validation)

@@ -1086,7 +1086,7 @@ def memread_sweep(state, blocks, n, mode: int, arg0: int, arg1: int) -> dict:
     add("RES_SUM = the checksum over the captured data",
         len(data) == count and (sum(data) & 0xFFFFFFFF) == total,
         f"sum {total:#010x}")
-    if (M4READ or M4CREAD) and mode == 4:
+    if (M4READ or M4CREAD or M4IREAD) and mode == 4:
         # T-289: +0x34/+0x38/+0x3C are RES_OBS_L1 / RES_CPSR / RES_L1_POST
         obs_l1 = flat[MR_RES_ARG0_OFF // 4]
         cpsr = flat[MR_RES_ARG1_OFF // 4]
@@ -1128,7 +1128,7 @@ def memread_sweep(state, blocks, n, mode: int, arg0: int, arg1: int) -> dict:
             (data[0] & 0x1F) == 0x1F, f"CPSR {data[0]:#010x}")
     hard_failed = [c["name"] for c in checks if c["hard"] and not c["ok"]]
     structurally_empty = (res_state == 0 and magic != MR_RES_MAGIC and count == 0)
-    if (((M4READ or M4CREAD) and mode == 4) or (M2WREAD and mode == 2)) and \
+    if (((M4READ or M4CREAD or M4IREAD) and mode == 4) or (M2WREAD and mode == 2)) and \
             res_state in (0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5):
         label = "REFUSED"    # T-289/T-288: the payload refused before any table write
     elif not hard_failed:
