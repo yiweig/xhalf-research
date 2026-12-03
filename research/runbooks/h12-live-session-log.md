@@ -2297,3 +2297,60 @@ measured-boot mechanisms (record vs literal fallback); (3) the parked UART
 boot log (hardware observation, its own approval class); (4) a pause. No live
 rounds were approved or run in this phase; the camera stock and un-armed
 throughout.
+
+## 61 (2026-12-03) — THE STANDING .brn RULE (the owner, effective immediately) + THE WIDENED STRAP-BLOCK DIRECTION: T-299 launched; the RawCBoot dump ON HOLD; the strap-block read PLAN-ONLY after T-299; the UART log PARKED with its note authorized.
+
+**THE STANDING RULE (recorded in AGENTS.md, implemented in the session drivers
+from this commit):** the camera's SD card must NEVER hold a .brn/any *.brn
+file. T-297 R6 row 5: the first stage's card path defaults to
+"D:\firmware.brn", and a .brn file goes to the card ISP (0x40001048 →
+0x4000FC70 → 0x400172AC), which WRITES FLASH — any boot that lands on the card
+path (a key gate tripped by accident, a :DEF_FW2 failure, the 0x10004054
+bit-7 force) would flash it. Every session driver now carries the pre-flight
+.brn guard (this commit, the t294 driver): the PTP card-store enumeration
+(GetObjectHandles 0x1007, all formats) + a GetObjectInfo sweep (0x1008)
+scanning for the UTF-16 '.brn' extension, fail-closed on any hit or an
+enumeration failure — before ANY arming, nothing sent on refusal. The guard's
+stated blind spot: the camera's PTP listing is format-filtered and may not
+expose non-media files; the session plan carries the owner's card-state
+attestation as the authoritative check, the guard is the driver-side backstop.
+The battery 16/16 green after the change; DRIVER_SHA moved in lockstep.
+
+**The owner's revised direction (after T-297/T-298):** (1) the widened
+strap-block task **T-299 — ACTIVE NOW (static)**: the 0x400124D8 dispatch
+trace (which cold-boot path invokes the 0x40000200 gate writer), the READERS
+census (does any APP/Linux code read 0x10001300, 0x10004054,
+[0x100040B4,0x100040C4) at runtime with plain loads — each site, width,
+context; the read-risk classification against the F99/§41 L1[0x100] =
+Shareable Device decode), the WRITERS/POPULATION search (who fills the
+0x10004000 block — the filename string at 0x100040B9..C3 and the key-gate
+descriptor 0x100040B4..B8; the UPD image's header, the container's headers,
+every held image; does the block look boot-ROM-populated — a string argues
+against plain MMIO), and the trustworthy-bytes list (every first-stage/APP
+write into [0x10004000,0x10004100) and 0x10001300, so a runtime read maps
+back to cold-boot values) + the bounded RawCBoot-residency sub-question (the
+exact RAM address where the record area is readable at APP runtime, if any —
+the answer parks or un-parks item 2). (2) The **RawCBoot dump ON HOLD**
+pending that answer — and re-ranked below the strap read: it discriminates
+the NORMAL boot's mechanism (record vs literal fallback), which does not bear
+on the recovery question; if no RAM-resident copy exists, a dump means calling
+the APP's NAND driver from a payload — a new risk class needing its own design
+and decision. (3) The **strap-block read — PLAN ONLY**, gated on T-299's
+safety answer: one bounded read of [0x10004000,0x10004100) and
+[0x10001300,0x10001310) with the existing mode-2 image (or the smallest
+change it needs) + the .brn pre-flight; the pre-declared decode: the filename
+at 0x100040B9 (NUL/zero ⇒ the default name), the key-gate descriptor
+0x100040B4..B8 (zero ⇒ no key gate), 0x10004054 bit 7, 0x10001300 ≠ 0.
+(4) Then the **H13 card-boot demonstration — design only, after the strap
+read**: a card holding a known-good image (e.g. the stock APP slice) under
+the strap name (non-.brn), entered via the key gate at power-on; volatile by
+construction; worst case falls through to the reboot block; its own owner
+decision. (5) The **UART boot log PARKED as an owner hardware decision** (it
+needs opening the camera; the owner decides separately) — with a short
+read-only note authorized: the FCC photos/pads candidates, the expected
+voltage and baud (console=ttyS0,115200 per T-298), and what we would look
+for (the pre-APP prints: "skip load FW", the "Cmd" monitor banner, any
+boot-ROM banner; the monitor's boot command as the operator-driven volatile
+route) — no hardware work.
+
+No live rounds approved or run in this phase; the camera stock and un-armed.

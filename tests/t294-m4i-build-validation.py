@@ -30,7 +30,7 @@ DRIVER_PATH = os.path.join(REPO, "scripts", "disassembly", "t294_dual_read_sessi
 TOOL_SHA = "fef478a8694102e19d5b3361afef80f7e90bebbd8a689c3f244e96751999b662"
 AUDIT_SHA = "27b024d88919dd0913a84d29edea560645b0cdf85f99c50db708b9c294da9f19"
 EMU_SHA = "49f047b7e7930eeed77b1e2374ace4b6decd32fb4df9a2009d2c23b673c33f35"
-DRIVER_SHA = "4a587954236ab9ef545ff51353851867bf2fd8816bd569500096ae49528ff590"   # the post-S59 driver (the fold UXTH-truncation fixed 2026-12-03 per the T-295 validation)
+DRIVER_SHA = "78293778fb44657b26731c068637141cf4cab6daa21801b34b996061491287cc"   # the post-S61 driver (the .brn guard added 2026-12-03 per the owner standing rule)   # the post-S59 driver (the fold UXTH-truncation fixed 2026-12-03 per the T-295 validation)
 
 N = 0
 FAILS = []

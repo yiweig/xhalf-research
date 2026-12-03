@@ -162,6 +162,54 @@ def _round(mod, io, sel, name, mode, src, ln, data_parts=None):
     return data_rb
 
 
+
+def _brn_guard(mod, io):
+    """The standing .brn rule (the owner, 2026-12-03; AGENTS.md + runbook S61):
+    the camera's SD card must NEVER hold a *.brn file. The first stage's card
+    path defaults to "D:\\firmware.brn", and a .brn file goes to the card ISP
+    (0x40001048 -> 0x4000FC70 -> 0x400172AC), which WRITES FLASH -- any boot
+    that lands on the card path (a key gate tripped by accident, a :DEF_FW2
+    failure, the 0x10004054 bit-7 force) would flash it. This guard enumerates
+    the card store (GetObjectHandles 0x1007, all formats) and sweeps
+    GetObjectInfo (0x1008) scanning for the UTF-16 extension '.brn'; it
+    REFUSES on any hit or on an enumeration failure (fail-closed), before ANY
+    arming. Stated blind spot: the camera's PTP listing is format-filtered and
+    may not expose non-media files -- the session plan carries the owner's
+    card-state attestation as the authoritative check; this guard is the
+    driver-side backstop."""
+    code, _params, data = io.cmd_data(0x1007, [0x00010001, 0, 0])
+    if code != 0x2001:
+        print(f"T294 BRN GUARD: GetObjectHandles 0x1007 -> {code:#06x} "
+              f"(cannot enumerate the card store) -> REFUSING (fail-closed)",
+              flush=True)
+        return False
+    handles, how = mod._go_parse_handles(data)
+    if not handles:
+        print(f"T294 BRN GUARD: GetObjectHandles returned no handles ({how}) "
+              f"-> REFUSING (fail-closed: the card state cannot be verified)",
+              flush=True)
+        return False
+    hits = []
+    needle = b".\x00b\x00r\x00n\x00"          # UTF-16LE '.brn'
+    for cand in sorted(handles):
+        c, _p, odata = io.cmd_data(0x1008, [cand])
+        if c != 0x2001 or not odata:
+            continue
+        if needle in odata.lower():
+            hits.append(hex(cand))
+    if hits:
+        print(f"T294 BRN GUARD: REFUSING -- a '.brn' object is visible on the "
+              f"card store (handles {hits}). The standing rule: NEVER a .brn "
+              f"on the camera's card -- remove it before any session.",
+              flush=True)
+        return False
+    print(f"T294 BRN GUARD: PASS -- no '.brn' (UTF-16) among the {len(handles)} "
+          f"enumerated card objects (best-effort: the PTP listing is "
+          f"format-filtered; the session plan carries the owner's card-state "
+          f"attestation)", flush=True)
+    return True
+
+
 def run_live(mod):
     if not preflight(mod):
         return 2
@@ -171,6 +219,10 @@ def run_live(mod):
     io = mod._ZpLinkIO(link)
     try:
         link.reconnect("T-294: the dual-read session")
+        if not _brn_guard(mod, io):
+            print("T294 REFUSED: the standing .brn rule -- nothing armed, "
+                  "the camera untouched; check the card and retry", flush=True)
+            return 1
         mod.use_memread_layout_b()
         # ---- round 0: the re-pin (the m2) ----
         if _round(mod, io, mod.use_m2_image, "re-pin", 2, REPIN[0], REPIN[1]) is None:
