@@ -605,8 +605,9 @@ eq(tool_sha in (APPLIED_SHA,
                 "e51e9e0dc370f285cb6794267765589208bc9d233ac8c0d5c5ad315d75c765a3",
                 "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e",
                 "6e690fa431f1d5855b4f07ce42cddc87e728df4e22f891acc1fa173c91b794e0",
-                "7a335fb307f172c1bd8d0f2bf0c8c3235fb0809d0cf5f717207a28dc019ee738"),
-   True, "applied tool SHA (the T-276 / T-279-v5 / T-280 / T-289-applied lineage)")
+                "7a335fb307f172c1bd8d0f2bf0c8c3235fb0809d0cf5f717207a28dc019ee738",
+                "258c50dd78f6c9d4ab764fb685e7ebba4d0590fdb458aae39d68d769b4aa9e39"),
+   True, "applied tool SHA (the T-276 / T-279-v5 / T-280 / T-289 / T-288-applied lineage)")
 check(tool_sha != PRE_SHA, "applied tool is not the pre-apply state")
 # probe block present verbatim
 block_path = os.path.join(REPO, "scripts", "disassembly", "t276_probe_block.txt")

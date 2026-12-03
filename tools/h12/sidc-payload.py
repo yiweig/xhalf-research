@@ -442,6 +442,58 @@ def use_m4_image() -> None:
     MR_MAX_ENTRIES = 0
     MR_POOL_WORDS = 7
 
+
+# --- T-288 mode-2 whitelist variant (SELECTABLE, NOT the default) -------------
+# The same 424-B mode-2 image with words 33..56 (the window-page range check +
+# the TTBR0/TTBCR/L2[0] pre-checks) replaced IN PLACE by the whitelist loop and
+# its 4-entry table: the loader's own record, exactly the owner's four ranges
+# (the gate outputs AD0..ADC, the ADC snapshot word, the 0x200-B staged-window
+# snapshot, the 0x24-B second snapshot) - all inside the identity-mapped
+# L1[0x400] Normal PL1 RW section (the T-272 map).  The image length and every
+# branch target outside the patch window are UNCHANGED, so the placement and
+# the zero-pop tail contract hold by construction.  The loop uses only
+# r0/r3 scratch + the +0x38/+0x3C result slots (unchecked by the m2w sweep
+# branch; the PASS path overwrites +0x34/+0x38 with the standard echoes).
+# Driver-selected only (use_m2w_image); no CLI flag; all existing pins intact.
+# Pre-declaration: research/disassembly/T-288-predecl.json (the static bytes
+# are all zeros; the decision table is fully pre-determined).
+M2WREAD = False
+MR2W_RANGES = ((0x40000AD0, 0x40000AE0), (0x40000C40, 0x40000C44),
+               (0x40000C80, 0x40000E80), (0x40000E80, 0x40000EA4))
+MR2W_IMAGE_WORDS = [
+    0xE59FC178, 0xE58C0018, 0xE58C101C, 0xE59C3020, 0xE2833001, 0xE58C3020,
+    0xE59F2164, 0xE1530002, 0x1A000051, 0xE59C3000, 0xE59F2158, 0xE1530002,
+    0x1A000044, 0xE59C0004, 0xE3500002, 0x1A000041, 0xE59C1008, 0xE59C200C,
+    0xE59C3010, 0xE0833001, 0xE0833002, 0xE0833000, 0xE59F012C, 0xE0833000,
+    0xE59C0014, 0xE1530000, 0x1A000036, 0xE3110003, 0x1A000036, 0xE3120003,
+    0x1A000034, 0xE3520E16, 0x8A000032, 0xE59F0104, 0xE0813002, 0xE58C303C,
+    0xE3A03004, 0xE58C3038, 0xE4903004, 0xE1510003, 0xE4903004, 0x3A000002,
+    0xE0623003, 0xE1530001, 0x2A00000B, 0xE59CC038, 0xE2533001, 0x1AFFFFF5,
+    0xEA000022, 0x40000AD0, 0x40000AE0, 0x40000C40, 0x40000C44, 0x40000C80,
+    0x40000E80, 0x40000E80, 0x40000EA4, 0xE0813002, 0xE28C0040, 0xE3A0C000,
+    0xE1510003, 0x2A000003, 0xE4912004, 0xE4802004, 0xE08CC002, 0xEAFFFFF9,
+    0xE1A0200C, 0xE59FC06C, 0xE58C202C, 0xE040300C, 0xE2433040, 0xE1A03123,
+    0xE58C3028, 0xE59C1008, 0xE58C1034, 0xE59C200C, 0xE58C2038, 0xE59F2068,
+    0xE58C2030, 0xE3A02001, 0xE58C2024, 0xEA000008, 0xE3A020E0, 0xEA000004,
+    0xE3A020E1, 0xEA000002, 0xE3A020E2, 0xEA000000, 0xE3A020E3, 0xE58C2024,
+    0xEAFFFFFF, 0xE59C0018, 0xE59C101C, 0xE59FF000, 0xE320F000, 0x4005B90C,
+    0x40E4EB00, 0x5A5A0001, 0x52455100, 0x5A5A5A5A, 0x40E4EFD4, 0xFFFFE000,
+    0x3F004000, 0xFFFF0033, 0x3F000011, 0x52454144,]
+MR2W_IMAGE_LEN = 424
+MR2W_IMAGE_SHA256 = "55844b9f20a94ccbcffb500be30d0fadc6a7fe77f509f890a26084fa7bfc4a69"
+
+
+def use_m2w_image() -> None:
+    """T-288: install the mode-2 whitelist variant (the loader's own record)."""
+    global M2WREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
+    global MR_POOL_WORDS
+    M2WREAD = True
+    MR_IMAGE_WORDS = list(MR2W_IMAGE_WORDS)
+    MR_IMAGE_LEN = MR2W_IMAGE_LEN
+    MR_IMAGE_SHA256 = MR2W_IMAGE_SHA256
+    MR_MAX_ENTRIES = 0
+    MR_POOL_WORDS = 11
+
 # --- T-268 mode-3 sparse L1 dump (SELECTABLE, NOT the default) ---------------
 # One 416-byte A32 payload at the T-255 layout-B placement.  It scans all 2048
 # first-level descriptors of the measured TTBR0 table (VA 0x3F004000..0x3F006000,
@@ -901,6 +953,14 @@ def memread_sweep(state, blocks, n, mode: int, arg0: int, arg1: int) -> dict:
         add("RES_DESC equals the static 0x3F005415", desc == MR2_DESC,
             f"{desc:#010x}", hard=False)
         add("RES_COUNT = the requested word count (>= 1)", count >= 1, f"count {count}")
+    if M2WREAD and mode == 2:
+        # T-288: +0x3C carries the whitelist loop's end marker (src+len); the
+        # window's RES_DESC checks do not apply (this variant reads the
+        # identity-mapped 0x40000xxx section, not the window page).
+        endmark = flat[15]
+        want_end = (arg0 + arg1) & 0xFFFFFFFF
+        add("the +0x3C end marker == src+len (the whitelist loop's scratch)",
+            endmark == want_end, f"{endmark:#010x} vs {want_end:#010x}")
     if mode == 1 and count == MR1_ARG1:
         add("the duplicated L1[0x40E] word agrees (DATA[0x1F] == DATA[0x31])",
             data[0x1F] == data[0x31], f"{data[0x1F]:#010x} / {data[0x31]:#010x}")
@@ -909,8 +969,9 @@ def memread_sweep(state, blocks, n, mode: int, arg0: int, arg1: int) -> dict:
             (data[0] & 0x1F) == 0x1F, f"CPSR {data[0]:#010x}")
     hard_failed = [c["name"] for c in checks if c["hard"] and not c["ok"]]
     structurally_empty = (res_state == 0 and magic != MR_RES_MAGIC and count == 0)
-    if M4READ and mode == 4 and res_state in (0xE0, 0xE2, 0xE3, 0xE4, 0xE5):
-        label = "REFUSED"    # T-289: the payload refused before any table write
+    if ((M4READ and mode == 4) or (M2WREAD and mode == 2)) and \
+            res_state in (0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5):
+        label = "REFUSED"    # T-289/T-288: the payload refused before any table write
     elif not hard_failed:
         label = "PASS"
     elif structurally_empty:
@@ -931,6 +992,10 @@ def memread_result_line(sweep: dict) -> str:
     if label == "INCONCLUSIVE":
         return (f"ROUND RESULT: MEMREAD INCONCLUSIVE - {base}; the payload ran but the "
                 "capture is not usable (re-plan; do not retry blindly)")
+    if label == "REFUSED":
+        return (f"ROUND RESULT: MEMREAD REFUSED - state {sweep.get('state'):#x} "
+                "(the payload refused before any table write); stop, record, "
+                "re-derive - do not retry")
     return ("ROUND RESULT: MEMREAD ANOMALY - " + "; ".join(sweep["hard_failed"])
             + f" ({base}); stop, capture the numbers, do not run another pop")
 
@@ -1154,6 +1219,26 @@ def _check_image_memread() -> int:
         need(MR2_PAGE <= MR2_SRC < MR2_PAGE + MR2_PAGE_LEN, "the mode-2 target left the page")
         need(MR2_L2_VA in range(MR2_PAGE, MR2_PAGE + MR2_PAGE_LEN),
              "the L2 read left the mode-2 page")
+    if M2WREAD:
+        need(len(MR_IMAGE_WORDS) * 4 == MR_IMAGE_LEN, "the m2w image length drifted")
+        need(MR_IMAGE_LEN == MR2W_IMAGE_LEN, "the m2w image is not the pinned length")
+        need(MR_POOL_WORDS == 11, "the m2w pool size drifted")
+        want_tbl = [w for lo, hi in MR2W_RANGES for w in (lo, hi)]
+        need(list(MR_IMAGE_WORDS[49:57]) == want_tbl,
+             "the m2w whitelist table drifted from the owner's four ranges")
+        need(MR_IMAGE_WORDS[100] == MR_B_A_VA + 4 * 49,
+             "the m2w table literal is not the table VA at pool[100]")
+        need(MR_IMAGE_WORDS[33] == 0xE59F0104,
+             "the m2w table load is not the pool[100] literal form")
+        need(MR_IMAGE_WORDS[44] == 0x2A00000B, "the m2w pass branch drifted")
+        need(MR_IMAGE_WORDS[48] == 0xEA000022, "the m2w refusal branch drifted")
+        need(list(MR_IMAGE_WORDS[:33]) == list(MR2_IMAGE_WORDS[:33]),
+             "the m2w prefix drifted from the mode-2 image")
+        need(list(MR_IMAGE_WORDS[57:100]) == list(MR2_IMAGE_WORDS[57:100]),
+             "the m2w suffix drifted from the mode-2 image")
+        need(MR_IMAGE_WORDS[95:100] == MR2_IMAGE_WORDS[95:100]
+             and list(MR_IMAGE_WORDS[101:]) == list(MR2_IMAGE_WORDS[101:]),
+             "the m2w pool drifted outside the table literal")
     if M4READ:
         need(len(MR_IMAGE_WORDS) * 4 == MR_IMAGE_LEN, "the mode-4 image length drifted")
         need(MR_IMAGE_LEN == MR4_IMAGE_LEN, "the mode-4 image is not the pinned length")
@@ -1206,7 +1291,7 @@ def _check_image_memread() -> int:
             tgt = va + 8 + 4 * off
             need(MR_A_VA <= tgt < MR_A_VA + MR_CODE_SPAN,
                  f"branch at {va:#x} -> {tgt:#x} outside the image")
-    if L1READ or M2READ or S1SREAD or M4READ:
+    if L1READ or M2READ or S1SREAD or M4READ or M2WREAD:
         idx = MR_IMAGE_WORDS.index(0x4005B90C) if 0x4005B90C in MR_IMAGE_WORDS else -1
         need(0 <= idx <= len(MR_IMAGE_WORDS) - 5
              and MR_IMAGE_WORDS[idx - 1] == 0xE320F000

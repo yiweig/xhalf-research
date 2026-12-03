@@ -18,7 +18,7 @@ SLICE_SHA = "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923"
 SLICE_SIZE = 14910464
 INDEX_SHA = "323f6ed04818b07226d69912e5a008dab27c1e7365acc9f19bbcf806cdb322a5"
 TOOL = os.path.join(REPO, "tools", "h12", "sidc-payload.py")
-TOOL_SHA = "7a335fb307f172c1bd8d0f2bf0c8c3235fb0809d0cf5f717207a28dc019ee738"   # the T-289 mode-4 C' tool-mode apply moved the file hash
+TOOL_SHA = "258c50dd78f6c9d4ab764fb685e7ebba4d0590fdb458aae39d68d769b4aa9e39"   # the T-288 whitelist-variant apply moved the file hash
 T283_SHA_PUBLISHED = None  # report hash recomputed below, not pinned here
 
 N = 0; FAILS = []
@@ -41,7 +41,7 @@ print(f"slice verified {sl.sha256} size {sl.size}")
 eq(hashlib.sha256(open(os.path.join(REPO, "research/tooling/firmware-2.00-app-index.json"), "rb").read()).hexdigest(),
    INDEX_SHA, "P01 index SHA matches INDEX.md")
 eq(hashlib.sha256(open(TOOL, "rb").read()).hexdigest(), TOOL_SHA,
-   "P02 tool SHA 7a335fb3...ee738 (the T-289-amended lineage)")
+   "P02 tool SHA 258c50dd...e39 (the T-288-amended lineage)")
 
 # blob for own whole-slice scan
 blob = sl.read(0, sl.size)

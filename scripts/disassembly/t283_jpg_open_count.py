@@ -73,6 +73,8 @@ TOOL_SHA = "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e"
 TOOL_SHA_APPLIED = "6e690fa431f1d5855b4f07ce42cddc87e728df4e22f891acc1fa173c91b794e0"
 # T-289 mode-4 apply compat (lead, 2026-12-02): the C' tool mode; accept it.
 TOOL_SHA_T289 = "7a335fb307f172c1bd8d0f2bf0c8c3235fb0809d0cf5f717207a28dc019ee738"
+# T-288 whitelist-variant apply (lead, 2026-12-02): accept it.
+TOOL_SHA_T288 = "258c50dd78f6c9d4ab764fb685e7ebba4d0590fdb458aae39d68d769b4aa9e39"
 ZP_PLAN_PIN_PRE = "b23159be000fa4980f8382271e41092f4d776d0163d2816929e6e72c7663b367"
 
 # the 16 standing invocations (T-276/T-279 catalogue) that must keep their pins
@@ -909,7 +911,7 @@ def run_checks() -> int:
 
     # ---- P: the tool and the staged amendment -----------------------------
     with open(TOOL, "rb") as fh:
-        C.eq(hashlib.sha256(fh.read()).hexdigest() in (TOOL_SHA, TOOL_SHA_APPLIED, TOOL_SHA_T289), True,
+        C.eq(hashlib.sha256(fh.read()).hexdigest() in (TOOL_SHA, TOOL_SHA_APPLIED, TOOL_SHA_T289, TOOL_SHA_T288), True,
            "P0 the working tool SHA-256 (the pre- or post-amendment state)")
     # T-283 apply compat: post-apply the amendment IS present; the check becomes
 # the presence of the corrected constant.
