@@ -1541,3 +1541,40 @@ have asked the owner for 46.
   cleanly; (2) the log filename per attempt (the first attempt's log was
   overwritten by the relaunch — the values survive in the `94a13cf` commit +
   the twice-confirmed reads; the next attempts use distinct names).
+
+## 47 (2026-12-02) — THE THIRD WEDGE + THE PACING HYPOTHESIS REFUTED: the m2w round is a SYSTEMATIC delayed-crash trigger. The live attempts STOP.
+
+- **The third attempt (21:09, the fresh boot #2):** the re-pin PASS (this
+  boot's free head node 0, `0x40E62C58` — the boot-to-boot variability again;
+  the strict contract held) + **the gate_outputs round PASS — the THIRD boot's
+  confirmation** (the loader's gate ran on every boot sampled: AD4 = the exact
+  image size in 512-B units each time) + the new inter-round read-back burst
+  SUCCEEDED (all 26 blocks; the read-back MATCHES the sweep's data) + the
+  0.5s settling pause — and the next round's P0 read STILL timed out. The
+  hardened driver stopped cleanly (the §46 class line); nothing was armed.
+- **The hypothesis is refuted:** pacing does not save it. The read-back burst
+  (the pattern of every non-wedging session) + the pause ran fine — the camera
+  died AFTER them, at the next round's first op. The wedge follows the m2w
+  round at a delay of seconds, regardless of what fills the interval.
+- **THE SYSTEMATIC FINDING:** 3/3 m2w-first-rounds → the delayed camera
+  crash (the persistent red LED; the owner's pull each time); every
+  non-m2w round type (the original m2, the m4, the m4c — dozens of rounds
+  across the T-287 and C' sessions) → zero crashes. **The m2w round class is
+  UNSAFE on this camera as built; the root cause is UNKNOWN** (the payload's
+  only differences from the safe m2 rounds: the 16-word whitelist loop + the
+  in-image table + the copy from the APP's own code page at 0x40000xxx; the
+  round's P0-P4 machinery is identical to the safe classes; the merged
+  gadget's cache flushes are common to all session types). The honest
+  position: no more m2w live rounds without a mechanism hypothesis and a fix.
+- **The discriminator's banked state:** the gate outputs confirmed on THREE
+  independent boots — `AD0=0x00063600`, `AD4=0x000071C2` (= the image size ÷
+  512), `AD8=0x200`, `ADC=0x39310` — **branch 1 (the loader never ran)
+  ELIMINATED on every boot sampled.** The window snapshot (branches 2 vs 3)
+  is UNREAD: the remaining chunks are m2w-class reads, and each m2w round
+  costs the camera. The discriminator is OPEN — completable only via a
+  root-caused m2w variant or another access mechanism.
+- **The decision (lead recommendation, owner's call):** STOP the live attempts
+  today. The static follow-up: the m2w crash root cause (a bounded analyst
+  task over the image + the safe-class diffs), and the discriminator's
+  completion waits for the fixed mechanism. The camera recovers stock on the
+  pull (the owner's hands).
