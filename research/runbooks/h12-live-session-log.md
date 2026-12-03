@@ -1458,3 +1458,44 @@ have asked the owner for 46.
 - The camera ends the round stock; nothing is armed; the L1[0] word is 0 and
   verified; the boot ROM is readable through the runtime window. **Promoted as
   Finding F102.**
+
+## 45 (2026-12-02) — T-289c, THE C' CONTINUATION + THE SERVICE REGION (the owner's go; rounds at 20:43-20:45) — **THE MECHANISM FLAWLESS ×8; THE CONTENT: the runtime PA-0 page is the vector window + ZEROS through 0xC60.**
+
+- **The m4c continuation image** (`d781b3d`): the mode-4 payload with the read
+  start parameterized — the in-image page bound (the end = arg0 + the fixed
+  0x160 chunk ≤ 0x10000), the end stash at +0x3C (scratch), the copy start
+  from the request, the loop against the stashed end — 107 words / 428 B
+  (sha `76a9fef7…c72`), inside the proven span; the audit 31/31; the driver
+  with `--srcs`; all ten battery suites green; the fourth lineage move
+  (`258c50dd… → 14b92e23…`).
+- **Rounds 2-4** (`[0x160,0x2C0) [0x2C0,0x420) [0x420,0x580)`): PASS ×3,
+  n==2 ×3, the strict free-head contract held (node 1 both sessions), the
+  restores verified ×3, the checksums self-consistent ×3. **The content:
+  ALL ZEROS.** The vector targets (the reset handler at 0x200, the exception
+  handlers at 0x340-0x3B4) hold no code in the runtime mapping.
+- **Rounds 5-9** (the service region `[0x580,0x6E0) … [0xB00,0xC60)`): PASS
+  ×5, every contract held. **ALL ZEROS — including 0xB24/0xB34**, the T-161
+  service pair.
+- **The honest classification (the §11 semantics):** the all-zero pattern ⇒
+  INCONCLUSIVE for code at those addresses — and the negative is decisive:
+  the runtime PA-0 page = **the ~0x2C-byte vector window (real code, F102) +
+  zeros through at least 0xC60**. The vector branches target addresses in the
+  RESET-TIME view (the classic zero-page remap: at reset VA 0 = the full boot
+  ROM; the runtime low window carries the vectors — copied or shadowed — and
+  nothing else). The T-161 `0xB34` service: its low-VA address resolves in the
+  LOADER contexts (the DMA stub / the backdoor loader run in boot-like states
+  with their own mapping), **NOT in the app's runtime mapping** — the
+  backdoor's `blx 0xB34` in the app context would hit zeros, so the loader
+  path must establish its own low mapping first (the named follow-up
+  question).
+- The captures: `cprime-continuation-capture-2026-12-02.txt` (sha
+  `013ab714…d74a`) + `cprime-service-region-2026-12-02.txt` (sha
+  `2e4ac05d…7906`) + both logs; the driver `scripts/disassembly/t289c_rounds.py`
+  (`--plan` deterministic; the default plan byte-identical after the
+  `--srcs` extension; the gate verified).
+- **The C' day total: NINE zero-pop rounds, 100% mechanically clean** — the
+  map/read/restore sequence proven at five different start addresses; the
+  boot ROM's vector table captured (F102); the runtime reachability question
+  for the deeper ROM answered NEGATIVELY for the app mapping (the handler
+  bodies + the service pair are NOT reachable there). The camera ends the
+  rounds stock; every L1[0] write restored and verified.

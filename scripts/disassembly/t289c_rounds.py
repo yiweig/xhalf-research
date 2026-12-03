@@ -117,7 +117,7 @@ def run_live(mod):
         lines = ["# T-289c the C' continuation: the combined capture [0x0160, 0x0580)",
                  "# three rounds x 88 words, little-endian, VAs annotated", ""]
         for i in range(0, len(data_all), 8):
-            base = 0x160 + 4 * i
+            base = CHUNKS[0] + 4 * i
             lines.append("  " + " ".join(f"{base + 4 * j:04x}:{w:08x}"
                                          for j, w in enumerate(data_all[i:i + 8])))
         text = "\n".join(lines) + "\n"
@@ -138,13 +138,28 @@ def run_live(mod):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="T-289c the C' continuation rounds 2-4 (owner-gated)")
+        description="T-289c the C' continuation rounds (owner-gated)")
     ap.add_argument("--plan", action="store_true", help="print every op; send nothing")
     ap.add_argument("--run", action="store_true",
                     help="execute the rounds (requires the gate flag)")
     ap.add_argument("--i-understand-this-is-owner-gated", action="store_true")
+    ap.add_argument("--srcs", type=str, default=None,
+                    help="a comma-separated hex chunk-start list (default: the "
+                         "rounds 2-4 handler-target chunks 0x160,0x2C0,0x420); "
+                         "every chunk +0x160 must stay within [0, 0x10000)")
+    ap.add_argument("--out", type=str, default=None,
+                    help="the capture path (default: the rounds 2-4 file)")
     args = ap.parse_args()
     mod = load_tool()
+    global CHUNKS, OUT_TXT
+    if args.srcs:
+        CHUNKS = [int(x, 16) for x in args.srcs.split(",") if x.strip()]
+        for src in CHUNKS:
+            if src + LEN > 0x10000:
+                print(f"REFUSING: chunk {src:#x} + {LEN:#x} leaves the page")
+                return 2
+    if args.out:
+        OUT_TXT = args.out
     if args.run:
         if not args.i_understand_this_is_owner_gated:
             print("REFUSING: --run requires --i-understand-this-is-owner-gated")
