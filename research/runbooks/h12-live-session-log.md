@@ -1415,3 +1415,46 @@ have asked the owner for 46.
 - The Linear document `Reports index — X half research` (id `815105d1…8ee2`) updated
   in place; the readback verified: 16/16 section headers exact, 258/258 links pinned to
   `a8aef38e…`, zero stale `112f35e` links, both spot-checks present, the footer intact.
+
+## 44 (2026-12-02) — T-289, THE C' FIRST ROUND (the owner's go; camera up 20:27) — **PASS per the owner's pre-declared criterion: vectors/code at PA 0 — THE BOOT ROM SEEN FOR THE FIRST TIME. The C' one-shot mechanism (map → read → restore) proven live end to end.**
+
+- The round: one zero-pop trigger, n==2 (the guard's no-op second invocation by
+  construction), verdict PASS, the strict free-head contract held (this boot's
+  head node 1 `0x40E62C70`), the slot restored and verified. The whole round
+  took one second of USB time.
+- The read-back: state 1, count 88, the payload's checksum self-consistent
+  (`0xFE7C267B`), magic READ, **RES_OBS_L1 == 0** — nothing had mapped L1[0]
+  before the round on this boot (the T-285 U1 question answered for this
+  boot: the in-image map/unmap pair did not run) — **RES_L1_POST == 0** (the
+  restore verified by read-back), CPSR `0x6000001F` (the measured hook
+  context; interrupts restored).
+- **THE CONTENT — the first 88 words of PA 0, capstone-verified:**
+  - `0x0000 EA00007E` — **B → 0x200 (the RESET vector)**
+  - `0x0004 EA0000CD` — B → 0x340 (UND) · `0x0008 EA0000D0` — B → 0x350 (SWI)
+  - `0x000C EA0000D7` — B → 0x370 (PABT) · `0x0010 EA0000DA` — B → 0x380 (DABT)
+  - `0x0014 EA0000DD` — B → 0x390 (reserved) · `0x0018 EA0000DD` — B → 0x394 (IRQ)
+  - `0x001C E24EE004` — **`sub lr, lr, #4` — the inline FIQ prologue** (the
+    canonical interrupt-return adjustment), then `STM sp!,{r0,r3,lr,pc}`,
+    `mov r0,#7` (the exception index), `B → 0x3B4` (the common FIQ handler).
+  - `0x002C..0x015F`: zeros — the vector-table padding to the handler bodies.
+- **The §11 classification, honestly:** the driver's inline classifier (strict
+  8/8 branch-shaped) said INCONCLUSIVE — 7/8 branches + the 8th slot being
+  inline code. The offline refinement: the owner's own pre-declared criterion
+  was "**vectors/code** at 0x0..0x1C (e.g. branch or ldr pc words)" — seven
+  branch vectors plus the FIQ slot's inline exception code satisfy
+  "vectors/code" exactly; the FIQ-inline pattern is a classic real-ROM layout
+  the design's "eight branch words" shorthand did not enumerate. **PASS:
+  ROM/SRAM confirmed.** The classifier refinement is recorded, not papered
+  over; the driver's inline classifier should accept the FIQ-inline shape
+  before the next round.
+- The handler map (all within the 64-KB page): reset 0x200, UND 0x340, SWI
+  0x350, PABT 0x370, DABT 0x380, reserved 0x390, IRQ 0x394, FIQ common
+  0x3B4 — **rounds 2-4 of the full-dump plan would capture the handler
+  bodies, including the reset handler at 0x200.**
+- The capture: `research/captures/cprime-round1-capture-2026-12-02.txt` (sha
+  `7ab1fc43…7efd`) + the log `cprime-round1-2026-12-02.log`; the driver
+  `scripts/disassembly/t289_cprime_round1.py` (the validated functions only;
+  `--plan` deterministic; the gate refuses without the owner flag).
+- The camera ends the round stock; nothing is armed; the L1[0] word is 0 and
+  verified; the boot ROM is readable through the runtime window. **Promoted as
+  Finding F102.**
