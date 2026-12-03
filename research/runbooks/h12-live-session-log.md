@@ -1691,3 +1691,60 @@ have asked the owner for 46.
   eliminated by the same read.
 - The camera ends the session stock (CloseSession 0x200A, rc 0); the
   restore+verify held at every round; nothing was ever left armed.
+
+## 50 (2026-12-03) — THE OWNER'S HOUSEKEEPING (post-§49): the (a) chain of reasoning piece by piece; the AD8 bound pinned (T-284 C4 corrected); the ADC-ordering question answered by the bytes — BOTH accumulator sites are PRE-copy; the copy literals re-verified byte-exact.
+
+All decodes: the hash-verified 2.00 APP slice (@@xhalf.load_slice('app')@@, SHA
+80350bd2…, capstone ARM mode; every range below is exact and reproducible).
+
+- **The chain of reasoning for (a), which piece carries which part:**
+  1. **The window snapshot ⇒ REACHED, not completed.** The snapshot call is
+     @@bl 0x40000878@@ at **0x400005E8**, immediately before the copy: it
+     falls through @@bl 0x4000DF48@@ (0x400005EC) straight into the copy
+     loop **[0x400005F4,0x4000061C)** — source 0x40E37C00, dest 0x3F000000,
+     end 0x3F000674 (the literals at 0x400007D0 / 0x400007AC / 0x400007A4 —
+     byte-exact re-verification of F100's ranges). The snapshot therefore
+     proves the loader REACHED the copy with a real staged header; it says
+     nothing about the copy's completion.
+  2. **The ADC ⇒ the parse phase ran deep — and ONLY that.** The proposed
+     (ii) ("ADC non-zero, if its accumulator site 0x40000704 is after the
+     copy on the path") is **REFUTED by the bytes: BOTH ADC accumulate
+     sites are PRE-copy, inside the record-parse phase.** The site
+     0x40000704 lives in the block [0x400006C8,0x4000070C) whose ONLY
+     entry is @@beq 0x400006C8@@ at **0x40000370** (the [ptr]==0 arm of
+     the parse dispatch); the OTHER site is **0x40000524-30**, on the parse
+     loop's main read path (the base literal 0x40000AD0 at 0x40000790;
+     ADC += each read's return). Both run BEFORE the checksum exit at
+     0x40000574-9C (r7 vs the literal **0x00000B24** at 0x400007BC) that
+     gates entry to 0x400005E8. ADC = 0x39310 non-zero proves the record's
+     chunk reads accumulated — parse depth — NOT that the copy completed.
+  3. **What carries the COMPLETION:** (i) the copy's structure — once
+     0x400005E8 is reached, the copy [0x400005F4,0x4000061C) has **NO
+     bail** (a straight 0x674-byte loop), and the boot demonstrably
+     continued past it (the post-copy path 0x40000620 → 0x40000724
+     executed — the camera is up and PTP-serving); (ii) the independent
+     **F97 cold-boot residency** (the block present at 0x3F000000 at
+     runtime after a cold boot — on the DRAM premise of T-267's S3 — must
+     have been written during that boot).
+     **Record: SNAPSHOT ⇒ reached; ADC ⇒ parse-depth (pre-copy); the
+     no-bail copy + the completed boot + the F97 residency ⇒ completion.**
+- **The AD8 bound pinned (T-284 C4 corrected).** The exact sequence at
+  [0x40000350,0x40000360): @@ldr r5,[r6,#8]@@ (AD8, in 512-B units);
+  @@ldr r4,[pc,#0x438]@@ → the literal **0x00000BAC** at 0x40000794;
+  @@lsl r7,r5,#9@@ (AD8 × 512 = BYTES); @@cmp r4,r7@@;
+  @@bhi 0x40000770@@ — **the gate BAILS (state 1) when (AD8<<9) < 0xBAC**:
+  the literal is a MINIMUM byte-count floor applied to the SHIFTED value,
+  not a raw comparison against AD8, and not a bail-when-AD8-is-large rule.
+  The measured AD8 = 0x200 → 0x40000 bytes ≥ 0xBAC ✓ passes far above.
+  T-284 C4's wording "bounds on AD8 (≥ 0xBAC, 0x40000350..60)" is corrected
+  to: "the gate bails to state 1 when (AD8 × 512) < 0xBAC bytes; the
+  measured AD8 = 0x200 passes with 0x40000 bytes."
+- **The two DETECTED observations, noted for T-293 (Brief Y), no claims
+  yet:** (1) the staged header's +0x10 = **0x6FA** equals the container's
+  DRAMPAR3V block size (T-284 C6); (2) the ADC snapshot word **0x000B3FA3**
+  shares its low halfword with the header's +0x44 = **0x3FA3**.
+- Context decoded for the record: the parse loop's entry-table literal at
+  0x40000798 (indexed by the r4/sl state pair, @@ldr r0,[r3,r4,lsl #2]@@ at
+  0x40000404); the finish path polls the MMIO status
+  (@@ldrb [0x10000000+0x911]@@ & 0xF0 == 0xE0 at 0x40000748-54) before the
+  final continuation.
