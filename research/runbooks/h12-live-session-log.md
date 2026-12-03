@@ -1644,3 +1644,50 @@ have asked the owner for 46.
   `6d02d8a`. The tool lineage: `01dccd58…` → `c073ad8d…` (the pins'
   regex-derived update — my hand-copied SHA had one hex character wrong and
   failed closed, correctly).
+
+## 49 (2026-12-03) — THE F100 DISCRIMINATOR COMPLETE: the owner's go; the fixed image flies clean through ALL FOUR ENTRY PATHS in a four-second arc; BRANCH 2 — (a) CONFIRMED.
+
+- **The owner's go** (07:36 PST, the camera up and plugged in, a fresh boot): the
+  exclusivity preconditions done (icdd SIGTERMed — it respawned once, killed
+  again before the connect; no Image Capture.app client; the driver's own
+  connection + P0 verified the clientless idle). The §4 pre-flight PASS
+  (the m2w image checks + the emulation gate, 58/0). The capture path dated
+  for the session (`4e5fcc6`).
+- **THE SESSION (07:36:10 → 07:36:14 — four seconds, six rounds, zero
+  incidents):** the re-pin (the ORIGINAL mode-2 image) PASS, n==2, the strict
+  free-head contract held at `0x40E62C58` (the pool-base head, the same value
+  as the relaunch3 boot) — then ALL FIVE whitelist rounds PASS with n==2 and
+  the read-back MATCHING after every one:
+  - `gate_outputs` (entry 1 — the canary): PASS.
+  - **`adc_snapshot` (entry 2): PASS — THE FIX'S LIVE PROOF.** The exact
+    round that crashed the camera three times yesterday executed clean,
+    restore-verified, read-back MATCH.
+  - `window_snapshot_p1/p2` (entry 3): PASS both.
+  - `second_snapshot` (entry 4): PASS.
+  **Every entry path of the whitelist loop has now flown live.** The m2w
+  mechanism is fully rehabilitated: the wedge class is dead (the w45 defect,
+  Failure F100), and the §4 gate + the pre-flight stand as the standing
+  guard.
+- **THE CAPTURE** (`research/captures/f100-discriminator-2026-12-03.bin`,
+  0x238 B, SHA `9638e9a2…cc6dd`):
+  - the gate outputs — **four-boot-banked identical**: `AD0=0x00063600`,
+    `AD4=0x000071C2` (= 14,910,464/512 exactly), `AD8=0x200`,
+    `ADC=0x39310`;
+  - the ADC snapshot word `0x000B3FA3`;
+  - **the window snapshot (0x200 B): a real staged record** — the header
+    `NAND SRV` + the `0xBEEF` magic at +0x08, fielded data through +0x64
+    (including `0x40E38400`-adjacent fragments — the staging area), sparse
+    fields at +0x160/+0x174, zeros elsewhere — NOT the blob head, NOT zeros;
+  - the second snapshot (0x24 B): a small record ending in two code-region
+    pointers `0x40029578` / `0x40029B9C`.
+  (The `NAND SRV` reading is a DETECTED-level observation only.)
+- **THE PRE-DECLARED DECISION: BRANCH 2.** The window snapshot parses
+  gate-consistent (the knob0 form, T-284 C4): its +0xC/+0x14/+0x1C
+  reproduce `AD0/AD4/AD8 = 0x63600/0x71C2/0x200` with `AD4 != 0` — the gate
+  ran on a real header on the measured boot. **(a) CONFIRMED: the APP
+  loader's own tail copy is the measured-boot writer of the resident block
+  (F100's attribution, measured-boot-complete); T267-S1n flips as
+  pre-declared.** Branches 1 (zeros) and 3 (the blob head) are both
+  eliminated by the same read.
+- The camera ends the session stock (CloseSession 0x200A, rc 0); the
+  restore+verify held at every round; nothing was ever left armed.
