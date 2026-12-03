@@ -9,9 +9,12 @@ width-matched — and round 2 to [0x10001300,0x10001308); §2's per-field
 trustworthiness corrected (0x10001300 = the handoff write; the 0x10004054
 masked bits = the boot RMW); the native load widths recorded and the reads
 width-matched; **the card attestation received** ("I attest the card root is
-.brn-free", the owner, 2026-12-03); RawCBoot stays ON HOLD. The tooling build
-(§4) is the offline work now in progress; the session (§5) still requires the
-owner's explicit session go on the day.
+.brn-free", the owner, 2026-12-03); RawCBoot stays ON HOLD. **Corrected again before the build finalizes (the
+owner, 2026-12-03):** round 1a = ONE LDRH at 0x10004054 only (0x10004056
+dropped — no held code reads it); round 2 = 2×LDR covering BOTH 0x10001300
+and 0x10001304 (the gate reads 0x1304 too). The tooling build (§4) is the
+offline work now in progress; the session (§5) still requires the owner's
+explicit session go on the day.
 
 ## 1. The objective
 
@@ -20,9 +23,11 @@ proven k1 memread round class, banking the cold-boot strap configuration:
 
 1. Round 1 — the strap words, WIDTH-MATCHED to the first stage's native
    accesses (the amended shape):
-   - **[0x10004054, 0x10004058)** read as **2 × LDRH** — the native width:
-     the accessor `0x4006B194` and the `0x4006B1A4` RMW both use LDRH; the
-     second halfword [0x10004056,0x10004058) is read in the same width class.
+   - **[0x10004054, 0x10004056)** read as **1 × LDRH** — the native halfword
+     (the accessor `0x4006B194` and the `0x4006B1A4` RMW both use LDRH). The
+     second halfword 0x10004056 is DROPPED — no held code reads it (the
+     owner's correction; T-297/T-299's site tables name no +0x56 access,
+     and the targeted offset scan agrees).
    - **[0x100040B4, 0x100040C4)** read as **16 × LDRB** — every first-stage
      read in this range is a byte load: the strap byte +0xB4, the key-gate
      descriptor +0xB5..B8, the strap filename +0xB9..C3.
@@ -30,8 +35,11 @@ proven k1 memread round class, banking the cold-boot strap configuration:
    these offsets (T-297's site tables: the decision's accessor +0x54; the
    strap/descriptor bytes +0xB4..B8; the path build +0xB9..C3; the only
    in-block held write is the +0x54 RMW) — **no other in-block offset is read**.
-2. Round 2 — **[0x10001300, 0x10001308)** read as **1 × LDR** (the native
-   width: both held writers use word STR).
+2. Round 2 — **[0x10001300, 0x10001308)** read as **2 × LDR** — BOTH words:
+   0x10001300 (the gate's written value; the writers' word width) and
+   0x10001304 (the gate's own read word — the auth input, read by the gate's
+   wait loop, `ldrb [0x10001000,#0x304]` at 0x4000021C; the owner's explicit
+   2×LDR covers the full word slot).
 
 Both reads are volatile (RAM reads through the resident L1[0x100] mapping);
 nothing is written to the camera; the session ends with the camera stock (the
@@ -60,10 +68,13 @@ standard restore+verify per round).
   boot** by the 0x4006B1A4 RMW (masks 0x70/0x82/0x0C/0x04 across its 4
   callers): the read shows the POST-RMW value for the masked bits; the
   unmasked bits are the pre-RMW state.
-- **The width note (per the validation):** the native widths are LDRH at
-  +0x54, LDRB at +0xB4..C4, and word STR/LDR at 0x10001300 — the m2s reads
-  are WIDTH-MATCHED exactly (2×LDRH, 16×LDRB, 1×LDR); no word-read is ever
-  made of a byte/halfword-native register.
+- **The width note (per the validation, corrected 2026-12-03):** the
+  native widths are LDRH at +0x54 (the halfword only — 0x10004056 dropped,
+  no held reader), LDRB at +0xB4..C4, and word STR/LDR at 0x10001300. The
+  m2s reads are width-matched (1×LDRH, 16×LDRB) except 0x10001304, read as
+  a word per the owner's explicit correction — its own native read is the
+  gate's LDRB wait-loop byte; the word read covers the full 0x1304 slot as
+  the owner stated.
 - **The hazard class** (the validation's wording): an address error into a
   live NAND/system register — not the mapping. Mitigations: exact-range
   admission (the variant refuses every src outside the two declared ranges,
@@ -86,9 +97,9 @@ replaced the TTBR0/TTBCR/L2[0] pre-checks with a whitelist loop):
 
 - A new SELECTABLE image variant (**m2s**), NOT the default: the whitelist
   loop with exactly THREE width-tagged entries —
-  [0x10004054, 0x10004058) as LDRH, [0x100040B4, 0x100040C4) as LDRB, and
-  [0x10001300, 0x10001308) as LDR — refusing every other src and every
-  other width.
+  [0x10004054, 0x10004056) as LDRH (2 B), [0x100040B4, 0x100040C4) as LDRB
+  (16 B), and [0x10001300, 0x10001308) as LDR (8 B — both words) — refusing
+  every other src, every other length, and every other width.
 - **No L2 pre-check** (the strap reads go through the resident L1[0x100]
   mapping; the 0x3F-window L2 machinery does not apply).
 - The read loop inherited unchanged: single-register LDR per word.
@@ -119,13 +130,14 @@ replaced the TTBR0/TTBCR/L2[0] pre-checks with a whitelist loop):
   `python3 -I`.
 - Round 0: the m2 re-pin (PASS required — the strict free-head contract,
   never pinned).
-- Round 1a: (m2s, arg0 0x10004054, arg1 4 — read as 2×LDRH) — the boot-flags
-  halfwords; the read-back MATCH required; restore+verify.
+- Round 1a: (m2s, arg0 0x10004054, arg1 2 — read as 1×LDRH) — the boot-flags
+  halfword; the read-back MATCH required; restore+verify.
 - Round 1b: (m2s, arg0 0x100040B4, arg1 16 — read as 16×LDRB) — the key-gate
   descriptor + the strap filename; the read-back MATCH required;
   restore+verify.
-- Round 2: (m2s, arg0 0x10001300, arg1 4 — read as 1×LDR) — the gate value;
-  the read-back MATCH required; restore+verify.
+- Round 2: (m2s, arg0 0x10001300, arg1 8 — read as 2×LDR) — the gate value
+  word + the gate's own read word (0x10001304); the read-back MATCH
+  required; restore+verify.
 - The captures: `research/captures/t300-strap-block-<date>.txt` (the committed
   rendering; the `.bin` local-only, SHA-pinned in the record).
 - The stops unchanged: any refusal or ANOMALY stops the session (the
@@ -154,6 +166,12 @@ replaced the TTBR0/TTBCR/L2[0] pre-checks with a whitelist loop):
   wrote — inconsistent with every measured boot reaching the APP (record and
   treat as an anomaly); ANY OTHER VALUE ⇒ record it and STOP (no
   interpretation beyond the record).
+- **0x10001304 (the gate's own AUTH-INPUT word — read by the gate's wait
+  loop, `ldrb [0x10001000,#0x304]` at 0x4000021C):** unheld-populated and
+  never written by any held store ⇒ the read IS its cold value. != 0 ⇒ the
+  gate's auth arm 2 was satisfiable at boot; == 0 ⇒ the auth passed via the
+  0x10401D18[6] arm (or the gate never ran — cross-decode with the
+  0x10001300 case).
 - **0x10004054 (split by the RMW masks):** the masked bits — [6:4] (the
   boot-source selector) and the 0x82/0x0C/0x04 mask bits — reflect the
   BOOT-TIME RMW writes; the unmasked bits are the pre-RMW state; bit 7 (read
