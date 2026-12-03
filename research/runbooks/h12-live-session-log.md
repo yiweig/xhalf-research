@@ -1815,3 +1815,46 @@ re-decoded from the hash-pinned slice and confirmed.
   confirms "DRAMPAR3V", len == [+0x10] = 0x6FA, and lets +0x40/+0x4A be
   recomputed from the firmware's own bytes. Static fallback: repeat the
   finalizer arithmetic census on the 1.01/1.20/1.30 APP slices.
+
+## 52 (2026-12-03) — T-293's VALIDATION: ALL SEVEN CLAIMS PASS on independent re-derivation; five refinements recorded plainly; the ADC-snapshot word's nature corrected (a GATE-MOMENT FREEZE — and itself new REACHED evidence).
+
+**The validation:** @@research/validation/T-293.md@@ (SHA @@b080b77a...c73@@) +
+@@tests/t293-header-validation.py@@ (SHA @@8a7b0036...b14@@, **226 checks,
+0 failed**, deterministic x2 on the lead's own runs) — the validator's OWN A32
+mask decoders, no investigator-script reuse, no capstone in the committed test.
+**C1-C7 ALL PASS**, including the strap-arm arithmetic reproducing the
+measured AD0/AD4/AD8 from the capture's own bytes, the finalizer arithmetic,
+the forced-0x32 checksum, the writer-chain table, the BCH/AFR function pair,
+and the C7 negative (no mechanism for the halfword match).
+
+**The five refinements, recorded plainly:**
+1. **C4's "ONLY" scoped:** the validator also checks the signature
+   (+0x08 == 0xBEEF) before the checksum; "only" is true for the checksum
+   FIELD (the high byte is ignored; no recompute).
+2. **The forcing is AND #0xFF00 then ORR #0x32** (at 0x400C76E8/0x400C76EC)
+   — the AND is load-bearing; the ORR alone would not force.
+3. **The ADC-snapshot word's nature CORRECTED — and it is new evidence:**
+   [0x400008AC,0x400008B8) is the gate's OWN freeze routine
+   (@@ldr [0x40000AD0+0xC]@@ -> @@str [0x40000C40]@@ — verified byte-exactly
+   by the lead): the round-2 slot holds the accumulator's value FROZEN AT
+   THE GATE'S MOMENT (0xB3FA3), while the live record's +0xC reads 0x39310.
+   The capture therefore holds TWO accumulator views — and **the copy slot's
+   gate-moment value is itself additional REACHED evidence: the gate's
+   post-read copy path demonstrably executed on the measured boot.**
+4. **C5's UPD correspondence:** proven by body signature; the APP-identical
+   table indices were not located (the UPD uses direct bls) — not counted
+   in the PASS.
+5. **C3's implementation is RSB, not SUB** (the claimed arithmetic is
+   correct).
+The validator's own disclosure: its first test run failed 8/226 on ITS OWN
+test bugs, all fixed to byte-true values; the final run supersedes — the
+honest pattern this project expects.
+
+**The single best next experiment (the validator's, converging with the
+analyst's):** one approved read of **[0x3F000200, 0x3F004000)** — the staged
+payload plus the remainder of the gate-consumed block — recomputing the C4
+checksum from the firmware's own bytes (zero +0x40/+0x4A, byte-sum, the
+AND/ORR fold) against the captured @@0x9732/0x5859@@, and checking the
+payload start / +0x10 = 0x6FA. This closes the C4 high-byte blind spot (the
+payload was never captured) and the payload-length question in ONE round.
+**Risk class: a pure read — the same 64-KiB page the gate read; owner-gated.**
