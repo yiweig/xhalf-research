@@ -2027,3 +2027,48 @@ the offline C4 +0x40 fold vs the captured 0x9732. The stops unchanged.
 **The battery is FIFTEEN suites, all green.** The lineage: the tool
 @@c4d9a289...@@ (the tenth move). The plan doc stands as approved; the only
 amendment is the per-selection footprint note above.
+
+## 56 (2026-12-03) — T-294's VALIDATION: 4 PASS + 1 FAIL — the driver's offline C4 fold was a FALSE-NEGATIVE MACHINE, caught and fixed pre-flight. ALL GATES NOW GREEN: the session is READY.
+
+**The validation:** @@research/validation/T-294.md@@ (SHA @@9dc1db5f...e40@@) +
+@@tests/t294-m4i-build-validation.py@@ (159 checks; the lead reconciled it to
+the fixed state, 159/0 deterministic x2 on the lead's own runs).
+
+- **C1-C4 ALL PASS (independently re-derived):** the construction (the 15
+  head deltas + the tail equivalence, every branch/literal retarget +6
+  verified exhaustively); the sweep (the field math + the capstone agreement;
+  the carry-exit's six lines 0x140..0x00; the bne defect: 5 lines, missing
+  0x00); the PER-SELECTION footprint (the m4i's [0x100E,0x11CE) inside the
+  censused gap, clear of the grains; every other selector 0x1B0; **the
+  byte-identity proof**: the m2's check/plan outputs byte-identical against
+  the pre-m4i tool extracted from git, and the m2w/m4/m2 SHAs unchanged);
+  and the gates' faithfulness (the audit 55/0 + the emulation 33/0
+  deterministic; the planted-bne assertion's sensitivity; the SUBS carry per
+  ARMv7; the CP15 triples distinct).
+- **C5 FAIL — THE LOAD-BEARING CATCH:** the driver's offline C4 fold
+  @@(bsum & 0xFF00) | 0x32@@ — cribbed from the T-293 abbreviation "the
+  AND/ORR fold" — **omitted the finalizer's five-word tail** decoded at
+  [0x400C76D4,0x400C76F0): @@uxtb r3,r0; add r2,r3,r0,lsr#8; add r2,#0x100;
+  and r2,#0xFF00; add r0,r2,r0@@ before the AND/ORR. The validator's
+  exhaustive proof: **the abbreviated fold equals the firmware fold for
+  ZERO of 65536 sums** (the diff always +0x100/+0x200) — the driver's MATCH
+  was impossible; a DIFFERS from the old fold would have meant nothing.
+- **THE FIX (the lead's, per the validator's spec):** the driver now
+  implements the EXACT decoded tail — with the FULL unmasked @@r0 >> 8@@
+  (the nuance the 16-bit test space cannot see but real >16-bit block sums
+  can): @@r3 = bsum & 0xFF; r2 = (r3 + (bsum >> 8) + 0x100) & 0xFF00;
+  fold40 = ((bsum + r2) & 0xFF00) | 0x32@@. The validator's test was
+  reconciled to pin the fixed state (the driver file pin + the C5.8 source
+  patterns + the embedded fold model + the now-passing exhaustive
+  equality) — 159/0.
+- **The honest lessons:** (1) the independent validation caught a
+  false-negative machine BEFORE it could poison a live verdict — the S5
+  pipeline's value, third demonstration in as many days; (2) the T-293
+  abbreviation omitted load-bearing words — the full fold formula is now
+  recorded here and in the validator's report §C5; (3) the validator's own
+  minor notes (the emulation's GE-vs-HI cond mapping + the cp/op1 omission
+  in its CP15 decoder — both unused by the m4i) are recorded for the next
+  form that needs them.
+- **The battery is SIXTEEN suites, all green. The pre-flight PASSes end to
+  end. EVERY GATE IS SEALED — the dual-read session is READY for the
+  owner's plug-in.**

@@ -219,7 +219,15 @@ def run_live(mod):
             block[0x40:0x42] = b"\x00\x00"                        # +0x40 zeroed
             block[0x4A:0x4C] = b"\x00\x00"                       # +0x4A zeroed
             bsum = sum(block) & 0xFFFFFFFF
-            fold40 = (bsum & 0xFF00) | 0x32
+            # the finalizer's EXACT tail (the T-294 validation correction -- the
+            # abbreviated (S&FF00)|0x32 form matched NO possible sum):
+            #   uxtb r3,r0; add r2,r3,r0,lsr#8; add r2,#0x100; and r2,#0xFF00;
+            #   add r0,r2,r0; and r0,#0xFF00; orr r0,#0x32
+            # decoded at [0x400C76D4,0x400C76F0) -- note the FULL r0>>8 (unmasked),
+            # which matters for real >16-bit block sums.
+            r3 = bsum & 0xFF
+            r2 = (r3 + (bsum >> 8) + 0x100) & 0xFF00
+            fold40 = ((bsum + r2) & 0xFF00) | 0x32
             cap40 = struct.unpack_from("<I", hdr, 0x40)[0] & 0xFFFF
             print(f"T294 C4 RECOMPUTE: the byte-sum {bsum:#010x}; the +0x40 fold "
                   f"{fold40:#06x} vs the captured {cap40:#06x} -> "
