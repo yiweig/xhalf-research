@@ -19,6 +19,9 @@ TOOL = os.path.join(REPO, "tools", "h12", "sidc-payload.py")
 TOOL_SHA = "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e"
 # T-283 apply compat (lead, 2026-12-02): the staged n==2 amendment applied.
 TOOL_SHA_T283 = "6e690fa431f1d5855b4f07ce42cddc87e728df4e22f891acc1fa173c91b794e0"
+# T-289 mode-4 apply compat (lead, 2026-12-02): the C' tool mode moved the file
+# hash; accept the lineage.
+TOOL_SHA_T289 = "7a335fb307f172c1bd8d0f2bf0c8c3235fb0809d0cf5f717207a28dc019ee738"
 PATCH_SHA = "050d91af790d05e1073c6c5d0deabe1b1081b9a63f872864c6b67e72a82cec13"
 
 N = 0; FAILS = []
@@ -256,8 +259,9 @@ ck(d0[1].mnemonic == "str" and "r0," in d0[1].op_str and d0[2].mnemonic == "str"
    "V1 mode0 image saves r0/r1 (capstone)", str([(i.mnemonic, i.op_str) for i in d0]))
 
 # ---------------------------------------------------------------- V5: applied tool pins + gate + stub realism
-eq(hashlib.sha256(open(TOOL, "rb").read()).hexdigest() in (TOOL_SHA, TOOL_SHA_T283), True,
-   "V5 applied tool SHA (the T-280 or T-283-amended lineage)")
+eq(hashlib.sha256(open(TOOL, "rb").read()).hexdigest()
+   in (TOOL_SHA, TOOL_SHA_T283, TOOL_SHA_T289), True,
+   "V5 applied tool SHA (the T-280 / T-283 / T-289-amended lineage)")
 eq(hashlib.sha256(open(os.path.join(REPO, "research/disassembly/T-280-sidc-payload.patch"), "rb").read()).hexdigest(),
    PATCH_SHA, "V5 patch SHA")
 PINS = [
@@ -282,6 +286,10 @@ PINS = [
     # n==2 amendment (b23159be -> ac456dd0; the plan text carries the corrected
     # outcome semantics).
     (["--zeropop", "--plan"], "ac456dd0fdb08ac838babb260a596209374d3c099cf233c7295239ee4addb37b"),
+    # T-289 mode-4 C' one-shot PA-0 read (the opt-in, non-default mode; all prior
+    # pins byte-identical)
+    (["--zeropop", "--memread-cprime", "--plan"], "ca9c8844cae442561e0f38a1f850a9b794591d9abf8f231e72f0b4dbe608b3b3"),
+    (["--check-image", "--memread-cprime"], "7b1ed38f64bb14dc9126327cab8a68ff2d3fdc54dd3b8c5566d99da9bfc6c72a"),
 ]
 for args, want in PINS:
     o = subprocess.run([sys.executable, "-I", TOOL] + args, capture_output=True)

@@ -867,8 +867,9 @@ def s1_pins_current() -> None:
     # T-280 apply compat (lead, 2026-12-02): accept the pre-apply v5 state OR
     # the lead-applied T-280 state (the applied tool IS the patched copy).
     got_sha = hashlib.sha256(open(TOOL, "rb").read()).hexdigest()
-    C.eq(got_sha in (TOOL_SHA_PRE, "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e", "6e690fa431f1d5855b4f07ce42cddc87e728df4e22f891acc1fa173c91b794e0"), True,
-         "E5.0 the working tool is the T-279 v5 state or the lead-applied T-280 state")
+    C.eq(got_sha in (TOOL_SHA_PRE, "9986e7c587b3ffd4ea8bc79a339ade6d4d28ecc2891c3341a5ce80b0a0299c5e", "6e690fa431f1d5855b4f07ce42cddc87e728df4e22f891acc1fa173c91b794e0",
+     "7a335fb307f172c1bd8d0f2bf0c8c3235fb0809d0cf5f717207a28dc019ee738"), True,
+         "E5.0 the working tool is the T-279 v5 / T-280 / T-289-applied state")
     for args, want in PINS:
         out = subprocess.run([PY, "-I", TOOL] + args, capture_output=True, text=True)
         got = hashlib.sha256(out.stdout.encode()).hexdigest()
