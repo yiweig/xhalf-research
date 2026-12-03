@@ -1,0 +1,110 @@
+reconnect: T-288: the F100 discriminator session
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/3)
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+T288 ROUND re-pin: verdict PASS n 2 free_head 0x40e62c70 saved_r1 0x40e62c70
+T288 NOTE: the free head 0x40e62c70 differs from the T-287 steady state 0x40e62ca0 (informational)
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+P3: payload trigger 0x2001; n=2; verdict PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+T288 ROUND gate_outputs: src 0x40000ad0 len 0x10 verdict PASS n 2 free_head 0x40e62c70 saved_r1 0x40e62c70
+T288 NOTE: the free head 0x40e62c70 differs from the T-287 steady state 0x40e62ca0 (informational)
+# T-280 zero-pop k=1 trigger (0x124A; one ordinary 0x1008; no card pop)
+P0: 0x124A = 4005B8C4 00000000 00000000 40E4F3F8 (dword3 = the k0 node-0 link; recorded, never pinned)
+P0b: handle 0x3 is JPG (0x3801); its 0x1008 is the dentry warm-up
+P1: 27 k1 image + 26 request blocks written
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+P2: one 0x1008 fired the merged gadget; the pre-state did not move
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+[20:54:53] CloseSession best-effort failed (ignored): [Errno 60] Operation timed out
+Traceback (most recent call last):
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 3648, in go_zeropop_run
+    code, _params, _data = io.cmd_data(0x1008, [chosen])
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 3744, in cmd_data
+    return _go_cmd_data(p, op, params, byte_cap)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 1891, in _go_cmd_data
+    pkt = _go_packet(p)
+          ^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 1873, in _go_packet
+    raw = p.ep_in.read(512, timeout).tobytes()
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/core.py", line 431, in read
+    return self.device.read(self, size_or_buffer, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/core.py", line 1043, in read
+    ret = fn(
+          ^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/backend/libusb1.py", line 850, in bulk_read
+    return self.__read(self.lib.libusb_bulk_transfer,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/backend/libusb1.py", line 958, in __read
+    _check(retval)
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/backend/libusb1.py", line 602, in _check
+    raise USBTimeoutError(_strerror(ret), ret, _libusb_errno[ret])
+usb.core.USBTimeoutError: [Errno 60] Operation timed out
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/disassembly/t288_discriminator_session.py", line 238, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/disassembly/t288_discriminator_session.py", line 233, in main
+    return run_live(mod)
+           ^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/disassembly/t288_discriminator_session.py", line 176, in run_live
+    res = mod.go_zeropop_run(io, 2, src, ln, emit=print)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 3709, in go_zeropop_run
+    ok, back = _zp_restore(io, emit)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 3481, in _zp_restore
+    code, blk = io.read16(ZP_HOOK_OFF)
+                ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 3725, in read16
+    code, params = self._link.read16(off)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 2300, in read16
+    return self._op(lambda p: p.read16(offset), f"read16 {offset:#06x}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 2285, in _op
+    return fn(self._p)
+           ^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 2300, in <lambda>
+    return self._op(lambda p: p.read16(offset), f"read16 {offset:#06x}")
+                              ^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-write.py", line 84, in read16
+    self.cmd(OP_RDWR, [offset & 0xFFFF])       # hi16 = 0: the Send arm
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-write.py", line 59, in cmd
+    self.ep_out.write(struct.pack("<I", 4 + len(payload)) + payload)
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/core.py", line 416, in write
+    return self.device.write(self, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/core.py", line 1003, in write
+    return fn(
+           ^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/backend/libusb1.py", line 841, in bulk_write
+    return self.__write(self.lib.libusb_bulk_transfer,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/backend/libusb1.py", line 942, in __write
+    _check(retval)
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/backend/libusb1.py", line 602, in _check
+    raise USBTimeoutError(_strerror(ret), ret, _libusb_errno[ret])
+usb.core.USBTimeoutError: [Errno 60] Operation timed out
