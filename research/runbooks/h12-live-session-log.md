@@ -2121,3 +2121,44 @@ ANOMALY (the tool-sweep flag-gate omission — diagnosed by the §46 recovery
 read, fixed @ 36b6ce7); the take-three: clean end to end. Every stop was a
 rule firing, never a transport failure; the camera never wedged; the
 free-head contract held at every one of the 49 rounds.
+
+## 58 (2026-12-03) — THE §57 CORRECTION (the owner's external review, VERIFIED from the committed captures before recording): the "staged payload captured whole" reading is WRONG — the capture is mostly the APP-block overlay.
+
+The owner's external review of eb695f2, verified byte-level before this record:
+
+- The APP loader copies its 0x674-byte resident block over [0x3F000000, 0x3F000674)
+  on every measured boot (F100/§49, the T-267 flip). So today's read of
+  [0x3F000200, 0x3F004000) is: [0x3F000200, 0x3F000674) — 0x474 B — the APP
+  block, NOT the staged payload's head. The capture head (0xE18A5A25 0xE284B006
+  0xE5850000 0xEA000097, the take3 log line 557) is byte-identical to
+  b1-block-tail-2026-12-02.bin at VA 0x3F000200 (verified: capture[0,0x474) ==
+  b1[0x20,0x494)), and that block is the APP slice's own bytes — container
+  [0x9E1B920, +0x674), main-app slice offset 0xE37C00, 0x800 B from the slice
+  end (the §42 "APP image tail" record; pinned by direct byte search — the
+  literal last-0x674 guess was off by 0x18C).
+- Only [0x3F000674, 0x3F0008FA) — 0x286 B, payload-relative [0x474, 0x6FA) —
+  can be the staged payload's surviving tail (161/161 words non-zero; its
+  content identity is T-295's pre-declared question). §57's "captured whole"
+  and "446/446 populated" readings are corrected on the record; the +0x10 =
+  0x6FA length reading still partly stands (non-zero through 0x6FA, mostly
+  zero after, the overlay ends at 0x674).
+- The C4 delta follows: the §57 fold summed 0x474 B of APP block in place of
+  the write-time payload head — a ~0xF5A shift over 1,140 substituted bytes is
+  typical. The "post-write runtime field updates" hypothesis is PARKED pending
+  T-295. The absent contiguous 'DRAMPAR3V' magic is expected: the payload's
+  head is what got overwritten (the resident block carries the separate
+  'PAR3'@+0x484 / 'DRAM'@+0x488 pair per §42).
+- The container's DRAMPAR3V block verified for T-295: [0x9E1CA70, +0x6FA), the
+  magic at block+0, the container SHA 3c1c6629…f5d68 MATCH.
+- The eb695f2 commit text carries the same wrong reading — git history is
+  immutable; this section + Failure F102 (XHF-501) are the correction of record.
+
+**The owner's revised order (superseding the §57 menu items 1–2):** T-295
+(XHF-502, the substitution check — the surviving tail vs the container's
+DRAMPAR3V block, then the write-time fold; investigator: the firmware-container
+agent; an independent validator pass follows) and T-296 (XHF-503, the
+early-cold-boot PA-0 read feasibility; investigator: the disassembly-analyst
+agent) run in parallel, one validator at a time. The early-cold-boot live read
+(the old item 2) is DEFERRED — it comes back to the owner ONLY if T-296 finds a
+reachable point that differs from the reads already done. NO live rounds are
+approved by the owner's message; none were run.
