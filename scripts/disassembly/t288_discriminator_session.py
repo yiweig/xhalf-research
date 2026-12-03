@@ -209,6 +209,13 @@ def run_live(mod):
         print("T288 COMPLETE: the camera ends the session stock; record the outcome",
               flush=True)
         return 0
+    except Exception as exc:
+        # the transport-failure class (the §46 USBTimeoutError lesson): stop
+        # cleanly, record, never retry in-process. Nothing is armed at a plain
+        # read; the last completed round's restore already verified.
+        print(f"T288 STOP: a transport failure — {type(exc).__name__}: {exc}; "
+              "stop, record, the owner decides (the T-279/§46 class)", flush=True)
+        return 1
     finally:
         try:
             link.close_session()
