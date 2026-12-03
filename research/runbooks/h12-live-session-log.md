@@ -2072,3 +2072,52 @@ the fixed state, 159/0 deterministic x2 on the lead's own runs).
 - **The battery is SIXTEEN suites, all green. The pre-flight PASSes end to
   end. EVERY GATE IS SEALED — the dual-read session is READY for the
   owner's plug-in.**
+
+## 57 (2026-12-03) — THE DUAL-READ SESSION COMPLETE: 49 armed rounds, ALL PASS, a 28-second arc, ZERO incidents. H-c ELIMINATED (formally, live). The F103 staged payload CAPTURED whole. One honest open item: the C4 fold's small delta.
+
+**The arc (10:34:22 -> 10:34:50):** the pre-flight PASS (the fixed sweep @
+7f61b17); the re-pin PASS (the strict contract at free_head 0x40E62C70);
+**the two m4i rounds PASS formally** (the corrected sweep judging the
+C'-class fields: RES_OBS_L1=0, RES_L1_POST=0, RES_CPSR=0x6000001F, count 88;
+the read-backs MATCH) with the decision printed live: **"the words beyond
++0x2C are ALL ZERO -> H-c ELIMINATED"**; then **the 46 payload chunks ALL
+PASS** (each n==2, the read-back MATCH, restore+verify, the settling pause)
+banking [0x3F000200, 0x3F004000) = 0x3E00 B, SHA
+@@c5a856ae02668d7f18e8c975fbea492fad247c741b496757d0e53aba4fc4a94b@@. The
+camera ends the session stock; nothing was ever left armed.
+
+**Experiment 2's verdict (the PA-0 discriminator): H-c ELIMINATED, twice
+over** — the recovery read (the ANOMALY take) and the formal PASS rounds agree
+word-for-word with the banked C' capture: the DCCIMVAC sweep over [0,0x180)
+changed NOTHING. The stale-cache hypothesis is dead; the steady-state page is
+genuinely zero beyond the vector window. **The next PA-0 discriminator (a
+separate owner-gated session) is the EARLY-COLD-BOOT read separating H-a (an
+unheld writer, later cleared) from H-b (a visibility switch).**
+
+**Experiment 1's capture (the F103 staged payload):** the payload proper
+[0,0x6FA) is 446/446 words FULLY POPULATED and the tail [0x6FA,0x3E00) is
+13/3522 non-zero — **the +0x10 = 0x6FA length field is confirmed by the
+content itself** (a live strengthening of F103's payload-length reading). The
+payload's head is ARM code (@@0xE18A5A25, 0xE284B006, 0xE5850000,
+0xEA000097...@@) — the bootstrap blob's code region, consistent with the
+F90/T-267 record (the SCTLR cache-enable routine + the record parser).
+
+**THE HONEST OPEN ITEM: the C4 +0x40 recompute DIFFERS** — the exact-tail
+fold over the assembled block (the banked header copy + today's payload, the
++0x40/+0x4A zeroed) gives @@0x8732@@ vs the captured @@0x9732@@: the
+write-time byte-sum must have been @@0x2936D@@ — only @@0xF5A@@ above
+today's view. **The leading hypothesis: the loader's own POST-WRITE runtime
+field updates** (the multiboot context, the area slots, the ADC freeze — the
+fields the loader writes into the block AFTER the finalizer computed the
+checksum) — today's view includes them; the checksum verifies the write-time
+state. A bounded offline analysis chases the exact delta; the second open
+item: the payload-vs-container comparison (the 'DRAMPAR3V' magic is NOT in
+the payload — the 0x6FA size equality's semantic link needs the container's
+own bytes).
+
+**The session's incident record for the day:** the take-one pre-flight
+refusal (the capstone environment gap — fixed @ 02fb89c); the take-two
+ANOMALY (the tool-sweep flag-gate omission — diagnosed by the §46 recovery
+read, fixed @ 36b6ce7); the take-three: clean end to end. Every stop was a
+rule firing, never a transport failure; the camera never wedged; the
+free-head contract held at every one of the 49 rounds.
