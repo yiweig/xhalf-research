@@ -25,6 +25,8 @@ TOOL_SHA_T289 = "7a335fb307f172c1bd8d0f2bf0c8c3235fb0809d0cf5f717207a28dc019ee73
 # T-288 whitelist-variant apply (lead, 2026-12-02): the m2w image moved the
 # file hash again; accept the lineage.
 TOOL_SHA_T288 = "258c50dd78f6c9d4ab764fb685e7ebba4d0590fdb458aae39d68d769b4aa9e39"
+# T-289c continuation apply (lead, 2026-12-02): the m4c image moved the hash.
+TOOL_SHA_T289C = "14b92e23779ac843236489908f24edd16ae638c8e2269110178e5a9331fab0bb"
 PATCH_SHA = "050d91af790d05e1073c6c5d0deabe1b1081b9a63f872864c6b67e72a82cec13"
 
 N = 0; FAILS = []
@@ -263,8 +265,8 @@ ck(d0[1].mnemonic == "str" and "r0," in d0[1].op_str and d0[2].mnemonic == "str"
 
 # ---------------------------------------------------------------- V5: applied tool pins + gate + stub realism
 eq(hashlib.sha256(open(TOOL, "rb").read()).hexdigest()
-   in (TOOL_SHA, TOOL_SHA_T283, TOOL_SHA_T289, TOOL_SHA_T288), True,
-   "V5 applied tool SHA (the T-280 / T-283 / T-289 / T-288-amended lineage)")
+   in (TOOL_SHA, TOOL_SHA_T283, TOOL_SHA_T289, TOOL_SHA_T288, TOOL_SHA_T289C), True,
+   "V5 applied tool SHA (the T-280 / T-283 / T-289 / T-288 / T-289c lineage)")
 eq(hashlib.sha256(open(os.path.join(REPO, "research/disassembly/T-280-sidc-payload.patch"), "rb").read()).hexdigest(),
    PATCH_SHA, "V5 patch SHA")
 PINS = [

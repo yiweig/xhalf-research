@@ -494,6 +494,55 @@ def use_m2w_image() -> None:
     MR_MAX_ENTRIES = 0
     MR_POOL_WORDS = 11
 
+
+# --- T-289 mode-4 C' continuation image (SELECTABLE, NOT the default) ---------
+# The mode-4 payload with the read start parameterized: the arg window
+# (words 18-23) becomes the in-image page bound -- mov r0,#0x10000; the end =
+# arg0 + the fixed 0x160 chunk; cmp/bhi refuse if the end leaves the page --
+# then the end is STASHED at +0x3C (scratch, overwritten by the real
+# RES_L1_POST before the sweep reads it), the copy start loads arg0 from the
+# request, and the loop head compares the cursor against the stashed end.
+# One word is inserted at the loop head (the bhs), paid for by the word saved
+# in the arg window: 107 words / 428 B, still inside the proven 27-block span.
+# Every crossing branch/literal offset recomputed; the driver-selected only
+# (use_m4c_image); the sweep's mode-4 branch applies unchanged (the fixed
+# 0x160 chunk keeps RES_COUNT == 88 correct).  The rounds read the handler
+# bodies (the reset handler at 0x200 etc.) -- never outside [0, 0x10000).
+M4CREAD = False
+MR4C_IMAGE_WORDS = [
+    0xE59FC188, 0xE58C0018, 0xE58C101C, 0xE59C3020, 0xE2833001, 0xE58C3020,
+    0xE59F2174, 0xE1530002, 0x1A000055, 0xE10F2000, 0xE58C2038, 0xF10C00C0,
+    0xE59C0004, 0xE59C1008, 0xE59C200C, 0xE3500004, 0x13A020E0, 0x1A000049,
+    0xE3A00801, 0xE2813E16, 0xE1530000, 0x8A000045, 0xE58C303C, 0xE320F000,
+    0xEE122F10, 0xE59F312C, 0xE1520003, 0x13A020E2, 0x1A00003E, 0xEE122F50,
+    0xE3520021, 0x13A020E2, 0x1A00003A, 0xEE132F10, 0xE3520001, 0x13A020E2,
+    0x1A000036, 0xE59F110C, 0xE3052615, 0xE3A00010, 0xE4913004, 0xE1530002,
+    0x13A020E4, 0x1A00002F, 0xE2500001, 0x1AFFFFF9, 0xE59F30DC, 0xE5932000,
+    0xE58C2034, 0xE3520000, 0x13A020E3, 0x1A000027, 0xE59F20C8, 0xE5832000,
+    0xEE073F3B, 0xF57FF04F, 0xE3A00000, 0xEE080F37, 0xF57FF04F, 0xF57FF06F,
+    0xE28C0040, 0xE59C1008, 0xE3A0C000, 0xE59C203C, 0xE1510002, 0x2A000003,
+    0xE4912004, 0xE4802004, 0xE08CC002, 0xEAFFFFF8, 0xE1A0200C, 0xE59FC06C,
+    0xE58C202C, 0xE3A00058, 0xE58C0028, 0xE59F2070, 0xE58C2030, 0xE3A02001,
+    0xE58C2024, 0xE3A02000, 0xE5832000, 0xEE073F3B, 0xF57FF04F, 0xE3A00000,
+    0xEE080F37, 0xF57FF04F, 0xF57FF06F, 0xE5932000, 0xE58C203C, 0xE3520000,
+    0x13A020E5, 0x0A000000, 0xE58C2024, 0xE59C2038, 0xE121F002, 0xE59C0018,
+    0xE59C101C, 0xE59FF000, 0xE320F000, 0x4005B90C, 0x40E4EB00, 0x5A5A0001,
+    0x3F00404A, 0x3F004000, 0x3F006001, 0x52454144, 0x3F006000,]
+MR4C_IMAGE_LEN = 428
+MR4C_IMAGE_SHA256 = "76a9fef7dc3115357c8a30cd69232c6cdf0dbb1d917f6f5d725c314e67df6c72"
+
+
+def use_m4c_image() -> None:
+    """T-289: install the mode-4 C' continuation image (the host-chosen start)."""
+    global M4CREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
+    global MR_POOL_WORDS
+    M4CREAD = True
+    MR_IMAGE_WORDS = list(MR4C_IMAGE_WORDS)
+    MR_IMAGE_LEN = MR4C_IMAGE_LEN
+    MR_IMAGE_SHA256 = MR4C_IMAGE_SHA256
+    MR_MAX_ENTRIES = 0
+    MR_POOL_WORDS = 7
+
 # --- T-268 mode-3 sparse L1 dump (SELECTABLE, NOT the default) ---------------
 # One 416-byte A32 payload at the T-255 layout-B placement.  It scans all 2048
 # first-level descriptors of the measured TTBR0 table (VA 0x3F004000..0x3F006000,
@@ -927,7 +976,7 @@ def memread_sweep(state, blocks, n, mode: int, arg0: int, arg1: int) -> dict:
     add("RES_SUM = the checksum over the captured data",
         len(data) == count and (sum(data) & 0xFFFFFFFF) == total,
         f"sum {total:#010x}")
-    if M4READ and mode == 4:
+    if (M4READ or M4CREAD) and mode == 4:
         # T-289: +0x34/+0x38/+0x3C are RES_OBS_L1 / RES_CPSR / RES_L1_POST
         obs_l1 = flat[MR_RES_ARG0_OFF // 4]
         cpsr = flat[MR_RES_ARG1_OFF // 4]
@@ -969,7 +1018,7 @@ def memread_sweep(state, blocks, n, mode: int, arg0: int, arg1: int) -> dict:
             (data[0] & 0x1F) == 0x1F, f"CPSR {data[0]:#010x}")
     hard_failed = [c["name"] for c in checks if c["hard"] and not c["ok"]]
     structurally_empty = (res_state == 0 and magic != MR_RES_MAGIC and count == 0)
-    if ((M4READ and mode == 4) or (M2WREAD and mode == 2)) and \
+    if (((M4READ or M4CREAD) and mode == 4) or (M2WREAD and mode == 2)) and \
             res_state in (0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5):
         label = "REFUSED"    # T-289/T-288: the payload refused before any table write
     elif not hard_failed:
@@ -1239,6 +1288,27 @@ def _check_image_memread() -> int:
         need(MR_IMAGE_WORDS[95:100] == MR2_IMAGE_WORDS[95:100]
              and list(MR_IMAGE_WORDS[101:]) == list(MR2_IMAGE_WORDS[101:]),
              "the m2w pool drifted outside the table literal")
+    if M4CREAD:
+        W = MR_IMAGE_WORDS
+        need(len(W) * 4 == MR_IMAGE_LEN == MR4C_IMAGE_LEN,
+             "the m4c image length drifted")
+        need(MR_POOL_WORDS == 7, "the m4c pool size drifted")
+        need(W[18] == 0xE3A00801, "the m4c page-bound load drifted")
+        need(W[19] == 0xE2813E16, "the m4c end computation drifted")
+        need(W[21] == 0x8A000045, "the m4c page-bound refusal drifted")
+        need(W[22] == 0xE58C303C, "the m4c end stash drifted")
+        need(W[61] == 0xE59C1008, "the m4c copy start drifted")
+        need(W[63] == 0xE59C203C and W[64] == 0xE1510002 and W[65] == 0x2A000003,
+             "the m4c loop head drifted")
+        need(W[69] == 0xEAFFFFF8, "the m4c back-branch drifted")
+        # the generic SHA-256 pin above guarantees the exact bytes; these pins
+        # name the patched window + the loop so a drift is diagnosable
+        need(W[0] == 0xE59FC188, "the m4c OUT literal adjustment drifted")
+        need(W[6] == 0xE59F2174 and W[8] == 0x1A000055
+             and W[17] == 0x1A000049, "the m4c crossing adjustments drifted")
+        need(W[62:63] == list(MR4_IMAGE_WORDS[62:63]), "the m4c checksum init drifted")
+        need(W[66:69] == list(MR4_IMAGE_WORDS[65:68]), "the m4c loop body drifted")
+        need(sum(1 for w in W if w == 0x4005B90C) == 1, "the m4c tail literal count")
     if M4READ:
         need(len(MR_IMAGE_WORDS) * 4 == MR_IMAGE_LEN, "the mode-4 image length drifted")
         need(MR_IMAGE_LEN == MR4_IMAGE_LEN, "the mode-4 image is not the pinned length")
@@ -1291,7 +1361,7 @@ def _check_image_memread() -> int:
             tgt = va + 8 + 4 * off
             need(MR_A_VA <= tgt < MR_A_VA + MR_CODE_SPAN,
                  f"branch at {va:#x} -> {tgt:#x} outside the image")
-    if L1READ or M2READ or S1SREAD or M4READ or M2WREAD:
+    if L1READ or M2READ or S1SREAD or M4READ or M2WREAD or M4CREAD:
         idx = MR_IMAGE_WORDS.index(0x4005B90C) if 0x4005B90C in MR_IMAGE_WORDS else -1
         need(0 <= idx <= len(MR_IMAGE_WORDS) - 5
              and MR_IMAGE_WORDS[idx - 1] == 0xE320F000
