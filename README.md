@@ -37,28 +37,45 @@ images.
 
 ### H13 — if the installed main firmware were broken, is there a recovery path that does not depend on it?
 
-**A designed recovery path exists in the first stage: STATIC+VALIDATED, deliberately never
-live-tested.**
+**Probably yes, and volatile — PROVISIONAL: a static model, independently validated, never run
+on a camera.** The answer lives in the first stage, which runs before the main application and
+never rewrites itself.
 
 - The first stage's decision function `0x400009C4` runs six persistent `RawCBoot` records
   before the `:DEF_FW2` fallback; a failed NAND reserved-header validation suppresses the
   automatic boot entirely.
 - Every traced way the installed main can be broken (checksum mismatch, zero size, read error,
   record garbage, damaged reserved-block header) reaches the card-file path `0x40000D0C`.
-- The card in-system programmer accepts **exactly the `FPUPDATE.DAT` update container,
-  unchanged** — the four owner-supplied files already satisfy its only content check, with no
-  signature, MAC or hash consumer on the path.
-- It rewrites the application slot and the NAND reserved-block header, and **never the first
-  stage** — so the recovery agent cannot destroy the recovery path. A damaged reserved-block
-  header is itself a route to the card path, so an interrupted ISP costs the *automatic* boot,
-  not the recovery path.
+- With this unit's **blank strap name**, the default `D:\firmware.brn` is handed to the
+  **generic boot loader `0x4000F270`**, not the card ISP. That loader opens the file, reads it
+  whole into a heap buffer, DMA-copies it to `0x40000000`, and enters it at **file offset
+  `0x200`** — with **no magic, length, checksum, signature or entry-field check of any kind**
+  (T-308, validated by T-309; the bit-7 doubt did not overturn the model, T-312).
+- So the recovery image would be the **raw main-application image**, not the update container.
+  The stock 2.00 APP slice would *pass* the loader's conditions in the model.
 
-**One correction matters.** On *this* unit the strap name is blank, so the default
-`D:\firmware.brn` is routed to the generic boot loader `0x4000F270` — a volatile boot whose
-effects are UNKNOWN — **not** to the card ISP. Automatic card entry into the ISP on this unit
-is therefore contradicted. The ISP route requires a strap-supplied name with a `.brn`
-extension, and it can reject a container *after* writing. The design map answers the design
-question; the live question is only worth answering in a genuine repair scenario.
+**What this does and does not establish.** The file reaches the entry point. It is **not** shown
+that the application *boots* from there — "passes `0x4000F270`" is not "boots", and what the APP
+does when started this way has not been analysed. Open: the heap bound (the image is 14.2 MiB),
+the `blx 0xB34(base,size)` service between the copy and the jump (UNKNOWN — outside both held
+slices, and it could veto only by not returning), the malloc/alignment assumptions, which core
+runs the handoff, and a fully quiesced interrupt controller at the jump. The success path writes
+no flash. **The rejection path is not inert:** it runs RTC init — a persistent RTC write,
+possibly a clock reset — behind a once-guard whose state is UNKNOWN.
+
+The **card ISP** remains a real mechanism: it accepts the `FPUPDATE.DAT` container unchanged and
+rewrites the application slot and NAND reserved-block header while never touching the first
+stage. But it is **not automatic on this unit** — with a blank strap name the default file goes
+to `0x4000F270` (Failure F107) — and it needs a strap-supplied `.brn` name and can reject a
+container *after* writing (Failure F108).
+
+**Not live-tested, and the standing rule still governs.** Reaching the card path needs a failed
+main boot, and the file that trips it is a `.brn` file on the card — which the hard rules below
+forbid. This is a genuine-repair-only, owner-decision route, not an experiment. The safe test
+bench named in the record is the UART monitor's `boot <file>`, which enters the same function.
+
+The standalone, Linear-free statement of this state is the **appended H13 note** in the
+[feasibility map](research/checkpoints/2026-12-04-feasibility-map.md) §3.
 
 ---
 
@@ -184,6 +201,7 @@ is not proof of a claim the checks do not cover.
 | **The strap meanings** | Bit 8 of `0x10004054` has no consumer and no writer in either held image; strap vs boot-ROM status vs reserved is not decidable from held bytes. |
 | **The `RawCBoot` records** | The device-side 0x1000-B record area has no RAM-resident copy. Dumping it means calling the APP's own NAND driver from a payload — a new risk class, on hold by the owner. |
 | **`:DEF_FW1` vs `:DEF_FW2` on stock** | PROVISIONAL; resolving it needs the static record-consumer trace. |
+| **Whether the card-boot recovery actually boots** | The card file reaches the entry point, but the heap bound, `blx 0xB34`, alignment, core selection and interrupt state at the jump are open, and the APP's behaviour when started this way is unanalysed. |
 | **The T-279 wedge** | A read-only GetObject probe once wedged the camera; cause UNKNOWN. The drain rule governs any data-phase op meanwhile. |
 
 ---
@@ -199,7 +217,8 @@ owner decisions, in the map's order:
 1. **The boot-ROM location search** — chipset/documentation line and board pads; names H13's one
    unheld dependency. Offline, no device risk.
 2. **The UART hardware decision** — the monitor console plus the boot-ROM banner: the only direct
-   view of the unheld boot ROM. Physical, the owner's hands.
+   view of the unheld boot ROM, and its `boot <file>` command is the named safe bench for the H13
+   card-boot model. Physical, the owner's hands.
 3. **The optional `RawCBoot` record-consumer trace** — static; closes the last PROVISIONAL leg of
    the H13 map.
 4. **A pause** is always on the menu: the board is reconciled, the camera is stock, and every
