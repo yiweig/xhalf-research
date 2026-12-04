@@ -182,6 +182,17 @@ replaced the TTBR0/TTBCR/L2[0] pre-checks with a whitelist loop):
   T-299 byte map (the trustworthy bytes vs the rewritten) and its
   validation.
 
+
+> **Correction note (2026-12-04, per the owner's item-D direction; Failure F107 / XHF-521, upheld by
+> T-310 XHF-526):** section 6's first bullet -- "all-NUL/zero => the first stage takes the DEFAULT
+> card name `D:\firmware.brn` (the `.brn` card-ISP class -- the standing rule's reason)" -- carries
+> the OVERTURNED routing model. With a blank strap name (this unit, T-300), the default file goes to
+> the generic boot loader `0x4000F270`: a **volatile boot whose effects are UNKNOWN**, not the card
+> ISP. The card-ISP route requires a strap-supplied name with a `.brn` extension and can reject a
+> container after writing (F108 / XHF-522). The standing `.brn` rule is unchanged and remains
+> stricter than either routing. Section 6's body is preserved unchanged as the historical record;
+> the corrected decode follows under T-314 (XHF-530).
+
 ## 7. The risk class and the NOT-RUN status
 
 Read-only; volatile; the proven round class; nothing persistent; nothing
