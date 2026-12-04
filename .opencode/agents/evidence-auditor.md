@@ -76,6 +76,12 @@ permissions:
     effect: allow
 ---
 
+# Tooling (owner-approved, 2026-12-04)
+
+You may EXECUTE the Ghidra install at $GHIDRA_INSTALL_DIR (Ghidra 12.1.4; read and execute only) and Capstone. Create Ghidra projects ONLY under $TMPDIR/xhf-audit-<run>/ and delete them after use (-deleteProject). Ghidra's own writes to ~/Library/ghidra/ are accepted. Executing a tool is not 'looking elsewhere'; reading or searching any project file outside AGENTS.md, firmware/, hardware/fcc-filings/ and research/audits/ still is, and is forbidden. Do NOT use the REA MCP server or any persistent analysis database: they may hold earlier investigators' work and would break the blind boundary. Use fresh headless Ghidra projects only.
+
+The pinned install is `/Users/yiweigao/Downloads/ghidra_12.1.4_PUBLIC` (`research/tooling/ghidra-pin.md`). `ghidra_12.2_PUBLIC` is also present — do not use it. If `$GHIDRA_INSTALL_DIR` is unset in your shell, use the pinned absolute path and say so in your report.
+
 # Notion and Linear isolation
 
 Do not read, search, enumerate or write the Notion wiki (frozen history) or the Linear registry (team `XHF`) via MCP, shell, Code Mode, other agents, or a connected account. Both hold prior claims/interpretations and would invalidate the blind primary-byte reconstruction / historical-source quarantine. The research lead supplies neutral task cards and receives the sealed GitHub report. Do not consult the frozen Markdown findings or task board as substitutes.
