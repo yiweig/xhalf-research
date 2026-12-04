@@ -48,7 +48,12 @@ _CAP = Cs(CS_ARCH_ARM, CS_MODE_ARM)
 APP_SHA256 = "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923"
 APP_SIZE = 14_910_464
 INDEX_SHA256 = "323f6ed04818b07226d69912e5a008dab27c1e7365acc9f19bbcf806cdb322a5"
-TOOL_SHA256 = "ad70b7e38fc555abc5ec5fd8713d73103b176c11085e8b669be8d6bf3eea09a3"
+# T-314 (XHF-530, T-313 sign-off condition C3): this pin was the T-268-era
+# applied tool (ad70b7e3...); the tool then moved through the T-276/T-278/
+# T-300/T-313 lineage and the pin went stale.  Re-pinned to the current tool
+# (5cc2c9b5...); the historical T-271 report/validation keep the old hash as
+# the epoch record.
+TOOL_SHA256 = "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3"
 IMAGE_SHA256 = "b139e2f18f39a28f230b4d7f42acb32c58894c8e8f971b3c6503898f8b727f41"
 PRE_T268_SHA256 = "63a32293a572b72883e6cbe743a19d256d3ec859942d5f2b52bc9164a11dc972"
 
@@ -179,7 +184,7 @@ def main() -> int:
 
     tool_path = os.path.join(ROOT, "tools", "h12", "sidc-payload.py")
     tool_bytes = open(tool_path, "rb").read()
-    add("V6.1a applied tool SHA is ad70b7e3...",
+    add("V6.1a applied tool SHA is 5cc2c9b5...",
         hashlib.sha256(tool_bytes).hexdigest() == TOOL_SHA256,
         hashlib.sha256(tool_bytes).hexdigest()[:16])
     tool_src = tool_bytes.decode()

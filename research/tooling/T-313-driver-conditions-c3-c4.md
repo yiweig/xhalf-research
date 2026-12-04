@@ -295,3 +295,13 @@ All runs used `python3 -I` (3.14.6) with the USB poison planted by the suite; no
 device, no network, no live round. Mutants and scratch copies lived only under
 `$TMPDIR/opencode/xhf-t313-*`; the originals' SHA-256 were checked before and after
 each control run (`originals unchanged` in every summary).
+
+---
+
+**T-314 addendum (2026-12-04, disassembly analyst, XHF-530).** The T-300 driver
+`scripts/disassembly/t300_strap_read_session.py` recorded above at `9eb693be…`
+was re-pinned to `976495ba…` by the T-314 `_decode` correction (byte-only key/
+name decisions, real-NUL split, real-newline join). The living pin sites are now
+on `976495ba…`; the full old→new table and verification are in
+`research/tooling/T-314-t300-validation-decode-fixes.md`. This report's body is
+unchanged.

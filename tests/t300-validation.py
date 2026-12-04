@@ -3,13 +3,14 @@
 inputs with the validator's own decoder/interpreter; no builder/gate code copied
 as validation. Read-only on the repo except stdout. Run: python3 -I tests/t300-validation.py
 """
-import hashlib, importlib.util, os, struct, subprocess, sys, tempfile
+import hashlib, importlib.util, os, struct, subprocess, sys, tempfile, types
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 N = 0; FAILS = []
 def ck(ok, label, detail=""):
     global N; N += 1
     if not ok: FAILS.append(label); print(f"FAIL {label} [{detail}]")
     else: print(f"ok   {label}")
+def hx(v): return "None" if v is None else f"{v:#x}"
 def load_tool(path=None):
     p = path or os.path.join(REPO, "tools/h12/sidc-payload.py")
     spec = importlib.util.spec_from_file_location("sidc_v", p); m = importlib.util.module_from_spec(spec); sys.modules["sidc_v"] = m; spec.loader.exec_module(m); return m
@@ -204,7 +205,7 @@ bad = list(W); bad[33 + 38] = 0xE1A03003; kind, _, _, _, _ = run(0x10004058, 4, 
 bad2 = list(W); bad2[33 + 9] = 0xE59CC008; kind, _, _, _, _ = run(0x100040B4, 16, words=bad2); ck(kind == "fault", "B planted wrong-register (Rn=ip) bites", kind)
 bad3 = list(W); bad3[90] = 4; kind, info, mem, loads, stores = run(0x10001304, 4, words=bad3); pad = [a for c, a in loads if 0x10001305 <= a < 0x10001308]
 ck(len(pad) > 0, "B planted padding over-read is DETECTED by own load census", str(loads)); ck(mem.get(OUT + 0x28) == 4, "B planted padding plant changes COUNT to 4", str(mem.get(OUT + 0x28)))
-bad4 = list(W); bad4[77] = 0; kind, info, mem, loads, stores = run(0x10004054, 4, words=bad4); ck(mem.get(OUT + 0x28) == 2 and mem.get(OUT + 0x2C) == (0xCD + 0xAB), "B planted shift defect changes COUNT/SUM", f"{mem.get(OUT+0x28)}/{mem.get(OUT+0x2C):#x}")
+bad4 = list(W); bad4[77] = 0; kind, info, mem, loads, stores = run(0x10004054, 4, words=bad4); ck(mem.get(OUT + 0x28) == 2 and mem.get(OUT + 0x2C) == (0xCD + 0xAB), "B planted shift defect changes COUNT/SUM", f"{mem.get(OUT+0x28)}/{hx(mem.get(OUT+0x2C))}")
 def synth(entry, state=1, count=None, total=None, echo=True, counter_n=1, corrupt_data=False):
     b, p, w, a = entry; units = a // w; unit_val = int.from_bytes(b"\x2A" * w, 'little')
     if count is None: count = units
@@ -233,7 +234,10 @@ spec = importlib.util.spec_from_file_location("t300drv", driver_path); drv = imp
 ck(tuple((s, p, a) for s, p, a, n in drv.ENTRIES) == tuple((b, p, a) for b, p, w, a in tool.MR2S_ENTRIES), "D1 driver ENTRIES == tool MR2S_ENTRIES (padded form)")
 ck(all(p % 4 == 0 for s, p, a, n in drv.ENTRIES), "D2 driver padded lens 4-aligned")
 ck("sys.executable" in dsrc and "tests/t300-m2s-image-audit.py" in dsrc and "tests/t300-m2s-emulation.py" in dsrc and "tests/t300-m2s-build-validation.py" in dsrc, "D3 preflight via sys.executable, three t300 suites")
-ck("build validation (24)" in dsrc, "D4 driver preflight print says build-validation (24) -- stale, actual is 25 (cosmetic)")
+# T-314 (XHF-530): the preflight print was rewritten by the T-300/T-313 work
+# and no longer carries the old "(24)" count; the check now names the current
+# print text (the build validation + the ABI gates (13)).
+ck("the build validation" in dsrc and "the ABI gates (13)" in dsrc, "D4 driver preflight print names the build validation + ABI gates (13)")
 ck("flat[mod.MR_DATA_OFF // 4: mod.MR_DATA_OFF // 4 + ln // 4]" in dsrc, "D6 readback window = padded words (contains ACTUAL bytes first)")
 caps = {0x10004054: [0x00AB], 0x100040B4: [0, 0, 0, 0], 0x10001300: [0x88888888], 0x10001304: [0]}
 txt = drv._decode(caps); ck("all NUL" in txt and "NOT live" in txt and "no key gate" in txt and "UPD's gate ran" in txt, "D7 decode: NUL filename, zero descriptor, UPD gate")
@@ -241,8 +245,22 @@ raw16 = bytes([1, 2, 3, 4, 5]) + b"HELLO.TXT\x00\x00"; caps2 = {0x10004054: [0xF
 txt2 = drv._decode(caps2); ck("STRAP NAME IS LIVE" in txt2 and "HELLO.TXT" in txt2 and "key gate is ARMED" in txt2 and "APP's own gate" in txt2 and "auth arm 2" in txt2, "D8 decode: string filename, armed gate, APP gate, auth nonzero")
 caps3 = dict(caps); caps3[0x10001300] = [0]; ck("NO gate ever wrote" in drv._decode(caps3), "D9 decode: zero gate word -> anomaly wording")
 caps4 = dict(caps); caps4[0x10001300] = [0xDEADBEEF]; ck("ANY OTHER VALUE" in drv._decode(caps4), "D10 decode: other gate word -> record/STOP wording")
+# T-314 (XHF-530): the firmware reads the key gate at 0x100040B4 ONLY and the
+# strap name at 0x100040B9 ONLY (single LDRBs; T-311 claim set 2). These two
+# checks pin the corrected byte-only decisions on MIXED descriptors that the
+# old any(slice) tests decoded wrongly.
+caps5 = dict(caps); caps5[0x100040B4] = [0x00000100, 0, 0, 0]   # B4=0, B5=1
+txt5 = drv._decode(caps5)
+ck("no key gate" in txt5 and "the key gate is ARMED" not in txt5, "D7b byte-only: B4=0, B5!=0 -> NO key gate (single LDRB at B4)")
+caps6 = dict(caps); caps6[0x100040B4] = [0, 0x00010000, 0, 0]   # B9=0, B10=1
+txt6 = drv._decode(caps6)
+ck("all NUL" in txt6 and "STRAP NAME IS LIVE" not in txt6, "D8b byte-only: B9=0, B10!=0 -> blank name/default (single LDRB at B9)")
 ck((0x70 | 0x82 | 0x0C | 0x04) == 0xFE, "D12 plan RMW mask union = 0xFE, unmasked low = bit0 only; driver uses &~0xF0 (keeps masked bits 1,2,3) -- decode divergence")
-ck("0x82" not in dsrc, "D13 driver decode omits plan 0x82/0x0C/0x04 masks and accessor bits 0/1/2/9")
+# T-314 (XHF-530): the T-300-era omission this check recorded was fixed at
+# fcbb6d3; the decode now CARRIES the masks/accessor bits, so the check asserts
+# presence (a mutant that drops a mask string must flip it -- see D-mutant D13).
+ck(all(x in dsrc for x in ("0x82", "0x0C", "0x04", "union 0xFE", "0/1/2/9")),
+   "D13 driver decode carries plan 0x82/0x0C/0x04 masks (union 0xFE) + accessor bits 0/1/2/9")
 ck("if c != 0x2001 or not odata:" in dsrc and "continue" in dsrc, "D14 brn guard: per-handle 0x1008 failure is `continue` (skip), NOT fail-closed -- blind spot")
 ck("if code != 0x2001:" in dsrc and "if not handles:" in dsrc, "D15 brn guard: handles failure/empty -> REFUSING")
 ck(dsrc.index("if not preflight(mod)") < dsrc.index("link.reconnect") < dsrc.index("if not _brn_guard(mod, io)") < dsrc.index('if _round(mod, io, "re-pin"'), "D16 order: preflight -> link -> brn guard -> round0")
@@ -250,10 +268,110 @@ ck("if not _brn_guard(mod, io):" in dsrc, "D17 guard refusal returns before any 
 for argv, label in [(["--plan"], "plan"), ([], "default")]:
     r = subprocess.run([sys.executable, "-I", driver_path] + argv, capture_output=True, text=True, timeout=60); ck(r.returncode == 0 and "T-300 --plan" in r.stdout, f"D18 driver {label} prints plan, sends nothing (rc0)", f"rc{r.returncode}")
 r = subprocess.run([sys.executable, "-I", driver_path, "--run"], capture_output=True, text=True, timeout=60); ck(r.returncode == 2 and "REFUSED" in r.stdout, "D19 --run without owner flag -> rc2 REFUSED, no preflight/USB", f"rc{r.returncode} {r.stdout[:80]}")
-old = "fef478a8694102e19d5b3361afef80f7e90bebbd8a689c3f244e96751999b662"; r = subprocess.run(["git", "grep", "-l", old, "HEAD", "--", "."], cwd=REPO, capture_output=True, text=True); ck(r.stdout.strip() == "", "F1 no tracked file at HEAD pins old tool SHA fef478a8", r.stdout[:200])
+# ---- T-314 (XHF-530): the F107 address/base mutant gate -------------------
+# Every D-section check that reads the capture data, the driver source or the
+# driver output must FAIL when WHAT IS READ is changed -- the capture KEY/base,
+# a byte offset inside it, or the source/output text the check scans -- not
+# merely when a branch is flipped. Mutants are in-memory / temp-file variants;
+# the on-disk driver is never edited and nothing here sends to a camera.
+# D12 is a pure constant-arithmetic check (no load/compare): the read-mutant
+# gate does not apply to it; it is retained as the plan's mask-union record.
+def _variant(src, name="t300drv_mut"):
+    m = types.ModuleType(name)
+    exec(compile(src, name, "exec"), m.__dict__)
+    return m
+def _mut(mutations):
+    if isinstance(mutations, tuple): mutations = [mutations]
+    src = dsrc
+    for old, new in mutations:
+        assert src.count(old) == 1, (old, src.count(old))
+        src = src.replace(old, new)
+    return src
+def _real_passed(lab):
+    assert not any(f.startswith(lab + " ") for f in FAILS), f"real {lab} did not pass; mutant bite is meaningless"
+W1300 = "w1300 = captures[0x10001300][0] if captures.get(0x10001300) else None"
+DEC_CASES = [
+    ("D7", (W1300, "w1300 = captures[0x10001304][0] if captures.get(0x10001304) else None"),
+     lambda t: "all NUL" in t and "NOT live" in t and "no key gate" in t and "UPD's gate ran" in t,
+     caps, "gate word read from 0x10001304 (the auth block, not 0x10001300)"),
+    ("D8", ("name = raw[5:16]", "name = raw[6:16]"),
+     lambda t: "STRAP NAME IS LIVE" in t and "HELLO.TXT" in t and "key gate is ARMED" in t and "APP's own gate" in t and "auth arm 2" in t,
+     caps2, "name display read +1 byte (raw[6:16])"),
+    ("D9", (W1300, "w1300 = captures[0x10004054][0] if captures.get(0x10004054) else None"),
+     lambda t: "NO gate ever wrote" in t, caps3, "gate word read from 0x10004054 (0x00ab)"),
+    ("D10", (W1300, "w1300 = captures[0x100040B4][0] if captures.get(0x100040B4) else None"),
+     lambda t: "ANY OTHER VALUE" in t, caps4, "gate word read from 0x100040B4 (zeros)"),
+    ("D7b", ("key_byte = raw[0:1]", "key_byte = raw[1:2]"),
+     lambda t: "no key gate" in t and "the key gate is ARMED" not in t, caps5, "key gate read +1 byte (B5)"),
+    ("D8b", ("name_byte = raw[5:6]", "name_byte = raw[6:7]"),
+     lambda t: "all NUL" in t and "STRAP NAME IS LIVE" not in t, caps6, "strap name read +1 byte (B10)"),
+]
+for lab, mutation, pred, capin, note in DEC_CASES:
+    _real_passed(lab)
+    mtxt = _variant(_mut(mutation))._decode(capin)
+    ck(not pred(mtxt), f"D-mutant {lab} bites when the {note}", mtxt.replace("\n", " | ")[:150])
+SRC_CASES = [
+    ("D1", ('(0x10004054, 4, 2, "1a")', '(0x10004054, 8, 2, "1a")'),
+     lambda md, ms: tuple((a, b, c) for a, b, c, _ in md.ENTRIES) ==
+                    tuple((a, b, c) for a, b, c, _ in tool.MR2S_ENTRIES)),
+    ("D2", [('(0x10004054, 4, 2, "1a")', '(0x10004054, 6, 2, "1a")'),
+            ("assert all(p % 4 == 0 for _, p, _, _ in ENTRIES)",
+             "assert True  # T-314 mutant: bypass the import guard")],
+     lambda md, ms: all(p % 4 == 0 for _, p, _, _ in md.ENTRIES)),
+    ("D3", ('"tests/t300-m2s-image-audit.py"', '"tests/t300-m2s-image-audit-x.py"'),
+     lambda md, ms: all(x in ms for x in ("sys.executable", "tests/t300-m2s-image-audit.py",
+                                         "tests/t300-m2s-emulation.py", "tests/t300-m2s-build-validation.py"))),
+    ("D4", ("the build validation", "the build-validat"),
+     lambda md, ms: "the build validation" in ms and "the ABI gates (13)" in ms),
+    ("D6", ("flat[mod.MR_DATA_OFF // 4: mod.MR_DATA_OFF // 4 + ln // 4]",
+            "flat[mod.MR_DATA_OFF // 4: mod.MR_DATA_OFF // 4 + ln // 8]"),
+     lambda md, ms: "flat[mod.MR_DATA_OFF // 4: mod.MR_DATA_OFF // 4 + ln // 4]" in ms),
+    ("D13", ("masks 0x70/0x82/0x0C/0x04", "masks 0x70/0x02/0x0C/0x04"),
+     lambda md, ms: all(x in ms for x in ("0x82", "0x0C", "0x04", "union 0xFE", "0/1/2/9"))),
+    ("D14", ("if c != 0x2001 or not odata:", "if c != 0x2001 or odata:"),
+     lambda md, ms: "if c != 0x2001 or not odata:" in ms and "continue" in ms),
+    ("D15", ("if not handles:", "if handles:"),
+     lambda md, ms: "if code != 0x2001:" in ms and "if not handles:" in ms),
+    ("D17", ("if not _brn_guard(mod, io):", "if _brn_guard(mod, io):"),
+     lambda md, ms: "if not _brn_guard(mod, io):" in ms),
+]
+for lab, mutation, pred in SRC_CASES:
+    _real_passed(lab)
+    ms = _mut(mutation)
+    ck(not pred(_variant(ms), ms), f"D-mutant {lab} bites when the driver text read changes ({mutation[-1][1] if isinstance(mutation, list) else mutation[1]})", "")
+_real_passed("D16")
+ms16 = _mut(("if not preflight(mod)", "if not preflite(mod)"))
+try:
+    ok16 = (ms16.index("if not preflight(mod)") < ms16.index("link.reconnect") <
+            ms16.index("if not _brn_guard(mod, io)") < ms16.index('if _round(mod, io, "re-pin"'))
+except ValueError:
+    ok16 = False
+ck(not ok16, "D-mutant D16 bites when the preflight text read changes (preflight->preflite)", "")
+def _run_mut_driver(mutations, argv):
+    td = tempfile.mkdtemp(prefix="t314-mut-")
+    try:
+        p = os.path.join(td, "t300_mut.py"); open(p, "w").write(_mut(mutations))
+        return subprocess.run([sys.executable, "-I", p] + argv, capture_output=True,
+                              text=True, timeout=60)
+    finally:
+        try: os.remove(p)
+        except OSError: pass
+        try: os.rmdir(td)
+        except OSError: pass
+_real_passed("D18")
+r18 = _run_mut_driver(('print("# T-300 --plan', 'print("# T-301 --plan'), ["--plan"])
+ck(not (r18.returncode == 0 and "T-300 --plan" in r18.stdout), "D-mutant D18 bites when the plan output read changes (T-300->T-301)", f"rc{r18.returncode}")
+_real_passed("D19")
+r19 = _run_mut_driver(('print("T300 REFUSED: --run requires', 'print("T300 DECLINED: --run requires'), ["--run"])
+ck(not (r19.returncode == 2 and "REFUSED" in r19.stdout), "D-mutant D19 bites when the refusal output read changes (REFUSED->DECLINED)", f"rc{r19.returncode}")
+# T-314 (XHF-530): this file itself carries the old SHA as this search needle,
+# which made F1 self-fail; a needle is not a pin -- exclude this file.
+old = "fef478a8694102e19d5b3361afef80f7e90bebbd8a689c3f244e96751999b662"; r = subprocess.run(["git", "grep", "-l", old, "HEAD", "--", ".", ":(exclude)tests/t300-validation.py"], cwd=REPO, capture_output=True, text=True); ck(r.stdout.strip() == "", "F1 no tracked file at HEAD pins old tool SHA fef478a8 (this file excluded)", r.stdout[:200])
 pins = ["scripts/disassembly/t280_zeropop_trigger.py", "scripts/disassembly/t283_jpg_open_count.py", "scripts/disassembly/t289_cprime_evidence.py", "scripts/disassembly/t289_cprime_image.py", "tests/t276-usb-getobject-stub.py", "tests/t278-usb-getobject-validation.py", "tests/t281-zeropop-validation.py", "tests/t286-jpg-open-count-validation.py", "tests/t294-m4i-build-validation.py"]
-ck(all("37f1b8e3576fa36a56a4b72af680b3e90da8f20efdc60b22a9c237ef77ac4177" in open(os.path.join(REPO, p)).read() for p in pins), "F2 all 9 pin files (+t294 x2 =10 pins) carry new SHA")
-ck(open(os.path.join(REPO, "tests/t294-m4i-build-validation.py")).read().count("37f1b8e3576fa36a56a4b72af680b3e90da8f20efdc60b22a9c237ef77ac4177") == 2, "F3 t294 TOOL_SHA moved in both docstring+code")
+# T-314 (XHF-530): T-313 re-pinned the tool lineage to 5cc2c9b5...; the old
+# 37f1b8e3... expectation was the leftover 5 in the T-313 report (condition C3).
+ck(all("5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3" in open(os.path.join(REPO, p)).read() for p in pins), "F2 all 9 pin files (+t294 x2 =10 pins) carry the current tool SHA 5cc2c9b5")
+ck(open(os.path.join(REPO, "tests/t294-m4i-build-validation.py")).read().count("5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3") == 2, "F3 t294 TOOL_SHA moved in both docstring+code (5cc2c9b5)")
 tmp = tempfile.mkdtemp(); pre = subprocess.run(["git", "show", "ab296ac^:tools/h12/sidc-payload.py"], cwd=REPO, capture_output=True, text=True).stdout; open(os.path.join(tmp, "pre.py"), "w").write(pre); pretool = load_tool(os.path.join(tmp, "pre.py"))
 pretool.use_m4i_image(); ck(pretool.M4IREAD == True, "G1 pre-build: use_m4i sets M4IREAD"); pretool.use_s1s_image(); ck(pretool.M4IREAD == True and pretool.S1SREAD == True, "G2 pre-build: use_s1s leaves M4IREAD set (quirk predates m2s)")
 tool.use_m4i_image(); tool.use_s1s_image(); ck(tool.M4IREAD == True and tool.S1SREAD == True and tool.M2SREAD == False, "G3 HEAD: identical m4i->s1s sequence, same quirk; m2s correctly reset")

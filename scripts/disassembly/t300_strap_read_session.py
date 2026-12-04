@@ -268,10 +268,18 @@ def _decode(captures):
                        for w in captures[0x100040B4])[:16]
         desc = raw[0:5]
         name = raw[5:16]
+        # T-314 (XHF-530): the firmware reads the key gate at byte 0x100040B4
+        # ONLY and the strap name at byte 0x100040B9 ONLY (single LDRBs;
+        # T-311 claim set 2). The 5-byte ``desc`` and 11-byte ``name`` slices
+        # above remain for the human-readable hex/name display, but the
+        # DECISIONS below read the two single bytes -- never any() over the
+        # wider slices.
+        key_byte = raw[0:1]
+        name_byte = raw[5:6]
         lines.append(f"  0x100040B4..B8 (the key-gate descriptor) = {desc.hex()}")
-        lines.append(f"    -> {'no key gate (the callback registered unconditionally)' if not any(desc) else 'the key gate is ARMED'}")
-        nul = name.split(b'\\x00')[0]
-        if not any(name):
+        lines.append(f"    -> {'no key gate (the callback registered unconditionally)' if not any(key_byte) else 'the key gate is ARMED'}")
+        nul = name.split(b"\x00")[0]
+        if not any(name_byte):
             # CORRECTION (2026-12-04, research lead, per the owner's item-D direction; Failure F107
             # / XHF-521, upheld by T-310 XHF-526): the historical line printed below carries the
             # OVERTURNED routing model -- with a blank strap name (this unit, T-300) the default
@@ -282,6 +290,15 @@ def _decode(captures):
             # as the historical record; the corrected decode follows under T-314 (XHF-530).
             lines.append("  0x100040B9..C3 (the filename) = all NUL -> the DEFAULT card name D:\\\\firmware.brn")
             lines.append("    -> the T-297 row-6 automatic volatile route is NOT live on this camera")
+            # T-314 (XHF-530): the corrected decode follows the historical
+            # record above (F107 / XHF-521, upheld by T-310 / XHF-526).
+            lines.append("    CORRECTION (T-314, XHF-530): with a blank strap name (B9=0) "
+                         "the default D:\\\\firmware.brn is handed to the GENERIC boot "
+                         "loader 0x4000F270 -- a VOLATILE boot whose effects are UNKNOWN -- "
+                         "NOT the card ISP; the ISP route needs a strap-supplied .brn name "
+                         "and can reject a container after writing (F108 / XHF-522)")
+            lines.append("    -> the row-6 automatic volatile route is NOT live; the generic "
+                         "loader 0x4000F270 is the route, not the .brn card ISP")
         else:
             lines.append(f"  0x100040B9..C3 (the filename) = {nul!r} -> THE STRAP NAME IS LIVE")
             lines.append("    -> the H13 card-boot demonstration's decisive datum -- record it exactly")
@@ -302,7 +319,7 @@ def _decode(captures):
         raw = int(captures[0x10001304][0] & 0xFFFFFFFF).to_bytes(4, "little")[:1]
         lines.append(f"  0x10001304 (LDRB) = {raw[0]:#04x}")
         lines.append(f"    -> {'the auth arm 2 was satisfiable at boot' if raw[0] else 'the auth passed via the 0x10401D18[6] arm (or no gate ran)'}")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def run_live(mod):
@@ -337,12 +354,12 @@ def run_live(mod):
         stamp = time.strftime("%Y-%m-%d")
         out = OUT_TXT.replace("<date>", stamp)
         with open(out, "w") as f:
-            f.write(f"# T-300 the strap-block capture -- {stamp} (the committed rendering; the decode follows)\\n")
+            f.write(f"# T-300 the strap-block capture -- {stamp} (the committed rendering; the decode follows)\n")
             for src, _, _, name in ENTRIES:
                 ws = captures[src]
                 f.write(f"round {name} src {src:#010x}: " +
-                        " ".join(f"{w:08x}" for w in ws) + "\\n")
-            f.write(txt + "\\n")
+                        " ".join(f"{w:08x}" for w in ws) + "\n")
+            f.write(txt + "\n")
         print(f"T300 CAPTURE: {out}", flush=True)
         blob = b"".join(int(w & 0xFFFFFFFF).to_bytes(4, "little")
                         for src, _, _, _ in ENTRIES for w in captures[src])

@@ -59,7 +59,7 @@ PINS = {
     "strapcap": ("research/captures/t300-strap-block-2026-12-03.txt", 1899,
                  "711fd24defc8c386148c7b592e9085465cfd47fb8b66a52ca7dc6497ce3426a6"),
     "driver": ("scripts/disassembly/t300_strap_read_session.py", None,
-               "9eb693be3a6d8039f3d364953f86373ded30cb58baf940ed78b8d0fa458e7cbc"),
+               "976495baaee80a3f082ace835887f11fba2ccef705ebd23030db70719431fb3f"),
 }
 
 VERBOSE = "--verbose" in sys.argv
@@ -1293,18 +1293,23 @@ def main() -> int:
           vc[0] == "GENERIC(0x4000F270)",
           "driver/plan: default -> .brn ISP class, row-6 volatile route not live; "
           "bytes: default name -> 0x4000F270 (volatile generic loader)")
-    # descriptor interpretation: firmware gates on B4 only; the driver on any(B4..B8)
+    # descriptor interpretation: firmware gates on B4 only.  T-314 (XHF-530):
+    # the driver's any(B4..B8) divergence recorded by T-311 is FIXED (single
+    # LDRB semantics), so this check now asserts AGREEMENT, not divergence.
     caps_b5 = dict(caps_live)
     caps_b5[0x100040B4] = [int.from_bytes(bytes([0, 0x21, 0, 0]), "little"), 0, 0, 0]
     fw = run_gate(UPD0, {**live, 0x100040B4: (1, 0), 0x100040B5: (1, 0x21)})
-    check("T300.2c.decode_divergence B4=0,B5!=0: firmware REGISTER, driver says ARMED",
-          fw == "REGISTER(unconditional)" and "ARMED" in drv._decode(caps_b5), fw)
-    # name interpretation: firmware gates on B9 only; the driver on any(B9..C3)
+    check("T300.2c.decode_agreement B4=0,B5!=0: firmware REGISTER, driver NO key gate",
+          fw == "REGISTER(unconditional)" and "no key gate" in drv._decode(caps_b5)
+          and "the key gate is ARMED" not in drv._decode(caps_b5), fw)
+    # name interpretation: firmware gates on B9 only.  T-314 (XHF-530): the
+    # driver's any(B9..C3) divergence is FIXED, so this check asserts agreement.
     caps_odd = dict(caps_live)
     caps_odd[0x100040B4] = [int.from_bytes(odd[i:i + 4], "little") for i in range(0, 16, 4)]
-    check("T300.2d.decode_divergence B9=0,BA!=0: firmware default name, driver 'LIVE'",
+    check("T300.2d.decode_agreement B9=0,BA!=0: firmware default name, driver 'all NUL'",
           run_cardpath(UPD0, odd)[1] == b"D:\\firmware.brn"
-          and "STRAP NAME IS LIVE" in drv._decode(caps_odd))
+          and "all NUL" in drv._decode(caps_odd)
+          and "STRAP NAME IS LIVE" not in drv._decode(caps_odd))
     # 0x10001300 = 0x12345678: which writer? APP 0x40000228 stores it at 0x10001300
     va, wr = run_app_gate(APP0)
     check("T300.2e.APP gate copy stores 0x12345678 at 0x10001300",

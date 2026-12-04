@@ -34,7 +34,7 @@ ORIG = {
 PINS = {   # the T-307/T-313 fixed files under review
     "tool": "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3",
     "t294": "145fabd112fc891bca063fd4b8490415cf2f2af4e374c9593c826015cd670055",
-    "t300": "9eb693be3a6d8039f3d364953f86373ded30cb58baf940ed78b8d0fa458e7cbc",
+    "t300": "976495baaee80a3f082ace835887f11fba2ccef705ebd23030db70719431fb3f",
 }
 Q1_LEGACY = ["--only", "q1", "--modes", "default,merged", "--drivers", "", "--no-sweep",
              "--no-sigterm"]

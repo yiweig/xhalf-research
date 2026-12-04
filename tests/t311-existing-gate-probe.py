@@ -43,9 +43,9 @@ APP_SHA = "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923"
 PROBED = {
     "tests/t297-validation.py": "95ec52b1a7737480a46370543858e9b53876629648a5f306bd5c80ceb0d2f363",
     "tests/t302-validation.py": "1072929e83ae64ac7a5d1e6bb5d8a593e8eb65ad1d3e90eebc1447e579f940f1",
-    "tests/t300-validation.py": "b36dad0460829eae6d1ad356ed7046a49e604ac46f5b6fc49f8409f217c6de51",
+    "tests/t300-validation.py": "4075da8701455721fe84f58fb39972e72ac92300cce4b2b4c89d5184d30bbde9",
     "scripts/disassembly/t300_strap_read_session.py":
-        "9eb693be3a6d8039f3d364953f86373ded30cb58baf940ed78b8d0fa458e7cbc",
+        "976495baaee80a3f082ace835887f11fba2ccef705ebd23030db70719431fb3f",
     UPD_REL: UPD_SHA,
     APP_REL: APP_SHA,
 }
