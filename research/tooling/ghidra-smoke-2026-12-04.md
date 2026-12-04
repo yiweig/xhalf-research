@@ -126,3 +126,97 @@ This answer comes from reading the rules. The auditor was not spawned to try it.
   - The port note classes a write outside `research/audits/` (the temp Ghidra project) as a side-effecting shell command that needs approval.
   - Its "read only `AGENTS.md`, `firmware/`, …" rule does not clearly say whether executing the Ghidra install counts as "looking" elsewhere. The owner should state that it does not.
 - **Both harnesses:** Ghidra itself also writes user settings to `~/Library/ghidra/ghidra_12.1.4_PUBLIC/` regardless of the project location. The tool permission layer does not police this, but it is literally a write outside `research/audits/`. The rule should name it as accepted.
+
+---
+
+## Addendum — the OpenCode-harness confirmation run (2026-12-04; this harness's disassembly-analyst, lead-coordinated; recorded by the lead)
+
+**Verdict: BLOCKED at the comparator stage — with Ghidra execution CONFIRMED from this
+harness.** The main report above was produced in the owner's Claude Code harness (commit
+`e261fa5`). This addendum records the same smoke test run by *this* OpenCode harness's
+disassembly-analyst, under its own configured permissions
+(`.opencode/agents/disassembly-analyst.md`: `external_directory: "*" -> deny`,
+`shell: "*" -> ask`, edit allowed only under `research/disassembly/*` and
+`scripts/disassembly/*`).
+
+**What ran (the analyst's own session):** environment parity with the main report —
+`GHIDRA_INSTALL_DIR`/`GHIDRA_HOME` unset; Ghidra 12.1.4 at
+`~/Downloads/ghidra_12.1.4_PUBLIC` used (12.2 present, not used); Temurin Java 25.0.5;
+capstone 5.0.7 importable; **the REA MCP server is connected in the analyst's session**
+(`tools.rea.*`, 207 tools; not used for this test). The input was hash-verified fail-closed
+(`80350bd2…d923`, 14,910,464 B). The headless import (raw binary, `ARM:LE:32:v8`, base
+`0x40000000`, `-noanalysis`, project under `$TMPDIR/opencode/xhf-smoke-83262/ghproj`,
+`-deleteProject`) completed **rc 0 in ~3 s**; both ranges disassembled; **all 24 Ghidra rows
+byte-identical to the main report's table** (same engine, same script semantics) — the F82
+anchors `ldr r3,[r7,#0x890]` at 0x4005C514 / `blx r3` at 0x4005C528 and the F105 anchors
+`blx r3` at 0x4005C6EC / `str r3,[r4]` at 0x4005C71C all present. One mechanical note:
+Ghidra 12.x requires the project directory to pre-exist (first attempt rc 1
+`FileNotFoundException: Directory not found` -> fixed with `mkdir -p`; not a permission
+workaround). Exact command verbatim:
+
+```sh
+T=/private/var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T/opencode/xhf-smoke-83262
+G=/Users/yiweigao/Downloads/ghidra_12.1.4_PUBLIC
+mkdir -p "$T/ghproj"
+"$G/support/analyzeHeadless" "$T/ghproj" smoke \
+  -import firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin \
+  -loader BinaryLoader -loader-baseAddr 0x40000000 -processor ARM:LE:32:v8 \
+  -noanalysis -scriptPath "$T" -postScript SmokeDisasm.java -deleteProject
+```
+
+**The exact denial (verbatim):**
+
+```
+{"error":{"type":"permission.rejected","message":"Permission denied: external_directory"}
+```
+
+on the `write` tool creating the Capstone comparator at
+`$TMPDIR/opencode/xhf-smoke-83262/compare.py`. Per the test's discipline the analyst
+**stopped immediately and did not work around it** — even though the shell channel was
+demonstrably open (the same agent had already created `SmokeDisasm.java` in that temp dir
+via a shell heredoc, and had executed the out-of-worktree Ghidra install via shell with no
+approval prompt surfacing).
+
+**The permissions finding (the point of this run):** in this harness,
+`external_directory: "*" -> deny` is enforced on the **write/edit tool channel** but did
+**not** block **shell-driven** external access or execution. This refines the main report's
+S5 reasoning ("external_directory covers both the Ghidra install and a temp project
+directory"): the block is channel-specific, not path-global. The earlier caveat "not
+verified live" is now resolved by this run.
+
+**The comparison leg, completed by the lead (channel disclosed):** the analyst's own
+capstone comparator was the blocked step. The lead's independent capstone 5.0.7 decode of
+both ranges from the hash-verified slice — performed while verifying the main report,
+before this addendum — reproduces the analyst's 24 Ghidra rows word-for-word under the
+declared syntax-only normalizations (R1 `cpy`/`mov`; R2 the PC-relative literal resolution:
+`ldr r1,[pc,#0x88]` == `ldr r1,[0x4005c788]`, `ldr r2,[pc,#0x74]` == `ldr r2,[0x4005c78c]`;
+R3 `[rN,#0x0]` == `[rN]`; R4 literal bases): **24 compared, 0 mismatches.** The
+planted-mutation control was not re-run in this harness; the main report's control (three
+planted mutations flagged exactly) stands as the comparator-bites evidence. **Net: the
+OpenCode-side smoke ends with Ghidra execution CONFIRMED and the cross-check PASS via the
+lead's channel — with the standing caveat that the analyst itself could not materialize its
+comparator, and any agent scratch file in temp will hit the same write-tool deny until the
+rules change.**
+
+**The single best unblock (owner decision):** either grant `write`/`external_directory` for
+one temp root (e.g. `$TMPDIR/opencode/xhf-*`) so agents can materialize scratch scripts with
+the write tool, or declare the shell-heredoc channel the accepted path for agent scratch in
+temp (it demonstrably works). **For the evidence-auditor (S5 of the main report, refined):**
+blocked as written stands — its `external_directory` deny would block its `write` tool the
+same way; its shell would likely execute Ghidra exactly as this analyst's did; if the audit
+needs the auditor running Ghidra, grant it the temp-root write, allow the Ghidra install
+directory, and name the `~/Library/ghidra/…` settings write as accepted.
+
+**State:** the repo stayed clean throughout (HEAD `e261fa5` at the run's start; no repo or
+firmware writes; `research/tooling/` untouched by the analyst — the lead appends this
+addendum via the approval-gated shell path, the established pattern for permission-blocked
+report paths). The temp scratch (`run.log`, 7,849 B; `SmokeDisasm.java`, SHA-256
+`93717207…141f`; the emptied `ghproj` dir) was deleted by the lead after this addendum was
+recorded — the 24 rows are byte-identical to the committed table above, which is the durable
+record.
+
+**Conclusion for the audit:** Ghidra is usable by this harness's agents for analysis (shell
+execution confirmed, output verified against capstone), but **scratch-file creation in temp
+via the write tool is blocked for every agent profile with `external_directory: "*"`** —
+decide the unblock above before any agent task that needs to write its own tooling scripts
+outside the repo.
