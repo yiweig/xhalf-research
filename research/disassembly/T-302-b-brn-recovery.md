@@ -1,5 +1,15 @@
 # T-302 — A broken main and the card `*.brn` ISP: reachability, accepted format, and what it writes
 
+> **CORRECTION NOTE (dated 2026-12-04, owner-approved; the body below is NOT rewritten).**
+> **§2.2's statement that the `0x400183D4 beq 0x4001A1AC` guard is "unreachable-taken" is false** (T-311 `ea69cf2`; lead re-decode).
+> - The `beq` takes Z from `adds r8,r8,r0` at `0x400183C8`; the `rsb` and `add` in between do not set flags.
+> - When the checksummed length `hdr[0x10]` is not a multiple of 4 and the aligned words alone sum to 0, the guard is taken and the file is accepted with up to 3 tail bytes unchecked.
+> - The accepted-format rule is therefore "the word sum over `[0, hdr[0x10])` == 0, **or** the aligned-prefix sum == 0 when the length is unaligned".
+> - The four owner containers are unaffected: their aligned sum is `0xFFFF0001` and their tail is `0xFFFF`, so they pass through the full sum.
+>
+> Separately, B1's ".brn branch" reachability wording is subject to Failure F107: a blank strap name routes the default name to `0x4000F270`.
+
+
 **Task:** T-302 (Linear `XHF-513`), project P-XHF-2. Owner direction: 2026-12-03.
 **Scope:** offline, read-only static analysis of the two approved 2.00 slices and the four
 owner-supplied `FPUPDATE.DAT` containers. No device, no USB, no live round, no emulation, no

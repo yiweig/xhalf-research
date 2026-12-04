@@ -1,5 +1,9 @@
 # T-304 reconciliation (NON-BLIND) — the sealed blind H13 audit vs T-297, T-302 and F104/F105
 
+> **CORRECTION NOTE (dated 2026-12-04, owner-approved; the body below is NOT rewritten).**
+> In the C4 row, "`0x4000F9A4` is a RawCBoot record checksum mismatch that sets the error flag `fp = 1` and continues" is wrong in effect. The flag is tested at `0x4000FA18/1C` (`cmp fp,#0; bne 0x4000FB14`), and the routine prints "%s read error" and returns 1. T-309 traced all 992 mismatch paths to that return, with no task created (T-308 `9996f3f`, T-309 `9295561`; lead re-decode). The sealed blind report `h13-blind-audit-2026-12-04.md` is not modified.
+
+
 **Label: NON-BLIND.** This record was written by the research lead *after* the auditor's report was sealed and committed (`e8fc93a`; report SHA-256 `f24d0269…b886`). The sealed report is not modified.
 
 **Outcome in one line.** Five of the six cards reconcile: they agree with the prior record, or refine its wording. **C3b is a genuine contradiction.** The lead reproduced it independently from the bytes, so it is upheld against T-297's validation, T-302, F104 and F105.

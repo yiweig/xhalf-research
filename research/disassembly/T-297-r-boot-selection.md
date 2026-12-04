@@ -1,5 +1,16 @@
 # T-297 — Cold-boot path selection in the first stage, and what happens when `:DEF_FW2` fails
 
+> **CORRECTION NOTE (dated 2026-12-04, owner-approved; the body below is NOT rewritten).**
+> **The "reboot block" / "reset-shaped" reading is superseded** (T-308 `9996f3f`, validated by T-309 `9295561`). The block `0x40001094..0x400010C4` is **not** a reset:
+> - `0x400874E8` configures the DRAM write monitor and returns.
+> - The block then calls `0x40069374`, which is RTC init (`hal_rtc_init.c`). It runs only on its first call, and on that call it writes RTC registers 0xD0/0xC0 (and, on one arm, 5, 0, 0x57 and 0x59).
+> - It also stores 8 to `0x10000030/34`, which looks like a per-module reset pulse (PROVISIONAL), and powers up and resets the `0x10005000`-bank peripheral.
+> - It ends in `b 0x400010E4`, which returns from the dispatch. The first stage then creates the monitor "Cmd" thread (`0x400007F4`).
+>
+> Read every "reboot block" in T297-7, §3, §5, the U5 row and the T297-8 "reset-shaped call" caveat accordingly. The monitor **is** reached after a failed card boot (CFG CONFIRMED; role PROVISIONAL). U5 is answered statically.
+> Also: the RawCBoot record string sits at +0x00 of `0x4000F270`'s record copy, not +0x40 (T-309, correction 3).
+
+
 **Task:** T-297 (Linear `XHF-505`), project P-XHF-2. Owner-directed 2026-12-03.
 **Scope:** offline, read-only static analysis of the two approved 2.00 slices. No device, no
 USB, no live round, no emulation, no execution, no extraction, no writes under `firmware/`,
