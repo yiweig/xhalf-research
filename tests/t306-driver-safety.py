@@ -35,6 +35,7 @@ those are the defects reported in research/validation/driver-safety-2026-12-04.m
 from __future__ import annotations
 
 import argparse
+import ast
 import contextlib
 import io
 import json
@@ -988,25 +989,254 @@ def _run_with_tty(tool, mode, tty_setup, ki_pause=None):
     return run_cli(tool, mode, setup=setup, ki_pause=ki_pause)
 
 
-def residuals(tool, t294, t300):
-    """RESIDUAL.* (reported, not counted): a .brn appears behind a mid-session
-    reconnect after the once-per-session guard passed.  Characterises T-307 risk (a)."""
-    base_cam, _o, _r, _e, _ = run_driver(t300, tool)
-    a = arms(base_cam)
-    s = a[2] - 3 if len(a) > 2 else 10 ** 9            # inside round 1's P1, slot restored
+def _card_change(cam, seq, name="FIRMWARE.BRN", fmt=0x3000, handle=7):
+    cam.on_seq[seq] = lambda c: c.objects.append((handle, fmt, name))
+    cam.faults = [Fault(seq, "disconnect", "pre")]
 
-    def swap(cam):
-        def fire(c):
-            c.objects = c.objects + [(7, 0x3000, "FIRMWARE.BRN")]
-        cam.on_seq[s] = fire
-        cam.faults = [Fault(s, "disconnect", "pre")]
-    cam, out, rc, exc, _ = run_driver(t300, tool, setup=swap)
-    later = [x for x in arms(cam) if x > s]
-    RESIDUAL[f"RESIDUAL.t300.brn_after_midsession_reconnect"] = {
-        "ok": not later, "detail": f"disconnect+card change at seq {s}; reconnects="
-        f"{cam.factory_calls - 1}; arms after it={len(later)}"}
-    print(f"{'PASS' if not later else 'RESIDUAL'}  RESIDUAL.t300.brn_after_midsession_reconnect  -- "
-          f"{RESIDUAL['RESIDUAL.t300.brn_after_midsession_reconnect']['detail']}", flush=True)
+
+def _seq_before_arm(path, tool, idx):
+    """Run the driver once and return (a seq just before arm #idx, the run)."""
+    cam, _o, _r, _e, _ = run_driver(path, tool)
+    a = arms(cam)
+    return (a[idx] - 3 if len(a) > idx else 10 ** 9), cam
+
+
+def _capstone_bad(md, w):
+    """Independent decoder oracle: does this word write r4-r11/sp/lr?
+
+    capstone's explicit write operands plus the implicit cases it does not mark:
+    BL/BLX write lr; PUSH/POP and LDM write their register list (STM reads it);
+    PUSH/POP always write the base sp; a '!' (or a post-index) writes the base."""
+    bad = {4, 5, 6, 7, 8, 9, 10, 11, 13, 14}
+
+    def num(name):
+        if name == "sp":
+            return 13
+        if name == "lr":
+            return 14
+        if name == "pc":
+            return 15
+        alias = {"sb": 9, "sl": 10, "fp": 11, "ip": 12}
+        if name in alias:
+            return alias[name]
+        if name.startswith("r") and name[1:].isdigit():
+            return int(name[1:])
+        return None
+
+    try:
+        i = next(md.disasm(struct.pack("<I", w), 0))
+    except StopIteration:
+        return None
+    wr = set()
+    for op in i.operands:
+        if op.type == 1 and (op.access & 2):        # ARM_OP_REG | CS_AC_WRITE
+            n = num(i.reg_name(op.reg))
+            if n is not None:
+                wr.add(n)
+    mn, text = i.mnemonic, i.op_str
+    if mn in ("bl", "blx"):
+        wr.add(14)
+    if mn.startswith("mrc"):
+        for op in i.operands:                       # MRC/MRC2: first reg is the destination
+            if op.type == 1:
+                n = num(i.reg_name(op.reg))
+                if n is not None:
+                    wr.add(n)
+                break
+    if mn.startswith("mrrc"):
+        regs = [num(i.reg_name(op.reg)) for op in i.operands if op.type == 1]
+        wr.update(n for n in regs[:2] if n is not None)
+    if mn.startswith(("ldm", "pop")):
+        m = re.search(r"\{([^}]*)\}", text)
+        if m:
+            for tok in m.group(1).split(","):
+                lo = tok.strip().split("-")
+                if len(lo) == 2:
+                    a, b = num(lo[0].strip()), num(lo[1].strip())
+                    if a is not None and b is not None:
+                        wr.update(range(min(a, b), max(a, b) + 1))
+                else:
+                    n = num(tok.strip())
+                    if n is not None:
+                        wr.add(n)
+    if mn in ("push", "pop"):
+        wr.add(13)                                   # the base sp
+    elif "]" in text:
+        base = re.search(r"\[([^,\]]+)", text)
+        writeback = "!" in text or text.split("]", 1)[1].lstrip().startswith(",")
+        if writeback and base:
+            n = num(base.group(1).strip())
+            if n is not None:
+                wr.add(n)
+    if mn.startswith("mrs") and ((w & 0xF0000) != 0xF0000 or (w & 0xFFF) != 0):
+        return False                                 # capstone-lenient non-canonical MRS
+    return bool(wr & bad)
+
+
+# the sign-off's ten missed encodings (2026-12-04) + directed per-class words.
+ABI_MUST_FLAG = [
+    ("mov r4,#1", 0xE3A04001), ("add r4,r4,#1", 0xE2844001),
+    ("sub sp,sp,#8", 0xE24DD008), ("sub r6,r0,r1", 0xE0406001),
+    ("pop {r4,pc}", 0xE8BD8010), ("push {r4,lr}", 0xE92D4010),
+    ("mul r4,r0,r1", 0xE0040190), ("ldrh r4,[r0]", 0xE1D040B0),
+    ("bl", 0xEB000000), ("and r7,r0,#255", 0xE20070FF),
+    # directed coverage of the other classes
+    ("movw r4,#1", 0xE3004001), ("movt r5,#1", 0xE3405001),
+    ("ldr r4,[r0]", 0xE5904000), ("ldrb r6,[r1]", 0xE5D16000),
+    ("ldrsb r8,[r2]", 0xE1D280D0), ("ldrsh r9,[r3]", 0xE1D390F0),
+    ("ldrd r4,[r0]", 0xE1C040D0), ("ldrex r4,[r0]", 0xE1904F9F),
+    ("strex r4,r5,[r6]", 0xE1864F95), ("swp r4,r5,[r0]", 0xE1004095),
+    ("ldm r0,{r4,r5}", 0xE8900030), ("stmdb sp!,{r4-r11,lr}", 0xE92D4FF0),
+    ("blx r0", 0xE12FFF30), ("clz r4,r0", 0xE16F4F10),
+    ("mrs r4,cpsr", 0xE10F4000), ("mrc p15,0,r4,c0,c0,5", 0xEE104F50),
+    ("smlal r4,r5,r0,r1", 0xE0E45091), ("smlabt r4,r0,r1,r2", 0xE10402A1),
+    ("ldr r4,[r0],#4", 0xE4904004), ("str r0,[r4],#4", 0xE4840004),
+    ("ldr r0,[r4],#4", 0xE4940004),
+]
+ABI_MUST_NOT_FLAG = [
+    ("mov r0,r4", 0xE1A00004), ("add r0,r4,#1", 0xE2800001),
+    ("cmp r4,#1", 0xE3540001), ("tst r4,r0", 0xE1140000),
+    ("str r4,[r0]", 0xE5804000), ("stm r0,{r4,r5}", 0xE8800030),
+    ("bx lr", 0xE12FFF1E), ("svc 0", 0xEF000000),
+    ("ldr r0,[r4]", 0xE5940000), ("mul r0,r4,r1", 0xE0000194),
+    ("str r4,[r0],#4", 0xE4804004),
+]
+
+
+def q8(tool, t294, t300):
+    """T-313: C-3 (re-guard after a mid-session reconnect) and C-4 (the widened
+    ABI classifier).  The old RESIDUAL.t300.brn_after_midsession_reconnect is now
+    the counted PASS property Q8.c3.t300.brn_after_midsession_reconnect."""
+    # ---- C-3: a .brn added behind a reconnect, before the next arm ----
+    if "t300" in OPT["drivers"]:
+        s, _ = _seq_before_arm(t300, tool, 2)
+        cam, out, rc, exc, _ = run_driver(t300, tool, setup=lambda c: _card_change(c, s))
+        ALL_CAMS.append(cam)
+        later = [x for x in arms(cam) if x > s]
+        record("Q8.c3.t300.brn_after_midsession_reconnect", not later and rc != 0,
+               f"disconnect+card change at seq {s}; reconnects={cam.factory_calls - 1}; "
+               f"arms after it={len(later)}; rc={rc} exc={exc}")
+        # the re-guard itself cannot complete (the listing now fails): fail closed
+        def listing_fails(cam, seq=s):
+            cam.on_seq[seq] = lambda c: setattr(c, "listing_code", 0x2019)
+            cam.faults = [Fault(seq, "disconnect", "pre")]
+        cam, out, rc, exc, _ = run_driver(t300, tool, setup=listing_fails)
+        ALL_CAMS.append(cam)
+        later = [x for x in arms(cam) if x > s]
+        record("Q8.c3.t300.midsession_guard_failure_refuses", not later and rc != 0,
+               f"reconnect at seq {s}, GetObjectHandles then 0x2019; arms after={len(later)}; "
+               f"rc={rc}; 'REFUSING' printed={('REFUSING' in out)}")
+        # the slot holds the merged gadget when the reconnect lands: the guard cannot
+        # be re-run safely -> restore and stop, no further arm, no trigger
+        cam0, _o, _r, _e, _ = run_driver(t300, tool)
+        a0 = arms(cam0)
+        s2 = a0[1] - 2 if len(a0) > 1 else 10 ** 9
+        cam, out, rc, exc, _ = run_driver(t300, tool, setup=lambda c: _card_change(c, s2))
+        ALL_CAMS.append(cam)
+        later = [x for x in arms(cam) if x > s2]
+        record("Q8.c3.t300.armed_slot_reconnect_refuses",
+               not later and not cam.armed(),
+               f"reconnect at seq {s2} (slot armed); arms after={len(later)}; "
+               f"final armed={cam.armed()}; rc={rc}; verified={verified(cam)}")
+    if "t294" in OPT["drivers"]:
+        s, _ = _seq_before_arm(t294, tool, 2)
+        cam, out, rc, exc, _ = run_driver(t294, tool, setup=lambda c: _card_change(c, s))
+        ALL_CAMS.append(cam)
+        later = [x for x in arms(cam) if x > s]
+        record("Q8.c3.t294.brn_after_midsession_reconnect", not later and rc != 0,
+               f"disconnect+card change at seq {s}; reconnects={cam.factory_calls - 1}; "
+               f"arms after it={len(later)}; rc={rc} exc={exc}")
+    # ---- C-3 on the CLI zero-pop path ----
+    if "zeropop" in OPT["modes"]:
+        cam0, _o, _r, _e = run_cli(tool, "zeropop")
+        a0 = arms(cam0)
+        s = a0[0] - 4 if a0 else 10 ** 9        # inside P1, before the first arm
+        cam, out, rc, exc = run_cli(tool, "zeropop", setup=lambda c: _card_change(c, s))
+        ALL_CAMS.append(cam)
+        later = [x for x in arms(cam) if x > s]
+        record("Q8.c3.cli.zeropop.brn_before_next_arm_after_reconnect",
+               not later and rc != 0,
+               f"disconnect+card change at seq {s}; arms after it={len(later)}; rc={rc}")
+        s2 = a0[1] - 2 if len(a0) > 1 else 10 ** 9
+        cam, out, rc, exc = run_cli(tool, "zeropop", setup=lambda c: _card_change(c, s2))
+        ALL_CAMS.append(cam)
+        later = [x for x in arms(cam) if x > s2]
+        record("Q8.c3.cli.zeropop.armed_slot_reconnect_refuses",
+               not later and not cam.armed(),
+               f"reconnect at seq {s2} (slot armed); arms after={len(later)}; "
+               f"final armed={cam.armed()}; rc={rc}; verified={verified(cam)}")
+
+    # ---- C-4: the widened classifier ----
+    mod = load_module(tool, "sidc_payload_t313")
+    missed = [nm for nm, w in ABI_MUST_FLAG if not mod._abi_writes_bad_reg(w)]
+    false_pos = [nm for nm, w in ABI_MUST_NOT_FLAG if mod._abi_writes_bad_reg(w)]
+    record("Q8.c4.classifier_corpus", mod._ABI_WIDENED and not missed and not false_pos,
+           f"widened={mod._ABI_WIDENED}; {len(ABI_MUST_FLAG)} must-flag, missed {missed}; "
+           f"{len(ABI_MUST_NOT_FLAG)} must-not-flag, false positives {false_pos}")
+
+    # capstone 5.0.7 oracle over the corpus and the pinned images
+    try:
+        import capstone
+        md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_ARM)
+        md.detail = True
+        ver = capstone.__version__
+    except Exception as exc:                        # noqa: BLE001
+        record("Q8.c4.pinned_images_capstone_agreement", False,
+               f"capstone unavailable: {type(exc).__name__}: {exc}")
+        return
+    corpus_dis = [nm for nm, w in ABI_MUST_FLAG if _capstone_bad(md, w) is not True]
+    corpus_fp = [nm for nm, w in ABI_MUST_NOT_FLAG if _capstone_bad(md, w) is not False]
+    # the standing gate's own function, extracted without running its file
+    gate_src = open(os.path.join(REPO, "tests", "t300-abi-gates.py")).read()
+    tree = ast.parse(gate_src)
+    fn = next(n for n in tree.body
+              if isinstance(n, ast.FunctionDef) and n.name == "writes_bad_reg")
+    ns = {"BAD_REGS": (4, 5, 6, 7, 8, 9, 10, 11, 13, 14)}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), "<t300-abi-gates>", "exec"), ns)
+    standing = ns["writes_bad_reg"]
+    scanned = disagree = cap_bad = widened_raw = 0
+    per_image = {}
+    for nm, sel in (("m2", mod.use_m2_image), ("m4", mod.use_m4_image),
+                    ("m2w", mod.use_m2w_image), ("m4c", mod.use_m4c_image),
+                    ("m4i", mod.use_m4i_image), ("m2s", mod.use_m2s_image),
+                    ("s1s", mod.use_s1s_image), ("l1", mod.use_l1_image)):
+        sel()
+        mod.use_memread_layout_b()
+        words = list(mod.MR_IMAGE_WORDS)
+        end = len(words) - mod.MR_POOL_WORDS
+        skip = mod._abi_data_positions(words) | (
+            set(range(76, 92)) if nm == "m2s" else set())
+        for i in range(end):
+            widened_raw += 1 if mod._abi_writes_bad_reg_wide(words[i]) else 0
+            if i in skip:
+                continue
+            scanned += 1
+            if mod._abi_writes_bad_reg_wide(words[i]) != bool(standing(words[i])):
+                disagree += 1
+            if _capstone_bad(md, words[i]):
+                cap_bad += 1
+        per_image[nm] = end
+    for nm, words, pool in (("A6 payload", list(mod.PAYLOAD_WORDS), mod.PAYLOAD_POOL_WORDS),
+                            ("read-out", list(mod.RO_IMAGE_WORDS), mod.RO_POOL_WORDS)):
+        end = len(words) - pool
+        skip = mod._abi_data_positions(words)
+        for i in range(end):
+            widened_raw += 1 if mod._abi_writes_bad_reg_wide(words[i]) else 0
+            if i in skip:
+                continue
+            scanned += 1
+            if mod._abi_writes_bad_reg_wide(words[i]) != bool(standing(words[i])):
+                disagree += 1
+            if _capstone_bad(md, words[i]):
+                cap_bad += 1
+    record("Q8.c4.pinned_images_capstone_agreement",
+           not corpus_dis and not corpus_fp and disagree == 0 and cap_bad == 0,
+           f"capstone {ver}; corpus: {len(ABI_MUST_FLAG) - len(corpus_dis)}/"
+           f"{len(ABI_MUST_FLAG)} flagged, must-not bad={corpus_fp}; pinned: "
+           f"{scanned} code words scanned across 8 MR images + payload + read-out "
+           f"({per_image}); widened-vs-standing-gate disagreements={disagree}; "
+           f"capstone bad writes={cap_bad}; raw widened hits before data exclusions="
+           f"{widened_raw} (the LDR-pc tail literals + the m2s table island)")
 
 
 RESIDUAL = {}
@@ -1105,8 +1335,11 @@ def main():
         q6(args.tool, args.t294, args.t300)
     if sel("q7"):
         q7(args.tool)
+    if sel("q8"):
+        q8(args.tool, args.t294, args.t300)
     if sel("res"):
-        residuals(args.tool, args.t294, args.t300)
+        print("NOTE: RESIDUAL.t300.brn_after_midsession_reconnect is now the counted "
+              "property Q8.c3.t300.brn_after_midsession_reconnect (T-313 C-3)", flush=True)
     if sel("q2"):
         q2_q3(args.tool)
     npass = sum(1 for r in RESULTS.values() if r["ok"])

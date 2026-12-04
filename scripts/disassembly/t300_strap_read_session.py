@@ -91,6 +91,11 @@ def preflight(mod):
         mod.use_memread_layout_b()
         if mod._check_image_memread() != 0:
             fails.append(f"the tool's {name} image checks failed")
+        # T-313 C-4: the widened in-process ABI gate on the image this driver flies
+        viol = mod.abi_gate_current()
+        if viol:
+            fails.append(f"the {name} image writes a callee-saved register at "
+                         f"word(s) {viol[:6]} (T-313 C-4)")
     for test in ("tests/t300-m2s-image-audit.py", "tests/t300-m2s-emulation.py",
                  "tests/t300-m2s-build-validation.py", "tests/t300-abi-gates.py"):
         path = os.path.join(repo, test)
@@ -120,7 +125,10 @@ def _brn_guard(mod, io):
     GetObjectInfo scanning for the UTF-16 '.brn' extension; it REFUSES on any
     hit or an enumeration failure (fail-closed), before ANY arming. Stated
     blind spot: the PTP listing is format-filtered; the session plan carries
-    the owner's card-state attestation as the authoritative check."""
+    the owner's card-state attestation as the authoritative check.
+    T-313 C-3: a USB reconnect during the sweep makes the enumeration a partial
+    one (not taken in a single session) -> REFUSE (fail-closed)."""
+    gen0 = io.generation()
     code, _params, data = io.cmd_data(0x1007, [0x00010001, 0, 0])
     if code != 0x2001:
         print(f"T300 BRN GUARD: GetObjectHandles 0x1007 -> {code:#06x} "
@@ -153,6 +161,11 @@ def _brn_guard(mod, io):
               f"handles {unread} -> REFUSING (fail-closed: the card state cannot be "
               f"verified)", flush=True)
         return False
+    if io.generation() != gen0:
+        print("T300 BRN GUARD: REFUSING (fail-closed) -- the USB link reconnected "
+              "during the sweep; the card state was not verified in one session",
+              flush=True)
+        return False
     print(f"T300 BRN GUARD: PASS -- no '.brn' (UTF-16) among the {len(handles)} "
           f"enumerated card objects (best-effort: the PTP listing is "
           f"format-filtered; the session plan carries the owner's card-state "
@@ -182,14 +195,23 @@ def _p0(io):
     return int(blk[0]) & 0xFFFFFFFF
 
 
-def _round(mod, io, name, mode, src, ln, words_want=None):
+def _round(mod, io, name, mode, src, ln, words_want=None, gstate=None):
     sel = mod.use_m2_image if name == "re-pin" else mod.use_m2s_image
     sel()
     mod.use_memread_layout_b()
     free_head = _p0(io)
     if free_head is None:
         return None
-    res = mod.go_zeropop_run(io, mode, src, ln, emit=print)
+    gstate = gstate if gstate is not None else {"at": io.generation()}
+    # T-313 C-3: go_zeropop_run re-runs this guard before an arm if the link
+    # reconnected since ``gstate["at"]``; the guard callback keeps that value
+    # current across rounds.
+    res = mod.go_zeropop_run(io, mode, src, ln, emit=print,
+                             guard=lambda: _brn_guard(mod, io),
+                             guard_generation=io.generation,
+                             guarded_at=gstate["at"])
+    if res.get("guard_gen") is not None:
+        gstate["at"] = res["guard_gen"]
     st = res.get("state")
     saved_r1 = (int(st[1]) & 0xFFFFFFFF) if st else None
     v = res.get("verdict")
@@ -297,14 +319,15 @@ def run_live(mod):
             print("T300 REFUSED: the standing .brn rule -- nothing armed, "
                   "the camera untouched; check the card and retry", flush=True)
             return 1
+        gstate = {"at": io.generation()}     # T-313 C-3: the generation the guard certified
         mod.use_memread_layout_b()
         # ---- round 0: the re-pin ----
-        if _round(mod, io, "re-pin", 2, REPIN[0], REPIN[1]) is None:
+        if _round(mod, io, "re-pin", 2, REPIN[0], REPIN[1], gstate=gstate) is None:
             return 1
         # ---- the four strap rounds ----
         captures = {}
         for src, pln, act, name in ENTRIES:
-            got = _round(mod, io, name, 2, src, pln, words_want=[])
+            got = _round(mod, io, name, 2, src, pln, words_want=[], gstate=gstate)
             if got is None:
                 return 1
             captures[src] = got

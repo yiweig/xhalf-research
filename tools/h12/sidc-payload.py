@@ -138,6 +138,7 @@ PAYLOAD_WORDS = [
     COUNTER_SEED, # +0x1C COUNTER
 ]
 PAYLOAD = b"".join(struct.pack("<I", w) for w in PAYLOAD_WORDS)
+PAYLOAD_POOL_WORDS = 3                  # the 5 instructions + 3 literals (T-313 C-4)
 PAYLOAD_SHA256 = "8cb2372700b74ff8806fa133e9605d4bce38b5b04ade1273e73362db12697dd7"
 
 #: Index of the counter word inside PAYLOAD_WORDS: the word at A+0x1C.  The
@@ -190,6 +191,7 @@ MERGED_GADGET = 0x40002740
 RO_A_OFF = PLACE_OFF                     # 0x09FE (the T-236 placement)
 RO_A_VA = PLACE_VA                       # 0x40E4E900
 RO_CODE_LEN = 0x118                      # 70 words
+RO_POOL_WORDS = 7                        # the 63 instructions + 7 literals (T-313 C-4)
 RO_INSTALL_LEN = 0x120                   # 18 x 16 B; 8 B zero pad after the image
 RO_CODE_BLOCKS = RO_INSTALL_LEN // 16    # 18
 RO_IMAGE_SHA256 = "66e37acf45f10e2806c3623204b3c139868c5b92e7ec78a61266553c655acc43"
@@ -2339,6 +2341,10 @@ class _GoLinkIO:
     def __init__(self, link):
         self._link = link
 
+    def generation(self):
+        # T-313 C-3: the link's fresh-session counter (brn_guard stability check)
+        return getattr(self._link, "generation", 0)
+
     def read16(self, off):
         # T-279 live fix (lead, 2026-12-02): honor the documented contract
         # (code, [4 block words]). The raw 0x1027 reply is [pad, w0, w1, w2, w3]
@@ -2467,6 +2473,12 @@ EXIT_LINK_LOST = 70            # the link could not be re-established
 EXIT_CLEANUP_FAILED = 71       # the hook could not be verified restored
 EXIT_BRN_REFUSED = 72          # T-307 D5: the card-store .brn guard refused (nothing armed)
 
+#: T-313 C-3: the zero-pop re-guard-after-reconnect logic.  The revert-C-3 control
+#: flips this off on a copy (tests/t306-mutation-controls.py R14) and the counted
+#: property Q8.c3.t300.brn_after_midsession_reconnect must then FAIL.  Production
+#: always runs with it True; the guard/generation arguments are still passed.
+_C3_REGUARD = True
+
 
 def is_disconnect(exc: BaseException) -> bool:
     """True for a stale-handle USB error (ENODEV / "No such device").
@@ -2512,6 +2524,7 @@ class Link:
         self.backoff_s = backoff_s
         self._sleep = sleep or time.sleep
         self._p = None
+        self.generation = 0              # T-313 C-3: increments on every fresh session
 
     # -- handle lifecycle ---------------------------------------------------
     def _drop(self) -> None:
@@ -2543,6 +2556,7 @@ class Link:
                 self._port_reset()
                 self._p = self._factory()
                 self._open()
+                self.generation += 1      # T-313 C-3: a fresh session (guard must re-run)
                 self._log(f"reconnect: fresh session (attempt {attempt}/{budget})")
                 return
             except _StaleSession as exc:
@@ -2676,16 +2690,24 @@ def restore_termination_handlers(prev: dict) -> None:
             pass
 
 
+def _link_generation(io) -> int:
+    """The link's session generation (T-313 C-3); 0 for an adapter without one."""
+    getter = getattr(io, "generation", None)
+    return int(getter()) if callable(getter) else 0
+
+
 def brn_guard(io, emit=None) -> bool:
     """T-307 D5/D6: the standing .brn rule (AGENTS.md).  Enumerate the card store
     (0x1007, store 0x00010001, all formats) and sweep 0x1008 GetObjectInfo for the
     UTF-16LE extension '.brn'.  FAIL-CLOSED: refuse on a hit, a listing error, no
     handles, ANY handle whose GetObjectInfo fails or returns no data (nothing is
     skipped).  Uses only ops the tool already sends (0x1007/0x1008 through the
-    adapter whitelist).  Stated blind spot: the PTP listing is format-filtered and
-    may not expose non-media files; the owner's card attestation remains the
-    authoritative check."""
+    adapter whitelist).  T-313 C-3: a USB reconnect during the sweep means the
+    enumeration was not taken in one session (a partial sweep) -> refuse.  Stated
+    blind spot: the PTP listing is format-filtered and may not expose non-media
+    files; the owner's card attestation remains the authoritative check."""
     emit = emit or log
+    gen0 = _link_generation(io)
     code, _params, data = io.cmd_data(0x1007, [0x00010001, 0, 0])
     if code != 0x2001:
         emit(f"BRN GUARD: GetObjectHandles 0x1007 -> {code:#06x} (cannot enumerate "
@@ -2713,21 +2735,49 @@ def brn_guard(io, emit=None) -> bool:
         emit(f"BRN GUARD: REFUSING (fail-closed) -- GetObjectInfo failed or returned "
              f"no data for handles {unread}; the card state cannot be verified")
         return False
+    if _link_generation(io) != gen0:
+        emit("BRN GUARD: REFUSING (fail-closed) -- the USB link reconnected during the "
+             "sweep; the card state was not verified in one session")
+        return False
     emit(f"BRN GUARD: PASS -- no '.brn' (UTF-16) among the {len(handles)} enumerated "
          "card objects (best-effort: the PTP listing is format-filtered)")
     return True
 
 
-def _arm_guard_ok(state: dict) -> bool:
+def _arm_guard_ok(state: dict, link=None) -> bool:
+    """The .brn guard before an arm, recording the link generation it certified.
+
+    T-313 C-3: the generation is captured immediately after the guard completes;
+    each install compares it with the live generation just before the write and
+    re-runs the guard (bounded) if a reconnect landed in between.  Fail-closed."""
     guard = state.get("guard")
-    return True if guard is None else bool(guard())
+    if guard is None:
+        state["guard_gen"] = getattr(link, "generation", None)
+        return True
+    if not guard():
+        return False
+    state["guard_gen"] = getattr(link, "generation", None)
+    return True
+
+
+def _guard_gen_ok(state: dict, link=None) -> bool:
+    return (state.get("guard") is None
+            or state.get("guard_gen") == getattr(link, "generation", None))
 
 
 _ABI_BAD_REGS = (4, 5, 6, 7, 8, 9, 10, 11, 13, 14)   # r4-r11, sp, lr (pc is the exit)
 
+#: T-313 C-4 (owner decision, 2026-12-04): the original T-300 classifier is kept
+#: verbatim as the reference the widened one is compared against on the pinned
+#: images (tests/t306-driver-safety.py Q8.c4).  It matched only the immediate-ORR
+#: and register-ADD encodings, so it missed most writes to a callee-saved register
+#: (the sign-off's ten encodings).  The revert-C-4 control flips ``_ABI_WIDENED``
+#: and must be flagged by the corpus property (tests/t306-mutation-controls.py R13).
+_ABI_WIDENED = True
 
-def _abi_writes_bad_reg(w: int) -> bool:
-    # the same classifier as tests/t300-abi-gates.py (T-300 standing ABI gate)
+
+def _abi_writes_bad_reg_narrow(w: int) -> bool:
+    # the original T-300 classifier (tests/t300-abi-gates.py writes_bad_reg)
     if ((w >> 12) & 0xF) == 15:
         return False
     if (w & 0x0E100000) == 0x04100000:
@@ -2742,9 +2792,155 @@ def _abi_writes_bad_reg(w: int) -> bool:
     return False
 
 
+def _abi_writes_bad_reg_wide(w: int) -> bool:
+    """True if the A32 word can write r4-r11/sp/lr (T-313 C-4, widened).
+
+    Every A32 class that can write a core callee-saved register is covered:
+    immediate/register data processing (all opcodes, not only ORR/ADD; MOVW/MOVT
+    via the immediate opcode-8/10 + bit-20 form; test opcodes excluded), the
+    register-shift DP form, MRS, CLZ, BLX(reg), the multiply and halfword-multiply
+    families (including the long forms' RdHi/RdLo pair), SWP and the exclusives,
+    every load form (LDR/LDRB/LDRH/LDRSB/LDRSH/LDRD/LDREX, doubleword Rt,Rt+1),
+    LDM/STM/PUSH/POP (list + base writeback), B/BL/BLX(immediate) (lr), MRC/MRC2,
+    MRRC/MRRC2, and the LDC/STC/VFP/NEON forms' base writeback.
+
+    It is deliberately OVER-APPROXIMATING in the media/multiply spaces (a read
+    operand of an exotic media encoding can be flagged); that direction is
+    fail-closed.  The under-approximation direction is checked against capstone
+    5.0.7 over a directed corpus and the pinned images in
+    tests/t306-driver-safety.py Q8.c4 (0 misses / 0 disagreements on the pinned
+    code).  Data words are excluded by position, never by this classifier:
+    _abi_gate drops each image's literal pool and the LDR-pc tail literal, and
+    the m2s table island is passed in ``skip`` by the callers.
+    """
+    cond = (w >> 28) & 0xF
+    top = (w >> 25) & 0x7
+    rd = (w >> 12) & 0xF
+    rn = (w >> 16) & 0xF
+
+    def bad(*rs) -> bool:
+        return any((r & 0xF) in _ABI_BAD_REGS for r in rs)
+
+    if cond == 0xF:                                  # unconditional space
+        if top == 0b101:
+            return True                              # BLX(immediate): lr
+        if ((w >> 24) & 0xF) in (0x4, 0x5):
+            return (w & 0xF) != 0xF and bad(rn)      # NEON VLD1-4/VST1-4 writeback
+        if top == 0b110:
+            if (w & 0x0FF00000) == 0x0C500000:
+                return bad(rd, rn)                   # MRRC2
+            P, W = (w >> 24) & 1, (w >> 21) & 1
+            return (P == 0 or W) and bad(rn)         # LDC2/STC2 writeback
+        if top == 0b111:
+            return ((w & 0x0F100010) == 0x0E100010   # MRC2 (same layout, cond=1111)
+                    and bad(rd))
+        return False
+
+    if top == 0b000:
+        if (w & 0x0FFFFFF0) == 0x012FFF30:
+            return True                              # BLX(register): lr
+        if (w & 0x0FFFFFF0) in (0x012FFF10, 0x012FFF20):
+            return False                             # BX / BXJ
+        if (w >> 4) & 1:                             # extra/exclusive/swap/media
+            b74 = (w >> 4) & 0xF
+            b2720 = (w >> 20) & 0xFF
+            if b74 == 0x9:
+                if b2720 in (0x10, 0x14):
+                    return bad(rd)                   # SWP/SWPB
+                if b2720 in (0x18, 0x19):
+                    return bad(rd)                   # STREX status / LDREX
+                if b2720 in (0x1B, 0x1D, 0x1F):
+                    return bad(rd, rd + 1)           # LDREXB/H/D
+                if b2720 in (0x1A, 0x1C, 0x1E):
+                    return bad(rd)                   # STREXB/H/D
+                return bad(rn, rd)                   # MUL/MLA/MLS/long multiplies
+            if b74 in (0xB, 0xD, 0xF):               # extra load/store
+                L, P, W = (w >> 20) & 1, (w >> 24) & 1, (w >> 21) & 1
+                if (P == 0 or W) and bad(rn):
+                    return True                      # base writeback
+                if b74 == 0xD and not L:
+                    return bad(rd, rd + 1)           # LDRD
+                return bool(L) and bad(rd)           # LDRH/STRH/LDRSB/LDRSH
+            return bad(rd)                           # QADD and other media
+        if (w & 0x0F900000) == 0x01000000 and ((w >> 7) & 1):
+            # SMLAxy/SMLAWy/SMLALxy/SMULxy (the halfword multiply family)
+            return (bad(rn, rd) if ((w >> 20) & 0xFF) == 0x14 else bad(rn))
+        opc = (w >> 21) & 0xF
+        if (w & 0x0FFF0FF0) == 0x016F0F10:
+            return bad(rd)                           # CLZ
+        if (w & 0x0FBF0FFF) in (0x010F0000, 0x014F0000):
+            return bad(rd)                           # MRS (CPSR/SPSR)
+        if opc in (8, 9, 10, 11):
+            return False                             # TST/TEQ/CMP/CMN
+        return bad(rd)                               # all other DP-register ops
+
+    if top == 0b001:                                 # DP immediate (+MOVW/MOVT/MSR imm)
+        opc = (w >> 21) & 0xF
+        if opc in (8, 9, 10, 11):
+            return ((w >> 20) & 1) == 0 and bad(rd)  # MOVW/MOVT (MSR imm: rd=15)
+        return bad(rd)
+
+    if top in (0b010, 0b011):
+        if top == 0b011 and ((w >> 4) & 1):
+            return bad(rn, rd)                       # media (SEL/PKH/SSAT/BFI/...)
+        L, P, W = (w >> 20) & 1, (w >> 24) & 1, (w >> 21) & 1
+        if (P == 0 or W) and bad(rn):
+            return True                              # base writeback
+        return bool(L) and bad(rd)                   # LDR/LDRB
+
+    if top == 0b100:                                 # LDM/STM
+        L, W = (w >> 20) & 1, (w >> 21) & 1
+        if W and bad(rn):
+            return True                              # base writeback
+        if L:
+            return any(r in _ABI_BAD_REGS for r in range(16) if (w >> r) & 1)
+        return False
+
+    if top == 0b101:                                 # B / BL / BLX(imm)
+        return bool((w >> 24) & 1)                   # link -> lr
+
+    if top == 0b110:                                 # coprocessor load/store, MCRR/MRRC
+        if (w & 0x0FF00000) == 0x0C500000:
+            return bad(rd, rn)                       # MRRC
+        coproc = (w >> 8) & 0xF
+        if coproc in (10, 11) or (w & 0x0FF00000) not in (0x0C400000,):
+            P, W = (w >> 24) & 1, (w >> 21) & 1
+            return (P == 0 or W) and bad(rn)         # LDC/STC/VFP multiple writeback
+        return False
+
+    if top == 0b111:                                 # CDP / MCR / MRC
+        return ((w & 0x0F100010) == 0x0E100010       # MRC
+                and bad(rd))
+    return False
+
+
+def _abi_writes_bad_reg(w: int) -> bool:
+    return _abi_writes_bad_reg_wide(w) if _ABI_WIDENED else _abi_writes_bad_reg_narrow(w)
+
+
+def _abi_data_positions(words) -> set:
+    """The data words inside an image's declared code span (T-313 C-4).
+
+    The LDR-pc tail literal: a word loaded by ``nop; ldr pc, [pc, #0]`` is the
+    branch target, not an instruction.  The image builders assert this exact
+    sequence (``_check_image_memread``), so dropping that one word is a positional
+    data exclusion, not a classifier guess."""
+    return {i for i in range(2, len(words))
+            if words[i - 2] == 0xE59FF000 and words[i - 1] == 0xE320F000}
+
+
 def _abi_gate(words, pool: int, skip=()) -> list:
     code_end = len(words) - pool
+    skip = set(skip) | _abi_data_positions(words)
     return [i for i in range(code_end) if i not in skip and _abi_writes_bad_reg(words[i])]
+
+
+def abi_gate_current() -> list:
+    """The widened gate over the currently selected memread image (the drivers'
+    preflight uses it so a driver-armed image is checked by the T-313 classifier,
+    not only by the standing gate copy)."""
+    skip = set(range(76, 92)) if M2SREAD else set()        # the m2s's table island
+    return _abi_gate(MR_IMAGE_WORDS, MR_POOL_WORDS, skip)
 
 
 def preflight_images(zeropop: bool, readout: bool, memread: bool) -> bool:
@@ -2767,10 +2963,13 @@ def preflight_images(zeropop: bool, readout: bool, memread: bool) -> bool:
         if v:
             bad["memread image"] = v
     else:
-        for nm, w in (("A6 payload", PAYLOAD_WORDS), ("read-out image", RO_IMAGE_WORDS)):
+        # T-313 C-4: scan the declared code spans only -- the A6 payload's 3
+        # literals and the read-out image's 7 literals are data, not instructions.
+        for nm, w, pool in (("A6 payload", PAYLOAD_WORDS, PAYLOAD_POOL_WORDS),
+                            ("read-out image", RO_IMAGE_WORDS, RO_POOL_WORDS)):
             if nm == "read-out image" and not readout:
                 continue
-            v = _abi_gate(w, 0)
+            v = _abi_gate(w, pool)
             if v:
                 bad[nm] = v
     for nm, v in bad.items():
@@ -2811,10 +3010,10 @@ def run_round(link: "Link", confirm=None, merged: bool = False,
     + the read-back sweep); it is a third variant, not a modifier of the other
     two, and the CLI refuses --merged together with --readout.
     """
-    state: dict = {"hook_dirty": False, "guard": guard}
+    state: dict = {"hook_dirty": False, "guard": guard, "guard_gen": None}
     rc = 0                      # only read by _cleanup; a raised body keeps its exception
     try:
-        if guard is not None and not guard():     # T-307 D5: before ANY write
+        if not _arm_guard_ok(state, link):       # T-307 D5: before ANY write
             rc = EXIT_BRN_REFUSED
         elif memread:
             rc = _round_body_memread(link, state, confirm, mem_mode, mem_arg0, mem_arg1)
@@ -2851,16 +3050,29 @@ def _round_body(link: "Link", state: dict[str, bool], confirm=None) -> int:
         return ok
 
     def install(target: int, label: str) -> bool:
-        if not _arm_guard_ok(state):       # T-307 D5: fail-closed .brn guard before EVERY arm
-            log(f"{label}: NOT installed (the .brn guard refused)")
-            return False
-        # T-307 F1: the guard's 0x1008 sweep can run a host-path name copy over the staged
-        # layout-A code (T-252/T-255); re-verify the WHOLE staged image after the guard and
-        # immediately before the arm (nothing else runs in between).  Only when a guard ran.
-        if state.get("guard") is not None and not payload_ok(f"{label} post-guard"):
-            log(f"{label}: NOT installed (the staged image changed after the .brn guard)")
+        # T-307 D5: fail-closed .brn guard before EVERY arm.  T-313 C-3: if the
+        # link reconnected since that guard, re-run it (and the F1 staged-image
+        # re-verify) before writing; a reconnect during the write restores.
+        for _attempt in range(3):
+            if not _arm_guard_ok(state, link):
+                log(f"{label}: NOT installed (the .brn guard refused)")
+                return False
+            # T-307 F1: the guard's 0x1008 sweep can run a host-path name copy over the staged
+            # layout-A code (T-252/T-255); re-verify the WHOLE staged image after the guard and
+            # immediately before the arm (nothing else runs in between).  Only when a guard ran.
+            if state.get("guard") is not None and not payload_ok(f"{label} post-guard"):
+                log(f"{label}: NOT installed (the staged image changed after the .brn guard)")
+                return False
+            if _guard_gen_ok(state, link):
+                break
+        else:
+            log(f"{label}: NOT installed (the link reconnected across the .brn guard)")
             return False
         ok = write_hook(hook_block(target))
+        if not _guard_gen_ok(state, link):
+            log(f"{label}: the link reconnected during the arm -> restoring the slot")
+            restore()
+            return False
         log(f"{label}: {'installed' if ok else 'FAILED'}")
         return ok
 
@@ -2975,16 +3187,29 @@ def _round_body_merged(link: "Link", state: dict[str, bool], confirm=None) -> in
         return ok
 
     def install(target: int, label: str) -> bool:
-        if not _arm_guard_ok(state):       # T-307 D5: fail-closed .brn guard before EVERY arm
-            log(f"{label}: NOT installed (the .brn guard refused)")
-            return False
-        # T-307 F1: the guard's 0x1008 sweep can run a host-path name copy over the staged
-        # layout-A code (T-252/T-255); re-verify the WHOLE staged image after the guard and
-        # immediately before the arm (nothing else runs in between).  Only when a guard ran.
-        if state.get("guard") is not None and not payload_ok(f"{label} post-guard"):
-            log(f"{label}: NOT installed (the staged image changed after the .brn guard)")
+        # T-307 D5: fail-closed .brn guard before EVERY arm.  T-313 C-3: if the
+        # link reconnected since that guard, re-run it (and the F1 staged-image
+        # re-verify) before writing; a reconnect during the write restores.
+        for _attempt in range(3):
+            if not _arm_guard_ok(state, link):
+                log(f"{label}: NOT installed (the .brn guard refused)")
+                return False
+            # T-307 F1: the guard's 0x1008 sweep can run a host-path name copy over the staged
+            # layout-A code (T-252/T-255); re-verify the WHOLE staged image after the guard and
+            # immediately before the arm (nothing else runs in between).  Only when a guard ran.
+            if state.get("guard") is not None and not payload_ok(f"{label} post-guard"):
+                log(f"{label}: NOT installed (the staged image changed after the .brn guard)")
+                return False
+            if _guard_gen_ok(state, link):
+                break
+        else:
+            log(f"{label}: NOT installed (the link reconnected across the .brn guard)")
             return False
         ok = write_hook(hook_block(target))
+        if not _guard_gen_ok(state, link):
+            log(f"{label}: the link reconnected during the arm -> restoring the slot")
+            restore()
+            return False
         log(f"{label}: {'installed' if ok else 'FAILED'}")
         return ok
 
@@ -3288,10 +3513,23 @@ def _round_body_readout(link: "Link", state: dict[str, bool], confirm=None) -> i
         return ok
 
     def install(target: int, label: str) -> bool:
-        if not _arm_guard_ok(state):       # T-307 D5: fail-closed .brn guard before EVERY arm
-            log(f"{label}: NOT installed (the .brn guard refused)")
+        # T-307 D5 + T-313 C-3 (no F1 post-guard re-verify here: the read-out /
+        # memory-read rounds verify the whole code block with their own freshness
+        # check after the install).
+        for _attempt in range(3):
+            if not _arm_guard_ok(state, link):
+                log(f"{label}: NOT installed (the .brn guard refused)")
+                return False
+            if _guard_gen_ok(state, link):
+                break
+        else:
+            log(f"{label}: NOT installed (the link reconnected across the .brn guard)")
             return False
         ok = write_hook(hook_block(target))
+        if not _guard_gen_ok(state, link):
+            log(f"{label}: the link reconnected during the arm -> restoring the slot")
+            restore()
+            return False
         log(f"{label}: {'installed' if ok else 'FAILED'}")
         return ok
 
@@ -3548,10 +3786,23 @@ def _round_body_memread(link: "Link", state: dict[str, bool], confirm=None,
         return ok
 
     def install(target: int, label: str) -> bool:
-        if not _arm_guard_ok(state):       # T-307 D5: fail-closed .brn guard before EVERY arm
-            log(f"{label}: NOT installed (the .brn guard refused)")
+        # T-307 D5 + T-313 C-3 (no F1 post-guard re-verify here: the read-out /
+        # memory-read rounds verify the whole code block with their own freshness
+        # check after the install).
+        for _attempt in range(3):
+            if not _arm_guard_ok(state, link):
+                log(f"{label}: NOT installed (the .brn guard refused)")
+                return False
+            if _guard_gen_ok(state, link):
+                break
+        else:
+            log(f"{label}: NOT installed (the link reconnected across the .brn guard)")
             return False
         ok = write_hook(hook_block(target))
+        if not _guard_gen_ok(state, link):
+            log(f"{label}: the link reconnected during the arm -> restoring the slot")
+            restore()
+            return False
         log(f"{label}: {'installed' if ok else 'FAILED'}")
         return ok
 
@@ -3979,14 +4230,24 @@ def _zp_restore(io, emit) -> tuple[bool, tuple | None]:
     return ok, (tuple(back) if back is not None else None)
 
 
-def go_zeropop_run(io, mode: int, arg0: int, arg1: int, emit=print) -> dict:
+def go_zeropop_run(io, mode: int, arg0: int, arg1: int, emit=print,
+                   guard=None, guard_generation=None, guarded_at=None) -> dict:
     # P0/P0b/P1/P2/P3, then the restore-first finally.  `io` supplies
     # read16(off) -> (code, [4 words]), write16(off, words) -> (code, params),
     # cmd_data(op, params) -> (code, params, data).  It never sends 0x1025.
+    #
+    # T-313 C-3: ``guard`` is the caller's .brn guard, ``guard_generation`` the
+    # link's fresh-session counter and ``guarded_at`` the generation the caller's
+    # pre-round guard certified.  Every arm compares them: a reconnect since the
+    # guard re-runs the guard when the 0x124A slot is restored, and fails closed
+    # (restore + stop) when the slot holds the merged gadget (a guard's 0x1008
+    # would fire it).  A reconnect during the arm write itself restores and stops
+    # before the trigger.
     res = {"verdict": "INCONCLUSIVE", "reasons": [], "handle": None, "format": None,
            "objinfo": [], "blocks": {}, "state": None, "sweep": None,
-           "entry_checks": [], "restore_ok": None, "n": None}
+           "entry_checks": [], "restore_ok": None, "n": None, "guard_gen": guarded_at}
     armed = False
+    last_guarded = guarded_at
 
     def read_blk(off):
         code, blk = io.read16(off)
@@ -4004,9 +4265,33 @@ def go_zeropop_run(io, mode: int, arg0: int, arg1: int, emit=print) -> dict:
         return out
 
     def arm(target, expect0):
+        nonlocal last_guarded
+        if _C3_REGUARD and guard_generation is not None:
+            g = guard_generation()
+            if g != last_guarded:              # C-3: a reconnect since the guard
+                if expect0 != ZP_WORKER:
+                    res["reasons"].append(
+                        "the link reconnected while the 0x124A slot held an armed target; "
+                        "the .brn guard cannot be re-run safely -> restoring and stopping")
+                    emit("BRN GUARD: the link reconnected with the slot ARMED -> cannot "
+                         "re-run the guard safely -> restoring and stopping (nothing more armed)")
+                    return False
+                if guard is None or not guard():
+                    res["reasons"].append(
+                        "the .brn guard could not be re-run after a link reconnect -> "
+                        "refusing to arm (fail-closed)")
+                    emit("BRN GUARD: REFUSED after a reconnect -- nothing armed")
+                    return False
+                last_guarded = guard_generation()
+                res["guard_gen"] = last_guarded
         code, blk = io.read16(ZP_HOOK_OFF)
         if code != 0x2001 or blk is None or len(blk) != 4:
             res["reasons"].append(f"the 0x124A read before the {target:#010x} arm failed")
+            return False
+        if _C3_REGUARD and guard_generation is not None and guard_generation() != last_guarded:
+            res["reasons"].append(
+                "the link reconnected during the arm read; the .brn guard is stale -> "
+                "refusing to arm (fail-closed)")
             return False
         blk = [int(w) & 0xFFFFFFFF for w in blk]
         if blk[0] != expect0:
@@ -4023,6 +4308,13 @@ def go_zeropop_run(io, mode: int, arg0: int, arg1: int, emit=print) -> dict:
         code2, back = io.read16(ZP_HOOK_OFF)
         ok = (code == 0x2001 and code2 == 0x2001 and back is not None
               and list(back) == words)
+        if _C3_REGUARD and guard_generation is not None and guard_generation() != last_guarded:
+            res["reasons"].append(
+                "the link reconnected during the arm write; the .brn guard is stale -> "
+                "restoring and stopping before any trigger")
+            emit("BRN GUARD: the link reconnected during the arm -> the slot is restored "
+                 "and the round stops (no trigger)")
+            return False
         emit(f"ARM 0x124A <- {target:#010x}: {'PASS' if ok else 'FAIL'} "
              f"(dword3 {blk[3]:#010x} from the fresh read)")
         if not ok:
@@ -4212,6 +4504,10 @@ class _ZpLinkIO:
     def __init__(self, link):
         self._link = link
 
+    def generation(self):
+        # T-313 C-3: the link's fresh-session counter (brn_guard / re-guard check)
+        return getattr(self._link, "generation", 0)
+
     def read16(self, off):
         code, params = self._link.read16(off)
         return code, [int(w) & 0xFFFFFFFF for w in params[1:5]]
@@ -4248,15 +4544,19 @@ def run_zeropop_live(mode: int, arg0: int, arg1: int) -> int:
             log(f"ABORT: cannot open the camera: {exc}")
             return 3
         io = _ZpLinkIO(link)
-        # T-307 D5: the .brn guard once, before the round's first arm.  A second guard
-        # between the round's two arms is impossible by design: the slot holds the
-        # merged gadget then and a 0x1008 on a JPG would itself fire it; no card event
-        # occurs inside a zero-pop round.
+        # T-307 D5: the .brn guard before the round's first arm.  T-313 C-3: the
+        # guard is re-run before a later arm if the link reconnects (go_zeropop_run);
+        # between the round's two arms the slot holds the merged gadget, so a guard
+        # there is impossible (a 0x1008 on a JPG would fire it) -- a reconnect in
+        # that window makes the round restore and stop instead of arming again.
+        guarded_at = io.generation()
         if not brn_guard(io, log):
             log("REFUSED: the standing .brn rule -- nothing armed, the camera untouched")
             return EXIT_BRN_REFUSED
         try:
-            res = go_zeropop_run(io, mode, arg0, arg1, emit=log)
+            res = go_zeropop_run(io, mode, arg0, arg1, emit=log,
+                                 guard=lambda: brn_guard(io, log),
+                                 guard_generation=io.generation, guarded_at=guarded_at)
         finally:
             link.close_session()
         log(f"VERDICT {res['verdict']}")

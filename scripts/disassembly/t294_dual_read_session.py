@@ -79,6 +79,11 @@ def preflight(mod):
         sel()
         if mod._check_image_zeropop() != 0:
             fails.append(f"the tool's {name} image checks failed")
+        # T-313 C-4: the widened in-process ABI gate on the image this driver flies
+        viol = mod.abi_gate_current()
+        if viol:
+            fails.append(f"the {name} image writes a callee-saved register at "
+                         f"word(s) {viol[:6]} (T-313 C-4)")
     for test in ("tests/t294-m4i-image-audit.py", "tests/t294-m4i-emulation.py",
                  "tests/t300-abi-gates.py"):      # T-307 D7: the standing ABI gate (m2 + m4i)
         path = os.path.join(repo, test)
@@ -123,13 +128,21 @@ def _p0(io):
     return int(blk[0]) & 0xFFFFFFFF
 
 
-def _round(mod, io, sel, name, mode, src, ln, data_parts=None):
+def _round(mod, io, sel, name, mode, src, ln, data_parts=None, gstate=None):
     """One armed round: select, P0, run, the strict checks, the read-back burst."""
     sel()
     free_head = _p0(io)
     if free_head is None:
         return None
-    res = mod.go_zeropop_run(io, mode, src, ln, emit=print)
+    gstate = gstate if gstate is not None else {"at": io.generation()}
+    # T-313 C-3: go_zeropop_run re-runs this guard before an arm if the link
+    # reconnected since ``gstate["at"]``.
+    res = mod.go_zeropop_run(io, mode, src, ln, emit=print,
+                             guard=lambda: _brn_guard(mod, io),
+                             guard_generation=io.generation,
+                             guarded_at=gstate["at"])
+    if res.get("guard_gen") is not None:
+        gstate["at"] = res["guard_gen"]
     st = res.get("state")
     saved_r1 = (int(st[1]) & 0xFFFFFFFF) if st else None
     v = res.get("verdict")
@@ -180,7 +193,9 @@ def _brn_guard(mod, io):
     arming. Stated blind spot: the camera's PTP listing is format-filtered and
     may not expose non-media files -- the session plan carries the owner's
     card-state attestation as the authoritative check; this guard is the
-    driver-side backstop."""
+    driver-side backstop.  T-313 C-3: a USB reconnect during the sweep makes the
+    enumeration a partial one -> REFUSE (fail-closed)."""
+    gen0 = io.generation()
     code, _params, data = io.cmd_data(0x1007, [0x00010001, 0, 0])
     if code != 0x2001:
         print(f"T294 BRN GUARD: GetObjectHandles 0x1007 -> {code:#06x} "
@@ -213,6 +228,11 @@ def _brn_guard(mod, io):
               f"handles {unread} -> REFUSING (fail-closed: the card state cannot be "
               f"verified)", flush=True)
         return False
+    if io.generation() != gen0:
+        print("T294 BRN GUARD: REFUSING (fail-closed) -- the USB link reconnected "
+              "during the sweep; the card state was not verified in one session",
+              flush=True)
+        return False
     print(f"T294 BRN GUARD: PASS -- no '.brn' (UTF-16) among the {len(handles)} "
           f"enumerated card objects (best-effort: the PTP listing is "
           f"format-filtered; the session plan carries the owner's card-state "
@@ -234,15 +254,17 @@ def run_live(mod):
             print("T294 REFUSED: the standing .brn rule -- nothing armed, "
                   "the camera untouched; check the card and retry", flush=True)
             return 1
+        gstate = {"at": io.generation()}     # T-313 C-3: the generation the guard certified
         mod.use_memread_layout_b()
         # ---- round 0: the re-pin (the m2) ----
-        if _round(mod, io, mod.use_m2_image, "re-pin", 2, REPIN[0], REPIN[1]) is None:
+        if _round(mod, io, mod.use_m2_image, "re-pin", 2, REPIN[0], REPIN[1],
+                  gstate=gstate) is None:
             return 1
         # ---- experiment 2 FIRST: the m4i discriminator ----
         m4i_parts = []
         for k in range(M4I_ROUNDS):
             data = _round(mod, io, mod.use_m4i_image, f"m4i-{k + 1}", 4, 0, 0x160,
-                          data_parts=m4i_parts)
+                          data_parts=m4i_parts, gstate=gstate)
             if data is None:
                 return 1
         flat_m4i = m4i_parts[0][1]
@@ -264,7 +286,7 @@ def run_live(mod):
         parts = []
         for idx, (src, ln) in enumerate(CHUNKS, 1):
             data = _round(mod, io, mod.use_m2_image, f"payload-{idx}", 2, src, ln,
-                          data_parts=parts)
+                          data_parts=parts, gstate=gstate)
             if data is None:
                 return 1
         blob = b"".join(struct.pack("<I", w) for _, d in parts for w in d)

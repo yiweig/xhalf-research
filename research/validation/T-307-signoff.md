@@ -414,3 +414,22 @@ All live paths reviewed (legacy CLI `--run`, CLI zero-pop, t294, t300) meet the 
 - the `.brn` guard runs on every `--run` path, before any arm;
 - pins and gates are checked before any USB access, and fail closed;
 - every exit path either restores and reads back, or ends with an explicit power-cycle warning.
+
+## T-313 addendum (2026-12-04, analyst)
+
+C-3 and C-4 were approved by the owner as requirements and are implemented and
+verified under T-313 (XHF-529). The bodies above are the historical T-307 record;
+the current hashes supersede the "files under review" table:
+
+- `tools/h12/sidc-payload.py` `5cc2c9b5…` (was `20b2ad5a…`)
+- `scripts/disassembly/t294_dual_read_session.py` `145fabd1…` (unchanged since `822c2a0f…`)
+- `scripts/disassembly/t300_strap_read_session.py` `9eb693be…` (the `db34d003…` above predates the lead's item-D F107 comment at `82e7980`, which made it `b81d12db…`)
+
+C-3: the once-per-session zero-pop guard is now re-run before the next arm after a
+reconnect (restore+stop when the slot is armed); `RESIDUAL.t300.brn_after_midsession_reconnect`
+is now the counted PASS `Q8.c3.t300.brn_after_midsession_reconnect` (0 arms after the
+change). C-4: the classifier is widened; the new corpus and pinned-image properties
+pass (0 under-approximation on a capstone 5.0.7 differential; 0 disagreement with the
+standing gate on the pinned code). The standing gate file itself remains narrow
+(outside the T-313 grant); see `research/tooling/T-313-driver-conditions-c3-c4.md` §7.
+Suite 145/145, controls 20/20.

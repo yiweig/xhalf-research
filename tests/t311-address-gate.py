@@ -52,10 +52,14 @@ PINS = {
              "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68"),
     "rsvcap": ("research/captures/f100-discriminator-2026-12-03.bin", 568,
                "9638e9a249651e78a0dc58d74f61856db6f95c87a6f10ff0744e9f91f55cc6dd"),
-    "strapcap": ("research/captures/t300-strap-block-2026-12-03.txt", 1094,
-                 "5053c2f24166af912a5c0a22a360e3ade16d96cfee8b6c7c0d79f116abe0ee95"),
+    # (2026-12-04, lead) the capture file was appended with the dated F107 correction
+    # note (the owner's item D, commit b9ecae8): size 1094 -> 1899, hash 5053c2f2... ->
+    # 711fd24d...; the NUMERIC capture lines are unchanged (see the record note in
+    # research/validation/T-311.md). Pin updated to the current file.
+    "strapcap": ("research/captures/t300-strap-block-2026-12-03.txt", 1899,
+                 "711fd24defc8c386148c7b592e9085465cfd47fb8b66a52ca7dc6497ce3426a6"),
     "driver": ("scripts/disassembly/t300_strap_read_session.py", None,
-               "db34d0031f4941829461814a2245daa56689a97ae3c516aa06b109e5856e5d6b"),
+               "9eb693be3a6d8039f3d364953f86373ded30cb58baf940ed78b8d0fa458e7cbc"),
 }
 
 VERBOSE = "--verbose" in sys.argv

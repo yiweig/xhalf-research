@@ -10,6 +10,8 @@ exactly `count` times (asserted), so a mutation cannot silently miss.
   R1-R8   T-307 REVERT controls: undo one D-fix on a copy -> its property PASS -> FAIL.
   R9-R10  T-307 F1/F2 follow-up revert controls (P1 retired: F2 is fixed; R10 reverts it).
   R11-R12 T-307 F3 revert controls (P2 retired: F3 is fixed; R11/R12 revert its two halves).
+  R13-R14 T-313 C-3/C-4 revert controls (owner requirements: re-guard after a
+          reconnect; the widened ABI classifier).
 
 Usage: python3 -I tests/t306-mutation-controls.py [--only C1,R3,...]
        (exit 0 iff every selected control bites)
@@ -29,18 +31,18 @@ ORIG = {
     "t294": os.path.join(REPO, "scripts", "disassembly", "t294_dual_read_session.py"),
     "t300": os.path.join(REPO, "scripts", "disassembly", "t300_strap_read_session.py"),
 }
-PINS = {   # the T-307 fixed files under review
-    "tool": "20b2ad5af1056bf3cf8123e94f3cf33a15b019e25cf6b1e1813b956fe62b9032",
-    "t294": "822c2a0f2412c4537500f781a0cc72920cd71f9750d2c2218852306543b21700",
-    "t300": "db34d0031f4941829461814a2245daa56689a97ae3c516aa06b109e5856e5d6b",
+PINS = {   # the T-307/T-313 fixed files under review
+    "tool": "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3",
+    "t294": "145fabd112fc891bca063fd4b8490415cf2f2af4e374c9593c826015cd670055",
+    "t300": "9eb693be3a6d8039f3d364953f86373ded30cb58baf940ed78b8d0fa458e7cbc",
 }
 Q1_LEGACY = ["--only", "q1", "--modes", "default,merged", "--drivers", "", "--no-sweep",
              "--no-sigterm"]
 D1_NEW = 'state["hook_dirty"] = (not ok) or list(words) != FAMILY'
 D6_NEW = "            unread.append(hex(cand))       # T-307 D6: fail-closed -- never skip a handle\n"
-F1_CHECK = ('        if state.get("guard") is not None and not payload_ok(f"{label} post-guard"):\n'
-            '            log(f"{label}: NOT installed (the staged image changed after the .brn guard)")\n'
-            '            return False\n')
+F1_CHECK = ('            if state.get("guard") is not None and not payload_ok(f"{label} post-guard"):\n'
+            '                log(f"{label}: NOT installed (the staged image changed after the .brn guard)")\n'
+            '                return False\n')
 SAFE_LOG = "    try:\n        log(msg)\n    except Exception:\n        pass\n"
 SAFE_EMIT = "    try:\n        emit(msg)\n    except Exception:\n        pass\n"
 F3_CLEAN = ('        try:        # T-307 F3: the one pre-restore message swallows even a signal, so the restore runs\n'
@@ -92,8 +94,8 @@ CONTROLS = [
      Q1_LEGACY, ["Q1.cli.default.ctrl_c_at_pause_then_in_cleanup",
                  "Q1.cli.merged.ctrl_c_at_pause_then_in_cleanup"], True, False),
     ("R5 REVERT D5 (no .brn guard in the tool: run_round, install, zero-pop)", "tool",
-     [("    return True if guard is None else bool(guard())", "    return True", 1),
-      ("        if guard is not None and not guard():", "        if False:", 1),
+     [("    if not guard():\n        return False\n",
+       "    state[\"guard_gen\"] = getattr(link, \"generation\", None)\n    return True\n", 1),
       ("        if not brn_guard(io, log):\n", "        if False:\n", 1)],
      ["--only", "q4", "--modes", "default,merged,zeropop", "--drivers", ""],
      ["Q4.cli.default.brn_on_card_blocks_arm", "Q4.cli.merged.brn_on_card_blocks_arm",
@@ -144,6 +146,15 @@ CONTROLS = [
      ["--only", "q7", "--modes", "default,merged", "--drivers", ""],
      ["Q7.cli.default.ki_in_prerestore_log_still_restores",
       "Q7.cli.merged.ki_in_prerestore_log_still_restores"], True, False),
+    # ---- T-313 C-3/C-4: revert controls for the two owner-approved requirements ----
+    ("R13 REVERT C-4 (the narrow T-300 classifier)", "tool",
+     [("_ABI_WIDENED = True", "_ABI_WIDENED = False", 1)],
+     ["--only", "q8", "--modes", "", "--drivers", "", "--no-sweep", "--no-sigterm"],
+     ["Q8.c4.classifier_corpus"], True, False),
+    ("R14 REVERT C-3 (no zero-pop re-guard after a reconnect)", "tool",
+     [("_C3_REGUARD = True", "_C3_REGUARD = False", 1)],
+     ["--only", "q8", "--modes", "zeropop", "--drivers", "t300", "--no-sweep", "--no-sigterm"],
+     ["Q8.c3.t300.brn_after_midsession_reconnect"], True, False),
 ]
 
 

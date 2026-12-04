@@ -45,7 +45,7 @@ PROBED = {
     "tests/t302-validation.py": "1072929e83ae64ac7a5d1e6bb5d8a593e8eb65ad1d3e90eebc1447e579f940f1",
     "tests/t300-validation.py": "b36dad0460829eae6d1ad356ed7046a49e604ac46f5b6fc49f8409f217c6de51",
     "scripts/disassembly/t300_strap_read_session.py":
-        "db34d0031f4941829461814a2245daa56689a97ae3c516aa06b109e5856e5d6b",
+        "9eb693be3a6d8039f3d364953f86373ded30cb58baf940ed78b8d0fa458e7cbc",
     UPD_REL: UPD_SHA,
     APP_REL: APP_SHA,
 }

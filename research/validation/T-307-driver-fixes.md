@@ -98,3 +98,12 @@ Outputs, on the final files:
 - `python3 -I tests/t306-mutation-controls.py`: stops at its pin assert, `tool hash drifted: 20b2ad5a...` (the validator's pin holds the previous hash; not edited).
 - All 0 FAIL: t294 audit 55 / emulation 33 / build 161; t300 audit 56 / emulation 66 / build 26 / abi 13; t276 94; t278 382; t281 145; t286 181; t240 17/17; t241 22/22; t246 32/32; t247 104/104; t256 68; t259 110; t262 153; t268 all pass.
 - `t253` W5.9 still fails (pre-existing, as in the sign-off).
+
+## T-313 addendum (2026-12-04, analyst)
+
+The hashes above are the T-307 snapshot. T-313 (XHF-529) changed the tool and both
+drivers again: `tools/h12/sidc-payload.py` `5cc2c9b5…`, t294 `145fabd1…`, t300
+`9eb693be…`, the T-306 suite `f32ec7aa…`, the controls `ce98017c…`. The pin drift
+this record notes ("stops at its pin assert, `tool hash drifted`") is fixed: the
+controls now pin the T-313 hashes and run 20/20. See
+`research/tooling/T-313-driver-conditions-c3-c4.md`.
