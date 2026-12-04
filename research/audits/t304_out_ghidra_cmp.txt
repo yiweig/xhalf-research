@@ -1,0 +1,11 @@
+pass1:
+compared 1192 decoded words (of 1283 listed); mismatches 0
+planted-mutation control: mismatches 1 (expected 1) -> BITES
+pass2:
+compared 235 decoded words (of 235 listed); mismatches 0
+planted-mutation control: mismatches 1 (expected 1) -> BITES
+cbc70243523299a8451c3ed51e14d1bde7caaba60e16af616e78fa42bb90d5c7  /var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T//xhf-audit-t304-1/ghidra_out.txt
+f0bb2cd01654f922742588d7143ae385ed6488e6e87aec1ed431a08f77f0b021  /var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T//xhf-audit-t304-2/ghidra_out2.txt
+    1283 /var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T//xhf-audit-t304-1/ghidra_out.txt
+     235 /var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T//xhf-audit-t304-2/ghidra_out2.txt
+    1518 total

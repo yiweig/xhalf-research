@@ -1,0 +1,7 @@
+K1 planted branch -> exits: ['return'] PASS
+K1 real bytes      -> exits: [] PASS
+K2 planted crypto  -> [('word@data', '0x4009f000', 'SHA256 K0'), ('bytes', '0x4009f100', 'AES S-box')] PASS
+K2 real bytes      -> []
+K3 planted literal -> ['0x400001f0', '0x40000d14'] PASS
+K4 gate target 0x4001be58 -> reached ['0x4001be58', '0x4001be5c'] calls [] exits ['return'] PASS
+   0x4001bd54 word 1a00003f (bne, cond=1) target 4001be58; 0x4001bd50 word e2505000 (subs r5,r0,#0)

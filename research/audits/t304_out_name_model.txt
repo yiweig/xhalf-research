@@ -1,0 +1,7 @@
+pins OK (42 words) and branch arithmetic OK
+all-zero param bytes                 -> name='D:\\firmware.brn' idx=0  ISP(0x4000fc70) branch=False
+override name 'firmware', ext 0      -> name='D:\\firmware.brn' idx=8  ISP(0x4000fc70) branch=True
+override name 'FW', ext 0            -> name='D:\\FW.brn'       idx=2  ISP(0x4000fc70) branch=True
+override 'UPD', ext 'BRN'            -> name='D:\\UPD.BRN'      idx=3  ISP(0x4000fc70) branch=False
+override 'X', ext 'bin'              -> name='D:\\X.bin'        idx=1  ISP(0x4000fc70) branch=False
+override 'X', ext 'b' then NULs      -> name='D:\\X.b'          idx=1  ISP(0x4000fc70) branch=False

@@ -1,0 +1,13 @@
+root 400172ac: reached 79827 instructions (56.1% of text words), 1844 roots
+   string 4008b51e sdCmd56 refs:4002027c
+   string 400941ac signature = [0x%x]
+ refs:40013e40*
+   string 40095967 CMD56 refs:4001fec4,40020124,40020198,400201cc,400201f0,40023aec,40023b0c
+   string 4009596d Err CMD56 %c DMA Fail, Err:%x
+ refs:400200fc
+   string 40096961 signature   = [0x%x]
+ refs:40025734*,4002665c,4002d9c0*,4002fac4*,400346fc*,4003b5f4*
+   string 40097473 signature       [0x%x]
+ refs:4002b2d0,4003d198
+   string 40097f56 NAND header signature err
+ refs:4002f868*

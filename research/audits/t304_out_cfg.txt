@@ -1,0 +1,44 @@
+reached 41 instrs; range [40000c68,40000d0c)
+  call  40000c6c -> 4000e558
+  call  40000c74 -> 4001aaac
+  call  40000c78 -> 4001b4e4
+  call  40000c7c -> 4001b744
+  call  40000cd4 -> 4002bde8
+  call  40000cd8 -> 4001be6c
+  call  40000ce0 -> 4001dbe8
+  call  40000ce8 -> 4001baa8
+  call  40000cf0 -> 4001d7f0
+  call  40000cfc -> 4007ac04
+  call  40000d08 -> 4007ac04
+--- control: same start, no avoid
+reached 277 instrs; range [40000c68,400010ec)
+  exit  jumptable 40000d40 0000000c
+  exit  return 400010e8
+--- control: from entry avoiding card path (must show a return exit)
+reached 202 instrs; range [400009c4,400010ec)
+  exit  jumptable 40000a98 0000000c
+  exit  return 400010e8
+--- gate 0x4001bd44 from entry avoiding callback blx 0x4001be44
+reached 70 instrs; range [4001bd44,4001be60)
+  call  4001bd4c -> 4002b7fc
+  call  4001bd58 -> 4006b194
+  call  4001bd6c -> 4007f6dc
+  call  4001bd84 -> 4001c78c
+  call  4001bdbc -> 4001d304
+  call  4001bdcc -> 4001d304
+  call  4001bde0 -> 400821ac
+  call  4001bdf0 -> 40088178
+  call  4001be00 -> 400821ac
+  call  4001be10 -> 40088178
+  call  4001be28 -> 4001d304
+  call  4001be30 -> 4007f830
+  call  4001be34 -> 4001c77c
+  call  4001be40 -> 4001c77c
+  call  4001be4c -> 4002fbfc
+  call  4001be54 -> 4002fbfc
+  exit  return 4001be5c
+--- 0x4000f270 exits / 0x4001219c exits
+reached 598 instrs; range [4000f270,4000fbe8)
+  exit  return 4000fbe4
+reached 112 instrs; range [4001219c,4001236c)
+  exit  jumptable 40012264 00000004
