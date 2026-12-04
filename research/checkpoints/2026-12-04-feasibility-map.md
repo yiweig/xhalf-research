@@ -1,5 +1,28 @@
 # The X half (X-HF1) execution & recovery feasibility map — 2026-12-04
 
+> **CORRECTION NOTE (dated 2026-12-04, added after the T-303..T-306 tooling audit; this map's body is NOT rewritten).**
+> The blind evidence audit T-304 (sealed `e8fc93a`; reconciled `7b70714`) and the negatives inventory T-305 (`c60ac38`) falsified parts of this map. Read the affected sections against these records.
+>
+> - **Failure F107 (XHF-521).** On this unit the strap name is blank (T-300), so the default `D:\firmware.brn` goes to the generic boot loader `0x4000F270`, **not** to the card ISP. The ISP mechanism stands. Automatic card entry into it on this unit is CONTRADICTED.
+> - **Failure F108 (XHF-522).** The ISP's DRAMPAR3 reject (rc 0xF) can follow write-shaped calls. "Rejection before any write" holds only for the checksum, storage-type and first-pass size-fit rejects.
+>
+> **Sections invalidated or narrowed:**
+>
+> - **§1** (the H13 summary: "the designed cold-recovery path", "the recovery agent").
+> - **§3 #1** ("exactly one automatic volatile route"; F104 re-scoped). **§3 #3** (the C1 commit-point and `0x400009D8` caveats). **§3 #4** ("rejection returns before any write-shaped call"; the C4 refinements). **§3 #5** (a property of the four containers, not of the routine). **§3 #6** (the asymmetry argument assumes ISP entry).
+> - **§5's `.brn` row** (the mechanism sentence is corrected in AGENTS.md).
+> - **§6's "The four `FPUPDATE.DAT` files are your recovery images"** advice. With a blank strap name, a card file at the default name is *booted* by `0x4000F270`, not installed by the ISP. Do not rely on that advice.
+>
+> **Also corrected (T-305):**
+>
+> - **N5:** the no-crypto negative now rests on T-305's crypto-constant scanner.
+> - **N11:** "(and so its installer)" is unsupported.
+> - **N12:** `RawCBootGet` has 6 callers, not 3.
+> - **Five existing-test defects** are recorded, with replacement tests in T-305; the original tests were not edited.
+>
+> The current H13 state is the 2026-12-04 header on XHF-27.
+
+
 **What this is.** AGENTS.md's success criterion for this phase is "a validated, bounded
 execution/recovery feasibility map that separates demonstrated primitives from missing edges
 and persistent-write hazards, and identifies the smallest decisive next experiment." This
