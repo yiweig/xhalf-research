@@ -1,0 +1,14 @@
+HVC #0 (AL)                              e1400070  ghidra: hvc #0x0                           capstone: hvc #0
+HVC #0xb2ca (AL)                         e14b2c7a  ghidra: hvc #0xb2ca                        capstone: hvc #0xb2ca
+ERET (AL)                                e160006e  ghidra: <undefined>                        capstone: eret
+SMC #0 (AL)                              e1600070  ghidra: smc 0x0                            capstone: smc #0
+SWP r1,r3,[r2]                           e1021093  ghidra: swp r1,r3,r2                       capstone: swp r1, r3, [r2]
+SWP with SBZ[11:8]=F                     e1021f93  ghidra: <undefined>                        capstone: swp r1, r3, [r2]
+SMLAD Rd1 Rn2 Rm3 Ra0                    e7010312  ghidra: smlad r1,r2,r3,r0                  capstone: smlad r1, r2, r3, r0
+SMLAD Ra=1111 (is SMUAD)                 e701f312  ghidra: smlad r1,r2,r3,pc                  capstone: smuad r1, r2, r3
+SMLSD Ra=0                               e7010352  ghidra: smlsd r1,r2,r3,r0                  capstone: smlsd r1, r2, r3, r0
+SMLSD Ra=1111 (is SMUSD)                 e701f352  ghidra: smusd r1,r2,r3                     capstone: smusd r1, r2, r3
+USAD8 Rd1 Rn2 Rm3                        e781f312  ghidra: usad8 pc,r2,r3                     capstone: usad8 r1, r2, r3
+USADA8 Rd1 Rn2 Rm3 Ra4                   e7814312  ghidra: usada8 r4,r2,r3,r1                 capstone: usada8 r1, r2, r3, r4
+USADA8 Rd1 Rn2 Rm3 Ra0                   e7810312  ghidra: usada8 r0,r2,r3,r1                 capstone: usada8 r1, r2, r3, r0
+SMLAD Rd=15 Ra=0 (070f0030 form, AL)     e70f0033  ghidra: smuadx pc,r3,r0                    capstone: smladx pc, r3, r0, r0

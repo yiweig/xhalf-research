@@ -1,0 +1,282 @@
+{
+ "UPD": {
+  "words": 166528,
+  "xh_class_counts": {
+   "b": 17638,
+   "none": 124764,
+   "movw": 1752,
+   "movt": 140,
+   "bl": 12485,
+   "ldr_literal": 9746,
+   "blx_imm": 3
+  },
+  "buckets": [
+   {
+    "key": [
+     "capstone",
+     "agree",
+     "neither-claims"
+    ],
+    "n": 124764,
+    "examples": []
+   },
+   {
+    "key": [
+     "ghidra",
+     "agree",
+     "neither-claims"
+    ],
+    "n": 124764,
+    "examples": []
+   },
+   {
+    "key": [
+     "capstone",
+     "agree",
+     "b"
+    ],
+    "n": 17638,
+    "examples": []
+   },
+   {
+    "key": [
+     "ghidra",
+     "agree",
+     "b"
+    ],
+    "n": 17638,
+    "examples": []
+   },
+   {
+    "key": [
+     "capstone",
+     "agree",
+     "bl"
+    ],
+    "n": 12485,
+    "examples": []
+   },
+   {
+    "key": [
+     "ghidra",
+     "agree",
+     "bl"
+    ],
+    "n": 12485,
+    "examples": []
+   },
+   {
+    "key": [
+     "capstone",
+     "agree",
+     "ldr_literal"
+    ],
+    "n": 9746,
+    "examples": []
+   },
+   {
+    "key": [
+     "ghidra",
+     "agree",
+     "ldr_literal"
+    ],
+    "n": 9746,
+    "examples": []
+   },
+   {
+    "key": [
+     "capstone",
+     "agree",
+     "movw"
+    ],
+    "n": 1752,
+    "examples": []
+   },
+   {
+    "key": [
+     "ghidra",
+     "agree",
+     "movw"
+    ],
+    "n": 1752,
+    "examples": []
+   },
+   {
+    "key": [
+     "capstone",
+     "agree",
+     "movt"
+    ],
+    "n": 140,
+    "examples": []
+   },
+   {
+    "key": [
+     "ghidra",
+     "agree",
+     "movt"
+    ],
+    "n": 140,
+    "examples": []
+   },
+   {
+    "key": [
+     "capstone",
+     "agree",
+     "blx_imm"
+    ],
+    "n": 3,
+    "examples": []
+   },
+   {
+    "key": [
+     "ghidra",
+     "agree",
+     "blx_imm"
+    ],
+    "n": 3,
+    "examples": []
+   }
+  ]
+ },
+ "APP": {
+  "words": 3727616,
+  "xh_class_counts": {
+   "b": 245410,
+   "none": 2982169,
+   "movw": 42155,
+   "movt": 8011,
+   "ldr_literal": 184945,
+   "bl": 262203,
+   "blx_imm": 2723
+  },
+  "buckets": [
+   {
+    "key": [
+     "capstone",
+     "agree",
+     "neither-claims"
+    ],
+    "n": 2982169,
+    "examples": []
+   },
+   {
+    "key": [
+     "ghidra",
+     "agree",
+     "neither-claims"
+    ],
+    "n": 2982169,
+    "examples": []
+   },
+   {
+    "key": [
+     "capstone",
+     "agree",
+     "bl"
+    ],
+    "n": 262203,
+    "examples": []
+   },
+   {
+    "key": [
+     "ghidra",
+     "agree",
+     "bl"
+    ],
+    "n": 262203,
+    "examples": []
+   },
+   {
+    "key": [
+     "capstone",
+     "agree",
+     "b"
+    ],
+    "n": 245410,
+    "examples": []
+   },
+   {
+    "key": [
+     "ghidra",
+     "agree",
+     "b"
+    ],
+    "n": 245410,
+    "examples": []
+   },
+   {
+    "key": [
+     "capstone",
+     "agree",
+     "ldr_literal"
+    ],
+    "n": 184945,
+    "examples": []
+   },
+   {
+    "key": [
+     "ghidra",
+     "agree",
+     "ldr_literal"
+    ],
+    "n": 184945,
+    "examples": []
+   },
+   {
+    "key": [
+     "capstone",
+     "agree",
+     "movw"
+    ],
+    "n": 42155,
+    "examples": []
+   },
+   {
+    "key": [
+     "ghidra",
+     "agree",
+     "movw"
+    ],
+    "n": 42155,
+    "examples": []
+   },
+   {
+    "key": [
+     "capstone",
+     "agree",
+     "movt"
+    ],
+    "n": 8011,
+    "examples": []
+   },
+   {
+    "key": [
+     "ghidra",
+     "agree",
+     "movt"
+    ],
+    "n": 8011,
+    "examples": []
+   },
+   {
+    "key": [
+     "capstone",
+     "agree",
+     "blx_imm"
+    ],
+    "n": 2723,
+    "examples": []
+   },
+   {
+    "key": [
+     "ghidra",
+     "agree",
+     "blx_imm"
+    ],
+    "n": 2723,
+    "examples": []
+   }
+  ]
+ }
+}

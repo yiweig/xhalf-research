@@ -1,0 +1,615 @@
+{
+ "UPD": {
+  "n": 3287,
+  "tally": {
+   "C-only|ldrd": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 423
+   },
+   "C-only|strd": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 490
+   },
+   "C-only|strh": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 545
+   },
+   "C-only|mul": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 480
+   },
+   "C-only|mvns": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 1
+   },
+   "C-only|ldrsht": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 4
+   },
+   "C-only|cmn": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 357
+   },
+   "C-only|cmp": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 183
+   },
+   "C-only|ldrsh": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 2
+   },
+   "C-only|mrs": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 46
+   },
+   "G-only|stmdb": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 10
+   },
+   "C-only|eret": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 1
+   },
+   "C-only|stmdb": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 254
+   },
+   "C-only|usub16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 8
+   },
+   "C-only|stmda": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 102
+   },
+   "G-only|smc": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 49
+   },
+   "C-only|uqsub16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 28
+   },
+   "C-only|hvc": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 17
+   },
+   "C-only|uhasx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 2
+   },
+   "C-only|uhsub16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 33
+   },
+   "C-only|qdsub": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 32
+   },
+   "C-only|uqsax": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 6
+   },
+   "C-only|ldrh": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 7
+   },
+   "C-only|mvn": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 7
+   },
+   "C-only|tst": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 8
+   },
+   "C-only|teq": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 64
+   },
+   "C-only|qsub16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 37
+   },
+   "C-only|qadd": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 2
+   },
+   "C-only|qdadd": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 5
+   },
+   "G-only|mcr": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 28
+   },
+   "G-only|mcrr": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1
+   },
+   "C-only|shasx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 19
+   },
+   "C-only|qsax": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 10
+   },
+   "C-only|qasx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 5
+   },
+   "C-only|uqasx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 3
+   },
+   "G-only|mrc": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1
+   },
+   "C-only|usax": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 2
+   },
+   "C-only|qsub": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 3
+   },
+   "G-only|ldc": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1
+   },
+   "C-only|fldmdbx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 1
+   },
+   "C-only|uasx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 1
+   },
+   "G-only|stc": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 2
+   },
+   "C-only|shsax": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 2
+   },
+   "C-only|fstmdbx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 5
+   }
+  }
+ },
+ "APP": {
+  "n": 116956,
+  "tally": {
+   "C-only|ldrd": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 9604
+   },
+   "C-only|ldrsh": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 1420
+   },
+   "C-only|strh": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 9199
+   },
+   "C-only|cmp": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 10390
+   },
+   "C-only|stmdb": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 8166
+   },
+   "G-only|smc": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1028
+   },
+   "C-only|mul": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 1734
+   },
+   "C-only|strd": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 10943
+   },
+   "C-only|teq": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 9342
+   },
+   "C-only|ldrsht": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 2835
+   },
+   "C-only|msr": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 12
+   },
+   "C-only|mrs": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 5920
+   },
+   "G-only|ldrd": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 688
+   },
+   "G-only|strd": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1241
+   },
+   "C-only|mvns": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 1062
+   },
+   "C-only|ldrh": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 2029
+   },
+   "G-only|stmdb": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 168
+   },
+   "C-only|eret": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 1
+   },
+   "C-only|tst": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 2708
+   },
+   "C-only|cmn": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 10475
+   },
+   "C-only|ldrsb": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 1300
+   },
+   "G-only|mrc2": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 55
+   },
+   "C-only|qsub": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 240
+   },
+   "C-only|ldrht": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 4249
+   },
+   "C-only|muls": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 456
+   },
+   "C-only|stmib": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 924
+   },
+   "C-only|ldrsbt": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 2549
+   },
+   "C-only|qadd": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 326
+   },
+   "G-only|mrc": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 276,
+    "llvm-v7ve-rejects|llvm-v8a-decodes": 1,
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 4
+   },
+   "G-only|stc": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 256
+   },
+   "C-only|smulwb": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 87
+   },
+   "C-only|swp": {
+    "llvm-v7ve-decodes|llvm-v8a-rejects": 395
+   },
+   "C-only|smulwt": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 150
+   },
+   "G-only|vld3": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 12
+   },
+   "G-only|mrrc": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 154
+   },
+   "C-only|fldmiax": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 42
+   },
+   "C-only|uhsub8": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 42
+   },
+   "C-only|stmda": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 3738
+   },
+   "C-only|smulbb": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 69
+   },
+   "G-only|mcr": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 273,
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 2
+   },
+   "G-only|ldmda": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 29
+   },
+   "C-only|mvn": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 939
+   },
+   "G-only|stmib": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 80
+   },
+   "C-only|swpb": {
+    "llvm-v7ve-decodes|llvm-v8a-rejects": 146
+   },
+   "C-only|qdadd": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 488
+   },
+   "C-only|hvc": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 543
+   },
+   "C-only|shasx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 418
+   },
+   "C-only|uqsub16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 649
+   },
+   "G-only|hlt": {
+    "llvm-v7ve-rejects|llvm-v8a-decodes": 2
+   },
+   "C-only|qsax": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 141
+   },
+   "G-only|ldc": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 176
+   },
+   "C-only|mov": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 79
+   },
+   "G-only|ldmib": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 9
+   },
+   "C-only|movs": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 348
+   },
+   "G-only|stmia": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 14
+   },
+   "G-only|vst1": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 7
+   },
+   "G-only|vst3": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 18
+   },
+   "G-only|ldmia": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 7
+   },
+   "G-only|vst2": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 8
+   },
+   "C-only|uhadd16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 50
+   },
+   "G-only|stmda": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 67
+   },
+   "C-only|cps": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 4,
+    "llvm-v7ve-decodes|llvm-v8a-rejects": 1
+   },
+   "C-only|uqadd16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 58
+   },
+   "C-only|qasx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 360
+   },
+   "C-only|ssub16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 45
+   },
+   "C-only|sadd16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 215
+   },
+   "G-only|stcl": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 206
+   },
+   "G-only|rev16": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 140
+   },
+   "G-only|ldcl": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 145
+   },
+   "G-only|mcrr": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 119
+   },
+   "C-only|usax": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 1229
+   },
+   "C-only|uhsub16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 532
+   },
+   "C-only|qdsub": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 707
+   },
+   "C-only|smulbt": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 39
+   },
+   "C-only|sel": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 52
+   },
+   "C-only|shadd8": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 108
+   },
+   "C-only|qsub8": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 34
+   },
+   "C-only|qsub16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 338
+   },
+   "C-only|uhadd8": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 88
+   },
+   "C-only|shsax": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 172
+   },
+   "C-only|uqadd8": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 112
+   },
+   "C-only|uhasx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 118
+   },
+   "C-only|shsub16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 132
+   },
+   "C-only|sasx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 58
+   },
+   "C-only|uadd8": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 90
+   },
+   "C-only|qadd8": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 84
+   },
+   "C-only|ssub8": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 36
+   },
+   "C-only|uasx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 131
+   },
+   "C-only|uadd16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 53
+   },
+   "C-only|shsub8": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 32
+   },
+   "C-only|smultb": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 68
+   },
+   "C-only|uqasx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 313
+   },
+   "C-only|qadd16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 131
+   },
+   "C-only|uhsax": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 181
+   },
+   "C-only|usub16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 418
+   },
+   "G-only|revsh": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 48
+   },
+   "C-only|shadd16": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 108
+   },
+   "C-only|sadd8": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 66
+   },
+   "C-only|uqsub8": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 38
+   },
+   "C-only|ssax": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 59
+   },
+   "C-only|usub8": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 32
+   },
+   "C-only|uqsax": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 364
+   },
+   "C-only|smultt": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 38
+   },
+   "C-only|ldc2l": {
+    "llvm-v7ve-decodes|llvm-v8a-rejects": 4,
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 7
+   },
+   "G-only|cdp": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 55
+   },
+   "G-only|ldmdb": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 12
+   },
+   "C-only|rfeia": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 40
+   },
+   "G-only|vld2": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 8
+   },
+   "G-only|msr": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 5
+   },
+   "C-only|mrc2": {
+    "llvm-v7ve-decodes|llvm-v8a-rejects": 8
+   },
+   "G-only|cdp2": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 19
+   },
+   "C-only|cdp2": {
+    "llvm-v7ve-decodes|llvm-v8a-rejects": 15
+   },
+   "C-only|stc2": {
+    "llvm-v7ve-decodes|llvm-v8a-rejects": 17
+   },
+   "G-only|mcrr2": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 11
+   },
+   "C-only|rfedb": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 83
+   },
+   "C-only|rfeib": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 65
+   },
+   "G-only|vext": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 13
+   },
+   "C-only|fstmiax": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 45
+   },
+   "C-only|fldmdbx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 129
+   },
+   "C-only|fstmdbx": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 45
+   },
+   "G-only|vdot": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 2
+   },
+   "C-only|rfeda": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 61
+   },
+   "G-only|mcr2": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 34
+   },
+   "G-only|vpadd": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 2
+   },
+   "C-only|vfms": {
+    "llvm-v7ve-rejects|llvm-v8a-decodes": 1,
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1
+   },
+   "C-only|strexd": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 5
+   },
+   "C-only|ldc2": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1,
+    "llvm-v7ve-decodes|llvm-v8a-rejects": 4
+   },
+   "G-only|vld1": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 11
+   },
+   "C-only|vrsqrts": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1
+   },
+   "G-only|vqshlu": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 5
+   },
+   "G-only|fldmiax": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 2
+   },
+   "C-only|vmin": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 3
+   },
+   "G-only|fstmiax": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 2
+   },
+   "G-only|sha1p": {
+    "llvm-v7ve-rejects|llvm-v8a-decodes": 1
+   },
+   "C-only|mcr2": {
+    "llvm-v7ve-decodes|llvm-v8a-rejects": 18
+   },
+   "G-only|vtst": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1
+   },
+   "C-only|stc2l": {
+    "llvm-v7ve-decodes|llvm-v8a-rejects": 73
+   },
+   "G-only|vc": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 2
+   },
+   "G-only|vqdmull": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1
+   },
+   "G-only|mrrc2": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 11
+   },
+   "C-only|mcrr2": {
+    "llvm-v7ve-decodes|llvm-v8a-rejects": 1
+   },
+   "C-only|vrsubhn": {
+    "llvm-v7ve-decodes|llvm-v8a-decodes": 1
+   },
+   "C-only|vmla": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1
+   },
+   "G-only|vst4": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1
+   },
+   "G-only|vld4": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 2
+   },
+   "G-only|fldmdbx": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 2
+   },
+   "G-only|vqrshl": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1
+   },
+   "G-only|sha1c": {
+    "llvm-v7ve-rejects|llvm-v8a-decodes": 1
+   },
+   "C-only|stlexd": {
+    "llvm-v7ve-rejects|llvm-v8a-decodes": 5
+   },
+   "G-only|vminnm": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 7,
+    "llvm-v7ve-rejects|llvm-v8a-decodes": 12
+   },
+   "G-only|vcvtm": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1
+   },
+   "G-only|vmaxnm": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 3,
+    "llvm-v7ve-rejects|llvm-v8a-decodes": 3
+   },
+   "G-only|vmul": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 6
+   },
+   "G-only|sevl": {
+    "llvm-v7ve-rejects|llvm-v8a-rejects": 1
+   }
+  }
+ }
+}

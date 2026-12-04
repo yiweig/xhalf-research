@@ -1,0 +1,32 @@
+synthetic words: 1009
+per-class agreement with the spec reference (class = reference class, 'none' = reference says not-xhalf-class):
+  b            {'xhalf': '135/135', 'capstone': '135/135', 'ghidra': '135/135'}
+  bl           {'xhalf': '135/135', 'capstone': '135/135', 'ghidra': '135/135'}
+  blx_imm      {'xhalf': '18/18', 'capstone': '18/18', 'ghidra': '18/18'}
+  ldr_literal  {'xhalf': '180/180', 'capstone': '180/180', 'ghidra': '180/180'}
+  movt         {'xhalf': '241/241', 'capstone': '241/241', 'ghidra': '241/241'}
+  movw         {'xhalf': '241/241', 'capstone': '241/241', 'ghidra': '241/241'}
+  none         {'xhalf': '59/59', 'capstone': '59/59', 'ghidra': '59/59'}
+disagreements vs spec reference: 0
+baseline flagged (xhalf vs Capstone/Ghidra on synthetic): 0
+MUTATION xhalf     target+4                           rows changed  288  new flags  576  BITES
+MUTATION xhalf     cond^1                             rows changed  950  new flags 1900  BITES
+MUTATION xhalf     rt+1                               rows changed  180  new flags  360  BITES
+MUTATION xhalf     pool+4                             rows changed  180  new flags  360  BITES
+MUTATION xhalf     rd+1                               rows changed  482  new flags  964  BITES
+MUTATION xhalf     imm16^1                            rows changed  482  new flags  964  BITES
+MUTATION xhalf     kind-swap                          rows changed  752  new flags 1504  BITES
+MUTATION xhalf     drop-class                         rows changed  950  new flags 1900  BITES
+MUTATION capstone  target/imm+4                       rows changed  740  new flags  740  BITES
+MUTATION capstone  first-reg+1                        rows changed  194  new flags  194  BITES
+MUTATION capstone  cond-flip                          rows changed  932  new flags  932  BITES
+MUTATION capstone  kind-swap                          rows changed  716  new flags  716  BITES
+MUTATION capstone  to-undefined                       rows changed  950  new flags  950  BITES
+MUTATION ghidra    target/imm+4                       rows changed  950  new flags  950  BITES
+MUTATION ghidra    first-reg+1                        rows changed  314  new flags  314  BITES
+MUTATION ghidra    cond-flip                          rows changed  932  new flags  932  BITES
+MUTATION ghidra    kind-swap                          rows changed  725  new flags  725  BITES
+MUTATION ghidra    to-undefined                       rows changed  950  new flags  950  BITES
+MUTATION capstone  decoder-claims-class-xhalf-silent  rows changed   43  new flags   43  BITES
+MUTATION ghidra    decoder-claims-class-xhalf-silent  rows changed   39  new flags   39  BITES
+mutation controls that failed to bite: []

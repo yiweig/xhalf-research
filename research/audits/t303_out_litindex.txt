@@ -1,0 +1,2 @@
+UPD decode_word ldr_literal: 9746 in-range: 9746 literal_index sites: 9746 sets equal: True only-index: 0 only-decode: 0
+APP decode_word ldr_literal: 184945 in-range: 184945 literal_index sites: 184945 sets equal: True only-index: 0 only-decode: 0

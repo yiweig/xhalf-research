@@ -1,0 +1,8933 @@
+{
+ "UPD": {
+  "families": {
+   "C4 SBZ [11:8] nonzero (halfword/dual/sat-arith)": 1513,
+   "C3 SBZ [15:12] nonzero (cmn/cmp/teq/tst/mul/smul*)": 1092,
+   "C6 SBZ Rn [19:16] nonzero (mov/mvn)": 8,
+   "C2 MRS SBO/SBZ violation": 46,
+   "G1 empty register list (UNPREDICTABLE)": 10,
+   "C12 ERET (Ghidra gap; spot control AL form rejected)": 1,
+   "C8 STM user-regs form with writeback": 356,
+   "C5 SBO [11:8]!=1111 (parallel add/sub, SEL)": 156,
+   "G4 SMC": 49,
+   "C11 HVC cond != AL (Ghidra decodes cond=AL form; spot control)": 17,
+   "G2 generic coprocessor insn on CP10/11 or v8 space": 33,
+   "C13 FLDMX/FSTMX register-count (UNPREDICTABLE)": 6
+  },
+  "family_examples": {
+   "C4 SBZ [11:8] nonzero (halfword/dual/sat-arith)": [
+    [
+     "400009b8",
+     "40090ad7",
+     "ldrdmi r0, r1, [sb], -r7",
+     "<undefined>"
+    ],
+    [
+     "40000aa0",
+     "40000ad0",
+     "ldrdmi r0, r1, [r0], -r0",
+     "<undefined>"
+    ],
+    [
+     "40000aa8",
+     "40000ad8",
+     "ldrdmi r0, r1, [r0], -r8",
+     "<undefined>"
+    ]
+   ],
+   "C3 SBZ [15:12] nonzero (cmn/cmp/teq/tst/mul/smul*)": [
+    [
+     "40001108",
+     "4008f093",
+     "mulmi r8, r3, r0",
+     "<undefined>"
+    ],
+    [
+     "40001110",
+     "4008f09a",
+     "mulmi r8, sl, r0",
+     "<undefined>"
+    ],
+    [
+     "40001254",
+     "4008f194",
+     "mulmi r8, r4, r1",
+     "<undefined>"
+    ]
+   ],
+   "C6 SBZ Rn [19:16] nonzero (mov/mvn)": [
+    [
+     "4000a03c",
+     "01ff0000",
+     "mvnseq r0, r0",
+     "<undefined>"
+    ],
+    [
+     "4008caf0",
+     "01e201e2",
+     "mvneq r0, r2, ror #3",
+     "<undefined>"
+    ],
+    [
+     "4008caf4",
+     "01e401e4",
+     "mvneq r0, r4, ror #3",
+     "<undefined>"
+    ]
+   ],
+   "C2 MRS SBO/SBZ violation": [
+    [
+     "4007f598",
+     "01010101",
+     "mrseq r0, apsr",
+     "<undefined>"
+    ],
+    [
+     "4008a798",
+     "01010101",
+     "mrseq r0, apsr",
+     "<undefined>"
+    ],
+    [
+     "4008b00c",
+     "8101b108",
+     "mrshi fp, apsr",
+     "<undefined>"
+    ]
+   ],
+   "G1 empty register list (UNPREDICTABLE)": [
+    [
+     "40083970",
+     "092d0000",
+     "<undefined>",
+     "stmdbeq sp!,{}"
+    ],
+    [
+     "4009da68",
+     "09010000",
+     "<undefined>",
+     "stmdbeq r1,{}"
+    ],
+    [
+     "4009db04",
+     "09000000",
+     "<undefined>",
+     "stmdbeq r0,{}"
+    ]
+   ],
+   "C12 ERET (Ghidra gap; spot control AL form rejected)": [
+    [
+     "400839a8",
+     "0160006e",
+     "ereteq",
+     "<undefined>"
+    ]
+   ],
+   "C8 STM user-regs form with writeback": [
+    [
+     "4008b3c8",
+     "69640063",
+     "stmdbvs r4!, {r0, r1, r5, r6} ^",
+     "<undefined>"
+    ],
+    [
+     "4008b3d4",
+     "6964006e",
+     "stmdbvs r4!, {r1, r2, r3, r5, r6} ^",
+     "<undefined>"
+    ],
+    [
+     "4008b3f4",
+     "69640074",
+     "stmdbvs r4!, {r2, r4, r5, r6} ^",
+     "<undefined>"
+    ]
+   ],
+   "C5 SBO [11:8]!=1111 (parallel add/sub, SEL)": [
+    [
+     "4008b458",
+     "66566473",
+     "usub16vs r6, r6, r3",
+     "<undefined>"
+    ],
+    [
+     "4008b464",
+     "66566473",
+     "usub16vs r6, r6, r3",
+     "<undefined>"
+    ],
+    [
+     "4008b800",
+     "56697073",
+     "uqsub16pl r7, sb, r3",
+     "<undefined>"
+    ]
+   ],
+   "G4 SMC": [
+    [
+     "4008b638",
+     "616e0074",
+     "<undefined>",
+     "smcvs 0x4"
+    ],
+    [
+     "4008b694",
+     "61655272",
+     "<undefined>",
+     "smcvs 0x2"
+    ],
+    [
+     "4008b6a0",
+     "61654876",
+     "<undefined>",
+     "smcvs 0x6"
+    ]
+   ],
+   "C11 HVC cond != AL (Ghidra decodes cond=AL form; spot control)": [
+    [
+     "4008b88c",
+     "61426970",
+     "hvc #0x2690",
+     "<undefined>"
+    ],
+    [
+     "4008bce4",
+     "614c6b73",
+     "hvc #0xc6b3",
+     "<undefined>"
+    ],
+    [
+     "4008c304",
+     "61460072",
+     "hvc #0x6002",
+     "<undefined>"
+    ]
+   ],
+   "G2 generic coprocessor insn on CP10/11 or v8 space": [
+    [
+     "40090150",
+     "4e000a73",
+     "<undefined>",
+     "mcrmi p10,0x0,r0,cr0,cr3,0x3"
+    ],
+    [
+     "400901e4",
+     "6c425b20",
+     "<undefined>",
+     "mcrrvs p11,0x2,r5,r2,cr0"
+    ],
+    [
+     "40091944",
+     "7e323a33",
+     "<undefined>",
+     "mrcvc p10,0x1,r3,cr2,cr3,0x1"
+    ]
+   ],
+   "C13 FLDMX/FSTMX register-count (UNPREDICTABLE)": [
+    [
+     "40099738",
+     "5d315b73",
+     "fldmdbxpl r1!, {d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20}",
+     "<undefined>"
+    ],
+    [
+     "4009badc",
+     "4d206b63",
+     "fstmdbxmi r0!, {d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20, d21}",
+     "<undefined>"
+    ],
+    [
+     "4009bb8c",
+     "4d206b63",
+     "fstmdbxmi r0!, {d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20, d21}",
+     "<undefined>"
+    ]
+   ]
+  },
+  "words": 166528,
+  "categories": {
+   "agree-plain": 75661,
+   "agree-rules": 85416,
+   "C-only": 3195,
+   "both-undef": 2025,
+   "resid:neg-zero-imm": 115,
+   "G-only": 92,
+   "resid:vfp-reglist-count": 17,
+   "resid:fldm/fstm-x-syntax": 2,
+   "resid:fp16-dp-vs-cdp-p9": 4,
+   "resid:fp16-vldr/vstr-vs-coproc": 1
+  },
+  "ablation_sample": 854,
+  "rule_necessity": {
+   "R4": 496,
+   "R5": 338,
+   "R1": 155,
+   "R2": 101,
+   "R3": 29,
+   "R7": 22,
+   "R8": 42,
+   "R10": 17,
+   "R13": 5,
+   "R6": 54,
+   "R11": 23,
+   "R9": 4,
+   "R14": 7
+  },
+  "roots": [
+   [
+    [
+     "C-only",
+     "strh"
+    ],
+    545,
+    [
+     [
+      "40000d5c",
+      "40000db0",
+      "strhmi r0, [r0], -r0",
+      "<undefined>"
+     ],
+     [
+      "40000d60",
+      "40000db8",
+      "strhmi r0, [r0], -r8",
+      "<undefined>"
+     ],
+     [
+      "400013bc",
+      "4008f1b6",
+      "strhmi pc, [r8], -r6",
+      "<undefined>"
+     ],
+     [
+      "400013fc",
+      "00041eb0",
+      "strheq r1, [r4], -r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "strd"
+    ],
+    490,
+    [
+     [
+      "40000aac",
+      "40000af0",
+      "strdmi r0, r1, [r0], -r0",
+      "<undefined>"
+     ],
+     [
+      "40000ab0",
+      "40000af8",
+      "strdmi r0, r1, [r0], -r8",
+      "<undefined>"
+     ],
+     [
+      "40000d4c",
+      "40000df4",
+      "strdmi r0, r1, [r0], -r4",
+      "<undefined>"
+     ],
+     [
+      "40001d98",
+      "10001ff0",
+      "strdne r1, r2, [r0], -r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "mul"
+    ],
+    480,
+    [
+     [
+      "40001108",
+      "4008f093",
+      "mulmi r8, r3, r0",
+      "<undefined>"
+     ],
+     [
+      "40001110",
+      "4008f09a",
+      "mulmi r8, sl, r0",
+      "<undefined>"
+     ],
+     [
+      "40001254",
+      "4008f194",
+      "mulmi r8, r4, r1",
+      "<undefined>"
+     ],
+     [
+      "400013a8",
+      "4008f19e",
+      "mulmi r8, lr, r1",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ldrd"
+    ],
+    423,
+    [
+     [
+      "400009b8",
+      "40090ad7",
+      "ldrdmi r0, r1, [sb], -r7",
+      "<undefined>"
+     ],
+     [
+      "40000aa0",
+      "40000ad0",
+      "ldrdmi r0, r1, [r0], -r0",
+      "<undefined>"
+     ],
+     [
+      "40000aa8",
+      "40000ad8",
+      "ldrdmi r0, r1, [r0], -r8",
+      "<undefined>"
+     ],
+     [
+      "40000d70",
+      "40000dd0",
+      "ldrdmi r0, r1, [r0], -r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "cmn"
+    ],
+    357,
+    [
+     [
+      "40037098",
+      "6377bded",
+      "cmnvs r7, #0x3b40",
+      "<undefined>"
+     ],
+     [
+      "4008b358",
+      "6172656e",
+      "cmnvs r2, lr, ror #10",
+      "<undefined>"
+     ],
+     [
+      "4008b380",
+      "63736544",
+      "cmnvs r3, #68, #10",
+      "<undefined>"
+     ],
+     [
+      "4008b430",
+      "43776152",
+      "cmnmi r7, #0x80000014",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "stmdb"
+    ],
+    254,
+    [
+     [
+      "4008b3c8",
+      "69640063",
+      "stmdbvs r4!, {r0, r1, r5, r6} ^",
+      "<undefined>"
+     ],
+     [
+      "4008b3d4",
+      "6964006e",
+      "stmdbvs r4!, {r1, r2, r3, r5, r6} ^",
+      "<undefined>"
+     ],
+     [
+      "4008b3f4",
+      "69640074",
+      "stmdbvs r4!, {r2, r4, r5, r6} ^",
+      "<undefined>"
+     ],
+     [
+      "4008b400",
+      "496b7369",
+      "stmdbmi fp!, {r0, r3, r5, r6, r8, sb, ip, sp, lr} ^",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "cmp"
+    ],
+    183,
+    [
+     [
+      "40067de0",
+      "33524150",
+      "cmplo r2, #80, #2",
+      "<undefined>"
+     ],
+     [
+      "40067e94",
+      "33524150",
+      "cmplo r2, #80, #2",
+      "<undefined>"
+     ],
+     [
+      "40067f48",
+      "33524150",
+      "cmplo r2, #80, #2",
+      "<undefined>"
+     ],
+     [
+      "400680c0",
+      "33524150",
+      "cmplo r2, #80, #2",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "stmda"
+    ],
+    102,
+    [
+     [
+      "4008b500",
+      "68637469",
+      "stmdavs r3!, {r0, r3, r5, r6, sl, ip, sp, lr} ^",
+      "<undefined>"
+     ],
+     [
+      "4008b55c",
+      "48647300",
+      "stmdami r4!, {r8, sb, ip, sp, lr} ^",
+      "<undefined>"
+     ],
+     [
+      "4008b630",
+      "68634264",
+      "stmdavs r3!, {r2, r5, r6, sb, lr} ^",
+      "<undefined>"
+     ],
+     [
+      "4008bf10",
+      "7869736f",
+      "stmdavc sb!, {r0, r1, r2, r3, r5, r6, r8, sb, ip, sp, lr} ^",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "teq"
+    ],
+    64,
+    [
+     [
+      "4008d9a4",
+      "21312130",
+      "teqhs r1, r0, lsr r1",
+      "<undefined>"
+     ],
+     [
+      "4008d9a8",
+      "21332132",
+      "teqhs r3, r2, lsr r1",
+      "<undefined>"
+     ],
+     [
+      "4008d9ac",
+      "21352134",
+      "teqhs r5, r4, lsr r1",
+      "<undefined>"
+     ],
+     [
+      "4008d9b0",
+      "21372136",
+      "teqhs r7, r6, lsr r1",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "smc"
+    ],
+    49,
+    [
+     [
+      "4008b638",
+      "616e0074",
+      "<undefined>",
+      "smcvs 0x4"
+     ],
+     [
+      "4008b694",
+      "61655272",
+      "<undefined>",
+      "smcvs 0x2"
+     ],
+     [
+      "4008b6a0",
+      "61654876",
+      "<undefined>",
+      "smcvs 0x6"
+     ],
+     [
+      "4008b724",
+      "616e0074",
+      "<undefined>",
+      "smcvs 0x4"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "mrs"
+    ],
+    46,
+    [
+     [
+      "4007f598",
+      "01010101",
+      "mrseq r0, apsr",
+      "<undefined>"
+     ],
+     [
+      "4008a798",
+      "01010101",
+      "mrseq r0, apsr",
+      "<undefined>"
+     ],
+     [
+      "4008b00c",
+      "8101b108",
+      "mrshi fp, apsr",
+      "<undefined>"
+     ],
+     [
+      "4008b024",
+      "8101b108",
+      "mrshi fp, apsr",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qsub16"
+    ],
+    37,
+    [
+     [
+      "4008f4a8",
+      "66202778",
+      "qsub16vs r2, r0, r8",
+      "<undefined>"
+     ],
+     [
+      "4008f508",
+      "66202778",
+      "qsub16vs r2, r0, r8",
+      "<undefined>"
+     ],
+     [
+      "4008f554",
+      "66202778",
+      "qsub16vs r2, r0, r8",
+      "<undefined>"
+     ],
+     [
+      "4008f61c",
+      "66206d75",
+      "qsub16vs r6, r0, r5",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uhsub16"
+    ],
+    33,
+    [
+     [
+      "4008bab0",
+      "46736676",
+      "uhsub16mi r6, r3, r6",
+      "<undefined>"
+     ],
+     [
+      "4008bdcc",
+      "46794272",
+      "uhsub16mi r4, sb, r2",
+      "<undefined>"
+     ],
+     [
+      "4008c178",
+      "66726574",
+      "uhsub16vs r6, r2, r4",
+      "<undefined>"
+     ],
+     [
+      "4008c190",
+      "66726574",
+      "uhsub16vs r6, r2, r4",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qdsub"
+    ],
+    32,
+    [
+     [
+      "4008c0ac",
+      "616f6c5f",
+      "qdsubvs r6, pc, pc",
+      "<undefined>"
+     ],
+     [
+      "4008c398",
+      "6165725f",
+      "qdsubvs r7, pc, r5",
+      "<undefined>"
+     ],
+     [
+      "4008c400",
+      "6165725f",
+      "qdsubvs r7, pc, r5",
+      "<undefined>"
+     ],
+     [
+      "4008df3c",
+      "616d6552",
+      "qdsubvs r6, r2, sp",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uqsub16"
+    ],
+    28,
+    [
+     [
+      "4008b800",
+      "56697073",
+      "uqsub16pl r7, sb, r3",
+      "<undefined>"
+     ],
+     [
+      "4008b83c",
+      "46697073",
+      "uqsub16mi r7, sb, r3",
+      "<undefined>"
+     ],
+     [
+      "4008b914",
+      "566d6172",
+      "uqsub16pl r6, sp, r2",
+      "<undefined>"
+     ],
+     [
+      "4008bac4",
+      "76654473",
+      "uqsub16vc r4, r5, r3",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "mcr"
+    ],
+    28,
+    [
+     [
+      "40090150",
+      "4e000a73",
+      "<undefined>",
+      "mcrmi p10,0x0,r0,cr0,cr3,0x3"
+     ],
+     [
+      "400932a8",
+      "6e000a5d",
+      "<undefined>",
+      "mcrvs p10,0x0,r0,cr0,cr13,0x2"
+     ],
+     [
+      "40093fec",
+      "4e000a54",
+      "<undefined>",
+      "mcrmi p10,0x0,r0,cr0,cr4,0x2"
+     ],
+     [
+      "400950c8",
+      "6e456b73",
+      "<undefined>",
+      "mcrvs p11,0x2,r6,cr5,cr3,0x3"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "shasx"
+    ],
+    19,
+    [
+     [
+      "400903ec",
+      "463c203e",
+      "shasxmi r2, ip, lr",
+      "<undefined>"
+     ],
+     [
+      "400923d8",
+      "763c203e",
+      "shasxvc r2, ip, lr",
+      "<undefined>"
+     ],
+     [
+      "400929e0",
+      "463c203e",
+      "shasxmi r2, ip, lr",
+      "<undefined>"
+     ],
+     [
+      "40093dc4",
+      "36377830",
+      "shasxlo r7, r7, r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "hvc"
+    ],
+    17,
+    [
+     [
+      "4008b88c",
+      "61426970",
+      "hvc #0x2690",
+      "<undefined>"
+     ],
+     [
+      "4008bce4",
+      "614c6b73",
+      "hvc #0xc6b3",
+      "<undefined>"
+     ],
+     [
+      "4008c304",
+      "61460072",
+      "hvc #0x6002",
+      "<undefined>"
+     ],
+     [
+      "4008df14",
+      "61466574",
+      "hvc #0x6654",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "stmdb"
+    ],
+    10,
+    [
+     [
+      "40083970",
+      "092d0000",
+      "<undefined>",
+      "stmdbeq sp!,{}"
+     ],
+     [
+      "4009da68",
+      "09010000",
+      "<undefined>",
+      "stmdbeq r1,{}"
+     ],
+     [
+      "4009db04",
+      "09000000",
+      "<undefined>",
+      "stmdbeq r0,{}"
+     ],
+     [
+      "4009db5c",
+      "09000000",
+      "<undefined>",
+      "stmdbeq r0,{}"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qsax"
+    ],
+    10,
+    [
+     [
+      "4009099c",
+      "66204453",
+      "qsaxvs r4, r0, r3",
+      "<undefined>"
+     ],
+     [
+      "40093094",
+      "66202c5d",
+      "qsaxvs r2, r0, sp",
+      "<undefined>"
+     ],
+     [
+      "40093938",
+      "46207854",
+      "qsaxmi r7, r0, r4",
+      "<undefined>"
+     ],
+     [
+      "40096710",
+      "76204353",
+      "qsaxvc r4, r0, r3",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "usub16"
+    ],
+    8,
+    [
+     [
+      "4008b458",
+      "66566473",
+      "usub16vs r6, r6, r3",
+      "<undefined>"
+     ],
+     [
+      "4008b464",
+      "66566473",
+      "usub16vs r6, r6, r3",
+      "<undefined>"
+     ],
+     [
+      "40093bcc",
+      "765f6273",
+      "usub16vc r6, pc, r3",
+      "<undefined>"
+     ],
+     [
+      "40093dbc",
+      "765f6273",
+      "usub16vc r6, pc, r3",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "tst"
+    ],
+    8,
+    [
+     [
+      "4008d964",
+      "21112110",
+      "tsths r1, r0, lsl r1",
+      "<undefined>"
+     ],
+     [
+      "4008d968",
+      "21132112",
+      "tsths r3, r2, lsl r1",
+      "<undefined>"
+     ],
+     [
+      "4008d96c",
+      "21152114",
+      "tsths r5, r4, lsl r1",
+      "<undefined>"
+     ],
+     [
+      "4008d970",
+      "21172116",
+      "tsths r7, r6, lsl r1",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ldrh"
+    ],
+    7,
+    [
+     [
+      "4008ca90",
+      "01b301b2",
+      "ldrheq r0, [r3, r2]!",
+      "<undefined>"
+     ],
+     [
+      "4008ca94",
+      "01b501b3",
+      "ldrheq r0, [r5, r3]!",
+      "<undefined>"
+     ],
+     [
+      "4008ca98",
+      "01b701b5",
+      "ldrheq r0, [r7, r5]!",
+      "<undefined>"
+     ],
+     [
+      "4008ca9c",
+      "01b801b8",
+      "ldrheq r0, [r8, r8]!",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "mvn"
+    ],
+    7,
+    [
+     [
+      "4008caf0",
+      "01e201e2",
+      "mvneq r0, r2, ror #3",
+      "<undefined>"
+     ],
+     [
+      "4008caf4",
+      "01e401e4",
+      "mvneq r0, r4, ror #3",
+      "<undefined>"
+     ],
+     [
+      "4008caf8",
+      "01e601e6",
+      "mvneq r0, r6, ror #3",
+      "<undefined>"
+     ],
+     [
+      "4008cafc",
+      "01e801e8",
+      "mvneq r0, r8, ror #3",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uqsax"
+    ],
+    6,
+    [
+     [
+      "4008c114",
+      "666e695f",
+      "uqsaxvs r6, lr, pc",
+      "<undefined>"
+     ],
+     [
+      "40090014",
+      "66696853",
+      "uqsaxvs r6, sb, r3",
+      "<undefined>"
+     ],
+     [
+      "4009395c",
+      "7665645f",
+      "uqsaxvc r6, r5, pc",
+      "<undefined>"
+     ],
+     [
+      "40094068",
+      "666f2057",
+      "uqsaxvs r2, pc, r7",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qdadd"
+    ],
+    5,
+    [
+     [
+      "4008fcc4",
+      "41467c54",
+      "qdaddmi r7, r4, r6",
+      "<undefined>"
+     ],
+     [
+      "4009400c",
+      "41434953",
+      "qdaddmi r4, r3, r3",
+      "<undefined>"
+     ],
+     [
+      "400965b0",
+      "414d5f52",
+      "qdaddmi r5, r2, sp",
+      "<undefined>"
+     ],
+     [
+      "4009aa78",
+      "414e535f",
+      "qdaddmi r5, pc, lr",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qasx"
+    ],
+    5,
+    [
+     [
+      "40090c2c",
+      "36202035",
+      "qasxlo r2, r0, r5",
+      "<undefined>"
+     ],
+     [
+      "40091f14",
+      "36202035",
+      "qasxlo r2, r0, r5",
+      "<undefined>"
+     ],
+     [
+      "40096628",
+      "46205638",
+      "qasxmi r5, r0, r8",
+      "<undefined>"
+     ],
+     [
+      "4009b218",
+      "46285838",
+      "qasxmi r5, r8, r8",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "fstmdbx"
+    ],
+    5,
+    [
+     [
+      "4009badc",
+      "4d206b63",
+      "fstmdbxmi r0!, {d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20, d21}",
+      "<undefined>"
+     ],
+     [
+      "4009bb8c",
+      "4d206b63",
+      "fstmdbxmi r0!, {d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20, d21}",
+      "<undefined>"
+     ],
+     [
+      "4009bca0",
+      "4d206b63",
+      "fstmdbxmi r0!, {d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20, d21}",
+      "<undefined>"
+     ],
+     [
+      "4009bd84",
+      "4d206b63",
+      "fstmdbxmi r0!, {d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20, d21}",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ldrsht"
+    ],
+    4,
+    [
+     [
+      "4000ba50",
+      "00bfffff",
+      "ldrshteq pc, [pc], pc",
+      "<undefined>"
+     ],
+     [
+      "4000bbd8",
+      "00bfffff",
+      "ldrshteq pc, [pc], pc",
+      "<undefined>"
+     ],
+     [
+      "4000bd68",
+      "00bfffff",
+      "ldrshteq pc, [pc], pc",
+      "<undefined>"
+     ],
+     [
+      "4000bf00",
+      "00bfffff",
+      "ldrshteq pc, [pc], pc",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uqasx"
+    ],
+    3,
+    [
+     [
+      "400912bc",
+      "7665643c",
+      "uqasxvc r6, r5, ip",
+      "<undefined>"
+     ],
+     [
+      "40092408",
+      "7665643c",
+      "uqasxvc r6, r5, ip",
+      "<undefined>"
+     ],
+     [
+      "400a25dc",
+      "e66d1234",
+      "uqasx r1, sp, r4",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qsub"
+    ],
+    3,
+    [
+     [
+      "400957cc",
+      "61204453",
+      "qsubvs r4, r3, r0",
+      "<undefined>"
+     ],
+     [
+      "40098864",
+      "31205752",
+      "qsublo r5, r2, r0",
+      "<undefined>"
+     ],
+     [
+      "40098874",
+      "31205752",
+      "qsublo r5, r2, r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ldrsh"
+    ],
+    2,
+    [
+     [
+      "4007d1e8",
+      "001fffff",
+      "ldrsheq pc, [pc], -pc",
+      "<undefined>"
+     ],
+     [
+      "4009e3a8",
+      "001fffff",
+      "ldrsheq pc, [pc], -pc",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uhasx"
+    ],
+    2,
+    [
+     [
+      "4008b9e4",
+      "66760034",
+      "uhasxvs r0, r6, r4",
+      "<undefined>"
+     ],
+     [
+      "4008bac0",
+      "66760034",
+      "uhasxvs r0, r6, r4",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qadd"
+    ],
+    2,
+    [
+     [
+      "4008fc28",
+      "61004750",
+      "qaddvs r4, r0, r0",
+      "<undefined>"
+     ],
+     [
+      "40098a38",
+      "41005453",
+      "qaddmi r5, r3, r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "usax"
+    ],
+    2,
+    [
+     [
+      "40093fe0",
+      "5653525f",
+      "usaxpl r5, r3, pc",
+      "<undefined>"
+     ],
+     [
+      "40093fe4",
+      "465f425f",
+      "usaxmi r4, pc, pc",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "stc"
+    ],
+    2,
+    [
+     [
+      "4009a554",
+      "6c255b54",
+      "<undefined>",
+      "stcvs p11,cr5,[r5],#-0x150"
+     ],
+     [
+      "4009c664",
+      "6c255b73",
+      "<undefined>",
+      "stcvs p11,cr5,[r5],#-0x1cc"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "shsax"
+    ],
+    2,
+    [
+     [
+      "4009aed8",
+      "46372858",
+      "shsaxmi r2, r7, r8",
+      "<undefined>"
+     ],
+     [
+      "4009aef8",
+      "46332858",
+      "shsaxmi r2, r3, r8",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "mvns"
+    ],
+    1,
+    [
+     [
+      "4000a03c",
+      "01ff0000",
+      "mvnseq r0, r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "eret"
+    ],
+    1,
+    [
+     [
+      "400839a8",
+      "0160006e",
+      "ereteq",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "mcrr"
+    ],
+    1,
+    [
+     [
+      "400901e4",
+      "6c425b20",
+      "<undefined>",
+      "mcrrvs p11,0x2,r5,r2,cr0"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "mrc"
+    ],
+    1,
+    [
+     [
+      "40091944",
+      "7e323a33",
+      "<undefined>",
+      "mrcvc p10,0x1,r3,cr2,cr3,0x1"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "ldc"
+    ],
+    1,
+    [
+     [
+      "40096018",
+      "2c383a31",
+      "<undefined>",
+      "ldccs p10,cr3,[r8],#-0xc4"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "fldmdbx"
+    ],
+    1,
+    [
+     [
+      "40099738",
+      "5d315b73",
+      "fldmdbxpl r1!, {d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20}",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uasx"
+    ],
+    1,
+    [
+     [
+      "40099770",
+      "46560031",
+      "uasxmi r0, r6, r1",
+      "<undefined>"
+     ]
+    ]
+   ]
+  ],
+  "resid_other_shapes": [],
+  "resid_other_distinct_shapes": 0,
+  "resid_examples": {
+   "resid:neg-zero-imm": [
+    [
+     "40071dcc",
+     "15540000",
+     "ldrbne r0, [r4, #-0]",
+     "ldrbne r0,[r4,#0x0]"
+    ],
+    [
+     "40083994",
+     "0410f000",
+     "ldreq pc, [r0], #-0",
+     "ldreq pc,[r0],#0x0"
+    ],
+    [
+     "4008b354",
+     "65470000",
+     "strbvs r0, [r7, #-0]",
+     "strbvs r0,[r7,#0x0]"
+    ],
+    [
+     "4008be10",
+     "4d734600",
+     "ldclmi p6, c4, [r3, #-0]!",
+     "ldclmi p6,cr4,[r3,#0x0]!"
+    ]
+   ],
+   "resid:vfp-reglist-count": [
+    [
+     "40083988",
+     "0d2d0a00",
+     "vpusheq {s0}",
+     "vpusheq {s0,s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11,s12,s13,s14,s15,s16,s17,s18,s19,s20,s21,s22,s23,s24,s25,s26,s27,s28,s29,s30,s31}"
+    ],
+    [
+     "4008f53c",
+     "5d2b5b3c",
+     "vstmdbpl fp!, {d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20}",
+     "vstmdbpl r11!,{d5,d6,d7,d8,d9,d10,d11,d12,d13,d14,d15,d16,d17,d18,d19,d20,d21,d22,d23,d24,d25,d26,d27,d28,d29,d30,d31,d0,d1,d2}"
+    ],
+    [
+     "4008f77c",
+     "3d657a69",
+     "vstmdblo r5!, {s15, s16, s17, s18, s19, s20, s21, s22, s23, s24, s25, s26, s27, s28, s29, s30, s31}",
+     "vstmdbcc r5!,{s15,s16,s17,s18,s19,s20,s21,s22,s23}"
+    ],
+    [
+     "40092120",
+     "5d657a69",
+     "vstmdbpl r5!, {s15, s16, s17, s18, s19, s20, s21, s22, s23, s24, s25, s26, s27, s28, s29, s30, s31}",
+     "vstmdbpl r5!,{s15,s16,s17,s18,s19,s20,s21,s22,s23}"
+    ]
+   ],
+   "resid:fldm/fstm-x-syntax": [
+    [
+     "4008a124",
+     "ec900b21",
+     "fldmiax r0, {d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15}",
+     "fldmiax r0,{d0-d15}"
+    ],
+    [
+     "4008a12c",
+     "ec800b21",
+     "fstmiax r0, {d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15}",
+     "fstmiax {d0-d15},r0"
+    ]
+   ],
+   "resid:fp16-dp-vs-cdp-p9": [
+    [
+     "4008f6e4",
+     "2e444920",
+     "vmlahs.f16 s9, s8, s1",
+     "cdpcs p9,0x4,cr4,cr4,cr0,0x1"
+    ],
+    [
+     "4009041c",
+     "6e002941",
+     "vmlsvs.f16 s4, s0, s2",
+     "cdpvs p9,0x0,cr2,cr0,cr1,0x2"
+    ],
+    [
+     "40096420",
+     "4e47494c",
+     "vmlsmi.f16 s9, s14, s24",
+     "cdpmi p9,0x4,cr4,cr7,cr12,0x2"
+    ],
+    [
+     "40096438",
+     "4e47494c",
+     "vmlsmi.f16 s9, s14, s24",
+     "cdpmi p9,0x4,cr4,cr7,cr12,0x2"
+    ]
+   ],
+   "resid:fp16-vldr/vstr-vs-coproc": [
+    [
+     "4009026c",
+     "5d444920",
+     "vstrpl.16 s9, [r4, #-0x40]",
+     "stclpl p9,cr4,[r4,#-0x80]"
+    ]
+   ]
+  },
+  "examples": {
+   "agree-plain": [
+    [
+     "40000000",
+     "ea0000ce",
+     "b #0x40000340",
+     "b 0x40000340"
+    ],
+    [
+     "40000004",
+     "ea00008f",
+     "b #0x40000248",
+     "b 0x40000248"
+    ],
+    [
+     "40000008",
+     "ea000092",
+     "b #0x40000258",
+     "b 0x40000258"
+    ],
+    [
+     "4000000c",
+     "ea000099",
+     "b #0x40000278",
+     "b 0x40000278"
+    ],
+    [
+     "40000010",
+     "ea00009c",
+     "b #0x40000288",
+     "b 0x40000288"
+    ]
+   ],
+   "agree-rules": [
+    [
+     "4000001c",
+     "e24ee004",
+     "sub lr, lr, #4",
+     "sub lr,lr,#0x4"
+    ],
+    [
+     "40000020",
+     "e88d4009",
+     "stm sp, {r0, r3, lr}",
+     "stmia sp,{r0,r3,lr}"
+    ],
+    [
+     "40000024",
+     "e3a00007",
+     "mov r0, #7",
+     "mov r0,#0x7"
+    ],
+    [
+     "40000184",
+     "a8002a1b",
+     "stmdage r0, {r0, r1, r3, r4, sb, fp, sp}",
+     "stmdage r0,{r0,r1,r3,r4,r9,r11,sp}"
+    ],
+    [
+     "40000220",
+     "e3510000",
+     "cmp r1, #0",
+     "cmp r1,#0x0"
+    ]
+   ],
+   "C-only": [
+    [
+     "400009b8",
+     "40090ad7",
+     "ldrdmi r0, r1, [sb], -r7",
+     "<undefined>"
+    ],
+    [
+     "40000aa0",
+     "40000ad0",
+     "ldrdmi r0, r1, [r0], -r0",
+     "<undefined>"
+    ],
+    [
+     "40000aa8",
+     "40000ad8",
+     "ldrdmi r0, r1, [r0], -r8",
+     "<undefined>"
+    ],
+    [
+     "40000aac",
+     "40000af0",
+     "strdmi r0, r1, [r0], -r0",
+     "<undefined>"
+    ],
+    [
+     "40000ab0",
+     "40000af8",
+     "strdmi r0, r1, [r0], -r8",
+     "<undefined>"
+    ]
+   ],
+   "both-undef": [
+    [
+     "40001140",
+     "4008f0da",
+     "<undefined>",
+     "<undefined>"
+    ],
+    [
+     "40001148",
+     "4008f0f3",
+     "<undefined>",
+     "<undefined>"
+    ],
+    [
+     "400013c8",
+     "4008f1f2",
+     "<undefined>",
+     "<undefined>"
+    ],
+    [
+     "40002060",
+     "4008f2f2",
+     "<undefined>",
+     "<undefined>"
+    ],
+    [
+     "40002634",
+     "4008f6ff",
+     "<undefined>",
+     "<undefined>"
+    ]
+   ],
+   "resid:neg-zero-imm": [
+    [
+     "40071dcc",
+     "15540000",
+     "ldrbne r0, [r4, #-0]",
+     "ldrbne r0,[r4,#0x0]"
+    ],
+    [
+     "40083994",
+     "0410f000",
+     "ldreq pc, [r0], #-0",
+     "ldreq pc,[r0],#0x0"
+    ],
+    [
+     "4008b354",
+     "65470000",
+     "strbvs r0, [r7, #-0]",
+     "strbvs r0,[r7,#0x0]"
+    ],
+    [
+     "4008be10",
+     "4d734600",
+     "ldclmi p6, c4, [r3, #-0]!",
+     "ldclmi p6,cr4,[r3,#0x0]!"
+    ],
+    [
+     "4008c200",
+     "6c6c4100",
+     "stclvs p1, c4, [ip], #-0",
+     "stclvs p1,cr4,[r12],#0x0"
+    ]
+   ],
+   "G-only": [
+    [
+     "40083970",
+     "092d0000",
+     "<undefined>",
+     "stmdbeq sp!,{}"
+    ],
+    [
+     "4008b638",
+     "616e0074",
+     "<undefined>",
+     "smcvs 0x4"
+    ],
+    [
+     "4008b694",
+     "61655272",
+     "<undefined>",
+     "smcvs 0x2"
+    ],
+    [
+     "4008b6a0",
+     "61654876",
+     "<undefined>",
+     "smcvs 0x6"
+    ],
+    [
+     "4008b724",
+     "616e0074",
+     "<undefined>",
+     "smcvs 0x4"
+    ]
+   ],
+   "resid:vfp-reglist-count": [
+    [
+     "40083988",
+     "0d2d0a00",
+     "vpusheq {s0}",
+     "vpusheq {s0,s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11,s12,s13,s14,s15,s16,s17,s18,s19,s20,s21,s22,s23,s24,s25,s26,s27,s28,s29,s30,s31}"
+    ],
+    [
+     "4008f53c",
+     "5d2b5b3c",
+     "vstmdbpl fp!, {d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20}",
+     "vstmdbpl r11!,{d5,d6,d7,d8,d9,d10,d11,d12,d13,d14,d15,d16,d17,d18,d19,d20,d21,d22,d23,d24,d25,d26,d27,d28,d29,d30,d31,d0,d1,d2}"
+    ],
+    [
+     "4008f77c",
+     "3d657a69",
+     "vstmdblo r5!, {s15, s16, s17, s18, s19, s20, s21, s22, s23, s24, s25, s26, s27, s28, s29, s30, s31}",
+     "vstmdbcc r5!,{s15,s16,s17,s18,s19,s20,s21,s22,s23}"
+    ],
+    [
+     "40092120",
+     "5d657a69",
+     "vstmdbpl r5!, {s15, s16, s17, s18, s19, s20, s21, s22, s23, s24, s25, s26, s27, s28, s29, s30, s31}",
+     "vstmdbpl r5!,{s15,s16,s17,s18,s19,s20,s21,s22,s23}"
+    ],
+    [
+     "40092c2c",
+     "6d696b64",
+     "vstmdbvs sb!, {d22, d23, d24, d25, d26, d27, d28, d29, d30, d31}",
+     "vstmdbvs r9!,{d22,d23,d24,d25,d26,d27,d28,d29,d30,d31,d0,d1,d2,d3,d4,d5,d6,d7}"
+    ]
+   ],
+   "resid:fldm/fstm-x-syntax": [
+    [
+     "4008a124",
+     "ec900b21",
+     "fldmiax r0, {d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15}",
+     "fldmiax r0,{d0-d15}"
+    ],
+    [
+     "4008a12c",
+     "ec800b21",
+     "fstmiax r0, {d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15}",
+     "fstmiax {d0-d15},r0"
+    ]
+   ],
+   "resid:fp16-dp-vs-cdp-p9": [
+    [
+     "4008f6e4",
+     "2e444920",
+     "vmlahs.f16 s9, s8, s1",
+     "cdpcs p9,0x4,cr4,cr4,cr0,0x1"
+    ],
+    [
+     "4009041c",
+     "6e002941",
+     "vmlsvs.f16 s4, s0, s2",
+     "cdpvs p9,0x0,cr2,cr0,cr1,0x2"
+    ],
+    [
+     "40096420",
+     "4e47494c",
+     "vmlsmi.f16 s9, s14, s24",
+     "cdpmi p9,0x4,cr4,cr7,cr12,0x2"
+    ],
+    [
+     "40096438",
+     "4e47494c",
+     "vmlsmi.f16 s9, s14, s24",
+     "cdpmi p9,0x4,cr4,cr7,cr12,0x2"
+    ]
+   ],
+   "resid:fp16-vldr/vstr-vs-coproc": [
+    [
+     "4009026c",
+     "5d444920",
+     "vstrpl.16 s9, [r4, #-0x40]",
+     "stclpl p9,cr4,[r4,#-0x80]"
+    ]
+   ]
+  }
+ },
+ "APP": {
+  "families": {
+   "C4 SBZ [11:8] nonzero (halfword/dual/sat-arith)": 45889,
+   "C3 SBZ [15:12] nonzero (cmn/cmp/teq/tst/mul/smul*)": 35556,
+   "C8 STM user-regs form with writeback": 12828,
+   "G4 SMC": 1028,
+   "C1 banked MRS/MSR (Ghidra gap, DDI0406C B9.3.9/B9.3.10)": 69,
+   "C2 MRS SBO/SBZ violation": 5863,
+   "G3 STRD/LDRD P=0,W=1 (UNPREDICTABLE)": 1929,
+   "C6 SBZ Rn [19:16] nonzero (mov/mvn)": 2428,
+   "G1 empty register list (UNPREDICTABLE)": 386,
+   "C12 ERET (Ghidra gap; spot control AL form rejected)": 1,
+   "G2 generic coprocessor insn on CP10/11 or v8 space": 1797,
+   "C10 SWP/SWPB (SBZ/Rt=PC; no single-field repair)": 541,
+   "G7 NEON encoding Ghidra decodes where Capstone rejects": 98,
+   "C13 FLDMX/FSTMX register-count (UNPREDICTABLE)": 261,
+   "C5 SBO [11:8]!=1111 (parallel add/sub, SEL)": 7087,
+   "C11 HVC cond != AL (Ghidra decodes cond=AL form; spot control)": 543,
+   "G6 ARMv8-only (not DDI0406C)": 33,
+   "C14 cond=1111 coprocessor space / CPS / PSR (no single-field repair)": 153,
+   "G5 REV16/REVSH SBO violation": 188,
+   "C9 RFE (no single-field repair)": 249,
+   "G99 unresolved root msr": 5,
+   "C15 FP16/extension (not DDI0406C)": 8,
+   "C7 Rt odd (UNPREDICTABLE)": 10,
+   "G8 FLDMX/FSTMX": 6
+  },
+  "family_examples": {
+   "C4 SBZ [11:8] nonzero (halfword/dual/sat-arith)": [
+    [
+     "40000790",
+     "40000ad0",
+     "ldrdmi r0, r1, [r0], -r0",
+     "<undefined>"
+    ],
+    [
+     "4000079c",
+     "0098b3ff",
+     "ldrsheq fp, [r8], pc",
+     "<undefined>"
+    ],
+    [
+     "400007f0",
+     "000031d8",
+     "ldrdeq r3, r4, [r0], -r8",
+     "<undefined>"
+    ]
+   ],
+   "C3 SBZ [15:12] nonzero (cmn/cmp/teq/tst/mul/smul*)": [
+    [
+     "40000a5c",
+     "53534129",
+     "cmppl r3, #0x4000000a",
+     "<undefined>"
+    ],
+    [
+     "40000a98",
+     "53534129",
+     "cmppl r3, #0x4000000a",
+     "<undefined>"
+    ],
+    [
+     "40000ab0",
+     "53534129",
+     "cmppl r3, #0x4000000a",
+     "<undefined>"
+    ]
+   ],
+   "C8 STM user-regs form with writeback": [
+    [
+     "40000a7c",
+     "29642528",
+     "stmdbhs r4!, {r3, r5, r8, sl, sp} ^",
+     "<undefined>"
+    ],
+    [
+     "40000aa4",
+     "69616620",
+     "stmdbvs r1!, {r5, sb, sl, sp, lr} ^",
+     "<undefined>"
+    ],
+    [
+     "40112098",
+     "39ef8b00",
+     "stmiblo pc!, {r8, sb, fp, pc} ^",
+     "<undefined>"
+    ]
+   ],
+   "G4 SMC": [
+    [
+     "40000ab8",
+     "61637073",
+     "<undefined>",
+     "smcvs 0x3"
+    ],
+    [
+     "409c5cf0",
+     "61666178",
+     "<undefined>",
+     "smcvs 0x8"
+    ],
+    [
+     "409c7d30",
+     "61626172",
+     "<undefined>",
+     "smcvs 0x2"
+    ]
+   ],
+   "C1 banked MRS/MSR (Ghidra gap, DDI0406C B9.3.9/B9.3.10)": [
+    [
+     "40000ee0",
+     "e121f303",
+     "msr sp_irq, r3",
+     "<undefined>"
+    ],
+    [
+     "40000ee4",
+     "e12df202",
+     "msr sp_fiq, r2",
+     "<undefined>"
+    ],
+    [
+     "40000ee8",
+     "e125f302",
+     "msr sp_abt, r2",
+     "<undefined>"
+    ]
+   ],
+   "C2 MRS SBO/SBZ violation": [
+    [
+     "40002368",
+     "01010101",
+     "mrseq r0, apsr",
+     "<undefined>"
+    ],
+    [
+     "4008bfc4",
+     "01010101",
+     "mrseq r0, apsr",
+     "<undefined>"
+    ],
+    [
+     "400ec2b8",
+     "01071500",
+     "mrseq r1, apsr",
+     "<undefined>"
+    ]
+   ],
+   "G3 STRD/LDRD P=0,W=1 (UNPREDICTABLE)": [
+    [
+     "40003c8c",
+     "40e385d4",
+     "<undefined>",
+     "ldrdmi r8,r9,[r3],#0x54"
+    ],
+    [
+     "400043c4",
+     "40e38af8",
+     "<undefined>",
+     "strdmi r8,r9,[r3],#0xa8"
+    ],
+    [
+     "40004bb4",
+     "40e38af8",
+     "<undefined>",
+     "strdmi r8,r9,[r3],#0xa8"
+    ]
+   ],
+   "C6 SBZ Rn [19:16] nonzero (mov/mvn)": [
+    [
+     "40009ed4",
+     "01ff0000",
+     "mvnseq r0, r0",
+     "<undefined>"
+    ],
+    [
+     "40009f98",
+     "01ff0000",
+     "mvnseq r0, r0",
+     "<undefined>"
+    ],
+    [
+     "401822b0",
+     "11f12b36",
+     "mvnsne r2, r6, lsr fp",
+     "<undefined>"
+    ]
+   ],
+   "G1 empty register list (UNPREDICTABLE)": [
+    [
+     "400214f8",
+     "092d0000",
+     "<undefined>",
+     "stmdbeq sp!,{}"
+    ],
+    [
+     "401367cc",
+     "29480000",
+     "<undefined>",
+     "stmdbcs r8,{}^"
+    ],
+    [
+     "401639b0",
+     "39000000",
+     "<undefined>",
+     "stmdbcc r0,{}"
+    ]
+   ],
+   "C12 ERET (Ghidra gap; spot control AL form rejected)": [
+    [
+     "40021530",
+     "0160006e",
+     "ereteq",
+     "<undefined>"
+    ]
+   ],
+   "G2 generic coprocessor insn on CP10/11 or v8 space": [
+    [
+     "400e00d0",
+     "fef8eafe",
+     "<undefined>",
+     "mrc2 p10,0x7,lr,cr8,cr14,0x7"
+    ],
+    [
+     "400e2a0c",
+     "fef8eafe",
+     "<undefined>",
+     "mrc2 p10,0x7,lr,cr8,cr14,0x7"
+    ],
+    [
+     "401827dc",
+     "3efb2a70",
+     "<undefined>",
+     "mrccc p10,0x7,r2,cr11,cr0,0x3"
+    ]
+   ],
+   "C10 SWP/SWPB (SBZ/Rt=PC; no single-field repair)": [
+    [
+     "401f7f08",
+     "4101f190",
+     "swpmi pc, r0, [r1]",
+     "<undefined>"
+    ],
+    [
+     "401f88c8",
+     "4106a198",
+     "swpmi sl, r8, [r6]",
+     "<undefined>"
+    ],
+    [
+     "401f88cc",
+     "4101f190",
+     "swpmi pc, r0, [r1]",
+     "<undefined>"
+    ]
+   ],
+   "G7 NEON encoding Ghidra decodes where Capstone rejects": [
+    [
+     "402a4a44",
+     "f4e892ff",
+     "<undefined>",
+     "vld3.8 {d25[0x7],d26[0x7],d27[0x7]},[r8]"
+    ],
+    [
+     "402a4a48",
+     "f4e46aff",
+     "<undefined>",
+     "vld3.32 {d22[0x1],d23[0x1],d24[0x1]},[r4]"
+    ],
+    [
+     "402a4f50",
+     "f4e892ff",
+     "<undefined>",
+     "vld3.8 {d25[0x7],d26[0x7],d27[0x7]},[r8]"
+    ]
+   ],
+   "C13 FLDMX/FSTMX register-count (UNPREDICTABLE)": [
+    [
+     "402a4a94",
+     "8c964bff",
+     "fldmiaxhi r6, {d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19}",
+     "<undefined>"
+    ],
+    [
+     "402a4f94",
+     "8c964bff",
+     "fldmiaxhi r6, {d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19}",
+     "<undefined>"
+    ],
+    [
+     "402a553c",
+     "8c97cbff",
+     "fldmiaxhi r7, {d12, d13, d14, d15, d16, d17, d18, d19, d20, d21, d22, d23, d24, d25, d26, d27}",
+     "<undefined>"
+    ]
+   ],
+   "C5 SBO [11:8]!=1111 (parallel add/sub, SEL)": [
+    [
+     "402a4abc",
+     "667124ff",
+     "uhsub8vs r2, r1, pc",
+     "<undefined>"
+    ],
+    [
+     "402a4b2c",
+     "b6781eff",
+     "uhsub8lt r1, r8, pc",
+     "<undefined>"
+    ],
+    [
+     "402a4fb0",
+     "667124ff",
+     "uhsub8vs r2, r1, pc",
+     "<undefined>"
+    ]
+   ],
+   "C11 HVC cond != AL (Ghidra decodes cond=AL form; spot control)": [
+    [
+     "40643abc",
+     "414d7d74",
+     "hvc #0xd7d4",
+     "<undefined>"
+    ],
+    [
+     "40643b3c",
+     "414d7d74",
+     "hvc #0xd7d4",
+     "<undefined>"
+    ],
+    [
+     "40643b74",
+     "414d7d74",
+     "hvc #0xd7d4",
+     "<undefined>"
+    ]
+   ],
+   "G6 ARMv8-only (not DDI0406C)": [
+    [
+     "408f56d0",
+     "e10c2473",
+     "<undefined>",
+     "hlt #0xc243"
+    ],
+    [
+     "40a7c788",
+     "fc059d0c",
+     "<undefined>",
+     "vdot.bf16 d9,d5,d12"
+    ],
+    [
+     "40a819d8",
+     "fc04edce",
+     "<undefined>",
+     "vdot.bf16 q7,q10,q7"
+    ]
+   ],
+   "C14 cond=1111 coprocessor space / CPS / PSR (no single-field repair)": [
+    [
+     "4098e038",
+     "f1009a80",
+     "cps #0",
+     "<undefined>"
+    ],
+    [
+     "40990904",
+     "f1001388",
+     "cps #8",
+     "<undefined>"
+    ],
+    [
+     "409972b8",
+     "f1009a80",
+     "cps #0",
+     "<undefined>"
+    ]
+   ],
+   "G5 REV16/REVSH SBO violation": [
+    [
+     "4099e604",
+     "b6b5b4b3",
+     "<undefined>",
+     "rev16lt r11,r3"
+    ],
+    [
+     "409cc9f4",
+     "66fe66ba",
+     "<undefined>",
+     "revshvs r6,r10"
+    ],
+    [
+     "409cdcdc",
+     "66fe66ba",
+     "<undefined>",
+     "revshvs r6,r10"
+    ]
+   ],
+   "C9 RFE (no single-field repair)": [
+    [
+     "40a4d6fc",
+     "f8b00c86",
+     "rfeia #1!",
+     "<undefined>"
+    ],
+    [
+     "40a4d71c",
+     "f8b0f37a",
+     "rfeia #1!",
+     "<undefined>"
+    ],
+    [
+     "40a4ee24",
+     "f9300a83",
+     "rfedb #4!",
+     "<undefined>"
+    ]
+   ],
+   "G99 unresolved root msr": [
+    [
+     "40a4e698",
+     "0320f584",
+     "<undefined>",
+     "msreq ,#0x21000000"
+    ],
+    [
+     "40a4e69c",
+     "0320f584",
+     "<undefined>",
+     "msreq ,#0x21000000"
+    ],
+    [
+     "40a4f998",
+     "0320f584",
+     "<undefined>",
+     "msreq ,#0x21000000"
+    ]
+   ],
+   "C15 FP16/extension (not DDI0406C)": [
+    [
+     "40a7dfb4",
+     "f261ccb0",
+     "vfms.f32 d28, d17, d16",
+     "<undefined>"
+    ],
+    [
+     "40a8d8b8",
+     "f27e6fb8",
+     "vrsqrts.f16 d22, d30, d24",
+     "<undefined>"
+    ],
+    [
+     "40a960f8",
+     "f2757fa7",
+     "vmin.f16 d23, d21, d23",
+     "<undefined>"
+    ]
+   ],
+   "C7 Rt odd (UNPREDICTABLE)": [
+    [
+     "40a82afc",
+     "01aa2f9d",
+     "strexdeq r2, ip, sp, [sl]",
+     "<undefined>"
+    ],
+    [
+     "40c1a7a4",
+     "a1a09f9d",
+     "strexdge sb, ip, sp, [r0]",
+     "<undefined>"
+    ],
+    [
+     "40c1a864",
+     "a1a09e9d",
+     "stlexdge sb, ip, sp, [r0]",
+     "<undefined>"
+    ]
+   ],
+   "G8 FLDMX/FSTMX": [
+    [
+     "40a8f2dc",
+     "7cfa1b0d",
+     "<undefined>",
+     "fldmiaxvc r10!,{d1-d6}"
+    ],
+    [
+     "40a97448",
+     "bce65b09",
+     "<undefined>",
+     "fstmiaxlt {d5-d8},r6!"
+    ],
+    [
+     "40b5ca8c",
+     "5d725b09",
+     "<undefined>",
+     "fldmdbxpl r2!,{d5-d8}"
+    ]
+   ]
+  },
+  "words": 3727616,
+  "categories": {
+   "agree-plain": 1558399,
+   "agree-rules": 1923048,
+   "both-undef": 122580,
+   "C-only": 111486,
+   "G-only": 5470,
+   "resid:neg-zero-imm": 3663,
+   "resid:vfp-reglist-count": 856,
+   "resid:stm-user-regs-wb-dropped": 896,
+   "resid:fldm/fstm-x-syntax": 12,
+   "resid:legacy-p-suffix": 229,
+   "resid:swp-bracket-syntax": 49,
+   "resid-other": 250,
+   "resid:vmov-fp-imm-print-format": 13,
+   "resid:usada8-ghidra-rd-ra-swapped": 28,
+   "resid:fp16-dp-vs-cdp-p9": 159,
+   "resid:fp16-vldr/vstr-vs-coproc": 277,
+   "resid:bfi-negative-width": 105,
+   "resid:pli-postindex-syntax": 56,
+   "resid:neon-vldst-list-syntax": 40
+  },
+  "ablation_sample": 19230,
+  "rule_necessity": {
+   "R4": 10674,
+   "R6": 989,
+   "R9": 823,
+   "R11": 1081,
+   "R5": 7880,
+   "R2": 1819,
+   "R3": 1379,
+   "R1": 2253,
+   "R7": 138,
+   "R13": 209,
+   "R8": 754,
+   "R15": 58,
+   "R10": 1483,
+   "R16": 13,
+   "R14": 165,
+   "R18": 6
+  },
+  "roots": [
+   [
+    [
+     "C-only",
+     "strd"
+    ],
+    10943,
+    [
+     [
+      "40000b50",
+      "00001fff",
+      "strdeq r1, r2, [r0], -pc",
+      "<undefined>"
+     ],
+     [
+      "40002158",
+      "110002ff",
+      "strdne r0, r1, [r0, -pc]",
+      "<undefined>"
+     ],
+     [
+      "40002370",
+      "110002ff",
+      "strdne r0, r1, [r0, -pc]",
+      "<undefined>"
+     ],
+     [
+      "40002780",
+      "400026f0",
+      "strdmi r2, r3, [r0], -r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "cmn"
+    ],
+    10475,
+    [
+     [
+      "400447bc",
+      "017d7840",
+      "cmneq sp, r0, asr #16",
+      "<undefined>"
+     ],
+     [
+      "40294c34",
+      "017d7840",
+      "cmneq sp, r0, asr #16",
+      "<undefined>"
+     ],
+     [
+      "402a5678",
+      "737373ff",
+      "cmnvc r3, #0xfc000003",
+      "<undefined>"
+     ],
+     [
+      "403478ac",
+      "61746475",
+      "cmnvs r4, r5, ror r4",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "cmp"
+    ],
+    10390,
+    [
+     [
+      "40000a5c",
+      "53534129",
+      "cmppl r3, #0x4000000a",
+      "<undefined>"
+     ],
+     [
+      "40000a98",
+      "53534129",
+      "cmppl r3, #0x4000000a",
+      "<undefined>"
+     ],
+     [
+      "40000ab0",
+      "53534129",
+      "cmppl r3, #0x4000000a",
+      "<undefined>"
+     ],
+     [
+      "40003c98",
+      "4154494d",
+      "cmpmi r4, sp, asr #18",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ldrd"
+    ],
+    9604,
+    [
+     [
+      "40000790",
+      "40000ad0",
+      "ldrdmi r0, r1, [r0], -r0",
+      "<undefined>"
+     ],
+     [
+      "400007f0",
+      "000031d8",
+      "ldrdeq r3, r4, [r0], -r8",
+      "<undefined>"
+     ],
+     [
+      "40000874",
+      "40000ad0",
+      "ldrdmi r0, r1, [r0], -r0",
+      "<undefined>"
+     ],
+     [
+      "400008cc",
+      "40000ad0",
+      "ldrdmi r0, r1, [r0], -r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "teq"
+    ],
+    9342,
+    [
+     [
+      "40000b5c",
+      "013ab6ec",
+      "teqeq sl, ip, ror #13",
+      "<undefined>"
+     ],
+     [
+      "400ad4c0",
+      "33333303",
+      "teqlo r3, #0xc000000",
+      "<undefined>"
+     ],
+     [
+      "40122ccc",
+      "413aca60",
+      "teqmi sl, r0, ror #20",
+      "<undefined>"
+     ],
+     [
+      "40123394",
+      "413acacc",
+      "teqmi sl, ip, asr #21",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "strh"
+    ],
+    9199,
+    [
+     [
+      "40000944",
+      "40029dbc",
+      "strhmi sb, [r2], -ip",
+      "<undefined>"
+     ],
+     [
+      "40000b08",
+      "000071bd",
+      "strheq r7, [r0], -sp",
+      "<undefined>"
+     ],
+     [
+      "40000b0c",
+      "000071be",
+      "strheq r7, [r0], -lr",
+      "<undefined>"
+     ],
+     [
+      "40000b78",
+      "000071bd",
+      "strheq r7, [r0], -sp",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "stmdb"
+    ],
+    8166,
+    [
+     [
+      "40000a7c",
+      "29642528",
+      "stmdbhs r4!, {r3, r5, r8, sl, sp} ^",
+      "<undefined>"
+     ],
+     [
+      "40000aa4",
+      "69616620",
+      "stmdbvs r1!, {r5, sb, sl, sp, lr} ^",
+      "<undefined>"
+     ],
+     [
+      "401827f8",
+      "e96e8493",
+      "stmdb lr!, {r0, r1, r4, r7, sl, pc} ^",
+      "<undefined>"
+     ],
+     [
+      "402a5560",
+      "696969ff",
+      "stmdbvs sb!, {r0, r1, r2, r3, r4, r5, r6, r7, r8, fp, sp, lr} ^",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "mrs"
+    ],
+    5920,
+    [
+     [
+      "40001908",
+      "1140c300",
+      "mrsne ip, spsr_irq",
+      "<undefined>"
+     ],
+     [
+      "40001910",
+      "11003300",
+      "mrsne r3, lr_irq",
+      "<undefined>"
+     ],
+     [
+      "4000199c",
+      "e1051200",
+      "mrs r1, sp_usr",
+      "<undefined>"
+     ],
+     [
+      "400019a8",
+      "e140c300",
+      "mrs ip, spsr_irq",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ldrht"
+    ],
+    4249,
+    [
+     [
+      "40101cec",
+      "40b0bdb5",
+      "ldrhtmi fp, [r0], r5",
+      "<undefined>"
+     ],
+     [
+      "40101d20",
+      "40b0beb1",
+      "ldrhtmi fp, [r0], r1",
+      "<undefined>"
+     ],
+     [
+      "40126328",
+      "40b001b4",
+      "ldrhtmi r0, [r0], r4",
+      "<undefined>"
+     ],
+     [
+      "40126dc4",
+      "40b011be",
+      "ldrhtmi r1, [r0], lr",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "stmda"
+    ],
+    3738,
+    [
+     [
+      "402a5644",
+      "686c3cff",
+      "stmdavs ip!, {r0, r1, r2, r3, r4, r5, r6, r7, sl, fp, ip, sp} ^",
+      "<undefined>"
+     ],
+     [
+      "4098c51c",
+      "086c000c",
+      "stmdaeq ip!, {r2, r3} ^",
+      "<undefined>"
+     ],
+     [
+      "4098f58c",
+      "18660027",
+      "stmdane r6!, {r0, r1, r2, r5} ^",
+      "<undefined>"
+     ],
+     [
+      "4098fb48",
+      "286b0029",
+      "stmdahs fp!, {r0, r3, r5} ^",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ldrsht"
+    ],
+    2835,
+    [
+     [
+      "40000b8c",
+      "003ffcf0",
+      "ldrshteq pc, [pc], -r0",
+      "<undefined>"
+     ],
+     [
+      "40042f04",
+      "003ffdff",
+      "ldrshteq pc, [pc], -pc",
+      "<undefined>"
+     ],
+     [
+      "4006bf40",
+      "403513f0",
+      "ldrshtmi r1, [r5], -r0",
+      "<undefined>"
+     ],
+     [
+      "40126330",
+      "40b001f8",
+      "ldrshtmi r0, [r0], r8",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "tst"
+    ],
+    2708,
+    [
+     [
+      "40027634",
+      "0310c000",
+      "tsteq r0, #0",
+      "<undefined>"
+     ],
+     [
+      "400c5f84",
+      "0112a880",
+      "tsteq r2, r0, lsl #17",
+      "<undefined>"
+     ],
+     [
+      "400e2a14",
+      "011110ad",
+      "tsteq r1, sp, lsr #1",
+      "<undefined>"
+     ],
+     [
+      "400e2a18",
+      "011190a7",
+      "tsteq r1, r7, lsr #1",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ldrsbt"
+    ],
+    2549,
+    [
+     [
+      "4012632c",
+      "40b001d8",
+      "ldrsbtmi r0, [r0], r8",
+      "<undefined>"
+     ],
+     [
+      "4012648c",
+      "40b002d7",
+      "ldrsbtmi r0, [r0], r7",
+      "<undefined>"
+     ],
+     [
+      "40126dc8",
+      "40b011d0",
+      "ldrsbtmi r1, [r0], r0",
+      "<undefined>"
+     ],
+     [
+      "40126dcc",
+      "40b011df",
+      "ldrsbtmi r1, [r0], pc",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ldrh"
+    ],
+    2029,
+    [
+     [
+      "4000c9bc",
+      "019bfcbf",
+      "ldrheq pc, [fp, pc]",
+      "<undefined>"
+     ],
+     [
+      "400e9ed0",
+      "011291b4",
+      "ldrheq sb, [r2, -r4]",
+      "<undefined>"
+     ],
+     [
+      "400e9ed4",
+      "011211b6",
+      "ldrheq r1, [r2, -r6]",
+      "<undefined>"
+     ],
+     [
+      "400e9ed8",
+      "011211b7",
+      "ldrheq r1, [r2, -r7]",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "mul"
+    ],
+    1734,
+    [
+     [
+      "40000b34",
+      "00005791",
+      "muleq r0, r1, r7",
+      "<undefined>"
+     ],
+     [
+      "40003774",
+      "4000379c",
+      "mulmi r0, ip, r7",
+      "<undefined>"
+     ],
+     [
+      "40003b80",
+      "40003498",
+      "mulmi r0, r8, r4",
+      "<undefined>"
+     ],
+     [
+      "400083e0",
+      "4000849c",
+      "mulmi r0, ip, r4",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ldrsh"
+    ],
+    1420,
+    [
+     [
+      "4000079c",
+      "0098b3ff",
+      "ldrsheq fp, [r8], pc",
+      "<undefined>"
+     ],
+     [
+      "4000f378",
+      "0098b3ff",
+      "ldrsheq fp, [r8], pc",
+      "<undefined>"
+     ],
+     [
+      "40020bc0",
+      "001fffff",
+      "ldrsheq pc, [pc], -pc",
+      "<undefined>"
+     ],
+     [
+      "400710ec",
+      "4098b1f0",
+      "ldrshmi fp, [r8], r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ldrsb"
+    ],
+    1300,
+    [
+     [
+      "400d5288",
+      "401119d4",
+      "ldrsbmi r1, [r1], -r4",
+      "<undefined>"
+     ],
+     [
+      "400e0fec",
+      "4012bdd4",
+      "ldrsbmi fp, [r2], -r4",
+      "<undefined>"
+     ],
+     [
+      "400e9ef0",
+      "011201dc",
+      "ldrsbeq r0, [r2, -ip]",
+      "<undefined>"
+     ],
+     [
+      "40106ec4",
+      "401068dc",
+      "ldrsbmi r6, [r0], -ip",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "strd"
+    ],
+    1241,
+    [
+     [
+      "400043c4",
+      "40e38af8",
+      "<undefined>",
+      "strdmi r8,r9,[r3],#0xa8"
+     ],
+     [
+      "40004bb4",
+      "40e38af8",
+      "<undefined>",
+      "strdmi r8,r9,[r3],#0xa8"
+     ],
+     [
+      "40004c74",
+      "40e38afc",
+      "<undefined>",
+      "strdmi r8,r9,[r3],#0xac"
+     ],
+     [
+      "40004cb0",
+      "40e38afc",
+      "<undefined>",
+      "strdmi r8,r9,[r3],#0xac"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "usax"
+    ],
+    1229,
+    [
+     [
+      "409c2760",
+      "56555554",
+      "usaxpl r5, r5, r4",
+      "<undefined>"
+     ],
+     [
+      "409c373c",
+      "56565757",
+      "usaxpl r5, r6, r7",
+      "<undefined>"
+     ],
+     [
+      "409c3bbc",
+      "56565757",
+      "usaxpl r5, r6, r7",
+      "<undefined>"
+     ],
+     [
+      "409c3dfc",
+      "56565757",
+      "usaxpl r5, r6, r7",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "mvns"
+    ],
+    1062,
+    [
+     [
+      "40009ed4",
+      "01ff0000",
+      "mvnseq r0, r0",
+      "<undefined>"
+     ],
+     [
+      "40009f98",
+      "01ff0000",
+      "mvnseq r0, r0",
+      "<undefined>"
+     ],
+     [
+      "401822b0",
+      "11f12b36",
+      "mvnsne r2, r6, lsr fp",
+      "<undefined>"
+     ],
+     [
+      "40341790",
+      "01ff8000",
+      "mvnseq r8, r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "smc"
+    ],
+    1028,
+    [
+     [
+      "40000ab8",
+      "61637073",
+      "<undefined>",
+      "smcvs 0x3"
+     ],
+     [
+      "409c5cf0",
+      "61666178",
+      "<undefined>",
+      "smcvs 0x8"
+     ],
+     [
+      "409c7d30",
+      "61626172",
+      "<undefined>",
+      "smcvs 0x2"
+     ],
+     [
+      "409c90d8",
+      "61646170",
+      "<undefined>",
+      "smcvs 0x0"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "mvn"
+    ],
+    939,
+    [
+     [
+      "4056003c",
+      "01e13380",
+      "mvneq r3, r0, lsl #7",
+      "<undefined>"
+     ],
+     [
+      "40560040",
+      "01e28500",
+      "mvneq r8, r0, lsl #10",
+      "<undefined>"
+     ],
+     [
+      "4060fb88",
+      "01e60000",
+      "mvneq r0, r0",
+      "<undefined>"
+     ],
+     [
+      "40624b18",
+      "51eb851f",
+      "mvnpl r8, pc, lsl r5",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "stmib"
+    ],
+    924,
+    [
+     [
+      "40112098",
+      "39ef8b00",
+      "stmiblo pc!, {r8, sb, fp, pc} ^",
+      "<undefined>"
+     ],
+     [
+      "40942588",
+      "09e01009",
+      "stmibeq r0!, {r0, r3, ip} ^",
+      "<undefined>"
+     ],
+     [
+      "4094b818",
+      "09ec000e",
+      "stmibeq ip!, {r1, r2, r3} ^",
+      "<undefined>"
+     ],
+     [
+      "40951678",
+      "09e42409",
+      "stmibeq r4!, {r0, r3, sl, sp} ^",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qdsub"
+    ],
+    707,
+    [
+     [
+      "409c4dd0",
+      "61605d5e",
+      "qdsubvs r5, lr, r0",
+      "<undefined>"
+     ],
+     [
+      "409d1d6c",
+      "61626158",
+      "qdsubvs r6, r8, r2",
+      "<undefined>"
+     ],
+     [
+      "409d3664",
+      "616a615e",
+      "qdsubvs r6, lr, sl",
+      "<undefined>"
+     ],
+     [
+      "409dc4dc",
+      "6164615a",
+      "qdsubvs r6, sl, r4",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "ldrd"
+    ],
+    688,
+    [
+     [
+      "40003c8c",
+      "40e385d4",
+      "<undefined>",
+      "ldrdmi r8,r9,[r3],#0x54"
+     ],
+     [
+      "40006360",
+      "40e4aedc",
+      "<undefined>",
+      "ldrdmi r10,r11,[r4],#0xec"
+     ],
+     [
+      "40006430",
+      "40e4aed4",
+      "<undefined>",
+      "ldrdmi r10,r11,[r4],#0xe4"
+     ],
+     [
+      "4000af38",
+      "40adc0d5",
+      "<undefined>",
+      "ldrdmi r12,sp,[sp],r5"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uqsub16"
+    ],
+    649,
+    [
+     [
+      "40896170",
+      "666f7270",
+      "uqsub16vs r7, pc, r0",
+      "<undefined>"
+     ],
+     [
+      "409c5160",
+      "6662667a",
+      "uqsub16vs r6, r2, sl",
+      "<undefined>"
+     ],
+     [
+      "409c6de8",
+      "566c567c",
+      "uqsub16pl r5, ip, ip",
+      "<undefined>"
+     ],
+     [
+      "409ca7d0",
+      "666e6676",
+      "uqsub16vs r6, lr, r6",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "hvc"
+    ],
+    543,
+    [
+     [
+      "40643abc",
+      "414d7d74",
+      "hvc #0xd7d4",
+      "<undefined>"
+     ],
+     [
+      "40643b3c",
+      "414d7d74",
+      "hvc #0xd7d4",
+      "<undefined>"
+     ],
+     [
+      "40643b74",
+      "414d7d74",
+      "hvc #0xd7d4",
+      "<undefined>"
+     ],
+     [
+      "40643c68",
+      "414d7d78",
+      "hvc #0xd7d8",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uhsub16"
+    ],
+    532,
+    [
+     [
+      "409c4610",
+      "76767676",
+      "uhsub16vc r7, r6, r6",
+      "<undefined>"
+     ],
+     [
+      "409c4614",
+      "76767676",
+      "uhsub16vc r7, r6, r6",
+      "<undefined>"
+     ],
+     [
+      "409cc0f4",
+      "667e667a",
+      "uhsub16vs r6, lr, sl",
+      "<undefined>"
+     ],
+     [
+      "409cc2fc",
+      "56705574",
+      "uhsub16pl r5, r0, r4",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qdadd"
+    ],
+    488,
+    [
+     [
+      "40642c44",
+      "414d7d58",
+      "qdaddmi r7, r8, sp",
+      "<undefined>"
+     ],
+     [
+      "40642ea4",
+      "414d7d5c",
+      "qdaddmi r7, ip, sp",
+      "<undefined>"
+     ],
+     [
+      "40642ed4",
+      "414d7d5c",
+      "qdaddmi r7, ip, sp",
+      "<undefined>"
+     ],
+     [
+      "40642f00",
+      "414d7d5c",
+      "qdaddmi r7, ip, sp",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "muls"
+    ],
+    456,
+    [
+     [
+      "4010f5f4",
+      "40105894",
+      "mulsmi r0, r4, r8",
+      "<undefined>"
+     ],
+     [
+      "401144f8",
+      "40106f90",
+      "mulsmi r0, r0, pc",
+      "<undefined>"
+     ],
+     [
+      "401146f4",
+      "40114794",
+      "mulsmi r1, r4, r7",
+      "<undefined>"
+     ],
+     [
+      "40114728",
+      "4011489c",
+      "mulsmi r1, ip, r8",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "shasx"
+    ],
+    418,
+    [
+     [
+      "40691a68",
+      "56303234",
+      "shasxpl r3, r0, r4",
+      "<undefined>"
+     ],
+     [
+      "4069888c",
+      "56303234",
+      "shasxpl r3, r0, r4",
+      "<undefined>"
+     ],
+     [
+      "406ae7cc",
+      "56303234",
+      "shasxpl r3, r0, r4",
+      "<undefined>"
+     ],
+     [
+      "406c46a4",
+      "76303234",
+      "shasxvc r3, r0, r4",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "usub16"
+    ],
+    418,
+    [
+     [
+      "409cb898",
+      "66586670",
+      "usub16vs r6, r8, r0",
+      "<undefined>"
+     ],
+     [
+      "409ccc70",
+      "66546672",
+      "usub16vs r6, r4, r2",
+      "<undefined>"
+     ],
+     [
+      "409cd9b0",
+      "56585674",
+      "usub16pl r5, r8, r4",
+      "<undefined>"
+     ],
+     [
+      "409cef60",
+      "66526670",
+      "usub16vs r6, r2, r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "swp"
+    ],
+    395,
+    [
+     [
+      "401f7f08",
+      "4101f190",
+      "swpmi pc, r0, [r1]",
+      "<undefined>"
+     ],
+     [
+      "401f88c8",
+      "4106a198",
+      "swpmi sl, r8, [r6]",
+      "<undefined>"
+     ],
+     [
+      "401f88cc",
+      "4101f190",
+      "swpmi pc, r0, [r1]",
+      "<undefined>"
+     ],
+     [
+      "406951d0",
+      "01000193",
+      "swpeq r0, r3, [r0]",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uqsax"
+    ],
+    364,
+    [
+     [
+      "409d939c",
+      "6664665a",
+      "uqsaxvs r6, r4, sl",
+      "<undefined>"
+     ],
+     [
+      "409db3dc",
+      "66686654",
+      "uqsaxvs r6, r8, r4",
+      "<undefined>"
+     ],
+     [
+      "409ea22c",
+      "66626654",
+      "uqsaxvs r6, r2, r4",
+      "<undefined>"
+     ],
+     [
+      "409efbdc",
+      "6668665e",
+      "uqsaxvs r6, r8, lr",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qasx"
+    ],
+    360,
+    [
+     [
+      "40994128",
+      "a623b535",
+      "qasxge fp, r3, r5",
+      "<undefined>"
+     ],
+     [
+      "409c6358",
+      "66206632",
+      "qasxvs r6, r0, r2",
+      "<undefined>"
+     ],
+     [
+      "409c9b48",
+      "6626663a",
+      "qasxvs r6, r6, sl",
+      "<undefined>"
+     ],
+     [
+      "409caea8",
+      "662c663a",
+      "qasxvs r6, ip, sl",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "movs"
+    ],
+    348,
+    [
+     [
+      "4093e790",
+      "01b40001",
+      "movseq r0, r1",
+      "<undefined>"
+     ],
+     [
+      "4093e80c",
+      "01b40001",
+      "movseq r0, r1",
+      "<undefined>"
+     ],
+     [
+      "4093eec0",
+      "01b40001",
+      "movseq r0, r1",
+      "<undefined>"
+     ],
+     [
+      "4093ef08",
+      "01b40001",
+      "movseq r0, r1",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qsub16"
+    ],
+    338,
+    [
+     [
+      "409c5850",
+      "66206672",
+      "qsub16vs r6, r0, r2",
+      "<undefined>"
+     ],
+     [
+      "409d7178",
+      "66246670",
+      "qsub16vs r6, r4, r0",
+      "<undefined>"
+     ],
+     [
+      "409d7ff8",
+      "662a6674",
+      "qsub16vs r6, sl, r4",
+      "<undefined>"
+     ],
+     [
+      "409d9d78",
+      "6622667a",
+      "qsub16vs r6, r2, sl",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qadd"
+    ],
+    326,
+    [
+     [
+      "40161360",
+      "01009550",
+      "qaddeq sb, r0, r0",
+      "<undefined>"
+     ],
+     [
+      "405fc870",
+      "01003151",
+      "qaddeq r3, r1, r0",
+      "<undefined>"
+     ],
+     [
+      "405fc888",
+      "01003152",
+      "qaddeq r3, r2, r0",
+      "<undefined>"
+     ],
+     [
+      "406014fc",
+      "01003150",
+      "qaddeq r3, r0, r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uqasx"
+    ],
+    313,
+    [
+     [
+      "409c86a4",
+      "6666663c",
+      "uqasxvs r6, r6, ip",
+      "<undefined>"
+     ],
+     [
+      "409cfc9c",
+      "566c5638",
+      "uqasxpl r5, ip, r8",
+      "<undefined>"
+     ],
+     [
+      "409ddbdc",
+      "66666630",
+      "uqasxvs r6, r6, r0",
+      "<undefined>"
+     ],
+     [
+      "409e1b24",
+      "666e663a",
+      "uqasxvs r6, lr, sl",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "mrc"
+    ],
+    281,
+    [
+     [
+      "401827dc",
+      "3efb2a70",
+      "<undefined>",
+      "mrccc p10,0x7,r2,cr11,cr0,0x3"
+     ],
+     [
+      "40a35f1c",
+      "bebdbbba",
+      "<undefined>",
+      "mrclt p11,0x5,r11,cr13,cr10,0x5"
+     ],
+     [
+      "40a51378",
+      "ee5c0af3",
+      "<undefined>",
+      "mrc p10,0x2,r0,cr12,cr3,0x7"
+     ],
+     [
+      "40a5a014",
+      "6e746a78",
+      "<undefined>",
+      "mrcvs p10,0x3,r6,cr4,cr8,0x3"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "mcr"
+    ],
+    275,
+    [
+     [
+      "403c99fc",
+      "3ec92a73",
+      "<undefined>",
+      "mcrcc p10,0x6,r2,cr9,cr3,0x3"
+     ],
+     [
+      "403ca034",
+      "3ec92a73",
+      "<undefined>",
+      "mcrcc p10,0x6,r2,cr9,cr3,0x3"
+     ],
+     [
+      "403ca744",
+      "3ec92a73",
+      "<undefined>",
+      "mcrcc p10,0x6,r2,cr9,cr3,0x3"
+     ],
+     [
+      "403cadc4",
+      "3ec92a73",
+      "<undefined>",
+      "mcrcc p10,0x6,r2,cr9,cr3,0x3"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "stc"
+    ],
+    256,
+    [
+     [
+      "401828d4",
+      "bda8fae9",
+      "<undefined>",
+      "stclt p10,cr15,[r8,#0x3a4]!"
+     ],
+     [
+      "4099e770",
+      "2c2b2a29",
+      "<undefined>",
+      "stccs p10,cr2,[r11],#-0xa4"
+     ],
+     [
+      "409c272c",
+      "2c2b2a29",
+      "<undefined>",
+      "stccs p10,cr2,[r11],#-0xa4"
+     ],
+     [
+      "409c38b8",
+      "2c2c2b2b",
+      "<undefined>",
+      "stccs p11,cr2,[r12],#-0xac"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qsub"
+    ],
+    240,
+    [
+     [
+      "400e6878",
+      "01201558",
+      "qsubeq r1, r8, r0",
+      "<undefined>"
+     ],
+     [
+      "400e687c",
+      "01201557",
+      "qsubeq r1, r7, r0",
+      "<undefined>"
+     ],
+     [
+      "400e6880",
+      "01201559",
+      "qsubeq r1, sb, r0",
+      "<undefined>"
+     ],
+     [
+      "400e6884",
+      "0120155a",
+      "qsubeq r1, sl, r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "sadd16"
+    ],
+    215,
+    [
+     [
+      "4099d37c",
+      "961f001b",
+      "sadd16ls r0, pc, fp",
+      "<undefined>"
+     ],
+     [
+      "4099e758",
+      "16151413",
+      "sadd16ne r1, r5, r3",
+      "<undefined>"
+     ],
+     [
+      "409c26a8",
+      "16161718",
+      "sadd16ne r1, r6, r8",
+      "<undefined>"
+     ],
+     [
+      "409c3650",
+      "16161616",
+      "sadd16ne r1, r6, r6",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "stcl"
+    ],
+    206,
+    [
+     [
+      "4099e5b4",
+      "6c6b6a69",
+      "<undefined>",
+      "stclvs p10,cr6,[r11],#-0x1a4"
+     ],
+     [
+      "409c7b44",
+      "6c626bea",
+      "<undefined>",
+      "stclvs p11,cr6,[r2],#-0x3a8"
+     ],
+     [
+      "409c8974",
+      "5c685bec",
+      "<undefined>",
+      "stclpl p11,cr5,[r8],#-0x3b0"
+     ],
+     [
+      "409ce88c",
+      "4c684ba0",
+      "<undefined>",
+      "stclmi p11,cr4,[r8],#-0x280"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uhsax"
+    ],
+    181,
+    [
+     [
+      "409caf5c",
+      "66726656",
+      "uhsaxvs r6, r2, r6",
+      "<undefined>"
+     ],
+     [
+      "409cb3a4",
+      "66766658",
+      "uhsaxvs r6, r6, r8",
+      "<undefined>"
+     ],
+     [
+      "409cb6e4",
+      "667a6658",
+      "uhsaxvs r6, sl, r8",
+      "<undefined>"
+     ],
+     [
+      "409cbbec",
+      "667c6658",
+      "uhsaxvs r6, ip, r8",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "ldc"
+    ],
+    176,
+    [
+     [
+      "4092f9b4",
+      "bdbbbbba",
+      "<undefined>",
+      "ldclt p11,cr11,[r11,#0x2e8]!"
+     ],
+     [
+      "4099e60c",
+      "bdbcbbba",
+      "<undefined>",
+      "ldclt p11,cr11,[r12,#0x2e8]!"
+     ],
+     [
+      "4099e780",
+      "3c3b3a39",
+      "<undefined>",
+      "ldccc p10,cr3,[r11],#-0xe4"
+     ],
+     [
+      "409c59a4",
+      "5c385bd8",
+      "<undefined>",
+      "ldcpl p11,cr5,[r8],#-0x360"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "shsax"
+    ],
+    172,
+    [
+     [
+      "409c5ac0",
+      "6630665e",
+      "shsaxvs r6, r0, lr",
+      "<undefined>"
+     ],
+     [
+      "409c6af0",
+      "66366656",
+      "shsaxvs r6, r6, r6",
+      "<undefined>"
+     ],
+     [
+      "409c9d30",
+      "66366658",
+      "shsaxvs r6, r6, r8",
+      "<undefined>"
+     ],
+     [
+      "409cacd0",
+      "663e665e",
+      "shsaxvs r6, lr, lr",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "stmdb"
+    ],
+    168,
+    [
+     [
+      "400214f8",
+      "092d0000",
+      "<undefined>",
+      "stmdbeq sp!,{}"
+     ],
+     [
+      "401367cc",
+      "29480000",
+      "<undefined>",
+      "stmdbcs r8,{}^"
+     ],
+     [
+      "401639b0",
+      "39000000",
+      "<undefined>",
+      "stmdbcc r0,{}"
+     ],
+     [
+      "40163ac0",
+      "39000000",
+      "<undefined>",
+      "stmdbcc r0,{}"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "mrrc"
+    ],
+    154,
+    [
+     [
+      "402a4a64",
+      "6c55bbff",
+      "<undefined>",
+      "mrrcvs p11,0xf,r11,r5,cr15"
+     ],
+     [
+      "402a4f70",
+      "6c55bbff",
+      "<undefined>",
+      "mrrcvs p11,0xf,r11,r5,cr15"
+     ],
+     [
+      "40994104",
+      "2c578a02",
+      "<undefined>",
+      "mrrccs p10,0x0,r8,r7,cr2"
+     ],
+     [
+      "4099e5a4",
+      "5c5b5a59",
+      "<undefined>",
+      "mrrcpl p10,0x5,r5,r11,cr9"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "smulwt"
+    ],
+    150,
+    [
+     [
+      "401fa950",
+      "412c26e8",
+      "smulwtmi ip, r8, r6",
+      "<undefined>"
+     ],
+     [
+      "401fab88",
+      "412c26e8",
+      "smulwtmi ip, r8, r6",
+      "<undefined>"
+     ],
+     [
+      "401fae08",
+      "412c26e8",
+      "smulwtmi ip, r8, r6",
+      "<undefined>"
+     ],
+     [
+      "401fb060",
+      "412c26e8",
+      "smulwtmi ip, r8, r6",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "swpb"
+    ],
+    146,
+    [
+     [
+      "4063fad0",
+      "414d7894",
+      "swpbmi r7, r4, [sp]",
+      "<undefined>"
+     ],
+     [
+      "4063fad4",
+      "414d7898",
+      "swpbmi r7, r8, [sp]",
+      "<undefined>"
+     ],
+     [
+      "406450f0",
+      "414d7d9c",
+      "swpbmi r7, ip, [sp]",
+      "<undefined>"
+     ],
+     [
+      "4064526c",
+      "414d7d9c",
+      "swpbmi r7, ip, [sp]",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "ldcl"
+    ],
+    145,
+    [
+     [
+      "4099e6c8",
+      "7c7b7a79",
+      "<undefined>",
+      "ldclvc p10,cr7,[r11],#-0x1e4"
+     ],
+     [
+      "4099e7c4",
+      "7c7b7a79",
+      "<undefined>",
+      "ldclvc p10,cr7,[r11],#-0x1e4"
+     ],
+     [
+      "409c6cdc",
+      "6c706bf8",
+      "<undefined>",
+      "ldclvs p11,cr6,[r0],#-0x3e0"
+     ],
+     [
+      "409c7f6c",
+      "5c7c5be0",
+      "<undefined>",
+      "ldclpl p11,cr5,[r12],#-0x380"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qsax"
+    ],
+    141,
+    [
+     [
+      "408f56d8",
+      "562e0e51",
+      "qsaxpl r0, lr, r1",
+      "<undefined>"
+     ],
+     [
+      "4099410c",
+      "a62a765e",
+      "qsaxge r7, sl, lr",
+      "<undefined>"
+     ],
+     [
+      "409d3d68",
+      "662c6658",
+      "qsaxvs r6, ip, r8",
+      "<undefined>"
+     ],
+     [
+      "409d6df0",
+      "6628665e",
+      "qsaxvs r6, r8, lr",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "rev16"
+    ],
+    140,
+    [
+     [
+      "4099e604",
+      "b6b5b4b3",
+      "<undefined>",
+      "rev16lt r11,r3"
+     ],
+     [
+      "409d17d8",
+      "66b066be",
+      "<undefined>",
+      "rev16vs r6,lr"
+     ],
+     [
+      "409d6dfc",
+      "66bc66b4",
+      "<undefined>",
+      "rev16vs r6,r4"
+     ],
+     [
+      "409d708c",
+      "66b466bc",
+      "<undefined>",
+      "rev16vs r6,r12"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "shsub16"
+    ],
+    132,
+    [
+     [
+      "409c60c8",
+      "663e6676",
+      "shsub16vs r6, lr, r6",
+      "<undefined>"
+     ],
+     [
+      "409cca90",
+      "56305670",
+      "shsub16pl r5, r0, r0",
+      "<undefined>"
+     ],
+     [
+      "409cf480",
+      "663c6670",
+      "shsub16vs r6, ip, r0",
+      "<undefined>"
+     ],
+     [
+      "409d5c38",
+      "663c6678",
+      "shsub16vs r6, ip, r8",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uasx"
+    ],
+    131,
+    [
+     [
+      "409c75f4",
+      "66586638",
+      "uasxvs r6, r8, r8",
+      "<undefined>"
+     ],
+     [
+      "409cd014",
+      "665a663a",
+      "uasxvs r6, sl, sl",
+      "<undefined>"
+     ],
+     [
+      "409ce48c",
+      "66546632",
+      "uasxvs r6, r4, r2",
+      "<undefined>"
+     ],
+     [
+      "409cf484",
+      "66546632",
+      "uasxvs r6, r4, r2",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qadd16"
+    ],
+    131,
+    [
+     [
+      "409c9fb4",
+      "662c661a",
+      "qadd16vs r6, ip, sl",
+      "<undefined>"
+     ],
+     [
+      "409caeac",
+      "66266610",
+      "qadd16vs r6, r6, r0",
+      "<undefined>"
+     ],
+     [
+      "409d246c",
+      "662e6614",
+      "qadd16vs r6, lr, r4",
+      "<undefined>"
+     ],
+     [
+      "409d730c",
+      "662e6616",
+      "qadd16vs r6, lr, r6",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "fldmdbx"
+    ],
+    129,
+    [
+     [
+      "40a79788",
+      "7d398b8b",
+      "fldmdbxvc sb!, {d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20, d21, d22, d23}",
+      "<undefined>"
+     ],
+     [
+      "40a8bb20",
+      "9d385b19",
+      "fldmdbxls r8!, {d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16}",
+      "<undefined>"
+     ],
+     [
+      "40a8c2d0",
+      "9d3a4bcb",
+      "fldmdbxls sl!, {d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19}",
+      "<undefined>"
+     ],
+     [
+      "40a927ec",
+      "dd300bfd",
+      "fldmdbxle r0!, {d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15}",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "mcrr"
+    ],
+    119,
+    [
+     [
+      "4099e790",
+      "4c4b4a49",
+      "<undefined>",
+      "mcrrmi p10,0x4,r4,r11,cr9"
+     ],
+     [
+      "409c2750",
+      "4c4b4a4a",
+      "<undefined>",
+      "mcrrmi p10,0x4,r4,r11,cr10"
+     ],
+     [
+      "409c4d8c",
+      "4c4b4a4b",
+      "<undefined>",
+      "mcrrmi p10,0x4,r4,r11,cr11"
+     ],
+     [
+      "409c571c",
+      "5c485b88",
+      "<undefined>",
+      "mcrrpl p11,0x8,r5,r8,cr8"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uhasx"
+    ],
+    118,
+    [
+     [
+      "409c5bb4",
+      "6672663e",
+      "uhasxvs r6, r2, lr",
+      "<undefined>"
+     ],
+     [
+      "409c778c",
+      "66706638",
+      "uhasxvs r6, r0, r8",
+      "<undefined>"
+     ],
+     [
+      "409c7fe4",
+      "6674663a",
+      "uhasxvs r6, r4, sl",
+      "<undefined>"
+     ],
+     [
+      "409cee9c",
+      "6676663e",
+      "uhasxvs r6, r6, lr",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uqadd8"
+    ],
+    112,
+    [
+     [
+      "409c5bb0",
+      "66686692",
+      "uqadd8vs r6, r8, r2",
+      "<undefined>"
+     ],
+     [
+      "409c7ae8",
+      "666a669c",
+      "uqadd8vs r6, sl, ip",
+      "<undefined>"
+     ],
+     [
+      "409c86a0",
+      "666c669e",
+      "uqadd8vs r6, ip, lr",
+      "<undefined>"
+     ],
+     [
+      "409cb6e0",
+      "6662669e",
+      "uqadd8vs r6, r2, lr",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "shadd8"
+    ],
+    108,
+    [
+     [
+      "409c5774",
+      "56345290",
+      "shadd8pl r5, r4, r0",
+      "<undefined>"
+     ],
+     [
+      "409c6e80",
+      "663e6694",
+      "shadd8vs r6, lr, r4",
+      "<undefined>"
+     ],
+     [
+      "409c70f8",
+      "66306692",
+      "shadd8vs r6, r0, r2",
+      "<undefined>"
+     ],
+     [
+      "409ce9b8",
+      "6634669e",
+      "shadd8vs r6, r4, lr",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "shadd16"
+    ],
+    108,
+    [
+     [
+      "409cd3dc",
+      "66326614",
+      "shadd16vs r6, r2, r4",
+      "<undefined>"
+     ],
+     [
+      "409ce4ec",
+      "663e6610",
+      "shadd16vs r6, lr, r0",
+      "<undefined>"
+     ],
+     [
+      "409ce79c",
+      "66306618",
+      "shadd16vs r6, r0, r8",
+      "<undefined>"
+     ],
+     [
+      "409d4094",
+      "66306612",
+      "shadd16vs r6, r0, r2",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uadd8"
+    ],
+    90,
+    [
+     [
+      "409c68e0",
+      "565c5690",
+      "uadd8pl r5, ip, r0",
+      "<undefined>"
+     ],
+     [
+      "409cc578",
+      "5654569c",
+      "uadd8pl r5, r4, ip",
+      "<undefined>"
+     ],
+     [
+      "409ce4e8",
+      "6650669e",
+      "uadd8vs r6, r0, lr",
+      "<undefined>"
+     ],
+     [
+      "409ce758",
+      "665e669e",
+      "uadd8vs r6, lr, lr",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uhadd8"
+    ],
+    88,
+    [
+     [
+      "409c5920",
+      "667a6698",
+      "uhadd8vs r6, sl, r8",
+      "<undefined>"
+     ],
+     [
+      "409c7f18",
+      "6676669c",
+      "uhadd8vs r6, r6, ip",
+      "<undefined>"
+     ],
+     [
+      "409caf58",
+      "6674669a",
+      "uhadd8vs r6, r4, sl",
+      "<undefined>"
+     ],
+     [
+      "409cc7f8",
+      "56705690",
+      "uhadd8pl r5, r0, r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "smulwb"
+    ],
+    87,
+    [
+     [
+      "401ed45c",
+      "412c6ca5",
+      "smulwbmi ip, r5, ip",
+      "<undefined>"
+     ],
+     [
+      "401ee4d0",
+      "412c6ca5",
+      "smulwbmi ip, r5, ip",
+      "<undefined>"
+     ],
+     [
+      "4020aedc",
+      "412c31ac",
+      "smulwbmi ip, ip, r1",
+      "<undefined>"
+     ],
+     [
+      "402316dc",
+      "412c49a9",
+      "smulwbmi ip, sb, sb",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qadd8"
+    ],
+    84,
+    [
+     [
+      "409c7074",
+      "56205590",
+      "qadd8pl r5, r0, r0",
+      "<undefined>"
+     ],
+     [
+      "409ce798",
+      "662a6694",
+      "qadd8vs r6, sl, r4",
+      "<undefined>"
+     ],
+     [
+      "409cec20",
+      "662e6698",
+      "qadd8vs r6, lr, r8",
+      "<undefined>"
+     ],
+     [
+      "409d6ff8",
+      "562c5698",
+      "qadd8pl r5, ip, r8",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "rfedb"
+    ],
+    83,
+    [
+     [
+      "40a4ee24",
+      "f9300a83",
+      "rfedb #4!",
+      "<undefined>"
+     ],
+     [
+      "40a4eeb4",
+      "f930f57d",
+      "rfedb #4!",
+      "<undefined>"
+     ],
+     [
+      "40a50124",
+      "f9300a83",
+      "rfedb #4!",
+      "<undefined>"
+     ],
+     [
+      "40a501b4",
+      "f930f57d",
+      "rfedb #4!",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "stmib"
+    ],
+    80,
+    [
+     [
+      "405de1b4",
+      "39800000",
+      "<undefined>",
+      "stmibcc r0,{}"
+     ],
+     [
+      "409609c8",
+      "09c00000",
+      "<undefined>",
+      "stmibeq r0,{}^"
+     ],
+     [
+      "40960b8c",
+      "29800000",
+      "<undefined>",
+      "stmibcs r0,{}"
+     ],
+     [
+      "409623e0",
+      "09a80000",
+      "<undefined>",
+      "stmibeq r8!,{}"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "mov"
+    ],
+    79,
+    [
+     [
+      "4093e244",
+      "01a80001",
+      "moveq r0, r1",
+      "<undefined>"
+     ],
+     [
+      "4093e2cc",
+      "01a40002",
+      "moveq r0, r2",
+      "<undefined>"
+     ],
+     [
+      "40943adc",
+      "01a40000",
+      "moveq r0, r0",
+      "<undefined>"
+     ],
+     [
+      "40943b04",
+      "01a40000",
+      "moveq r0, r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "stc2l"
+    ],
+    73,
+    [
+     [
+      "40aa4d3c",
+      "fc602c6b",
+      "stc2l p12, c2, [r0], #-0x1ac",
+      "<undefined>"
+     ],
+     [
+      "40ab241c",
+      "fc62fcee",
+      "stc2l p12, c15, [r2], #-0x3b8",
+      "<undefined>"
+     ],
+     [
+      "40ab2d4c",
+      "fce7fce8",
+      "stc2l p12, c15, [r7], #0x3a0",
+      "<undefined>"
+     ],
+     [
+      "40ab3534",
+      "fce2fce1",
+      "stc2l p12, c15, [r2], #0x384",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "smulbb"
+    ],
+    69,
+    [
+     [
+      "403a198c",
+      "416e8480",
+      "smulbbmi lr, r0, r4",
+      "<undefined>"
+     ],
+     [
+      "409c8450",
+      "616c618a",
+      "smulbbvs ip, sl, r1",
+      "<undefined>"
+     ],
+     [
+      "409cbb48",
+      "6162618a",
+      "smulbbvs r2, sl, r1",
+      "<undefined>"
+     ],
+     [
+      "409cc2c0",
+      "616a6184",
+      "smulbbvs sl, r4, r1",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "smultb"
+    ],
+    68,
+    [
+     [
+      "409c84a8",
+      "616e61a8",
+      "smultbvs lr, r8, r1",
+      "<undefined>"
+     ],
+     [
+      "409c98a0",
+      "616e61a0",
+      "smultbvs lr, r0, r1",
+      "<undefined>"
+     ],
+     [
+      "409ccd00",
+      "516451a0",
+      "smultbpl r4, r0, r1",
+      "<undefined>"
+     ],
+     [
+      "409ced30",
+      "616261a0",
+      "smultbvs r2, r0, r1",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "stmda"
+    ],
+    67,
+    [
+     [
+      "4098d518",
+      "68000000",
+      "<undefined>",
+      "stmdavs r0,{}"
+     ],
+     [
+      "40990170",
+      "68000000",
+      "<undefined>",
+      "stmdavs r0,{}"
+     ],
+     [
+      "409906d8",
+      "88000000",
+      "<undefined>",
+      "stmdahi r0,{}"
+     ],
+     [
+      "40993534",
+      "280b0000",
+      "<undefined>",
+      "stmdacs r11,{}"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "sadd8"
+    ],
+    66,
+    [
+     [
+      "409ce0e8",
+      "56185690",
+      "sadd8pl r5, r8, r0",
+      "<undefined>"
+     ],
+     [
+      "409ce1e0",
+      "66146694",
+      "sadd8vs r6, r4, r4",
+      "<undefined>"
+     ],
+     [
+      "409d7da8",
+      "66186692",
+      "sadd8vs r6, r8, r2",
+      "<undefined>"
+     ],
+     [
+      "409e1318",
+      "56105698",
+      "sadd8pl r5, r0, r8",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "rfeib"
+    ],
+    65,
+    [
+     [
+      "40a4f01c",
+      "f9b704d0",
+      "rfeib #2!",
+      "<undefined>"
+     ],
+     [
+      "40a4f07c",
+      "f9b7fb30",
+      "rfeib #2!",
+      "<undefined>"
+     ],
+     [
+      "40a4f0c4",
+      "f9b503b4",
+      "rfeib #2!",
+      "<undefined>"
+     ],
+     [
+      "40a4f114",
+      "f9b5fc4c",
+      "rfeib #2!",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "rfeda"
+    ],
+    61,
+    [
+     [
+      "40a7cad4",
+      "f836cfc4",
+      "rfeda #3!",
+      "<undefined>"
+     ],
+     [
+      "40a80d70",
+      "f83d1a33",
+      "rfeda #3!",
+      "<undefined>"
+     ],
+     [
+      "40a819a0",
+      "f83c3fa7",
+      "rfeda #3!",
+      "<undefined>"
+     ],
+     [
+      "40a81ee4",
+      "f83458d4",
+      "rfeda #3!",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ssax"
+    ],
+    59,
+    [
+     [
+      "409d0130",
+      "6616665a",
+      "ssaxvs r6, r6, sl",
+      "<undefined>"
+     ],
+     [
+      "409d1b18",
+      "661e665a",
+      "ssaxvs r6, lr, sl",
+      "<undefined>"
+     ],
+     [
+      "409d4310",
+      "661c6656",
+      "ssaxvs r6, ip, r6",
+      "<undefined>"
+     ],
+     [
+      "409d7d98",
+      "661a665c",
+      "ssaxvs r6, sl, ip",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uqadd16"
+    ],
+    58,
+    [
+     [
+      "4098f05c",
+      "1663001b",
+      "uqadd16ne r0, r3, fp",
+      "<undefined>"
+     ],
+     [
+      "4098f190",
+      "1664001b",
+      "uqadd16ne r0, r4, fp",
+      "<undefined>"
+     ],
+     [
+      "409982dc",
+      "1663001b",
+      "uqadd16ne r0, r3, fp",
+      "<undefined>"
+     ],
+     [
+      "40998410",
+      "1664001b",
+      "uqadd16ne r0, r4, fp",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "sasx"
+    ],
+    58,
+    [
+     [
+      "409c60d0",
+      "6610663c",
+      "sasxvs r6, r0, ip",
+      "<undefined>"
+     ],
+     [
+      "409c6d78",
+      "66146632",
+      "sasxvs r6, r4, r2",
+      "<undefined>"
+     ],
+     [
+      "409caa50",
+      "66166630",
+      "sasxvs r6, r6, r0",
+      "<undefined>"
+     ],
+     [
+      "409cecd8",
+      "66166632",
+      "sasxvs r6, r6, r2",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "mrc2"
+    ],
+    55,
+    [
+     [
+      "400e00d0",
+      "fef8eafe",
+      "<undefined>",
+      "mrc2 p10,0x7,lr,cr8,cr14,0x7"
+     ],
+     [
+      "400e2a0c",
+      "fef8eafe",
+      "<undefined>",
+      "mrc2 p10,0x7,lr,cr8,cr14,0x7"
+     ],
+     [
+      "40a4eb84",
+      "fe91fbfc",
+      "<undefined>",
+      "mrc2 p11,0x4,pc,cr1,cr12,0x7"
+     ],
+     [
+      "40a4fe84",
+      "fe91fbfc",
+      "<undefined>",
+      "mrc2 p11,0x4,pc,cr1,cr12,0x7"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "cdp"
+    ],
+    55,
+    [
+     [
+      "40a4ce14",
+      "1ef51a80",
+      "<undefined>",
+      "cdpne p10,0xf,cr1,cr5,cr0,0x4"
+     ],
+     [
+      "40a642b4",
+      "7ec17be0",
+      "<undefined>",
+      "cdpvc p11,0xc,cr7,cr1,cr0,0x7"
+     ],
+     [
+      "40a6de8c",
+      "8ec08b6e",
+      "<undefined>",
+      "cdphi p11,0xc,cr8,cr0,cr14,0x3"
+     ],
+     [
+      "40a8099c",
+      "9e8c6b6c",
+      "<undefined>",
+      "cdpls p11,0x8,cr6,cr12,cr12,0x3"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uadd16"
+    ],
+    53,
+    [
+     [
+      "409c7a14",
+      "66546614",
+      "uadd16vs r6, r4, r4",
+      "<undefined>"
+     ],
+     [
+      "409c8e2c",
+      "665c6610",
+      "uadd16vs r6, ip, r0",
+      "<undefined>"
+     ],
+     [
+      "409ccc74",
+      "66546614",
+      "uadd16vs r6, r4, r4",
+      "<undefined>"
+     ],
+     [
+      "409cdccc",
+      "66506610",
+      "uadd16vs r6, r0, r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "sel"
+    ],
+    52,
+    [
+     [
+      "409c53f8",
+      "668066b0",
+      "selvs r6, r0, r0",
+      "<undefined>"
+     ],
+     [
+      "409c5ac8",
+      "668266ba",
+      "selvs r6, r2, sl",
+      "<undefined>"
+     ],
+     [
+      "409cc7f0",
+      "568c56bc",
+      "selpl r5, ip, ip",
+      "<undefined>"
+     ],
+     [
+      "409cd648",
+      "668266b6",
+      "selvs r6, r2, r6",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uhadd16"
+    ],
+    50,
+    [
+     [
+      "4098cad8",
+      "16760019",
+      "uhadd16ne r0, r6, sb",
+      "<undefined>"
+     ],
+     [
+      "40995d58",
+      "16760019",
+      "uhadd16ne r0, r6, sb",
+      "<undefined>"
+     ],
+     [
+      "409cc30c",
+      "56705610",
+      "uhadd16pl r5, r0, r0",
+      "<undefined>"
+     ],
+     [
+      "409ccf9c",
+      "56785614",
+      "uhadd16pl r5, r8, r4",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "revsh"
+    ],
+    48,
+    [
+     [
+      "409cc9f4",
+      "66fe66ba",
+      "<undefined>",
+      "revshvs r6,r10"
+     ],
+     [
+      "409cdcdc",
+      "66fe66ba",
+      "<undefined>",
+      "revshvs r6,r10"
+     ],
+     [
+      "409ce274",
+      "66f666be",
+      "<undefined>",
+      "revshvs r6,lr"
+     ],
+     [
+      "409cf704",
+      "66f466be",
+      "<undefined>",
+      "revshvs r6,lr"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ssub16"
+    ],
+    45,
+    [
+     [
+      "40994160",
+      "a6194077",
+      "ssub16ge r4, sb, r7",
+      "<undefined>"
+     ],
+     [
+      "409c57b8",
+      "56145674",
+      "ssub16pl r5, r4, r4",
+      "<undefined>"
+     ],
+     [
+      "409c6868",
+      "661a6670",
+      "ssub16vs r6, sl, r0",
+      "<undefined>"
+     ],
+     [
+      "409d7658",
+      "661a6672",
+      "ssub16vs r6, sl, r2",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "fstmiax"
+    ],
+    45,
+    [
+     [
+      "40a6f064",
+      "7c8a7bad",
+      "fstmiaxvc sl, {d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20, d21, d22}",
+      "<undefined>"
+     ],
+     [
+      "40a78008",
+      "5c88eb4d",
+      "fstmiaxpl r8, {d14, d15, d16, d17, d18, d19, d20, d21, d22, d23, d24, d25, d26, d27, d28, d29}",
+      "<undefined>"
+     ],
+     [
+      "40a780a8",
+      "4c877ba3",
+      "fstmiaxmi r7, {d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20, d21, d22}",
+      "<undefined>"
+     ],
+     [
+      "40a7d648",
+      "dc8e0bdf",
+      "fstmiaxle lr, {d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15}",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "fstmdbx"
+    ],
+    45,
+    [
+     [
+      "40a7a5cc",
+      "1d2f3b21",
+      "fstmdbxne pc!, {d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18}",
+      "<undefined>"
+     ],
+     [
+      "40a81284",
+      "7d2bfbb7",
+      "fstmdbxvc fp!, {d15, d16, d17, d18, d19, d20, d21, d22, d23, d24, d25, d26, d27, d28, d29, d30}",
+      "<undefined>"
+     ],
+     [
+      "40a8311c",
+      "0d2ecbd7",
+      "fstmdbxeq lr!, {d12, d13, d14, d15, d16, d17, d18, d19, d20, d21, d22, d23, d24, d25, d26, d27}",
+      "<undefined>"
+     ],
+     [
+      "40aa3bf0",
+      "bd23ab17",
+      "fstmdbxlt r3!, {d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20}",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "fldmiax"
+    ],
+    42,
+    [
+     [
+      "402a4a94",
+      "8c964bff",
+      "fldmiaxhi r6, {d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19}",
+      "<undefined>"
+     ],
+     [
+      "402a4f94",
+      "8c964bff",
+      "fldmiaxhi r6, {d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19}",
+      "<undefined>"
+     ],
+     [
+      "402a553c",
+      "8c97cbff",
+      "fldmiaxhi r7, {d12, d13, d14, d15, d16, d17, d18, d19, d20, d21, d22, d23, d24, d25, d26, d27}",
+      "<undefined>"
+     ],
+     [
+      "402a55dc",
+      "8c964bff",
+      "fldmiaxhi r6, {d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19}",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uhsub8"
+    ],
+    42,
+    [
+     [
+      "402a4abc",
+      "667124ff",
+      "uhsub8vs r2, r1, pc",
+      "<undefined>"
+     ],
+     [
+      "402a4b2c",
+      "b6781eff",
+      "uhsub8lt r1, r8, pc",
+      "<undefined>"
+     ],
+     [
+      "402a4fb0",
+      "667124ff",
+      "uhsub8vs r2, r1, pc",
+      "<undefined>"
+     ],
+     [
+      "409d68e0",
+      "667666f0",
+      "uhsub8vs r6, r6, r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "rfeia"
+    ],
+    40,
+    [
+     [
+      "40a4d6fc",
+      "f8b00c86",
+      "rfeia #1!",
+      "<undefined>"
+     ],
+     [
+      "40a4d71c",
+      "f8b0f37a",
+      "rfeia #1!",
+      "<undefined>"
+     ],
+     [
+      "40a4eec8",
+      "f8bb0982",
+      "rfeia #1!",
+      "<undefined>"
+     ],
+     [
+      "40a4ef50",
+      "f8bbf67e",
+      "rfeia #1!",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "smulbt"
+    ],
+    39,
+    [
+     [
+      "409c50a0",
+      "616c61ce",
+      "smulbtvs ip, lr, r1",
+      "<undefined>"
+     ],
+     [
+      "409cedb8",
+      "316031c0",
+      "smulbtlo r0, r0, r1",
+      "<undefined>"
+     ],
+     [
+      "409d29e0",
+      "616061c0",
+      "smulbtvs r0, r0, r1",
+      "<undefined>"
+     ],
+     [
+      "409e15d8",
+      "616861ca",
+      "smulbtvs r8, sl, r1",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "uqsub8"
+    ],
+    38,
+    [
+     [
+      "409ce7a4",
+      "666265f2",
+      "uqsub8vs r6, r2, r2",
+      "<undefined>"
+     ],
+     [
+      "409cee98",
+      "666666fc",
+      "uqsub8vs r6, r6, ip",
+      "<undefined>"
+     ],
+     [
+      "409d7f54",
+      "566455fc",
+      "uqsub8pl r5, r4, ip",
+      "<undefined>"
+     ],
+     [
+      "409de304",
+      "566455fc",
+      "uqsub8pl r5, r4, ip",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "smultt"
+    ],
+    38,
+    [
+     [
+      "409e9cb8",
+      "616061e0",
+      "smulttvs r0, r0, r1",
+      "<undefined>"
+     ],
+     [
+      "40a54640",
+      "616e61ec",
+      "smulttvs lr, ip, r1",
+      "<undefined>"
+     ],
+     [
+      "40a598f0",
+      "616c61e4",
+      "smulttvs ip, r4, r1",
+      "<undefined>"
+     ],
+     [
+      "40a66760",
+      "716171ec",
+      "smulttvc r1, ip, r1",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ssub8"
+    ],
+    36,
+    [
+     [
+      "409c750c",
+      "661065f2",
+      "ssub8vs r6, r0, r2",
+      "<undefined>"
+     ],
+     [
+      "409c84dc",
+      "661a65fe",
+      "ssub8vs r6, sl, lr",
+      "<undefined>"
+     ],
+     [
+      "409c8bac",
+      "661265f4",
+      "ssub8vs r6, r2, r4",
+      "<undefined>"
+     ],
+     [
+      "409ce47c",
+      "661c65f2",
+      "ssub8vs r6, ip, r2",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "qsub8"
+    ],
+    34,
+    [
+     [
+      "409c57bc",
+      "562455f4",
+      "qsub8pl r5, r4, r4",
+      "<undefined>"
+     ],
+     [
+      "409cc50c",
+      "662465f2",
+      "qsub8vs r6, r4, r2",
+      "<undefined>"
+     ],
+     [
+      "409ce4dc",
+      "662465f8",
+      "qsub8vs r6, r4, r8",
+      "<undefined>"
+     ],
+     [
+      "409d1054",
+      "662465f0",
+      "qsub8vs r6, r4, r0",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "mcr2"
+    ],
+    34,
+    [
+     [
+      "40a7da10",
+      "feca4a79",
+      "<undefined>",
+      "mcr2 p10,0x6,r4,cr10,cr9,0x3"
+     ],
+     [
+      "40a8d550",
+      "fec49b11",
+      "<undefined>",
+      "mcr2 p11,0x6,r9,cr4,cr1,0x0"
+     ],
+     [
+      "40a91f30",
+      "fe673b9f",
+      "<undefined>",
+      "mcr2 p11,0x3,r3,cr7,cr15,0x4"
+     ],
+     [
+      "40a96b58",
+      "fea36b9c",
+      "<undefined>",
+      "mcr2 p11,0x5,r6,cr3,cr12,0x4"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "shsub8"
+    ],
+    32,
+    [
+     [
+      "409c7c9c",
+      "663065f4",
+      "shsub8vs r6, r0, r4",
+      "<undefined>"
+     ],
+     [
+      "409cdb3c",
+      "663865fa",
+      "shsub8vs r6, r8, sl",
+      "<undefined>"
+     ],
+     [
+      "409ce75c",
+      "663e65f2",
+      "shsub8vs r6, lr, r2",
+      "<undefined>"
+     ],
+     [
+      "409ce8e4",
+      "463045f8",
+      "shsub8mi r4, r0, r8",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "usub8"
+    ],
+    32,
+    [
+     [
+      "409d06ac",
+      "565055f8",
+      "usub8pl r5, r0, r8",
+      "<undefined>"
+     ],
+     [
+      "409da40c",
+      "665265fa",
+      "usub8vs r6, r2, sl",
+      "<undefined>"
+     ],
+     [
+      "409e7944",
+      "565055f8",
+      "usub8pl r5, r0, r8",
+      "<undefined>"
+     ],
+     [
+      "409f42cc",
+      "665265f6",
+      "usub8vs r6, r2, r6",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "ldmda"
+    ],
+    29,
+    [
+     [
+      "404005a0",
+      "58510000",
+      "<undefined>",
+      "ldmdapl r1,{}^"
+     ],
+     [
+      "40400990",
+      "58510000",
+      "<undefined>",
+      "ldmdapl r1,{}^"
+     ],
+     [
+      "404028fc",
+      "58510000",
+      "<undefined>",
+      "ldmdapl r1,{}^"
+     ],
+     [
+      "4040bfe8",
+      "58510000",
+      "<undefined>",
+      "ldmdapl r1,{}^"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "cdp2"
+    ],
+    19,
+    [
+     [
+      "40a4eae8",
+      "fed2fb2a",
+      "<undefined>",
+      "cdp2 p11,0xd,cr15,cr2,cr10,0x1"
+     ],
+     [
+      "40a4eaec",
+      "fea3fa0d",
+      "<undefined>",
+      "cdp2 p10,0xa,cr15,cr3,cr13,0x0"
+     ],
+     [
+      "40a4ec24",
+      "fe1afbcc",
+      "<undefined>",
+      "cdp2 p11,0x1,cr15,cr10,cr12,0x6"
+     ],
+     [
+      "40a4fde8",
+      "fed2fb2a",
+      "<undefined>",
+      "cdp2 p11,0xd,cr15,cr2,cr10,0x1"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vminnm"
+    ],
+    19,
+    [
+     [
+      "40ddb714",
+      "f37cef78",
+      "<undefined>",
+      "vminnm.f16 q15,q6,q12"
+     ],
+     [
+      "40e028e4",
+      "f32aefd0",
+      "<undefined>",
+      "vminnm.f32 q7,q13,q0"
+     ],
+     [
+      "40e028f0",
+      "f32aefd8",
+      "<undefined>",
+      "vminnm.f32 q7,q13,q4"
+     ],
+     [
+      "40e02c98",
+      "f374ef96",
+      "<undefined>",
+      "vminnm.f16 d30,d20,d6"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vst3"
+    ],
+    18,
+    [
+     [
+      "40946adc",
+      "f40004b0",
+      "<undefined>",
+      "vst3.32 {d0,d1,d2},[r0:64],r0"
+     ],
+     [
+      "40a7ff4c",
+      "f4cae627",
+      "<undefined>",
+      "vst3.16 {d30[0x0],d0[0x0],d2[0x0]},[r10],r7"
+     ],
+     [
+      "40a857f4",
+      "f48126fc",
+      "<undefined>",
+      "vst3.16 {d2[0x3],d4[0x3],d6[0x3]},[r1],r12"
+     ],
+     [
+      "40a8ff9c",
+      "f44a643e",
+      "<undefined>",
+      "vst3.8 {d22,d23,d24},[r10:64],lr"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "mcr2"
+    ],
+    18,
+    [
+     [
+      "40a9eda4",
+      "fe661df0",
+      "mcr2 p13, #3, r1, c6, c0, #7",
+      "<undefined>"
+     ],
+     [
+      "40ab8ecc",
+      "fe61fd51",
+      "mcr2 p13, #3, pc, c1, c1, #2",
+      "<undefined>"
+     ],
+     [
+      "40ab92dc",
+      "fe8bfd70",
+      "mcr2 p13, #4, pc, c11, c0, #3",
+      "<undefined>"
+     ],
+     [
+      "40abe76c",
+      "fe8bfddd",
+      "mcr2 p13, #4, pc, c11, c13, #6",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "stc2"
+    ],
+    17,
+    [
+     [
+      "40a4ec30",
+      "fd2af863",
+      "stc2 p8, c15, [sl, #-0x18c]!",
+      "<undefined>"
+     ],
+     [
+      "40a4ff30",
+      "fd2af863",
+      "stc2 p8, c15, [sl, #-0x18c]!",
+      "<undefined>"
+     ],
+     [
+      "40a950dc",
+      "fc2fac69",
+      "stc2 p12, c10, [pc], #-0x1a4",
+      "<undefined>"
+     ],
+     [
+      "40a9a66c",
+      "fc2d286f",
+      "stc2 p8, c2, [sp], #-0x1bc",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "cdp2"
+    ],
+    15,
+    [
+     [
+      "40a4eaf0",
+      "fe72f8ca",
+      "cdp2 p8, #7, c15, c2, c10, #6",
+      "<undefined>"
+     ],
+     [
+      "40a4fdf0",
+      "fe72f8ca",
+      "cdp2 p8, #7, c15, c2, c10, #6",
+      "<undefined>"
+     ],
+     [
+      "40a77754",
+      "fe683dc6",
+      "cdp2 p13, #6, c3, c8, c6, #6",
+      "<undefined>"
+     ],
+     [
+      "40a7fb0c",
+      "fe7f38c7",
+      "cdp2 p8, #7, c3, c15, c7, #6",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "stmia"
+    ],
+    14,
+    [
+     [
+      "409413b4",
+      "08a40000",
+      "<undefined>",
+      "stmiaeq r4!,{}"
+     ],
+     [
+      "40941484",
+      "18a40000",
+      "<undefined>",
+      "stmiane r4!,{}"
+     ],
+     [
+      "40942574",
+      "08cc0000",
+      "<undefined>",
+      "stmiaeq r12,{}^"
+     ],
+     [
+      "409477e4",
+      "08c40000",
+      "<undefined>",
+      "stmiaeq r4,{}^"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vext"
+    ],
+    13,
+    [
+     [
+      "40a5116c",
+      "f2b3ed80",
+      "<undefined>",
+      "vext.8 d14,d19,d0,#0xd"
+     ],
+     [
+      "40a9e340",
+      "f2becfa4",
+      "<undefined>",
+      "vext.8 d12,d30,d20,#0xf"
+     ],
+     [
+      "40aa0608",
+      "f2f9aa02",
+      "<undefined>",
+      "vext.8 d26,d9,d2,#0xa"
+     ],
+     [
+      "40aa72cc",
+      "f2bfdf07",
+      "<undefined>",
+      "vext.8 d13,d15,d7,#0xf"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "msr"
+    ],
+    12,
+    [
+     [
+      "40000ee0",
+      "e121f303",
+      "msr sp_irq, r3",
+      "<undefined>"
+     ],
+     [
+      "40000ee4",
+      "e12df202",
+      "msr sp_fiq, r2",
+      "<undefined>"
+     ],
+     [
+      "40000ee8",
+      "e125f302",
+      "msr sp_abt, r2",
+      "<undefined>"
+     ],
+     [
+      "40000eec",
+      "e127f302",
+      "msr sp_und, r2",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vld3"
+    ],
+    12,
+    [
+     [
+      "402a4a44",
+      "f4e892ff",
+      "<undefined>",
+      "vld3.8 {d25[0x7],d26[0x7],d27[0x7]},[r8]"
+     ],
+     [
+      "402a4a48",
+      "f4e46aff",
+      "<undefined>",
+      "vld3.32 {d22[0x1],d23[0x1],d24[0x1]},[r4]"
+     ],
+     [
+      "402a4f50",
+      "f4e892ff",
+      "<undefined>",
+      "vld3.8 {d25[0x7],d26[0x7],d27[0x7]},[r8]"
+     ],
+     [
+      "402a4f54",
+      "f4e46aff",
+      "<undefined>",
+      "vld3.32 {d22[0x1],d23[0x1],d24[0x1]},[r4]"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "ldmdb"
+    ],
+    12,
+    [
+     [
+      "40a4d20c",
+      "197e0000",
+      "<undefined>",
+      "ldmdbne lr!,{}^"
+     ],
+     [
+      "40b18abc",
+      "69530000",
+      "<undefined>",
+      "ldmdbvs r3,{}^"
+     ],
+     [
+      "40b90044",
+      "69560000",
+      "<undefined>",
+      "ldmdbvs r6,{}^"
+     ],
+     [
+      "40bdbe7c",
+      "69520000",
+      "<undefined>",
+      "ldmdbvs r2,{}^"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ldc2l"
+    ],
+    11,
+    [
+     [
+      "40a2ee54",
+      "fddfe87c",
+      "ldc2l p8, c14, [pc, #0x1f0]",
+      "<undefined>"
+     ],
+     [
+      "40a4ecd0",
+      "fc71f81c",
+      "ldc2l p8, c15, [r1], #-0x70",
+      "<undefined>"
+     ],
+     [
+      "40a4ffd0",
+      "fc71f81c",
+      "ldc2l p8, c15, [r1], #-0x70",
+      "<undefined>"
+     ],
+     [
+      "40a929b4",
+      "fcfa3b92",
+      "ldc2l p11, c3, [sl], #0x248",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "mcrr2"
+    ],
+    11,
+    [
+     [
+      "40a4ee04",
+      "fc48faf6",
+      "<undefined>",
+      "mcrr2 p10,0xf,pc,r8,cr6"
+     ],
+     [
+      "40a50104",
+      "fc48faf6",
+      "<undefined>",
+      "mcrr2 p10,0xf,pc,r8,cr6"
+     ],
+     [
+      "40a50f74",
+      "fc47fa0e",
+      "<undefined>",
+      "mcrr2 p10,0x0,pc,r7,cr14"
+     ],
+     [
+      "40a7fe4c",
+      "fc4dfa8e",
+      "<undefined>",
+      "mcrr2 p10,0x8,pc,sp,cr14"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vld1"
+    ],
+    11,
+    [
+     [
+      "40a8b5d0",
+      "f42d76bc",
+      "<undefined>",
+      "vld1.32 {d7,d8,d9},[sp:256],r12"
+     ],
+     [
+      "40a92678",
+      "f469b661",
+      "<undefined>",
+      "vld1.16 {d27,d28,d29},[r9:128],r1"
+     ],
+     [
+      "40a9380c",
+      "f42e9a71",
+      "<undefined>",
+      "vld1.16 {d9,d10},[lr:256],r1"
+     ],
+     [
+      "40a96378",
+      "f46b977c",
+      "<undefined>",
+      "vld1.16 {d25},[r11:256],r12"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "mrrc2"
+    ],
+    11,
+    [
+     [
+      "40abdea8",
+      "fc53fbb3",
+      "<undefined>",
+      "mrrc2 p11,0xb,pc,r3,cr3"
+     ],
+     [
+      "40ac0ee4",
+      "fc55fbfb",
+      "<undefined>",
+      "mrrc2 p11,0xf,pc,r5,cr11"
+     ],
+     [
+      "40ac2e00",
+      "fc5efbe3",
+      "<undefined>",
+      "mrrc2 p11,0xe,pc,lr,cr3"
+     ],
+     [
+      "40ac3cc0",
+      "fc5bfbf4",
+      "<undefined>",
+      "mrrc2 p11,0xf,pc,r11,cr4"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "ldmib"
+    ],
+    9,
+    [
+     [
+      "4093e40c",
+      "09d80000",
+      "<undefined>",
+      "ldmibeq r8,{}^"
+     ],
+     [
+      "409413e0",
+      "09f40000",
+      "<undefined>",
+      "ldmibeq r4!,{}^"
+     ],
+     [
+      "40942590",
+      "09d80000",
+      "<undefined>",
+      "ldmibeq r8,{}^"
+     ],
+     [
+      "409526b8",
+      "09fc0000",
+      "<undefined>",
+      "ldmibeq r12!,{}^"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vst2"
+    ],
+    8,
+    [
+     [
+      "4095b338",
+      "f40008b8",
+      "<undefined>",
+      "vst2.32 {d0,d1},[r0:256],r8"
+     ],
+     [
+      "40abf7c4",
+      "f4c5f555",
+      "<undefined>",
+      "vst2.16 {d31[0x1],d0[0x1]},[r5:32],r5"
+     ],
+     [
+      "40ac0d6c",
+      "f4cef549",
+      "<undefined>",
+      "vst2.16 {d31[0x1],d0[0x1]},[lr],r9"
+     ],
+     [
+      "40ac40f8",
+      "f4c1f58d",
+      "<undefined>",
+      "vst2.16 {d31[0x2],d0[0x2]},[r1]!"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vld2"
+    ],
+    8,
+    [
+     [
+      "40a4d7b4",
+      "f467f9af",
+      "<undefined>",
+      "vld2.32 {d31,d1},[r7:128]"
+     ],
+     [
+      "40a4f1f4",
+      "f4240871",
+      "<undefined>",
+      "vld2.16 {d0,d1},[r4:256],r1"
+     ],
+     [
+      "40a504f4",
+      "f4240871",
+      "<undefined>",
+      "vld2.16 {d0,d1},[r4:256],r1"
+     ],
+     [
+      "40abe2b4",
+      "f4eaf555",
+      "<undefined>",
+      "vld2.16 {d31[0x1],d0[0x1]},[r10:32],r5"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "mrc2"
+    ],
+    8,
+    [
+     [
+      "40a4ea64",
+      "fe3f089f",
+      "mrc2 p8, #1, r0, c15, c15, #4",
+      "<undefined>"
+     ],
+     [
+      "40a4fd64",
+      "fe3f089f",
+      "mrc2 p8, #1, r0, c15, c15, #4",
+      "<undefined>"
+     ],
+     [
+      "40be4f58",
+      "fe3cb8f8",
+      "mrc2 p8, #1, fp, c12, c8, #7",
+      "<undefined>"
+     ],
+     [
+      "40be8f30",
+      "fe3f28fe",
+      "mrc2 p8, #1, r2, c15, c14, #7",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vst1"
+    ],
+    7,
+    [
+     [
+      "40945370",
+      "f40406b4",
+      "<undefined>",
+      "vst1.32 {d0,d1,d2},[r4:256],r4"
+     ],
+     [
+      "409483b4",
+      "f40007b8",
+      "<undefined>",
+      "vst1.32 {d0},[r0:256],r8"
+     ],
+     [
+      "40966390",
+      "f40007a0",
+      "<undefined>",
+      "vst1.32 {d0},[r0:128],r0"
+     ],
+     [
+      "40a7b37c",
+      "f40df6e6",
+      "<undefined>",
+      "vst1.64 {d15,d16,d17},[sp:128],r6"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "ldmia"
+    ],
+    7,
+    [
+     [
+      "40948d14",
+      "08b00000",
+      "<undefined>",
+      "ldmiaeq r0!,{}"
+     ],
+     [
+      "4094b7fc",
+      "08fc0000",
+      "<undefined>",
+      "ldmiaeq r12!,{}^"
+     ],
+     [
+      "4095b3e4",
+      "08940000",
+      "<undefined>",
+      "ldmiaeq r4,{}"
+     ],
+     [
+      "4096099c",
+      "08b80000",
+      "<undefined>",
+      "ldmiaeq r8!,{}"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vmaxnm"
+    ],
+    6,
+    [
+     [
+      "40e02680",
+      "f318ef5e",
+      "<undefined>",
+      "vmaxnm.f16 q7,q4,q7"
+     ],
+     [
+      "40e02b6c",
+      "f342eff4",
+      "<undefined>",
+      "vmaxnm.f32 q15,q9,q10"
+     ],
+     [
+      "40e02bd8",
+      "f342effa",
+      "<undefined>",
+      "vmaxnm.f32 q15,q9,q13"
+     ],
+     [
+      "40e02da4",
+      "f318ef9c",
+      "<undefined>",
+      "vmaxnm.f16 d14,d24,d12"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vmul"
+    ],
+    6,
+    [
+     [
+      "40e02750",
+      "f2350915",
+      "<undefined>",
+      "vmul.i64 d0,d5,d5"
+     ],
+     [
+      "40e0275c",
+      "f237091d",
+      "<undefined>",
+      "vmul.i64 d0,d7,d13"
+     ],
+     [
+      "40e02768",
+      "f238091f",
+      "<undefined>",
+      "vmul.i64 d0,d8,d15"
+     ],
+     [
+      "40e028d0",
+      "f2750935",
+      "<undefined>",
+      "vmul.i64 d16,d5,d21"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "cps"
+    ],
+    5,
+    [
+     [
+      "4098e038",
+      "f1009a80",
+      "cps #0",
+      "<undefined>"
+     ],
+     [
+      "40990904",
+      "f1001388",
+      "cps #8",
+      "<undefined>"
+     ],
+     [
+      "409972b8",
+      "f1009a80",
+      "cps #0",
+      "<undefined>"
+     ],
+     [
+      "40999b84",
+      "f1001388",
+      "cps #8",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "msr"
+    ],
+    5,
+    [
+     [
+      "40a4e698",
+      "0320f584",
+      "<undefined>",
+      "msreq ,#0x21000000"
+     ],
+     [
+      "40a4e69c",
+      "0320f584",
+      "<undefined>",
+      "msreq ,#0x21000000"
+     ],
+     [
+      "40a4f998",
+      "0320f584",
+      "<undefined>",
+      "msreq ,#0x21000000"
+     ],
+     [
+      "40a4f99c",
+      "0320f584",
+      "<undefined>",
+      "msreq ,#0x21000000"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "strexd"
+    ],
+    5,
+    [
+     [
+      "40a82afc",
+      "01aa2f9d",
+      "strexdeq r2, ip, sp, [sl]",
+      "<undefined>"
+     ],
+     [
+      "40c1a7a4",
+      "a1a09f9d",
+      "strexdge sb, ip, sp, [r0]",
+      "<undefined>"
+     ],
+     [
+      "40c1ce70",
+      "a1a09f9d",
+      "strexdge sb, ip, sp, [r0]",
+      "<undefined>"
+     ],
+     [
+      "40cdac24",
+      "a1a09f9d",
+      "strexdge sb, ip, sp, [r0]",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "ldc2"
+    ],
+    5,
+    [
+     [
+      "40a88b20",
+      "fcb44ba2",
+      "ldc2 p11, c4, [r4], #0x288",
+      "<undefined>"
+     ],
+     [
+      "40ab86b0",
+      "fc998bb0",
+      "ldc2 p11, c8, [sb], {0xb0}",
+      "<undefined>"
+     ],
+     [
+      "40acb8c0",
+      "fdb8f8e5",
+      "ldc2 p8, c15, [r8, #0x394]!",
+      "<undefined>"
+     ],
+     [
+      "40acf59c",
+      "fc92fbfc",
+      "ldc2 p11, c15, [r2], {0xfc}",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vqshlu"
+    ],
+    5,
+    [
+     [
+      "40a8ece4",
+      "f2bb7639",
+      "<undefined>",
+      "vqshlu.s32 d7,d25,#0x1b"
+     ],
+     [
+      "40aa80d4",
+      "f2f2f61c",
+      "<undefined>",
+      "vqshlu.s32 d31,d12,#0x12"
+     ],
+     [
+      "40bfb73c",
+      "f29406f4",
+      "<undefined>",
+      "vqshlu.s64 q0,q10,#0x14"
+     ],
+     [
+      "40c150dc",
+      "f2a4b69c",
+      "<undefined>",
+      "vqshlu.s64 d11,d12,#0x24"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "stlexd"
+    ],
+    5,
+    [
+     [
+      "40c1a864",
+      "a1a09e9d",
+      "stlexdge sb, ip, sp, [r0]",
+      "<undefined>"
+     ],
+     [
+      "40c1a924",
+      "a1a09e9d",
+      "stlexdge sb, ip, sp, [r0]",
+      "<undefined>"
+     ],
+     [
+      "40c1b768",
+      "b1a69e99",
+      "stlexdlt sb, r8, sb, [r6]",
+      "<undefined>"
+     ],
+     [
+      "40c1ccf4",
+      "a1a09e9d",
+      "stlexdge sb, ip, sp, [r0]",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "vmin"
+    ],
+    3,
+    [
+     [
+      "40a960f8",
+      "f2757fa7",
+      "vmin.f16 d23, d21, d23",
+      "<undefined>"
+     ],
+     [
+      "40de26f8",
+      "f27adf8b",
+      "vmin.f16 d29, d26, d11",
+      "<undefined>"
+     ],
+     [
+      "40de292c",
+      "f27adf8b",
+      "vmin.f16 d29, d26, d11",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "hlt"
+    ],
+    2,
+    [
+     [
+      "408f56d0",
+      "e10c2473",
+      "<undefined>",
+      "hlt #0xc243"
+     ],
+     [
+      "40db7db0",
+      "e100007a",
+      "<undefined>",
+      "hlt #0xa"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vdot"
+    ],
+    2,
+    [
+     [
+      "40a7c788",
+      "fc059d0c",
+      "<undefined>",
+      "vdot.bf16 d9,d5,d12"
+     ],
+     [
+      "40a819d8",
+      "fc04edce",
+      "<undefined>",
+      "vdot.bf16 q7,q10,q7"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vpadd"
+    ],
+    2,
+    [
+     [
+      "40a7ddc0",
+      "f2500bfa",
+      "<undefined>",
+      "vpadd.i16 q8,q8,q13"
+     ],
+     [
+      "40a9d918",
+      "f2782b3b",
+      "<undefined>",
+      "vpadd.i64 d18,d8,d27"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "vfms"
+    ],
+    2,
+    [
+     [
+      "40a7dfb4",
+      "f261ccb0",
+      "vfms.f32 d28, d17, d16",
+      "<undefined>"
+     ],
+     [
+      "40a98354",
+      "f233cc18",
+      "vfms.f16 d12, d3, d8",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "fldmiax"
+    ],
+    2,
+    [
+     [
+      "40a8f2dc",
+      "7cfa1b0d",
+      "<undefined>",
+      "fldmiaxvc r10!,{d1-d6}"
+     ],
+     [
+      "40bf5e9c",
+      "0cdb7b0d",
+      "<undefined>",
+      "fldmiaxeq r11,{d7-d12}"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "fstmiax"
+    ],
+    2,
+    [
+     [
+      "40a97448",
+      "bce65b09",
+      "<undefined>",
+      "fstmiaxlt {d5-d8},r6!"
+     ],
+     [
+      "40dc0fd0",
+      "4cc04b05",
+      "<undefined>",
+      "fstmiaxmi {d4-d5},r0"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vc"
+    ],
+    2,
+    [
+     [
+      "40aa66d4",
+      "f2603e8e",
+      "<undefined>",
+      "vceq.f32 d19,d16,d14"
+     ],
+     [
+      "40ad0440",
+      "f265ee83",
+      "<undefined>",
+      "vceq.f32 d30,d21,d3"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vld4"
+    ],
+    2,
+    [
+     [
+      "40ac4040",
+      "f4eef7ce",
+      "<undefined>",
+      "vld4.16 {d31[0x3],d0[0x3],d1[0x3],d2[0x3]},[lr],lr"
+     ],
+     [
+      "40ac5084",
+      "f4eaf75f",
+      "<undefined>",
+      "vld4.16 {d31[0x1],d0[0x1],d1[0x1],d2[0x1]},[r10:64]"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "fldmdbx"
+    ],
+    2,
+    [
+     [
+      "40b5ca8c",
+      "5d725b09",
+      "<undefined>",
+      "fldmdbxpl r2!,{d5-d8}"
+     ],
+     [
+      "40b8d31c",
+      "6d735b09",
+      "<undefined>",
+      "fldmdbxvs r3!,{d5-d8}"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "eret"
+    ],
+    1,
+    [
+     [
+      "40021530",
+      "0160006e",
+      "ereteq",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "vrsqrts"
+    ],
+    1,
+    [
+     [
+      "40a8d8b8",
+      "f27e6fb8",
+      "vrsqrts.f16 d22, d30, d24",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "sha1p"
+    ],
+    1,
+    [
+     [
+      "40a9ae68",
+      "f210cc6c",
+      "<undefined>",
+      "sha1p.32 q6,q0,q14"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vtst"
+    ],
+    1,
+    [
+     [
+      "40aa19e0",
+      "f27e489a",
+      "<undefined>",
+      "vtst.64 d20,d30,d10"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vqdmull"
+    ],
+    1,
+    [
+     [
+      "40ab8a08",
+      "f280edac",
+      "<undefined>",
+      "vqdmull.S8 q7,d16,d28"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "mcrr2"
+    ],
+    1,
+    [
+     [
+      "40abf478",
+      "fc4ffd67",
+      "mcrr2 p13, #6, pc, pc, c7",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "vrsubhn"
+    ],
+    1,
+    [
+     [
+      "40ac0d94",
+      "f3c6f620",
+      "vrsubhn.i16 d31, q3, q8",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "C-only",
+     "vmla"
+    ],
+    1,
+    [
+     [
+      "40ac11b4",
+      "f2d7f1e6",
+      "vmla.f16 d31, d23, d6[2]",
+      "<undefined>"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vst4"
+    ],
+    1,
+    [
+     [
+      "40ac2e78",
+      "f4c8f3f8",
+      "<undefined>",
+      "vst4.8 {d31[0x7],d0[0x7],d1[0x7],d2[0x7]},[r8:32],r8"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vqrshl"
+    ],
+    1,
+    [
+     [
+      "40bee6cc",
+      "f33b65f4",
+      "<undefined>",
+      "vqrshl.u64 q3,q10,#0x3b"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "sha1c"
+    ],
+    1,
+    [
+     [
+      "40bfbd8c",
+      "f242ece6",
+      "<undefined>",
+      "sha1c.32 q15,q9,q11"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "vcvtm"
+    ],
+    1,
+    [
+     [
+      "40ddbafc",
+      "f3b70381",
+      "<undefined>",
+      "vcvtm.u16.f16 d0,d1"
+     ]
+    ]
+   ],
+   [
+    [
+     "G-only",
+     "sevl"
+    ],
+    1,
+    [
+     [
+      "40e06a94",
+      "03200005",
+      "<undefined>",
+      "sevleq"
+     ]
+    ]
+   ]
+  ],
+  "resid_other_shapes": [
+   [
+    [
+     "vselge.f32 s29, s27, s1",
+     "cdp2 p10,N,cr14,cr13,cr0,N"
+    ],
+    4,
+    [
+     "40e32460",
+     "fe6deaa0",
+     "vselge.f32 s29, s27, s1",
+     "cdp2 p10,0x6,cr14,cr13,cr0,0x5"
+    ]
+   ],
+   [
+    [
+     "stc2 p12, c15, [R], #-N",
+     "vsmmla.s8 d15,d24,d8"
+    ],
+    3,
+    [
+     "40ac68e8",
+     "fc28fc28",
+     "stc2 p12, c15, [r8], #-0xa0",
+     "vsmmla.s8 d15,d24,d8"
+    ]
+   ],
+   [
+    [
+     "stc2 p12, c15, [R], #-N",
+     "vsmmla.s8 d15,d16,d0"
+    ],
+    3,
+    [
+     "40ac8a74",
+     "fc20fc20",
+     "stc2 p12, c15, [r0], #-0x80",
+     "vsmmla.s8 d15,d16,d0"
+    ]
+   ],
+   [
+    [
+     "vmov.N R, d16[N]",
+     "vmov.s32 R,d16[N]"
+    ],
+    2,
+    [
+     "401af7b4",
+     "ee107b90",
+     "vmov.32 r7, d16[0]",
+     "vmov.s32 r7,d16[0x0]"
+    ]
+   ],
+   [
+    [
+     "vmov.N R, d17[N]",
+     "vmov.s32 R,d17[N]"
+    ],
+    2,
+    [
+     "401af7c4",
+     "ee117b90",
+     "vmov.32 r7, d17[0]",
+     "vmov.s32 r7,d17[0x0]"
+    ]
+   ],
+   [
+    [
+     "vtbl.N d18, {d10}, d16",
+     "vtbl.N R,{d10},R"
+    ],
+    2,
+    [
+     "401dd7d0",
+     "f3fa2820",
+     "vtbl.8 d18, {d10}, d16",
+     "vtbl.8 r2,{d10},r0"
+    ]
+   ],
+   [
+    [
+     "vtbl.N d16, {d10}, d17",
+     "vtbl.N R,{d10},R"
+    ],
+    2,
+    [
+     "401dd7d8",
+     "f3fa0821",
+     "vtbl.8 d16, {d10}, d17",
+     "vtbl.8 r0,{d10},r1"
+    ]
+   ],
+   [
+    [
+     "vtbl.N d16, {d10}, d16",
+     "vtbl.N R,{d10},R"
+    ],
+    2,
+    [
+     "401dd840",
+     "f3fa0820",
+     "vtbl.8 d16, {d10}, d16",
+     "vtbl.8 r0,{d10},r0"
+    ]
+   ],
+   [
+    [
+     "vorr d8, d10, d10",
+     "vmov d8,d10"
+    ],
+    2,
+    [
+     "401ddae8",
+     "f22a811a",
+     "vorr d8, d10, d10",
+     "vmov d8,d10"
+    ]
+   ],
+   [
+    [
+     "vorr d9, d13, d13",
+     "vmov d9,d13"
+    ],
+    2,
+    [
+     "401ddaf8",
+     "f22d911d",
+     "vorr d9, d13, d13",
+     "vmov d9,d13"
+    ]
+   ],
+   [
+    [
+     "vseleq.f32 s18, s1, s0",
+     "cdp2 p10,N,cr9,cr0,cr0,N"
+    ],
+    2,
+    [
+     "4098e230",
+     "fe009a80",
+     "vseleq.f32 s18, s1, s0",
+     "cdp2 p10,0x0,cr9,cr0,cr0,0x4"
+    ]
+   ],
+   [
+    [
+     "smladxeq R, R, R, R",
+     "smuadxeq R,R,R"
+    ],
+    2,
+    [
+     "40990af4",
+     "070f0030",
+     "smladxeq pc, r0, r0, r0",
+     "smuadxeq pc,r0,r0"
+    ]
+   ],
+   [
+    [
+     "vseleq.f32 s0, s18, s31",
+     "cdp2 p10,N,cr0,cr9,cr15,N"
+    ],
+    2,
+    [
+     "40a4ea60",
+     "fe090a2f",
+     "vseleq.f32 s0, s18, s31",
+     "cdp2 p10,0x0,cr0,cr9,cr15,0x1"
+    ]
+   ],
+   [
+    [
+     "vselvs.f64 d31, d6, d2",
+     "cdp2 p11,N,cr15,cr6,cr2,N"
+    ],
+    2,
+    [
+     "40a4eb88",
+     "fe56fb02",
+     "vselvs.f64 d31, d6, d2",
+     "cdp2 p11,0x5,cr15,cr6,cr2,0x0"
+    ]
+   ],
+   [
+    [
+     "ldc2l p8, c15, [R, #N]",
+     "vcadd.f16 d31,d20,d13,#N"
+    ],
+    2,
+    [
+     "40a4eb90",
+     "fdd4f89d",
+     "ldc2l p8, c15, [r4, #0x274]",
+     "vcadd.f16 d31,d20,d13,#270"
+    ]
+   ],
+   [
+    [
+     "stc2 p12, c15, [R], #-N",
+     "vummla.u8 d15,d30,d22"
+    ],
+    2,
+    [
+     "40a4ef38",
+     "fc26fcbe",
+     "stc2 p12, c15, [r6], #-0x2f8",
+     "vummla.u8 d15,d30,d22"
+    ]
+   ],
+   [
+    [
+     "msreq spsr_x, #N, #N",
+     "msreq spsr_x,#N"
+    ],
+    2,
+    [
+     "40a9134c",
+     "0362fb2c",
+     "msreq spsr_x, #44, #22",
+     "msreq spsr_x,#0xb000"
+    ]
+   ],
+   [
+    [
+     "stc2 p12, c15, [R], #-N",
+     "vsmmla.s8 d15,d30,d14"
+    ],
+    2,
+    [
+     "40ab6a74",
+     "fc2efc2e",
+     "stc2 p12, c15, [lr], #-0xb8",
+     "vsmmla.s8 d15,d30,d14"
+    ]
+   ],
+   [
+    [
+     "stc2 p12, c15, [R], #N",
+     "vusmmla.s8 d15,d26,d26"
+    ],
+    2,
+    [
+     "40ac83a8",
+     "fcaafcaa",
+     "stc2 p12, c15, [sl], #0x2a8",
+     "vusmmla.s8 d15,d26,d26"
+    ]
+   ],
+   [
+    [
+     "stc2 p12, c15, [R], #N",
+     "vusmmla.s8 d15,d16,d16"
+    ],
+    2,
+    [
+     "40ac84d8",
+     "fca0fca0",
+     "stc2 p12, c15, [r0], #0x280",
+     "vusmmla.s8 d15,d16,d16"
+    ]
+   ],
+   [
+    [
+     "stc2 p12, c15, [R], #N",
+     "vusmmla.s8 d15,d24,d24"
+    ],
+    2,
+    [
+     "40ac8944",
+     "fca8fca8",
+     "stc2 p12, c15, [r8], #0x2a0",
+     "vusmmla.s8 d15,d24,d24"
+    ]
+   ],
+   [
+    [
+     "msrlo cpsr_xc, #N, #N",
+     "msrcc cpsr_cx,#N"
+    ],
+    2,
+    [
+     "40be4240",
+     "3323fd34",
+     "msrlo cpsr_xc, #52, #26",
+     "msrcc cpsr_cx,#0xd00"
+    ]
+   ],
+   [
+    [
+     "msrlo cpsr_fsx, #N, #N",
+     "msrcc cpsr_xsf,#N"
+    ],
+    2,
+    [
+     "40be8ee4",
+     "332efe34",
+     "msrlo cpsr_fsx, #52, #28",
+     "msrcc cpsr_xsf,#0x340"
+    ]
+   ],
+   [
+    [
+     "vext.N q15, q8, q14, #N",
+     "vext.N q15,q8,q14,#N"
+    ],
+    2,
+    [
+     "40c18b60",
+     "f2f0eeec",
+     "vext.16 q15, q8, q14, #7",
+     "vext.8 q15,q8,q14,#0xe"
+    ]
+   ],
+   [
+    [
+     "stc2 p12, c15, [R], #N",
+     "vusmmla.s8 d15,d31,d21"
+    ],
+    2,
+    [
+     "40c20444",
+     "fca5fcaf",
+     "stc2 p12, c15, [r5], #0x2bc",
+     "vusmmla.s8 d15,d31,d21"
+    ]
+   ],
+   [
+    [
+     "stc2 p12, c15, [R], #-N",
+     "vummla.u8 d15,d18,d13"
+    ],
+    2,
+    [
+     "40c20464",
+     "fc2dfc32",
+     "stc2 p12, c15, [sp], #-0xc8",
+     "vummla.u8 d15,d18,d13"
+    ]
+   ],
+   [
+    [
+     "stc2 p12, c15, [R], #-N",
+     "vsmmla.s8 d15,d24,d3"
+    ],
+    2,
+    [
+     "40c20468",
+     "fc23fc28",
+     "stc2 p12, c15, [r3], #-0xa0",
+     "vsmmla.s8 d15,d24,d3"
+    ]
+   ],
+   [
+    [
+     "stc2 p12, c15, [R], #-N",
+     "vummla.u8 d15,d14,d3"
+    ],
+    2,
+    [
+     "40c204a4",
+     "fc23fc1e",
+     "stc2 p12, c15, [r3], #-0x78",
+     "vummla.u8 d15,d14,d3"
+    ]
+   ],
+   [
+    [
+     "stc2 p12, c15, [R], #-N",
+     "vsmmla.s8 d15,d24,d13"
+    ],
+    2,
+    [
+     "40c204a8",
+     "fc2dfc28",
+     "stc2 p12, c15, [sp], #-0xa0",
+     "vsmmla.s8 d15,d24,d13"
+    ]
+   ],
+   [
+    [
+     "vmovls.f16 s8, #-N.Ne-N",
+     "vmovls.f16 s8,N"
+    ],
+    2,
+    [
+     "40dc2b68",
+     "9ebe4907",
+     "vmovls.f16 s8, #-7.187500e-01",
+     "vmovls.f16 s8,0xbf380000"
+    ]
+   ],
+   [
+    [
+     "vmovge.f64 d10, #-N.Ne-N",
+     "vmovge.f64 d10,-N"
+    ],
+    2,
+    [
+     "40de5274",
+     "aebcab04",
+     "vmovge.f64 d10, #-1.562500e-01",
+     "vmovge.f64 d10,-0x403c000000000000"
+    ]
+   ],
+   [
+    [
+     "vmovlo.f32 s24, #-N.Ne-N",
+     "vmovcc.f32 s24,N"
+    ],
+    2,
+    [
+     "40e30050",
+     "3ebdca00",
+     "vmovlo.f32 s24, #-2.500000e-01",
+     "vmovcc.f32 s24,0xbe800000"
+    ]
+   ],
+   [
+    [
+     "vorr q2, q9, q9",
+     "vmov q2,q9"
+    ],
+    1,
+    [
+     "401af604",
+     "f22241f2",
+     "vorr q2, q9, q9",
+     "vmov q2,q9"
+    ]
+   ],
+   [
+    [
+     "vqmovn.u32 d30, q15",
+     "vqmovn.i32 d30,q15"
+    ],
+    1,
+    [
+     "401af798",
+     "f3f6e2ee",
+     "vqmovn.u32 d30, q15",
+     "vqmovn.i32 d30,q15"
+    ]
+   ],
+   [
+    [
+     "vtbl.N d18, {d8, d9}, d16",
+     "vtbl.N R,{d8,d9},R"
+    ],
+    1,
+    [
+     "401ddb48",
+     "f3f82920",
+     "vtbl.8 d18, {d8, d9}, d16",
+     "vtbl.8 r2,{d8,d9},r0"
+    ]
+   ],
+   [
+    [
+     "vtbl.N d16, {d8, d9}, d17",
+     "vtbl.N R,{d8,d9},R"
+    ],
+    1,
+    [
+     "401ddb50",
+     "f3f80921",
+     "vtbl.8 d16, {d8, d9}, d17",
+     "vtbl.8 r0,{d8,d9},r1"
+    ]
+   ],
+   [
+    [
+     "vtbl.N d16, {d8, d9}, d16",
+     "vtbl.N R,{d8,d9},R"
+    ],
+    1,
+    [
+     "401ddbd4",
+     "f3f80920",
+     "vtbl.8 d16, {d8, d9}, d16",
+     "vtbl.8 r0,{d8,d9},r0"
+    ]
+   ],
+   [
+    [
+     "stc2l p8, c0, [R, #N]",
+     "vcadd.f32 d16,d30,d0,#N"
+    ],
+    1,
+    [
+     "40a50dd4",
+     "fdce0890",
+     "stc2l p8, c0, [lr, #0x240]",
+     "vcadd.f32 d16,d30,d0,#270"
+    ]
+   ],
+   [
+    [
+     "vselvs.f16 s30, s4, s28",
+     "cdp2 p9,N,cr15,cr2,cr14,N"
+    ],
+    1,
+    [
+     "40a50e38",
+     "fe12f90e",
+     "vselvs.f16 s30, s4, s28",
+     "cdp2 p9,0x1,cr15,cr2,cr14,0x0"
+    ]
+   ],
+   [
+    [
+     "vext.N d1, d19, d0, #N",
+     "vext.N d1,d19,d0,#N"
+    ],
+    1,
+    [
+     "40a510e4",
+     "f2b31280",
+     "vext.16 d1, d19, d0, #1",
+     "vext.8 d1,d19,d0,#0x2"
+    ]
+   ],
+   [
+    [
+     "vmovhi.f32 s16, #N.Ne+N",
+     "vmovhi.f32 s16,N"
+    ],
+    1,
+    [
+     "40a593ac",
+     "8eb78a0e",
+     "vmovhi.f32 s16, #1.875000e+00",
+     "vmovhi.f32 s16,0x3ff00000"
+    ]
+   ],
+   [
+    [
+     "smuadxge R, R, R",
+     "smladxge R,R,R,R"
+    ],
+    1,
+    [
+     "40a7a258",
+     "a705f03b",
+     "smuadxge r5, fp, r0",
+     "smladxge r5,r11,r0,pc"
+    ]
+   ],
+   [
+    [
+     "ldc2l p8, c7, [R, #N]!",
+     "vcmla.f16 d23,d15,d4,#N"
+    ],
+    1,
+    [
+     "40a7b0bc",
+     "fdff7804",
+     "ldc2l p8, c7, [pc, #0x10]!",
+     "vcmla.f16 d23,d15,d4,#270"
+    ]
+   ],
+   [
+    [
+     "cdp2 p13, #N, c1, c10, c15, #N",
+     "vdot.bf16 d1,d10,d15[N]"
+    ],
+    1,
+    [
+     "40a7b600",
+     "fe0a1d2f",
+     "cdp2 p13, #0, c1, c10, c15, #1",
+     "vdot.bf16 d1,d10,d15[0x1]"
+    ]
+   ],
+   [
+    [
+     "bfchi R, #N, #N",
+     "bfchi R,#N,#-N"
+    ],
+    1,
+    [
+     "40a7d4ec",
+     "87d88d9f",
+     "bfchi r8, #0x18, #1",
+     "bfchi r8,#0x1b,#-0x2"
+    ]
+   ],
+   [
+    [
+     "vseleq.f32 s6, s26, s11",
+     "cdp2 p10,N,cr3,cr13,cr5,N"
+    ],
+    1,
+    [
+     "40a7d538",
+     "fe0d3a25",
+     "vseleq.f32 s6, s26, s11",
+     "cdp2 p10,0x0,cr3,cr13,cr5,0x1"
+    ]
+   ],
+   [
+    [
+     "vselge.f64 d25, d13, d2",
+     "cdp2 p11,N,cr9,cr13,cr2,N"
+    ],
+    1,
+    [
+     "40a7d6dc",
+     "fe6d9b02",
+     "vselge.f64 d25, d13, d2",
+     "cdp2 p11,0x6,cr9,cr13,cr2,0x0"
+    ]
+   ],
+   [
+    [
+     "vmovvs.f64 d9, #-N.Ne+N",
+     "vmovvs.f64 d9,-N"
+    ],
+    1,
+    [
+     "40a7db54",
+     "6eb99b0a",
+     "vmovvs.f64 d9, #-6.500000e+00",
+     "vmovvs.f64 d9,-0x3fe6000000000000"
+    ]
+   ],
+   [
+    [
+     "msr apsr_g, #N",
+     "msr cpsr_s,#N"
+    ],
+    1,
+    [
+     "40a7df18",
+     "e324f4dd",
+     "msr apsr_g, #0xdd000000",
+     "msr cpsr_s,#0xdd000000"
+    ]
+   ],
+   [
+    [
+     "stc2 p8, c12, [R, #-N]!",
+     "vcmla.f32 q6,q15,q4,#N"
+    ],
+    1,
+    [
+     "40a7f670",
+     "fd2ec8c8",
+     "stc2 p8, c12, [lr, #-0x320]!",
+     "vcmla.f32 q6,q15,q4,#180"
+    ]
+   ],
+   [
+    [
+     "vtbx.N d20, {d2, d3, d4}, d10",
+     "vtbx.N R,{d2,d3,d4},R"
+    ],
+    1,
+    [
+     "40a7f6d0",
+     "f3f24a4a",
+     "vtbx.8 d20, {d2, d3, d4}, d10",
+     "vtbx.8 r4,{d2,d3,d4},r10"
+    ]
+   ],
+   [
+    [
+     "msrhs spsr_sc, #N, #N",
+     "msrcs spsr_cs,#N"
+    ],
+    1,
+    [
+     "40a85670",
+     "2365f368",
+     "msrhs spsr_sc, #104, #6",
+     "msrcs spsr_cs,#0xa0000001"
+    ]
+   ],
+   [
+    [
+     "vmovvc.f32 s22, #N.Ne-N",
+     "vmovvc.f32 s22,N"
+    ],
+    1,
+    [
+     "40a8baf8",
+     "7eb5ba09",
+     "vmovvc.f32 s22, #3.906250e-01",
+     "vmovvc.f32 s22,0x3ec80000"
+    ]
+   ],
+   [
+    [
+     "vext.N d14, d25, d3, #N",
+     "vext.N d14,d25,d3,#N"
+    ],
+    1,
+    [
+     "40a8cb44",
+     "f2b9e083",
+     "vext.32 d14, d25, d3, #0",
+     "vext.8 d14,d25,d3,#0x0"
+    ]
+   ],
+   [
+    [
+     "cdp2 p8, #N, c3, c0, c15, #N",
+     "vcmla.f32 d19,d0,d15,#N"
+    ],
+    1,
+    [
+     "40a8d98c",
+     "fe40380f",
+     "cdp2 p8, #4, c3, c0, c15, #0",
+     "vcmla.f32 d19,d0,d15,#0"
+    ]
+   ],
+   [
+    [
+     "vext.N d7, d26, d14, #N",
+     "vext.N d7,d26,d14,#N"
+    ],
+    1,
+    [
+     "40a8ff54",
+     "f2ba708e",
+     "vext.32 d7, d26, d14, #0",
+     "vext.8 d7,d26,d14,#0x0"
+    ]
+   ],
+   [
+    [
+     "cdp2 p8, #N, c6, c0, c10, #N",
+     "vcmla.f16 q3,q0,q13,#N"
+    ],
+    1,
+    [
+     "40a8fff4",
+     "fea0686a",
+     "cdp2 p8, #0xa, c6, c0, c10, #3",
+     "vcmla.f16 q3,q0,q13,#180"
+    ]
+   ],
+   [
+    [
+     "smuadxls R, R, R",
+     "smladxls R,R,R,R"
+    ],
+    1,
+    [
+     "40a919bc",
+     "9701fb38",
+     "smuadxls r1, r8, fp",
+     "smladxls r1,r8,r11,pc"
+    ]
+   ],
+   [
+    [
+     "stc2 p8, c2, [R], #-N",
+     "vfmal.f16 q1,d3,d18"
+    ],
+    1,
+    [
+     "40a92330",
+     "fc232872",
+     "stc2 p8, c2, [r3], #-0x1c8",
+     "vfmal.F16 q1,d3,d18"
+    ]
+   ],
+   [
+    [
+     "vmovpl.f16 s7, #-N.Ne-N",
+     "vmovpl.f16 s7,N"
+    ],
+    1,
+    [
+     "40a93924",
+     "5efd390c",
+     "vmovpl.f16 s7, #-4.375000e-01",
+     "vmovpl.f16 s7,0xbee00000"
+    ]
+   ]
+  ],
+  "resid_other_distinct_shapes": 214,
+  "resid_examples": {
+   "resid:neg-zero-imm": [
+    [
+     "40009acc",
+     "04020000",
+     "streq r0, [r2], #-0",
+     "streq r0,[r2],#0x0"
+    ],
+    [
+     "40009b40",
+     "04020000",
+     "streq r0, [r2], #-0",
+     "streq r0,[r2],#0x0"
+    ],
+    [
+     "4002151c",
+     "0410f000",
+     "ldreq pc, [r0], #-0",
+     "ldreq pc,[r0],#0x0"
+    ],
+    [
+     "400270cc",
+     "1d00c000",
+     "stcne p0, c12, [r0, #-0]",
+     "stcne p0,cr12,[r0,#0x0]"
+    ]
+   ],
+   "resid:vfp-reglist-count": [
+    [
+     "40021510",
+     "0d2d0a00",
+     "vpusheq {s0}",
+     "vpusheq {s0,s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11,s12,s13,s14,s15,s16,s17,s18,s19,s20,s21,s22,s23,s24,s25,s26,s27,s28,s29,s30,s31}"
+    ],
+    [
+     "402a4aa8",
+     "0c82faff",
+     "vstmiaeq r2, {s30, s31}",
+     "vstmiaeq r2,{s30,s31,s0,s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11,s12,s13,s14,s15,s16,s17,s18,s19,s20,s21,s22,s23,s24,s25,s26,s27,s28}"
+    ],
+    [
+     "402a4fe8",
+     "0c82faff",
+     "vstmiaeq r2, {s30, s31}",
+     "vstmiaeq r2,{s30,s31,s0,s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11,s12,s13,s14,s15,s16,s17,s18,s19,s20,s21,s22,s23,s24,s25,s26,s27,s28}"
+    ],
+    [
+     "402a563c",
+     "9ca25aff",
+     "vstmials r2!, {s10, s11, s12, s13, s14, s15, s16, s17, s18, s19, s20, s21, s22, s23, s24, s25, s26, s27, s28, s29, s30, s31}",
+     "vstmials r2!,{s10,s11,s12,s13,s14,s15,s16,s17,s18,s19,s20,s21,s22,s23,s24,s25,s26,s27,s28,s29,s30,s31,s0,s1,s2,s3,s4,s5,s6,s7,s8}"
+    ]
+   ],
+   "resid:stm-user-regs-wb-dropped": [
+    [
+     "4003d7d8",
+     "88e368f1",
+     "stmhi r3!, {r0, r4, r5, r6, r7, fp, sp, lr} ^",
+     "stmiahi r3,{r0,r4,r5,r6,r7,r11,sp,lr}^"
+    ],
+    [
+     "409195f0",
+     "88e368f1",
+     "stmhi r3!, {r0, r4, r5, r6, r7, fp, sp, lr} ^",
+     "stmiahi r3,{r0,r4,r5,r6,r7,r11,sp,lr}^"
+    ],
+    [
+     "40959bd4",
+     "08e80405",
+     "stmeq r8!, {r0, r2, sl} ^",
+     "stmiaeq r8,{r0,r2,r10}^"
+    ],
+    [
+     "4095fe48",
+     "08ec003a",
+     "stmeq ip!, {r1, r3, r4, r5} ^",
+     "stmiaeq r12,{r1,r3,r4,r5}^"
+    ]
+   ],
+   "resid:fldm/fstm-x-syntax": [
+    [
+     "4008a7fc",
+     "ec900b21",
+     "fldmiax r0, {d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15}",
+     "fldmiax r0,{d0-d15}"
+    ],
+    [
+     "4008a804",
+     "ec800b21",
+     "fstmiax r0, {d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15}",
+     "fstmiax {d0-d15},r0"
+    ],
+    [
+     "40a87058",
+     "2d236b05",
+     "fstmdbxhs r3!, {d6, d7}",
+     "fstmdbxcs {d6-d7},r3!"
+    ],
+    [
+     "40aa0484",
+     "3d296b09",
+     "fstmdbxlo sb!, {d6, d7, d8, d9}",
+     "fstmdbxcc {d6-d9},r9!"
+    ]
+   ],
+   "resid:legacy-p-suffix": [
+    [
+     "400ad500",
+     "433fffff",
+     "teqmi pc, #0x3fc",
+     "teqmip pc,#0x3fc"
+    ],
+    [
+     "400c5f80",
+     "0337f980",
+     "teqeq r7, #128, #18",
+     "teqeqp r7,#0x200000"
+    ],
+    [
+     "402a4994",
+     "3333ffff",
+     "teqlo r3, #0x3fc",
+     "teqccp r3,#0x3fc"
+    ],
+    [
+     "402a4ea4",
+     "3333ffff",
+     "teqlo r3, #0x3fc",
+     "teqccp r3,#0x3fc"
+    ]
+   ],
+   "resid:swp-bracket-syntax": [
+    [
+     "400eab9c",
+     "010e909c",
+     "swpeq sb, ip, [lr]",
+     "swpeq r9,r12,lr"
+    ],
+    [
+     "400eaba0",
+     "010e909d",
+     "swpeq sb, sp, [lr]",
+     "swpeq r9,sp,lr"
+    ],
+    [
+     "400eaba4",
+     "010e909e",
+     "swpeq sb, lr, [lr]",
+     "swpeq r9,lr,lr"
+    ],
+    [
+     "400eabb0",
+     "010e109f",
+     "swpeq r1, pc, [lr]",
+     "swpeq r1,pc,lr"
+    ]
+   ],
+   "resid-other": [
+    [
+     "401af604",
+     "f22241f2",
+     "vorr q2, q9, q9",
+     "vmov q2,q9"
+    ],
+    [
+     "401af798",
+     "f3f6e2ee",
+     "vqmovn.u32 d30, q15",
+     "vqmovn.i32 d30,q15"
+    ],
+    [
+     "401af7b4",
+     "ee107b90",
+     "vmov.32 r7, d16[0]",
+     "vmov.s32 r7,d16[0x0]"
+    ],
+    [
+     "401af7bc",
+     "ee307b90",
+     "vmov.32 r7, d16[1]",
+     "vmov.s32 r7,d16[0x1]"
+    ]
+   ],
+   "resid:vmov-fp-imm-print-format": [
+    [
+     "4093362c",
+     "eeb69b00",
+     "vmov.f64 d9, #5.000000e-01",
+     "vmov.f64 d9,0x3fe0000000000000"
+    ],
+    [
+     "4093364c",
+     "eeb61b08",
+     "vmov.f64 d1, #7.500000e-01",
+     "vmov.f64 d1,0x3fe8000000000000"
+    ],
+    [
+     "409336c4",
+     "eeb68b00",
+     "vmov.f64 d8, #5.000000e-01",
+     "vmov.f64 d8,0x3fe0000000000000"
+    ],
+    [
+     "4093377c",
+     "eef70b00",
+     "vmov.f64 d16, #1.000000e+00",
+     "vmov.f64 d16,0x3ff0000000000000"
+    ]
+   ],
+   "resid:usada8-ghidra-rd-ra-swapped": [
+    [
+     "40960af4",
+     "27840414",
+     "usada8hs r4, r4, r4, r0",
+     "usada8cs r0,r4,r4,r4"
+    ],
+    [
+     "409e1324",
+     "57845714",
+     "usada8pl r4, r4, r7, r5",
+     "usada8pl r5,r4,r7,r4"
+    ],
+    [
+     "409e1da4",
+     "6782671a",
+     "usada8vs r2, sl, r7, r6",
+     "usada8vs r6,r10,r7,r2"
+    ],
+    [
+     "409e998c",
+     "57885714",
+     "usada8pl r8, r4, r7, r5",
+     "usada8pl r5,r4,r7,r8"
+    ]
+   ],
+   "resid:fp16-dp-vs-cdp-p9": [
+    [
+     "4098c948",
+     "9e0019c0",
+     "vmlsls.f16 s2, s1, s0",
+     "cdpls p9,0x0,cr1,cr0,cr0,0x6"
+    ],
+    [
+     "4098c964",
+     "ce0019c0",
+     "vmlsgt.f16 s2, s1, s0",
+     "cdpgt p9,0x0,cr1,cr0,cr0,0x6"
+    ],
+    [
+     "4098cc04",
+     "3e0019c0",
+     "vmlslo.f16 s2, s1, s0",
+     "cdpcc p9,0x0,cr1,cr0,cr0,0x6"
+    ],
+    [
+     "4098fa60",
+     "3e002904",
+     "vmlalo.f16 s4, s0, s8",
+     "cdpcc p9,0x0,cr2,cr0,cr4,0x0"
+    ]
+   ],
+   "resid:fp16-vldr/vstr-vs-coproc": [
+    [
+     "4098caec",
+     "dd0019c0",
+     "vstrle.16 s2, [r0, #-0x180]",
+     "stcle p9,cr1,[r0,#-0x300]"
+    ],
+    [
+     "4098cd38",
+     "ad0019c0",
+     "vstrge.16 s2, [r0, #-0x180]",
+     "stcge p9,cr1,[r0,#-0x300]"
+    ],
+    [
+     "4098fa44",
+     "5d002904",
+     "vstrpl.16 s4, [r0, #-8]",
+     "stcpl p9,cr2,[r0,#-0x10]"
+    ],
+    [
+     "40995d6c",
+     "dd0019c0",
+     "vstrle.16 s2, [r0, #-0x180]",
+     "stcle p9,cr1,[r0,#-0x300]"
+    ]
+   ],
+   "resid:bfi-negative-width": [
+    [
+     "409c5620",
+     "67c66810",
+     "bfivs r6, r0, #6, #1",
+     "bfivs r6,r0,#0x10,#-0x9"
+    ],
+    [
+     "409c5b9c",
+     "67c06798",
+     "bfivs r6, r8, #0, #1",
+     "bfivs r6,r8,#0xf,#-0xe"
+    ],
+    [
+     "409c7388",
+     "67c66810",
+     "bfivs r6, r0, #6, #1",
+     "bfivs r6,r0,#0x10,#-0x9"
+    ],
+    [
+     "409c8414",
+     "67c0679c",
+     "bfivs r6, ip, #0, #1",
+     "bfivs r6,r12,#0xf,#-0xe"
+    ]
+   ],
+   "resid:pli-postindex-syntax": [
+    [
+     "40a4d7b0",
+     "f45cfcd5",
+     "pli [ip, #-0xcd5]",
+     "pli [r12],#-0xcd5"
+    ],
+    [
+     "40a4f130",
+     "f4d5f4d5",
+     "pli [r5, #0x4d5]",
+     "pli [r5],#0x4d5"
+    ],
+    [
+     "40a50430",
+     "f4d5f4d5",
+     "pli [r5, #0x4d5]",
+     "pli [r5],#0x4d5"
+    ],
+    [
+     "40a5115c",
+     "f65df5c0",
+     "pli [sp, -r0, asr #11]",
+     "pli [sp],-r0,asr #0xb"
+    ]
+   ],
+   "resid:neon-vldst-list-syntax": [
+    [
+     "40a77d74",
+     "f4ab804e",
+     "vld1.8 {d8[2]}, [fp], lr",
+     "vld1.8 d8[0x2],[r11],lr"
+    ],
+    [
+     "40a8015c",
+     "f4814044",
+     "vst1.8 {d4[2]}, [r1], r4",
+     "vst1.8 d4[0x2],[r1],r4"
+    ],
+    [
+     "40a846d0",
+     "f4c84406",
+     "vst1.16 {d20[0]}, [r8], r6",
+     "vst1.16 d20[0x0],[r8],r6"
+    ],
+    [
+     "40a848bc",
+     "f4c624c4",
+     "vst1.16 {d18[3]}, [r6], r4",
+     "vst1.16 d18[0x3],[r6],r4"
+    ]
+   ]
+  },
+  "examples": {
+   "agree-plain": [
+    [
+     "40000000",
+     "ea0003ae",
+     "b #0x40000ec0",
+     "b 0x40000ec0"
+    ],
+    [
+     "40000004",
+     "ea000089",
+     "b #0x40000230",
+     "b 0x40000230"
+    ],
+    [
+     "40000008",
+     "ea000090",
+     "b #0x40000250",
+     "b 0x40000250"
+    ],
+    [
+     "4000000c",
+     "ea00009b",
+     "b #0x40000280",
+     "b 0x40000280"
+    ],
+    [
+     "40000010",
+     "ea0000a6",
+     "b #0x400002b0",
+     "b 0x400002b0"
+    ]
+   ],
+   "agree-rules": [
+    [
+     "4000001c",
+     "e24ee004",
+     "sub lr, lr, #4",
+     "sub lr,lr,#0x4"
+    ],
+    [
+     "40000028",
+     "e58d0008",
+     "str r0, [sp, #8]",
+     "str r0,[sp,#0x8]"
+    ],
+    [
+     "40000030",
+     "e8a0400e",
+     "stm r0!, {r1, r2, r3, lr}",
+     "stmia r0!,{r1,r2,r3,lr}"
+    ],
+    [
+     "40000034",
+     "e3a01007",
+     "mov r1, #7",
+     "mov r1,#0x7"
+    ],
+    [
+     "40000044",
+     "30303536",
+     "eorslo r3, r0, r6, lsr r5",
+     "eorccs r3,r0,r6, lsr r5"
+    ]
+   ],
+   "both-undef": [
+    [
+     "40000050",
+     "43204d41",
+     "<undefined>",
+     "<undefined>"
+    ],
+    [
+     "400007a8",
+     "00e37dff",
+     "<undefined>",
+     "<undefined>"
+    ],
+    [
+     "40000a40",
+     "736b6300",
+     "<undefined>",
+     "<undefined>"
+    ],
+    [
+     "40000a6c",
+     "616d6920",
+     "<undefined>",
+     "<undefined>"
+    ],
+    [
+     "40000ac0",
+     "736e7520",
+     "<undefined>",
+     "<undefined>"
+    ]
+   ],
+   "C-only": [
+    [
+     "40000790",
+     "40000ad0",
+     "ldrdmi r0, r1, [r0], -r0",
+     "<undefined>"
+    ],
+    [
+     "4000079c",
+     "0098b3ff",
+     "ldrsheq fp, [r8], pc",
+     "<undefined>"
+    ],
+    [
+     "400007f0",
+     "000031d8",
+     "ldrdeq r3, r4, [r0], -r8",
+     "<undefined>"
+    ],
+    [
+     "40000874",
+     "40000ad0",
+     "ldrdmi r0, r1, [r0], -r0",
+     "<undefined>"
+    ],
+    [
+     "400008cc",
+     "40000ad0",
+     "ldrdmi r0, r1, [r0], -r0",
+     "<undefined>"
+    ]
+   ],
+   "G-only": [
+    [
+     "40000ab8",
+     "61637073",
+     "<undefined>",
+     "smcvs 0x3"
+    ],
+    [
+     "40003c8c",
+     "40e385d4",
+     "<undefined>",
+     "ldrdmi r8,r9,[r3],#0x54"
+    ],
+    [
+     "400043c4",
+     "40e38af8",
+     "<undefined>",
+     "strdmi r8,r9,[r3],#0xa8"
+    ],
+    [
+     "40004bb4",
+     "40e38af8",
+     "<undefined>",
+     "strdmi r8,r9,[r3],#0xa8"
+    ],
+    [
+     "40004c74",
+     "40e38afc",
+     "<undefined>",
+     "strdmi r8,r9,[r3],#0xac"
+    ]
+   ],
+   "resid:neg-zero-imm": [
+    [
+     "40009acc",
+     "04020000",
+     "streq r0, [r2], #-0",
+     "streq r0,[r2],#0x0"
+    ],
+    [
+     "40009b40",
+     "04020000",
+     "streq r0, [r2], #-0",
+     "streq r0,[r2],#0x0"
+    ],
+    [
+     "4002151c",
+     "0410f000",
+     "ldreq pc, [r0], #-0",
+     "ldreq pc,[r0],#0x0"
+    ],
+    [
+     "400270cc",
+     "1d00c000",
+     "stcne p0, c12, [r0, #-0]",
+     "stcne p0,cr12,[r0,#0x0]"
+    ],
+    [
+     "40027630",
+     "1d10c000",
+     "ldcne p0, c12, [r0, #-0]",
+     "ldcne p0,cr12,[r0,#0x0]"
+    ]
+   ],
+   "resid:vfp-reglist-count": [
+    [
+     "40021510",
+     "0d2d0a00",
+     "vpusheq {s0}",
+     "vpusheq {s0,s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11,s12,s13,s14,s15,s16,s17,s18,s19,s20,s21,s22,s23,s24,s25,s26,s27,s28,s29,s30,s31}"
+    ],
+    [
+     "402a4aa8",
+     "0c82faff",
+     "vstmiaeq r2, {s30, s31}",
+     "vstmiaeq r2,{s30,s31,s0,s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11,s12,s13,s14,s15,s16,s17,s18,s19,s20,s21,s22,s23,s24,s25,s26,s27,s28}"
+    ],
+    [
+     "402a4fe8",
+     "0c82faff",
+     "vstmiaeq r2, {s30, s31}",
+     "vstmiaeq r2,{s30,s31,s0,s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11,s12,s13,s14,s15,s16,s17,s18,s19,s20,s21,s22,s23,s24,s25,s26,s27,s28}"
+    ],
+    [
+     "402a563c",
+     "9ca25aff",
+     "vstmials r2!, {s10, s11, s12, s13, s14, s15, s16, s17, s18, s19, s20, s21, s22, s23, s24, s25, s26, s27, s28, s29, s30, s31}",
+     "vstmials r2!,{s10,s11,s12,s13,s14,s15,s16,s17,s18,s19,s20,s21,s22,s23,s24,s25,s26,s27,s28,s29,s30,s31,s0,s1,s2,s3,s4,s5,s6,s7,s8}"
+    ],
+    [
+     "4099e5e8",
+     "9c9b9a99",
+     "vldmials fp, {s18, s19, s20, s21, s22, s23, s24, s25, s26, s27, s28, s29, s30, s31}",
+     "vldmials r11,{s18,s19,s20,s21,s22,s23,s24,s25,s26,s27,s28,s29,s30,s31,s0,s1,s2,s3,s4,s5,s6,s7,s8,s9,s10}"
+    ]
+   ],
+   "resid:stm-user-regs-wb-dropped": [
+    [
+     "4003d7d8",
+     "88e368f1",
+     "stmhi r3!, {r0, r4, r5, r6, r7, fp, sp, lr} ^",
+     "stmiahi r3,{r0,r4,r5,r6,r7,r11,sp,lr}^"
+    ],
+    [
+     "409195f0",
+     "88e368f1",
+     "stmhi r3!, {r0, r4, r5, r6, r7, fp, sp, lr} ^",
+     "stmiahi r3,{r0,r4,r5,r6,r7,r11,sp,lr}^"
+    ],
+    [
+     "40959bd4",
+     "08e80405",
+     "stmeq r8!, {r0, r2, sl} ^",
+     "stmiaeq r8,{r0,r2,r10}^"
+    ],
+    [
+     "4095fe48",
+     "08ec003a",
+     "stmeq ip!, {r1, r3, r4, r5} ^",
+     "stmiaeq r12,{r1,r3,r4,r5}^"
+    ],
+    [
+     "409610e4",
+     "08e00028",
+     "stmeq r0!, {r3, r5} ^",
+     "stmiaeq r0,{r3,r5}^"
+    ]
+   ],
+   "resid:fldm/fstm-x-syntax": [
+    [
+     "4008a7fc",
+     "ec900b21",
+     "fldmiax r0, {d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15}",
+     "fldmiax r0,{d0-d15}"
+    ],
+    [
+     "4008a804",
+     "ec800b21",
+     "fstmiax r0, {d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15}",
+     "fstmiax {d0-d15},r0"
+    ],
+    [
+     "40a87058",
+     "2d236b05",
+     "fstmdbxhs r3!, {d6, d7}",
+     "fstmdbxcs {d6-d7},r3!"
+    ],
+    [
+     "40aa0484",
+     "3d296b09",
+     "fstmdbxlo sb!, {d6, d7, d8, d9}",
+     "fstmdbxcc {d6-d9},r9!"
+    ],
+    [
+     "40ac39d4",
+     "0c800b05",
+     "fstmiaxeq r0, {d0, d1}",
+     "fstmiaxeq {d0-d1},r0"
+    ]
+   ],
+   "resid:legacy-p-suffix": [
+    [
+     "400ad500",
+     "433fffff",
+     "teqmi pc, #0x3fc",
+     "teqmip pc,#0x3fc"
+    ],
+    [
+     "400c5f80",
+     "0337f980",
+     "teqeq r7, #128, #18",
+     "teqeqp r7,#0x200000"
+    ],
+    [
+     "402a4994",
+     "3333ffff",
+     "teqlo r3, #0x3fc",
+     "teqccp r3,#0x3fc"
+    ],
+    [
+     "402a4ea4",
+     "3333ffff",
+     "teqlo r3, #0x3fc",
+     "teqccp r3,#0x3fc"
+    ],
+    [
+     "4039fd50",
+     "4138fcc0",
+     "teqmi r8, r0, asr #25",
+     "teqmip r8,r0, asr #0x19"
+    ]
+   ],
+   "resid:swp-bracket-syntax": [
+    [
+     "400eab9c",
+     "010e909c",
+     "swpeq sb, ip, [lr]",
+     "swpeq r9,r12,lr"
+    ],
+    [
+     "400eaba0",
+     "010e909d",
+     "swpeq sb, sp, [lr]",
+     "swpeq r9,sp,lr"
+    ],
+    [
+     "400eaba4",
+     "010e909e",
+     "swpeq sb, lr, [lr]",
+     "swpeq r9,lr,lr"
+    ],
+    [
+     "400eabb0",
+     "010e109f",
+     "swpeq r1, pc, [lr]",
+     "swpeq r1,pc,lr"
+    ],
+    [
+     "40911efc",
+     "414ea090",
+     "swpbmi sl, r0, [lr]",
+     "swpbmi r10,r0,lr"
+    ]
+   ],
+   "resid-other": [
+    [
+     "401af604",
+     "f22241f2",
+     "vorr q2, q9, q9",
+     "vmov q2,q9"
+    ],
+    [
+     "401af798",
+     "f3f6e2ee",
+     "vqmovn.u32 d30, q15",
+     "vqmovn.i32 d30,q15"
+    ],
+    [
+     "401af7b4",
+     "ee107b90",
+     "vmov.32 r7, d16[0]",
+     "vmov.s32 r7,d16[0x0]"
+    ],
+    [
+     "401af7bc",
+     "ee307b90",
+     "vmov.32 r7, d16[1]",
+     "vmov.s32 r7,d16[0x1]"
+    ],
+    [
+     "401af7c4",
+     "ee117b90",
+     "vmov.32 r7, d17[0]",
+     "vmov.s32 r7,d17[0x0]"
+    ]
+   ],
+   "resid:vmov-fp-imm-print-format": [
+    [
+     "4093362c",
+     "eeb69b00",
+     "vmov.f64 d9, #5.000000e-01",
+     "vmov.f64 d9,0x3fe0000000000000"
+    ],
+    [
+     "4093364c",
+     "eeb61b08",
+     "vmov.f64 d1, #7.500000e-01",
+     "vmov.f64 d1,0x3fe8000000000000"
+    ],
+    [
+     "409336c4",
+     "eeb68b00",
+     "vmov.f64 d8, #5.000000e-01",
+     "vmov.f64 d8,0x3fe0000000000000"
+    ],
+    [
+     "4093377c",
+     "eef70b00",
+     "vmov.f64 d16, #1.000000e+00",
+     "vmov.f64 d16,0x3ff0000000000000"
+    ],
+    [
+     "4093445c",
+     "eef70b00",
+     "vmov.f64 d16, #1.000000e+00",
+     "vmov.f64 d16,0x3ff0000000000000"
+    ]
+   ],
+   "resid:usada8-ghidra-rd-ra-swapped": [
+    [
+     "40960af4",
+     "27840414",
+     "usada8hs r4, r4, r4, r0",
+     "usada8cs r0,r4,r4,r4"
+    ],
+    [
+     "409e1324",
+     "57845714",
+     "usada8pl r4, r4, r7, r5",
+     "usada8pl r5,r4,r7,r4"
+    ],
+    [
+     "409e1da4",
+     "6782671a",
+     "usada8vs r2, sl, r7, r6",
+     "usada8vs r6,r10,r7,r2"
+    ],
+    [
+     "409e998c",
+     "57885714",
+     "usada8pl r8, r4, r7, r5",
+     "usada8pl r5,r4,r7,r8"
+    ],
+    [
+     "409e99b4",
+     "47804710",
+     "usada8mi r0, r0, r7, r4",
+     "usada8mi r4,r0,r7,r0"
+    ]
+   ],
+   "resid:fp16-dp-vs-cdp-p9": [
+    [
+     "4098c948",
+     "9e0019c0",
+     "vmlsls.f16 s2, s1, s0",
+     "cdpls p9,0x0,cr1,cr0,cr0,0x6"
+    ],
+    [
+     "4098c964",
+     "ce0019c0",
+     "vmlsgt.f16 s2, s1, s0",
+     "cdpgt p9,0x0,cr1,cr0,cr0,0x6"
+    ],
+    [
+     "4098cc04",
+     "3e0019c0",
+     "vmlslo.f16 s2, s1, s0",
+     "cdpcc p9,0x0,cr1,cr0,cr0,0x6"
+    ],
+    [
+     "4098fa60",
+     "3e002904",
+     "vmlalo.f16 s4, s0, s8",
+     "cdpcc p9,0x0,cr2,cr0,cr4,0x0"
+    ],
+    [
+     "4098fb94",
+     "2e002904",
+     "vmlahs.f16 s4, s0, s8",
+     "cdpcs p9,0x0,cr2,cr0,cr4,0x0"
+    ]
+   ],
+   "resid:fp16-vldr/vstr-vs-coproc": [
+    [
+     "4098caec",
+     "dd0019c0",
+     "vstrle.16 s2, [r0, #-0x180]",
+     "stcle p9,cr1,[r0,#-0x300]"
+    ],
+    [
+     "4098cd38",
+     "ad0019c0",
+     "vstrge.16 s2, [r0, #-0x180]",
+     "stcge p9,cr1,[r0,#-0x300]"
+    ],
+    [
+     "4098fa44",
+     "5d002904",
+     "vstrpl.16 s4, [r0, #-8]",
+     "stcpl p9,cr2,[r0,#-0x10]"
+    ],
+    [
+     "40995d6c",
+     "dd0019c0",
+     "vstrle.16 s2, [r0, #-0x180]",
+     "stcle p9,cr1,[r0,#-0x300]"
+    ],
+    [
+     "40995fb8",
+     "ad0019c0",
+     "vstrge.16 s2, [r0, #-0x180]",
+     "stcge p9,cr1,[r0,#-0x300]"
+    ]
+   ],
+   "resid:bfi-negative-width": [
+    [
+     "409c5620",
+     "67c66810",
+     "bfivs r6, r0, #6, #1",
+     "bfivs r6,r0,#0x10,#-0x9"
+    ],
+    [
+     "409c5b9c",
+     "67c06798",
+     "bfivs r6, r8, #0, #1",
+     "bfivs r6,r8,#0xf,#-0xe"
+    ],
+    [
+     "409c7388",
+     "67c66810",
+     "bfivs r6, r0, #6, #1",
+     "bfivs r6,r0,#0x10,#-0x9"
+    ],
+    [
+     "409c8414",
+     "67c0679c",
+     "bfivs r6, ip, #0, #1",
+     "bfivs r6,r12,#0xf,#-0xe"
+    ],
+    [
+     "409cb394",
+     "67c8679e",
+     "bfivs r6, lr, #8, #1",
+     "bfivs r6,lr,#0xf,#-0x6"
+    ]
+   ],
+   "resid:pli-postindex-syntax": [
+    [
+     "40a4d7b0",
+     "f45cfcd5",
+     "pli [ip, #-0xcd5]",
+     "pli [r12],#-0xcd5"
+    ],
+    [
+     "40a4f130",
+     "f4d5f4d5",
+     "pli [r5, #0x4d5]",
+     "pli [r5],#0x4d5"
+    ],
+    [
+     "40a50430",
+     "f4d5f4d5",
+     "pli [r5, #0x4d5]",
+     "pli [r5],#0x4d5"
+    ],
+    [
+     "40a5115c",
+     "f65df5c0",
+     "pli [sp, -r0, asr #11]",
+     "pli [sp],-r0,asr #0xb"
+    ],
+    [
+     "40a511f4",
+     "f654f867",
+     "pli [r4, -r7, ror #16]",
+     "pli [r4],-r7,ror #0x10"
+    ]
+   ],
+   "resid:neon-vldst-list-syntax": [
+    [
+     "40a77d74",
+     "f4ab804e",
+     "vld1.8 {d8[2]}, [fp], lr",
+     "vld1.8 d8[0x2],[r11],lr"
+    ],
+    [
+     "40a8015c",
+     "f4814044",
+     "vst1.8 {d4[2]}, [r1], r4",
+     "vst1.8 d4[0x2],[r1],r4"
+    ],
+    [
+     "40a846d0",
+     "f4c84406",
+     "vst1.16 {d20[0]}, [r8], r6",
+     "vst1.16 d20[0x0],[r8],r6"
+    ],
+    [
+     "40a848bc",
+     "f4c624c4",
+     "vst1.16 {d18[3]}, [r6], r4",
+     "vst1.16 d18[0x3],[r6],r4"
+    ],
+    [
+     "40a88718",
+     "f468e39e",
+     "vld2.32 {d30, d31, fpinst2, mvfr0}, [r8:0x40], lr",
+     "vld2.32 {d30,d31,d0,d1},[r8:64],lr"
+    ]
+   ]
+  }
+ }
+}
