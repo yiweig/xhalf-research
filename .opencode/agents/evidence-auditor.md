@@ -64,11 +64,15 @@ permissions:
   - action: shell
     resource: "*"
     effect: ask
-  # Temp-root scratch (option 1, applied by the owner's instruction 2026-12-04; see
-  # research/tooling/ghidra-smoke-2026-12-04.md and its OpenCode addendum): ONE writable
-  # scratch root outside the repo for Ghidra projects, comparators and throwaway fixtures.
-  # Everything else external stays denied (the external_directory deny is unchanged).
-  - action: write
+  # Temp-root scratch (option 1; CORRECTED 2026-12-04 after the two-probe run proved the first
+  # grant's action shape wrong — the full arc: research/tooling/ghidra-smoke-2026-12-04.md and
+  # its addenda): ONE writable scratch root outside the repo for Ghidra projects, comparators
+  # and throwaway fixtures. The v2.4.4 rule engine: the write/edit file tools authorize
+  # external targets via an action named "external_directory" (resource <parent>/*) BEFORE
+  # their own "edit" assertion, and resolution is last-match-wins per action — so this allow
+  # MUST come after the external_directory deny above, and no "write"-action rule is needed
+  # (the write tool asserts "edit"; the first grant's write rule was inert and is removed).
+  - action: external_directory
     resource: "/private/var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T/opencode/xhf-*"
     effect: allow
   - action: edit
