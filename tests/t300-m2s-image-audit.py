@@ -95,7 +95,7 @@ ck(hashlib.sha256(blob).hexdigest() == tool.MR2S_IMAGE_SHA256,
    "P1b the image SHA matches its pin")
 ck(len(W) == 126 and tool.MR2S_IMAGE_LEN == 504, "P1c 126 words / 504 B", str(len(W)))
 ck(tool.MR2S_IMAGE_SPAN == 0x200 and 504 <= 0x200 and tool.MR_IMAGE_BLOCKS == 32,
-   "P1d the 0x1F0 span / 31 blocks covers the image")
+   "P1d the 0x200 span / 32 blocks covers the image")
 ck(tool.MR_A_OFF + tool.MR2S_IMAGE_SPAN <= 0x1216,
    "P1e the span end stays inside the censused gap",
    f"{tool.MR_A_OFF + tool.MR2S_IMAGE_SPAN:#x} vs 0x1216")
@@ -131,12 +131,9 @@ ck(bt(M + 5, W[M + 5]) == M + 36, "P3b the base-miss branch -> the common MISS")
 ck(bt(M + 8, W[M + 8]) == M + 36, "P3c the len-miss branch -> the common MISS")
 ck(W[M + 9] == 0xE5904008 and W[M + 10] == 0xE590500C,
    "P3d the shift AND the ACTUAL len load straight from the table")
-ck(W[M + 3] == 0xE5903000 and W[M + 6] == 0xE5903004,
-   "P3d2 the base/padded-len loads address r0 (Rn=0) -- the register-field class the S4 gate caught")
-for _i, _w in ((M + 3, 0xE5903000), (M + 6, 0xE5903004), (M + 9, 0xE5904008), (M + 10, 0xE590500C)):
-    ck(((_w >> 16) & 0xF) == 0 and ((_w >> 12) & 0xF) == ((_w >> 12) & 0xF),
-       f"P3d3 the table load at M+{_i - M}: Rn=r0, the load class, the right Rd",
-       f"rn={(_w >> 16) & 0xF} rd={(_w >> 12) & 0xF}")
+ck(W[M + 3] == 0xE5903000 and W[M + 6] == 0xE5903004
+   and all(((W[M + k] >> 16) & 0xF) == 0 for k in (3, 6, 9, 10)),
+   "P3d2 ALL FOUR table loads address r0 (Rn=0) -- the register-field class the S4 gate caught")
 ck(bt(M + 15, W[M + 15]) == M + 24 and W[M + 14] == 0xE3540002
    and ((W[M + 14] >> 25) & 1) == 1,
    "P3e the IMMEDIATE-form cmp r4,#2 -> the WORD loop (the register-form class the S4 gate caught)")

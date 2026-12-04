@@ -107,7 +107,7 @@ def preflight(mod):
         print("T300 PREFLIGHT FAIL: " + "; ".join(fails), flush=True)
         return False
     print("T300 PREFLIGHT PASS: the m2 + m2s image checks, the m2s audit (55), "
-          "the S4 emulation (52), and the build validation (24) all green", flush=True)
+          "the S4 emulation (52), and the build validation (25) all green", flush=True)
     return True
 
 
@@ -225,8 +225,11 @@ def _decode(captures):
         hw = w54 & 0xFFFF
         lines.append(f"  0x10004054 (LDRH) = {hw:#06x}")
         lines.append(f"    bit 7 (the skip force): {'SET -> the card path forced' if hw & 0x80 else 'clear'}")
-        lines.append(f"    bits [6:4] (the boot source, the RMW's own values): {(hw >> 4) & 7:#x}")
-        lines.append(f"    the unmasked bits (the pre-RMW state): {hw & ~0xF0:#06x}")
+        lines.append(f"    the RMW-MASKED bits (masks 0x70/0x82/0x0C/0x04, union 0xFE): "
+                     f"{hw & 0xFE:#06x} -- the boot-time RMW's own values")
+        lines.append(f"    the UNMASKED bits (the complement of 0xFE): "
+                     f"{hw & ~0xFE & 0xFFFF:#06x} -- bit 0 + bits 8..15, the pre-RMW state")
+        lines.append("    (the APP's own accessors consume bits 0/1/2/9 -- the T-299 reader census)")
     # round 1b: the 16 bytes at 0x100040B4
     if captures.get(0x100040B4):
         raw = b"".join(int(w & 0xFFFFFFFF).to_bytes(4, "little")

@@ -2354,3 +2354,44 @@ boot-ROM banner; the monitor's boot command as the operator-driven volatile
 route) — no hardware work.
 
 No live rounds approved or run in this phase; the camera stock and un-armed.
+
+## 62 (2026-12-03) — THE T-300 INDEPENDENT VALIDATION: CONTESTED — the safety basis PASS, the decode corrected; ALL CORRECTIONS APPLIED; THE SESSION READY FOR THE DAY-OF GO.
+
+**The independent validator (@ 61f26bf — research/validation/T-300.md + tests/t300-validation.py, 258
+checks, deterministic x2; the validator's OWN A32 interpreter with different modelled bytes, its own
+load census, and its own planted padding-over-read and shift defects that BITE):**
+- **PASS (the safety-critical claims):** the image construction (the validator's own derivation from
+  the m2w's own words matches the tool's 126-word list + the SHA 2c48c2b5… exactly); the execution
+  (1 LDRH / 16 LDRB / 1 LDR / 1 LDRB over the ACTUAL ranges, the PADDING NEVER READ, the
+  data/state/count/sum/magic/echoes/counter all correct; the non-matching classes correct); the sweep
+  (GOOD→PASS, E1→REFUSED, the corrupt classes→ANOMALY — with the precedence caveat noted: REFUSED
+  takes precedence over hard failures, and the driver stops on ≠PASS anyway); the lineage (zero
+  old-SHA pins at HEAD; all 10 at 37f1b8e3…); the s1s quirk confirmed PRE-EXISTING (the identical
+  m4i→s1s sequence fails identically on the pre-build tool); the owner's amendments 1–4 verified in
+  the tool and the driver. **The validator's own first interpreter draft had a halfword-offset bug —
+  caught by its own COUNT=89 anomaly, fixed, and DISCLOSED in the report (the honest shape).**
+- **FAIL (the decode/record class — ALL CORRECTED in this commit):** (1) the driver's 0x10004054
+  decode line used `hw & ~0xF0` as "the pre-RMW state" — WRONG: the RMW masks' union is 0xFE
+  (0x70|0x82|0x0C|0x04), so the unmasked set is bit 0 + bits 8..15 — the decode now prints the
+  mask-table split + the accessor bits (0/1/2/9) per the T-299 census; (2) the preflight print said
+  "(24)" for the build validation's 25 (now 26) — fixed; (3) THE PLAN'S FINAL TWEAK WAS NEVER
+  COMMITTED (the correction lived only in the working tree — the validator caught it) — committed
+  now; (4) the build-validation's "pins" were self-tautologies — replaced with REAL constant pins
+  (the driver's + the tool's SHAs); (5) the audit's P1d label was stale (the 0x1F0/31 text on the
+  0x200/32 check) — fixed; (6) the audit's P3d3 was tautological — removed (P3d2 covers the class);
+  (7) the emulation's P2 padding sub-check was weaker than labelled — the census now covers the
+  PADDED ranges.
+- **The prose corrections on the record:** the gap margin is **8 B in the offset frame** (0x1216 -
+  (0x100E + 0x200) = 8), not "0x106" (the earlier prose used the VA frame — misleading; the image
+  is 504 B inside its 512-B span, and the offset margin to the censused boundary is 8 B).
+- **THE PUBLISHED BATTERY LIST (the validator's E-item):** the 19 members are the 16 established
+  suites (t281, t286, t283, t280, t278, t276, the t289 pair, t288-m2w-audit, t289c-m4c-audit,
+  t288-emulation, t293, t292, the t294 trio) + the three t300 members (the audit 51, the emulation
+  52, the build validation 26). **19/19 green after the corrections.** The four payload-era suites
+  failing identically pre-build (t209/t250/t253/t271) are known-superseded and NOT battery members.
+
+**The validator's bottom line stands: NOTHING FOUND CHANGES THE SAFETY BASIS OR THE DECISIVE
+FILENAME/GATE/AUTH READS.** The corrections were the decode label, the record commits, and the pin
+hygiene — all applied and re-gated. THE STRAP-BLOCK READ SESSION IS READY FOR THE OWNER'S DAY-OF
+GO (--run + --i-understand-this-is-owner-gated + the exclusivity preconditions). No live rounds were
+run; the camera stock and un-armed throughout.

@@ -127,9 +127,11 @@ for path, name in ((AUDIT_PATH, "audit"), (EMU_PATH, "emulation")):
     ck(r.returncode == 0, f"P6 the {name} suite green in-subprocess",
        (r.stdout or r.stderr).strip().splitlines()[-1] if (r.stdout or r.stderr).strip() else "")
 
-# ---- P7: the pins ----
-DRIVER_SHA = sha_of(DRIVER_PATH)
-ck(DRIVER_SHA == DRIVER_SHA, "P7a the driver SHA pins itself (the session vehicle)")
+# ---- P7: the REAL pins (constants -- a pin that compares a file to itself proves nothing) ----
+DRIVER_SHA_EXPECTED = "6bcf89253cb6bef39a1a64a99243b11fe52160735a9a0875320f2d081b65b769"
+TOOL_SHA_EXPECTED = "37f1b8e3576fa36a56a4b72af680b3e90da8f20efdc60b22a9c237ef77ac4177"
+ck(sha_of(DRIVER_PATH) == DRIVER_SHA_EXPECTED, "P7a the driver SHA pins (the session vehicle)")
+ck(sha_of(TOOL_PATH) == TOOL_SHA_EXPECTED, "P7a2 the tool SHA pins (the lineage head)")
 ck("use_m2s_image" in open(DRIVER_PATH).read() and "_brn_guard" in open(DRIVER_PATH).read(),
    "P7b the driver selects the m2s AND carries the standing .brn guard")
 ck("0x10004056" not in open(DRIVER_PATH).read().split("the padding NEVER read")[0].split("ENTRIES")[1][:400],

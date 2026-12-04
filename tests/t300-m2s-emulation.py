@@ -332,8 +332,8 @@ for src, pln, wcls, aln, units in ENTRIES:
     r = info if kind == "exit" else {}
     dl = [(c, a) for c, a in load_addrs if src <= a < src + aln]
     other = [(c, a) for c, a in load_addrs
-             if any(lo <= a < lo + a2 for lo, _p, _w, a2 in ((e[0], e[1], e[2], e[3]) for e in ENTRIES))
-             and not (src <= a < src + aln)]
+             if any(lo <= a < lo + p2 for lo, p2, _w, _a2 in ((e2[0], e2[1], e2[2], e2[3]) for e2 in ENTRIES))
+             and not (src <= a < src + aln)]      # the PADDED ranges: the padding is censused too
     ck(len(dl) == units and all(c == wcls for c, _ in dl) and not other,
        f"P2 {tag}: exactly {units} {wcls} data loads over the ACTUAL range, no padding touched",
        f"{dl} other={other}")
