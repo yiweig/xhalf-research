@@ -317,3 +317,100 @@ T306 CONTROLS: 17/17 bite; originals unchanged (SHA-256 re-verified); scratch re
 | C-4 | Widen the ABI classifier before any new image is pinned. | Owner decision, carried unchanged; not blocking for pinned images |
 
 The t294/t300 drivers and the CLI zero-pop modes remain signed off. F3 does not affect their safety: in zero-pop, `_safe_emit` runs only in the final `finally`, after the restore, so a swallowed signal there only changes the exit code of a run that is already ending.
+
+## F3 re-check (2026-12-04)
+
+The tool is now 20b2ad5af1056bf3cf8123e94f3cf33a15b019e25cf6b1e1813b956fe62b9032. The change is uncommitted on top of c207064. The t294 (822c2a0f…1700) and t300 (db34d003…6b) drivers are unchanged.
+
+Method: offline, with the USB poison planted. Mutated copies were made only under `$TMPDIR/xhf-t306-*`, and all were removed.
+
+### Scope of the diff: confirmed
+
+`git diff c207064 -- tools/h12/sidc-payload.py` contains exactly the P2 narrowing:
+- `_safe_log` (line 2629) and `_safe_emit` (line 2639) now catch `Exception` instead of `BaseException`. The `_safe_log` docstring was updated to match.
+- The single pre-restore message in `_cleanup` (line 3800) is now a bare `log()` wrapped in its own `try/except BaseException`.
+
+Every other change against c207064 is a pin swap from d114dd36… to 20b2ad5a… at the ten sites:
+- t280, t283 and t289 ×2;
+- t276, t278, t281 and t286;
+- t294-m4i-build-validation (two pins);
+- t300-m2s-build-validation.
+
+I normalised both hashes in the diff and found no non-pin line. A grep finds no stale `d114dd36` in any `.py` file.
+
+### F3: PASS
+
+`Q7.cli.{default,merged}.signal_in_restore_log_honoured` now PASS. A SIGTERM raised from a mid-round `restore()` print ends the run through `TerminatedBySignal` 143, with 0 further arms.
+
+Revert controls:
+- **R11** reverts the helpers to `BaseException`. Both properties go from PASS to FAIL: the round ends rc 0 with arms after the signal.
+- **R12** reverts the other half of F3: the pre-restore cleanup message catches only `Exception`. It is checked against a new property, `Q7.cli.{default,merged}.ki_in_prerestore_log_still_restores`, in which a second Ctrl-C is raised from that print. Both go from PASS to FAIL, because the restore never runs and the slot stays armed. This proves the carve-out is necessary.
+- **P2 is retired.** R11 and R12 replace it.
+
+### A defect in my own control R10, found and fixed
+
+- **The defect.** After F3, the original R10 (revert F2: the helpers' bodies become plain `log` and `emit`) no longer bit: 17/18. The critical pre-restore message is no longer a `_safe_log` call; F3's carve-out guards it separately. A revert of only the helpers therefore left the restore protected.
+- **The fix.** R10 now also turns that message back into a bare `log()`, which is the pre-F2 code. All 4 SIGHUP properties then go from PASS to FAIL.
+- **Why this is not a tool defect.** The tool is correct here: F2's protection for the critical message now lives in the F3 carve-out.
+
+### Outputs
+
+**Full suite:** `python3 -I tests/t306-driver-safety.py --json …`, rc 0
+```
+T306 SUMMARY: 137/137 properties PASS; 27084 recorded runs
+RESIDUAL  RESIDUAL.t300.brn_after_midsession_reconnect  -- arms after it=8   (C-3, unchanged; not counted)
+```
+
+**F2 still holds.** `Q1.cli.{default,merged,readout,memread-b,zeropop}.sighup_dead_tty_restores` and `Q1.t300.sighup_dead_tty_restores` all PASS. Each exits through `TerminatedBySignal` 129 with the slot restored and verified.
+
+**Q7 safety still holds.** These all PASS:
+- `signal_in_restore_log_no_silent_arm`
+- `ki_on_fail_restore_warning_keeps_nonzero_exit`
+- `ki_in_prerestore_log_still_restores`
+
+**D4 still holds.** `Q1.cli.*.ctrl_c_at_pause_then_in_cleanup` PASS in all 9 legacy modes, with no violations.
+
+**Q2 and Q3 still hold** over 27,084 runs:
+- no op in 0x1021–0x1026, and no op off the whitelist;
+- no write below 0x400, and only modes 0 and 1;
+- the adapters refuse 14/14 forbidden ops and 4/4 forbidden offsets.
+
+**Controls:** `python3 -I tests/t306-mutation-controls.py`, rc 0
+```
+T306 CONTROLS: 18/18 bite; originals unchanged (SHA-256 re-verified); scratch removed=True
+```
+The 18 controls are C1–C5, R1–R5, R6a, R6b and R7–R12.
+
+**Preflight and pin tests:** all rc 0 with 0 FAIL.
+- t294-m4i image-audit 55, emulation 33, build-validation 161
+- t300-m2s image-audit 56, emulation 66, build-validation 26
+- t300-abi-gates 13
+- t276 94, t278 382, t281 145, t286 181
+
+**Round tests:**
+- t240 17/17 and t247 104/104.
+- t253 is 54/56, unchanged. Both failures come from the t252 W5.9 mutation, which predates T-307 and reproduces at 570cb339. It is outside this grant.
+
+### Files changed in this re-check
+
+| File | SHA-256 | Change |
+|---|---|---|
+| tests/t306-driver-safety.py | e77b730991403b617ab7db9e0a8135e399cd723c22c239acde26f8406afd19a6 | Adds `Q7.*.ki_in_prerestore_log_still_restores` |
+| tests/t306-mutation-controls.py | bec0adac2a773ffbf7502214412553bbf4c30cdb2bdddeeea9966e562246484b | Pin 20b2ad5a; R10 corrected; R11, R12 added; P2 retired |
+| tests/t240-reseat-resilience.py | ccf5afb9807d0b07e91dce6b615989964693b5e657f6e2a211660fcbad288607 | Unchanged |
+
+### Final verdict: SIGN-OFF WITH CONDITIONS (owner decisions only)
+
+C-1 (F1), C-2 (F2) and C-5 (F3) are **closed**. No condition requiring a fix remains.
+
+Two owner decisions are carried unchanged:
+
+| # | Decision | Status |
+|---|---|---|
+| C-3 | A mid-session reconnect is not re-guarded. Zero-pop and t294/t300 guard once, before the first arm (`RESIDUAL.t300.brn_after_midsession_reconnect`: 8 arms after a card change behind a reconnect). The owner either accepts this with an attestation that the card is untouched during unattended runs, or orders a re-guard after every reconnect. | Owner decision |
+| C-4 | The ABI classifier (standing gate and in-process copy) misses most classes of callee-saved writes. The pinned images are clean by capstone, so this is not blocking for them. The classifier must be widened before any new image is pinned. | Owner decision |
+
+All live paths reviewed (legacy CLI `--run`, CLI zero-pop, t294, t300) meet the owner's wording, subject to C-3 and C-4:
+- the `.brn` guard runs on every `--run` path, before any arm;
+- pins and gates are checked before any USB access, and fail closed;
+- every exit path either restores and reads back, or ends with an explicit power-cycle warning.

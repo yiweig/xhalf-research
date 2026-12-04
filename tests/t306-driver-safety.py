@@ -959,6 +959,18 @@ def q7(tool):
                f"slot armed at end={cam.armed()} (restore impossible: dead link)")
 
 
+        # (iii) Ctrl-C at pause 1 (armed), then a 2nd Ctrl-C lands on the cleanup's
+        # pre-restore print: the restore must still run and verify
+        def ki3(cam):
+            cam.tty.raise_once = ("cleanup: the +0x890 hook is dirty", KeyboardInterrupt())
+        cam, out, rc, exc = _run_with_tty(tool, mode, ki3, ki_pause={1})
+        fired = getattr(cam.tty, "fired", False)
+        record(f"Q7.cli.{mode}.ki_in_prerestore_log_still_restores",
+               fired and not cam.armed() and verified(cam),
+               f"KI raised from the pre-restore cleanup print (fired={fired}); rc={rc} exc={exc}; "
+               f"slot armed at end={cam.armed()}; verified={verified(cam)}")
+
+
 def _run_with_tty(tool, mode, tty_setup, ki_pause=None):
     """run_cli with a setup that arms TTY.raise_once (the TTY exists before setup runs)."""
     def setup(cam):

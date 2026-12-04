@@ -129,7 +129,7 @@ for path, name in ((AUDIT_PATH, "audit"), (EMU_PATH, "emulation")):
 
 # ---- P7: the REAL pins (constants -- a pin that compares a file to itself proves nothing) ----
 DRIVER_SHA_EXPECTED = "db34d0031f4941829461814a2245daa56689a97ae3c516aa06b109e5856e5d6b"
-TOOL_SHA_EXPECTED = "d114dd36b31edf0a59fa2d4158e590ec4b5bdd0ce9491d948a0f76f2966b9de7"
+TOOL_SHA_EXPECTED = "20b2ad5af1056bf3cf8123e94f3cf33a15b019e25cf6b1e1813b956fe62b9032"
 ck(sha_of(DRIVER_PATH) == DRIVER_SHA_EXPECTED, "P7a the driver SHA pins (the session vehicle)")
 ck(sha_of(TOOL_PATH) == TOOL_SHA_EXPECTED, "P7a2 the tool SHA pins (the lineage head)")
 ck("use_m2s_image" in open(DRIVER_PATH).read() and "_brn_guard" in open(DRIVER_PATH).read(),

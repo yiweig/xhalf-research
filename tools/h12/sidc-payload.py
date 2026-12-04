@@ -2628,17 +2628,18 @@ def _pause(text: str, link: "Link | None" = None, confirm=None) -> None:
 
 def _safe_log(msg: str) -> None:
     """T-307 F2: a log/print on a restore path must never skip or abort the restore
-    (a dead tty raises EIO from print): swallow every failure."""
+    (a dead tty raises EIO from print, an OSError).  T-307 F3: Exception only -- a
+    SIGTERM/Ctrl-C (BaseException) landing in the print must propagate."""
     try:
         log(msg)
-    except BaseException:
+    except Exception:
         pass
 
 
 def _safe_emit(emit, msg: str) -> None:
     try:
         emit(msg)
-    except BaseException:
+    except Exception:
         pass
 
 
@@ -3796,7 +3797,10 @@ def _round_body_memread(link: "Link", state: dict[str, bool], confirm=None,
 def _cleanup(link: "Link", state: dict[str, bool], rc: int) -> int:
     """Restore-first cleanup.  Never exits silently on an unverified hook."""
     if state.get("hook_dirty"):
-        _safe_log("cleanup: the +0x890 hook is dirty — attempting the family restore")
+        try:        # T-307 F3: the one pre-restore message swallows even a signal, so the restore runs
+            log("cleanup: the +0x890 hook is dirty — attempting the family restore")
+        except BaseException:
+            pass
         old = link.retries
         link.retries = max(old, CLEANUP_RETRIES)
         try:

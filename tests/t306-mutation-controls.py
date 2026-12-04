@@ -8,8 +8,8 @@ expected on the mutant).  `edits` is a list of (old, new, count): `old` must occ
 exactly `count` times (asserted), so a mutation cannot silently miss.
   C1-C5   T-306 negative controls (break a safety property -> PASS flips to FAIL).
   R1-R8   T-307 REVERT controls: undo one D-fix on a copy -> its property PASS -> FAIL.
-  R9-R10  T-307 F1/F2 follow-up revert controls (P1 retired: F2 is now fixed; R10 reverts it).
-  P2      POSITIVE control for the proposed F3 fix (a signal in a restore log is honoured).
+  R9-R10  T-307 F1/F2 follow-up revert controls (P1 retired: F2 is fixed; R10 reverts it).
+  R11-R12 T-307 F3 revert controls (P2 retired: F3 is fixed; R11/R12 revert its two halves).
 
 Usage: python3 -I tests/t306-mutation-controls.py [--only C1,R3,...]
        (exit 0 iff every selected control bites)
@@ -30,7 +30,7 @@ ORIG = {
     "t300": os.path.join(REPO, "scripts", "disassembly", "t300_strap_read_session.py"),
 }
 PINS = {   # the T-307 fixed files under review
-    "tool": "d114dd36b31edf0a59fa2d4158e590ec4b5bdd0ce9491d948a0f76f2966b9de7",
+    "tool": "20b2ad5af1056bf3cf8123e94f3cf33a15b019e25cf6b1e1813b956fe62b9032",
     "t294": "822c2a0f2412c4537500f781a0cc72920cd71f9750d2c2218852306543b21700",
     "t300": "db34d0031f4941829461814a2245daa56689a97ae3c516aa06b109e5856e5d6b",
 }
@@ -41,9 +41,11 @@ D6_NEW = "            unread.append(hex(cand))       # T-307 D6: fail-closed -- 
 F1_CHECK = ('        if state.get("guard") is not None and not payload_ok(f"{label} post-guard"):\n'
             '            log(f"{label}: NOT installed (the staged image changed after the .brn guard)")\n'
             '            return False\n')
-SAFE_LOG = "    try:\n        log(msg)\n    except BaseException:\n        pass\n"
-SAFE_EMIT = "    try:\n        emit(msg)\n    except BaseException:\n        pass\n"
-CLEAN_LOG = '        _safe_log("cleanup: the +0x890 hook is dirty \u2014 attempting the family restore")\n'
+SAFE_LOG = "    try:\n        log(msg)\n    except Exception:\n        pass\n"
+SAFE_EMIT = "    try:\n        emit(msg)\n    except Exception:\n        pass\n"
+F3_CLEAN = ('        try:        # T-307 F3: the one pre-restore message swallows even a signal, so the restore runs\n'
+            '            log("cleanup: the +0x890 hook is dirty \u2014 attempting the family restore")\n'
+            '        except BaseException:\n            pass\n')
 SIGHUP = ["Q1.cli.default.sighup_dead_tty_restores", "Q1.cli.merged.sighup_dead_tty_restores",
           "Q1.cli.readout.sighup_dead_tty_restores", "Q1.cli.memread-b.sighup_dead_tty_restores"]
 
@@ -123,20 +125,25 @@ CONTROLS = [
      ["Q6.cli.default.card_changed_at_reinsert", "Q6.cli.merged.card_changed_at_reinsert"],
      True, False),
     ("R10 REVERT F2 (restore-path logs may raise)", "tool",
-     [(SAFE_LOG, "    log(msg)\n", 1), (SAFE_EMIT, "    emit(msg)\n", 1)],
+     [(SAFE_LOG, "    log(msg)\n", 1), (SAFE_EMIT, "    emit(msg)\n", 1),
+      # since F3 the pre-restore cleanup message is guarded on its own; the pre-F2 code
+      # was a bare log() there, so the revert restores that too
+      (F3_CLEAN, '        log("cleanup: the +0x890 hook is dirty \u2014 attempting the family restore")\n', 1)],
      ["--only", "q6", "--modes", "default,merged,readout,memread-b", "--drivers", ""],
      SIGHUP, True, False),
-    # ---- positive control for the proposed F3 fix: swallow only Exception (the EIO),
-    # except before the restore in _cleanup, where everything must be swallowed ----
-    ("P2 POSITIVE: _safe_log/_safe_emit catch Exception; _cleanup's pre-restore log catches all",
-     "tool",
-     [(SAFE_LOG, SAFE_LOG.replace("BaseException", "Exception"), 1),
-      (SAFE_EMIT, SAFE_EMIT.replace("BaseException", "Exception"), 1),
-      (CLEAN_LOG, "        try:\n    " + CLEAN_LOG.replace("_safe_log", "log")
-       + "        except BaseException:\n            pass\n", 1)],
+    # ---- F3 re-check: revert the narrowing (helpers back to BaseException) ----
+    ("R11 REVERT F3 (_safe_log/_safe_emit swallow BaseException again)", "tool",
+     [(SAFE_LOG, SAFE_LOG.replace("Exception", "BaseException"), 1),
+      (SAFE_EMIT, SAFE_EMIT.replace("Exception", "BaseException"), 1)],
      ["--only", "q7", "--modes", "default,merged", "--drivers", ""],
      ["Q7.cli.default.signal_in_restore_log_honoured",
-      "Q7.cli.merged.signal_in_restore_log_honoured"], False, True),
+      "Q7.cli.merged.signal_in_restore_log_honoured"], True, False),
+    # ---- and the half of F3 that must stay: the pre-restore cleanup message swallows all ----
+    ("R12 REVERT F3's cleanup carve-out (pre-restore message catches Exception only)", "tool",
+     [(F3_CLEAN, F3_CLEAN.replace("except BaseException", "except Exception"), 1)],
+     ["--only", "q7", "--modes", "default,merged", "--drivers", ""],
+     ["Q7.cli.default.ki_in_prerestore_log_still_restores",
+      "Q7.cli.merged.ki_in_prerestore_log_still_restores"], True, False),
 ]
 
 

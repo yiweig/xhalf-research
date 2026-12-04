@@ -83,3 +83,18 @@ New tool SHA-256: `d114dd36b31edf0a59fa2d4158e590ec4b5bdd0ce9491d948a0f76f2966b9
 - `python3 -I tests/t306-mutation-controls.py`: fails at its start with `AssertionError: tool hash drifted: d114dd36b31edf0a59fa2d4158e590ec4b5bdd0ce9491d948a0f76f2966b9de7` (its PINS still hold `7ab546e2...`). Not edited; the validator must update its pin.
 - Preflight and pin tests, all 0 FAIL: t294-m4i-image-audit 55, t294-m4i-emulation 33, t294-m4i-build-validation 161, t300-m2s-image-audit 56, t300-m2s-emulation 66, t300-m2s-build-validation 26, t300-abi-gates 13, t276 94, t278 382, t281 145, t286 181, t240 17/17, t241 22/22, t246 32/32, t247 104/104, t256 68, t259 110, t262 153, t268 all pass.
 - `tests/t253-placement-amendment-validation.py` still FAILs W5.9 (`t252_placement_amendment.py` 50/50 rc=1): the validator's sign-off records this as pre-existing (reproduces on the pre-fix tool); not caused by this change.
+
+## F3 follow-up (validator condition C-5)
+
+Only `tools/h12/sidc-payload.py` changed, plus its pin. New SHA-256 `20b2ad5af1056bf3cf8123e94f3cf33a15b019e25cf6b1e1813b956fe62b9032` (was `d114dd36...`); the drivers are unchanged. The ten pin sites are updated, and none still holds `d114dd36`.
+
+Change (the validator's P2):
+- `_safe_log` (2629) and `_safe_emit` (2638) now catch `Exception` only, so a dead-tty `OSError` is still swallowed but SIGTERM/SIGHUP/Ctrl-C (`BaseException`) propagates.
+- In `_cleanup`, the single message before the restore (around 3800) keeps its own `try/except BaseException`, so the restore still runs. The messages after the restore still use `_safe_log`.
+- No other change.
+
+Outputs, on the final files:
+- `python3 -I tests/t306-driver-safety.py --json $TMPDIR/xhf-t307c/out.json`: `T306 SUMMARY: 135/135 properties PASS; 27084 recorded runs` (rc 0, 0 FAIL). `RESIDUAL.t300.brn_after_midsession_reconnect` is still reported (C-3, owner decision).
+- `python3 -I tests/t306-mutation-controls.py`: stops at its pin assert, `tool hash drifted: 20b2ad5a...` (the validator's pin holds the previous hash; not edited).
+- All 0 FAIL: t294 audit 55 / emulation 33 / build 161; t300 audit 56 / emulation 66 / build 26 / abi 13; t276 94; t278 382; t281 145; t286 181; t240 17/17; t241 22/22; t246 32/32; t247 104/104; t256 68; t259 110; t262 153; t268 all pass.
+- `t253` W5.9 still fails (pre-existing, as in the sign-off).
