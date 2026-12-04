@@ -386,8 +386,9 @@ MR2_IMAGE_SHA256 = "f394cb077d5d08e0d3fdab74af2a08c8952175c4a5b98369fa2374823682
 def use_m2_image() -> None:
     """T-261: install the mode-2 bounded-read image and its request constants."""
     global M2READ, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS, M2WREAD, M4READ, M4CREAD, M4IREAD
+    global M2SREAD, MR_POOL_WORDS, M2WREAD, M4READ, M4CREAD, M4IREAD
     M2READ = True
+    M2SREAD = False   # the full exclusivity (the T-300 extension)
     M2WREAD = False   # the selectors are mutually exclusive (the T-288 relaunch fix)
     M4READ = M4CREAD = M4IREAD = False   # the full exclusivity (the T-294 driver switches mid-process)
     global MR_IMAGE_SPAN, MR_IMAGE_BLOCKS
@@ -446,8 +447,9 @@ MR4_IMAGE_SHA256 = "2f583e99103733c1209724c1e63aad33eebd15e171f63e6aef7d003c0c3e
 def use_m4_image() -> None:
     """T-289: install the mode-4 C' one-shot PA-0 read image."""
     global M4READ, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS, M4CREAD, M2READ, M2WREAD, M4IREAD
+    global M2SREAD, MR_POOL_WORDS, M4CREAD, M2READ, M2WREAD, M4IREAD
     M4READ = True
+    M2SREAD = False   # the full exclusivity (the T-300 extension)
     M4CREAD = False   # the selectors are mutually exclusive (the T-288 relaunch fix)
     M2READ = M2WREAD = M4IREAD = False   # the full exclusivity (the T-294 driver switches mid-process)
     global MR_IMAGE_SPAN, MR_IMAGE_BLOCKS
@@ -520,8 +522,9 @@ MR2W_IMAGE_SHA256 = "108d1ad932549bf5819a84cda12aacde225e7d3f9b080ffc3194573283c
 def use_m2w_image() -> None:
     """T-288: install the mode-2 whitelist variant (the loader's own record)."""
     global M2WREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS, M2READ, M4READ, M4CREAD, M4IREAD
+    global M2SREAD, MR_POOL_WORDS, M2READ, M4READ, M4CREAD, M4IREAD
     M2WREAD = True
+    M2SREAD = False   # the full exclusivity (the T-300 extension)
     M2READ = False    # the selectors are mutually exclusive (the T-288 relaunch fix)
     M4READ = M4CREAD = M4IREAD = False   # the full exclusivity (the T-294 driver switches mid-process)
     global MR_IMAGE_SPAN, MR_IMAGE_BLOCKS
@@ -530,6 +533,87 @@ def use_m2w_image() -> None:
     MR_IMAGE_WORDS = list(MR2W_IMAGE_WORDS)
     MR_IMAGE_LEN = MR2W_IMAGE_LEN
     MR_IMAGE_SHA256 = MR2W_IMAGE_SHA256
+    MR_MAX_ENTRIES = 0
+    MR_POOL_WORDS = 11
+
+
+# --- T-300 strap-block variant (SELECTABLE, NOT the default) ------------------
+# The m2w skeleton with the whitelist loop specialized to an EXACT-match
+# 4-entry table in the PADDED-TRANSPORT form: (base, PADDED_LEN, WIDTH,
+# ACTUAL_LEN) host-side; (base, padded, shift, actual) in the image.  THE
+# REASON (caught by the S4 emulation gate before any live arm): the
+# inherited m2w HEAD enforces 4-aligned request lengths (tst r2,#3 at w29)
+# -- the native 2-B and 1-B entries were silently refused.  The fix: the
+# request len is the 4-aligned PADDED transport length; the payload reads
+# exactly the ACTUAL bytes at the entry's native width, never touching
+# the padding (0x10004056 and 0x10001305..08 are NEVER read -- the owner's
+# corrections hold byte-exact):
+#   (0x10004054, padded 4, LDRH, actual 2)  the boot-flags halfword
+#   (0x100040B4, padded 16, LDRB, actual 16) the descriptor + filename
+#   (0x10001300, padded 4, LDR, actual 4)   the gate value word
+#   (0x10001304, padded 4, LDRB, actual 1)  the gate's own auth byte
+# Every other (src, padded-len) is REFUSED (the E1 state, reachable and
+# emulated; the head's length-overrun branch also targets E1).
+# Layout: HEAD w0..w32 VERBATIM from the m2w (the handshake + the request
+# checks + the 4-alignment demand -- unchanged, now satisfied by design) |
+# the exact-match dispatch/read middle w33..w74 (the shift + the ACTUAL len
+# straight from the table; the end = base + ACTUAL; one common MISS path:
+# r0 += 16) | the table w75..w90 (mid-image) | the writeback w91..w105
+# (w72 -> lsr r4: the per-width unit count) | the E1 + converge + tail
+# verbatim | the pool LAST.  126 words / 504 B; the span 0x200 = 32 blocks
+# (the end 0x40E4F110 <= the censused boundary +0x1216, 0x106 spare).
+# Driver-selected only (use_m2s_image, ALWAYS paired with
+# use_memread_layout_b -- the literals are baked for layout B); no CLI flag.
+# REQUIRED before any live arm: tests/t300-m2s-image-audit.py +
+# tests/t300-m2s-emulation.py (the S4 gate) + tests/t300-m2s-build-validation.py.
+M2SREAD = False
+# (base, PADDED_LEN, WIDTH, ACTUAL_LEN): width 4=LDR, 2=LDRH, 1=LDRB
+MR2S_ENTRIES = ((0x10004054, 4, 0x00000002, 2),
+                (0x100040B4, 16, 0x00000001, 16),
+                (0x10001300, 4, 0x00000004, 4),
+                (0x10001304, 4, 0x00000001, 1))
+MR2S_TABLE_WORDS = [e for b, p, w, a in MR2S_ENTRIES
+                   for e in (b, p, {4: 2, 2: 1, 1: 0}[w], a)]
+MR2S_IMAGE_SPAN = 0x200
+MR2S_IMAGE_LEN = 504
+MR2S_IMAGE_SHA256 = "2c48c2b53b6e0668279b3251d2c6d871fdc0f69e81bd51a50c21db24722b49ec"
+MR2S_IMAGE_WORDS = [
+    0xE59FC1C8, 0xE58C0018, 0xE58C101C, 0xE59C3020, 0xE2833001, 0xE58C3020,
+    0xE59F21B4, 0xE1530002, 0x1A000064, 0xE59C3000, 0xE59F21A8, 0xE1530002,
+    0x1A00005C, 0xE59C0004, 0xE3500002, 0x1A000059, 0xE59C1008, 0xE59C200C,
+    0xE59C3010, 0xE0833001, 0xE0833002, 0xE0833000, 0xE59F017C, 0xE0833000,
+    0xE59C0014, 0xE1530000, 0x1A00004E, 0xE3110003, 0x1A00004C, 0xE3120003,
+    0x1A00004A, 0xE3520E16, 0x8A000049, 0xE59F0154, 0xE3A03004, 0xE58C3038,
+    0xE5903000, 0xE1530001, 0x1A00001D, 0xE5903004, 0xE1520003, 0x1A00001A,
+    0xE5904008, 0xE590500C, 0xE0812005, 0xE28C0040, 0xE3A0C000, 0xE3540002,
+    0x0A000007, 0xE3540001, 0x0A00000B, 0xE1510002, 0x2A000025, 0xE4D13001,
+    0xE4C03001, 0xE08CC003, 0xEAFFFFF9, 0xE1510002, 0x2A00001F, 0xE4913004,
+    0xE4803004, 0xE08CC003, 0xEAFFFFF9, 0xE1510002, 0x2A000019, 0xE0D130B2,
+    0xE0C030B2, 0xE08CC003, 0xEAFFFFF9, 0xE2800010, 0xE59C3038, 0xE2533001,
+    0xE58C3038, 0x1AFFFFD9, 0xEA00001F, 0x10004054, 0x00000004, 0x00000001,
+    0x00000002, 0x100040B4, 0x00000010, 0x00000000, 0x00000010, 0x10001300,
+    0x00000004, 0x00000002, 0x00000004, 0x10001304, 0x00000004, 0x00000000,
+    0x00000001, 0xE1A0200C, 0xE59FC058, 0xE58C202C, 0xE040300C, 0xE2433040,
+    0xE1A03433, 0xE58C3028, 0xE59C1008, 0xE58C1034, 0xE59C200C, 0xE58C2038,
+    0xE59F2054, 0xE58C2030, 0xE3A02001, 0xE58C2024, 0xEA000003, 0xE3A020E1,
+    0xEAFFFFFF, 0xE58C2024, 0xEAFFFFFF, 0xE59C0018, 0xE59C101C, 0xE59FF000,
+    0xE320F000, 0x4005B90C, 0x40E4EB00, 0x5A5A0001, 0x52455100, 0x5A5A5A5A,
+    0x40E4F03C, 0xFFFFE000, 0x3F004000, 0xFFFF0033, 0x3F000011, 0x52454144,
+]
+
+
+def use_m2s_image() -> None:
+    """T-300: install the strap-block variant (the padded-transport table)."""
+    global M2SREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
+    global MR_POOL_WORDS, M2READ, M2WREAD, M4READ, M4CREAD, M4IREAD
+    M2SREAD = True
+    M2READ = M2WREAD = M4READ = M4CREAD = M4IREAD = False   # the full exclusivity
+    global MR_IMAGE_SPAN, MR_IMAGE_BLOCKS
+    MR_IMAGE_SPAN = MR2S_IMAGE_SPAN
+    MR_IMAGE_BLOCKS = MR2S_IMAGE_SPAN // 16
+    MR_IMAGE_WORDS = list(MR2S_IMAGE_WORDS)
+    MR_IMAGE_LEN = MR2S_IMAGE_LEN
+    MR_IMAGE_SHA256 = MR2S_IMAGE_SHA256
     MR_MAX_ENTRIES = 0
     MR_POOL_WORDS = 11
 
@@ -575,8 +659,9 @@ MR4C_IMAGE_SHA256 = "76a9fef7dc3115357c8a30cd69232c6cdf0dbb1d917f6f5d725c314e67d
 def use_m4c_image() -> None:
     """T-289: install the mode-4 C' continuation image (the host-chosen start)."""
     global M4CREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS, M4READ, M2READ, M2WREAD, M4IREAD
+    global M2SREAD, MR_POOL_WORDS, M4READ, M2READ, M2WREAD, M4IREAD
     M4CREAD = True
+    M2SREAD = False   # the full exclusivity (the T-300 extension)
     M4READ = False    # the selectors are mutually exclusive (the T-288 relaunch fix)
     M2READ = M2WREAD = M4IREAD = False   # the full exclusivity (the T-294 driver switches mid-process)
     global MR_IMAGE_SPAN, MR_IMAGE_BLOCKS
@@ -637,8 +722,9 @@ S1S_IMAGE_SHA256 = "b139e2f18f39a28f230b4d7f42acb32c58894c8e8f971b3c6503898f8b72
 def use_s1s_image() -> None:
     """T-268: install the mode-3 sparse L1-dump image and its request constants."""
     global S1SREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS
+    global M2SREAD, MR_POOL_WORDS
     S1SREAD = True
+    M2SREAD = False   # the full exclusivity (the T-300 extension)
     global MR_IMAGE_SPAN, MR_IMAGE_BLOCKS
     MR_IMAGE_SPAN = MR_CODE_SPAN            # the default footprint
     MR_IMAGE_BLOCKS = MR_CODE_BLOCKS
@@ -778,8 +864,9 @@ def use_m4i_image() -> None:
     16 B more of zeros inside the censused gap).  Risk class: READ.
     """
     global M4IREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS, M4READ, M4CREAD, M2READ, M2WREAD, L1READ
+    global M2SREAD, MR_POOL_WORDS, M4READ, M4CREAD, M2READ, M2WREAD, L1READ
     M4IREAD = True
+    M2SREAD = False   # the full exclusivity (the T-300 extension)
     M4READ = False
     M4CREAD = False
     M2READ = False
@@ -839,8 +926,9 @@ MR1_IMAGE_SHA256 = "d5e0e2a6128161c8a19f48139f0ec36aa117a6344d36222558d085691e24
 def use_l1_image() -> None:
     """T-258: install the mode-1 L1-read image and its request constants."""
     global L1READ, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
-    global MR_POOL_WORDS, M2READ, M2WREAD, M4READ, M4CREAD, M4IREAD
+    global M2SREAD, MR_POOL_WORDS, M2READ, M2WREAD, M4READ, M4CREAD, M4IREAD
     L1READ = True
+    M2SREAD = False   # the full exclusivity (the T-300 extension)
     M2READ = M2WREAD = M4READ = M4CREAD = M4IREAD = False
     global MR_IMAGE_SPAN, MR_IMAGE_BLOCKS
     MR_IMAGE_SPAN = MR_CODE_SPAN            # the default footprint
@@ -1081,11 +1169,35 @@ def memread_sweep(state, blocks, n, mode: int, arg0: int, arg1: int) -> dict:
     add("RES_STATE = 1 (the first invocation completed the request)",
         res_state == MR_RES_DONE, f"state {res_state:#x}")
     add("RES_MAGIC = 0x52454144", magic == MR_RES_MAGIC, f"magic {magic:#010x}")
-    add("RES_COUNT = the requested word count", count == want_count,
-        f"count {count}, expected {want_count}")
-    add("RES_SUM = the checksum over the captured data",
-        len(data) == count and (sum(data) & 0xFFFFFFFF) == total,
-        f"sum {total:#010x}")
+    if M2SREAD and mode == 2:
+        # T-300: the strap variant -- the count is the UNITS read at the
+        # entry's native width; the sum is over the unit VALUES (recovered
+        # from the packed data bytes), not the data words.
+        ent = next(((b, p, w, a) for b, p, w, a in MR2S_ENTRIES
+                    if b == (arg0 & 0xFFFFFFFF) and p == arg1), None)
+        add("the request matches an m2s whitelist entry exactly (the padded len)",
+            ent is not None, f"arg0 {arg0:#x} arg1 {arg1:#x}")
+        if ent is not None:
+            _b, _pad, _w, _act = ent
+            units = _act // _w
+            raw = b"".join(int(x & 0xFFFFFFFF).to_bytes(4, "little")
+                           for x in data[:(_act + 3) // 4])[:_act]
+            vals = [int.from_bytes(raw[i * _w:(i + 1) * _w], "little")
+                    for i in range(units)]
+            add("RES_COUNT = the ACTUAL units read at the native width",
+                count == units, f"count {count}, units {units}")
+            add("RES_SUM = the sum over the actual unit values",
+                (sum(vals) & 0xFFFFFFFF) == total,
+                f"sum {total:#010x} vs {sum(vals) & 0xFFFFFFFF:#010x}")
+        else:
+            add("RES_COUNT/RES_SUM skipped (no matching entry)", True, "",
+                hard=False)
+    else:
+        add("RES_COUNT = the requested word count", count == want_count,
+            f"count {count}, expected {want_count}")
+        add("RES_SUM = the checksum over the captured data",
+            len(data) == count and (sum(data) & 0xFFFFFFFF) == total,
+            f"sum {total:#010x}")
     if (M4READ or M4CREAD or M4IREAD) and mode == 4:
         # T-289: +0x34/+0x38/+0x3C are RES_OBS_L1 / RES_CPSR / RES_L1_POST
         obs_l1 = flat[MR_RES_ARG0_OFF // 4]
@@ -1128,7 +1240,8 @@ def memread_sweep(state, blocks, n, mode: int, arg0: int, arg1: int) -> dict:
             (data[0] & 0x1F) == 0x1F, f"CPSR {data[0]:#010x}")
     hard_failed = [c["name"] for c in checks if c["hard"] and not c["ok"]]
     structurally_empty = (res_state == 0 and magic != MR_RES_MAGIC and count == 0)
-    if (((M4READ or M4CREAD or M4IREAD) and mode == 4) or (M2WREAD and mode == 2)) and \
+    if (((M4READ or M4CREAD or M4IREAD) and mode == 4) or
+            (M2WREAD and mode == 2) or (M2SREAD and mode == 2)) and \
             res_state in (0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5):
         label = "REFUSED"    # T-289/T-288: the payload refused before any table write
     elif not hard_failed:
@@ -1365,6 +1478,19 @@ def _check_image_memread() -> int:
     need(MR_DATA_OFF + MR_CHUNK <= MR_OUT_LEN, "the chunk exceeds the data area")
     need(MR_MAX_ENTRIES * 4 <= MR_OUT_LEN - MR_DATA_OFF,
          "the mode-1 entry cap exceeds the data area")
+    if M2SREAD:
+        need(len(MR_IMAGE_WORDS) * 4 == MR_IMAGE_LEN, "the m2s image length drifted")
+        need(MR_IMAGE_SPAN == MR2S_IMAGE_SPAN, "the m2s install span drifted")
+        need(MR_IMAGE_LEN <= MR_IMAGE_SPAN, "the m2s image exceeds its install span")
+        need(MR_A_OFF + MR_IMAGE_SPAN <= 0x1216,
+             "the m2s install leaves the censused gap")
+        need(MR_IMAGE_WORDS[75:91] == MR2S_TABLE_WORDS,
+             "the m2s table words drifted")
+        _ri = MR_IMAGE_WORDS.index(0x4005B90C)
+        need(_ri == len(MR_IMAGE_WORDS) - 11
+             and MR_IMAGE_WORDS[_ri - 2] == 0xE59FF000
+             and MR_IMAGE_WORDS[_ri - 1] == 0xE320F000,
+             "the m2s tail/pool adjacency drifted")
     if L1READ:
         need(len(MR_IMAGE_WORDS) * 4 == MR_IMAGE_LEN, "the L1-read image length drifted")
         need(MR_DATA_OFF + 4 * MR1_ARG1 <= MR_OUT_LEN, "the L1-read capture exceeds the output")
@@ -1508,7 +1634,7 @@ def _check_image_memread() -> int:
             tgt = va + 8 + 4 * off
             need(MR_A_VA <= tgt < MR_A_VA + MR_IMAGE_SPAN,
                  f"branch at {va:#x} -> {tgt:#x} outside the image")
-    if L1READ or M2READ or S1SREAD or M4READ or M2WREAD or M4CREAD or M4IREAD:
+    if L1READ or M2READ or S1SREAD or M4READ or M2WREAD or M4CREAD or M4IREAD or M2SREAD:
         idx = MR_IMAGE_WORDS.index(0x4005B90C) if 0x4005B90C in MR_IMAGE_WORDS else -1
         need(0 <= idx <= len(MR_IMAGE_WORDS) - 5
              and MR_IMAGE_WORDS[idx - 1] == 0xE320F000
