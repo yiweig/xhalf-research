@@ -2,12 +2,87 @@
 """T-300 independent validation (validator-owned). Re-derives A-G from primary
 inputs with the validator's own decoder/interpreter; no builder/gate code copied
 as validation. Read-only on the repo except stdout. Run: python3 -I tests/t300-validation.py
+
+T-315 bookkeeping (owner direction 2026-12-04, lead-executed): the 46 stale-image
+checks (3 V0 + 27 A + 16 B -- the T-311-era 126-word/0x200/32-block image epoch,
+pinned against the current 128-word/0x1B0/27-block image) are EXPECTED FAILURES.
+They still run, stay visible as `xfail` lines, the exit status ignores them, and
+if one ever passes again (xpass: a re-epoch back to the old image) the suite
+goes red until the expectation is re-decided. Nothing outside the exact label
+set is masked; any other FAIL is plainly red.
 """
 import hashlib, importlib.util, os, struct, subprocess, sys, tempfile, types
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-N = 0; FAILS = []
+N = 0; FAILS = []; XF = 0
+# T-315 bookkeeping (owner direction 2026-12-04, lead-executed): the exact 46
+# stale-image labels below (3 V0 + 27 A + 16 B) are the deliberately-preserved
+# recorded evidence of the T-311 retrofit era -- the tool SHA 37f1b8e3... and
+# the 126-word / 0x200-span / 32-block / image-SHA 2c48c2b5 epoch of the m2s
+# read gadget -- superseded at HEAD by the 128-word / 0x1B0-span / 27-block /
+# 40837405 image re-pinned by T-313/T-314 (33ab233/34e9246; validator 452aa4b:
+# "the 46 FAILs are EXACTLY the recorded stale-image set"). Marked EXPECTED
+# FAILURES, not retired: they keep running, stay visible as xfail lines, and an
+# xpass (a check unexpectedly passing again -- a re-epoch back to the old
+# image) goes red so the epoch expectation must be re-decided, not silently rot.
+XFAIL = {
+    # -- V0: the pinned epoch markers themselves (3) --
+    "V0 tool SHA 37f1b8e3",
+    "V0 lengths 126/107",
+    "V0 image SHA 2c48c2b5",
+    # -- A: the old-epoch image structure checks (27) --
+    "A0 tail/pool adjacency, pool=115",
+    "A3 head == m2w verbatim except computed fixups",
+    "A4 head branches decode to SUCC/CONV/E1",
+    "A5 head literals decode to pool[1..4]",
+    "A8 table == (base,padded,shift=log2 width,actual) derivation",
+    "A10 middle table literal -> table VA 0x40E4F03C",
+    "A11 table load M+9 Rn=r0 (register-field class)",
+    "A11 table load M+10 Rn=r0 (register-field class)",
+    "A12 base/len miss branches -> common MISS 69",
+    "A14 dispatch CMP immediate-form #2 at M+14",
+    "A14 branch -> loop 57",
+    "A14 dispatch CMP immediate-form #1 at M+16",
+    "A14 branch -> loop 63",
+    "A15 byte loop LDRB/STRB post-incr imm1",
+    "A16 word loop LDR/STR post-incr imm4",
+    "A17 half loop LDRH/STRH post-incr imm2",
+    "A18 all loops exit -> WB 91",
+    "A19 loop back-branches",
+    "A20 MISS +16, count loop, exhausted -> E1",
+    "A21 WB w96 present",
+    "A22 WB w96 = mov r3,r3,lsr r4",
+    "A23 WB literals -> OUT base / READ magic",
+    "A24 E1 mov + converge + hop + SUCC -> tail",
+    "A25 tail loads saved r0/r1, ldr pc, nop",
+    "A26 pool exact (incl 4 dead inherited words 121-124)",
+    "A28 all 7 literal loads stay in pool",
+    "A31 capstone agrees width loops + lsr",
+    # -- B: the old-epoch image behavioural checks (16) --
+    "B 0x10004054: own-interpreter exit",
+    "B 0x100040b4: own-interpreter exit",
+    "B 0x10001300: own-interpreter exit",
+    "B 0x10001304: own-interpreter exit",
+    "B non-match wrong counter: silent return, STATE untouched",
+    "B non-match wrong mode: silent return, STATE untouched",
+    "B out-of-whitelist (0x10004058,4): E1 TERMINATED",
+    "B out-of-whitelist (0x10004000,4): E1 TERMINATED",
+    "B out-of-whitelist (0x10001308,4): E1 TERMINATED",
+    "B out-of-whitelist (0x10004054,8): E1 TERMINATED",
+    "B out-of-whitelist (0x10004054,16): E1 TERMINATED",
+    "B unaligned base: silent return",
+    "B unaligned len: silent return",
+    "B planted padding over-read is DETECTED by own load census",
+    "B planted padding plant changes COUNT to 4",
+    "B planted shift defect changes COUNT/SUM",
+}
 def ck(ok, label, detail=""):
-    global N; N += 1
+    global N, XF; N += 1
+    if label in XFAIL:
+        if ok:
+            FAILS.append(label); print(f"XPASS {label} [stale-image expectation now wrong -- re-decide the epoch]")
+        else:
+            XF += 1; print(f"xfail {label} [stale-image, expected]")
+        return
     if not ok: FAILS.append(label); print(f"FAIL {label} [{detail}]")
     else: print(f"ok   {label}")
 def hx(v): return "None" if v is None else f"{v:#x}"
@@ -376,6 +451,6 @@ tmp = tempfile.mkdtemp(); pre = subprocess.run(["git", "show", "ab296ac^:tools/h
 pretool.use_m4i_image(); ck(pretool.M4IREAD == True, "G1 pre-build: use_m4i sets M4IREAD"); pretool.use_s1s_image(); ck(pretool.M4IREAD == True and pretool.S1SREAD == True, "G2 pre-build: use_s1s leaves M4IREAD set (quirk predates m2s)")
 tool.use_m4i_image(); tool.use_s1s_image(); ck(tool.M4IREAD == True and tool.S1SREAD == True and tool.M2SREAD == False, "G3 HEAD: identical m4i->s1s sequence, same quirk; m2s correctly reset")
 tool.use_s1s_image(); tool.use_l1_image(); ck(tool.S1SREAD == True, "G4 related: use_l1 leaves S1SREAD set (pre-existing pattern, not in task scope)")
-print(); print(f"{N} checks, {len(FAILS)} FAIL")
+print(); print(f"{N} checks, {len(FAILS)} FAIL, {XF} xfail (stale-image, expected)")
 if FAILS: print("FAILED: " + "; ".join(FAILS))
 sys.exit(1 if FAILS else 0)

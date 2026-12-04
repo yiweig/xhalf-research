@@ -43,7 +43,7 @@ APP_SHA = "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923"
 PROBED = {
     "tests/t297-validation.py": "95ec52b1a7737480a46370543858e9b53876629648a5f306bd5c80ceb0d2f363",
     "tests/t302-validation.py": "1072929e83ae64ac7a5d1e6bb5d8a593e8eb65ad1d3e90eebc1447e579f940f1",
-    "tests/t300-validation.py": "4075da8701455721fe84f58fb39972e72ac92300cce4b2b4c89d5184d30bbde9",
+    "tests/t300-validation.py": "939f8a65bdeed5b42dc91023bad092c3fac9c9ccdd79acf788147432e42a3ccd",  # T-315 bookkeeping re-pin (2026-12-04): 46 stale-image checks marked XFAIL in-file; 4075da87 -> 939f8a65
     "scripts/disassembly/t300_strap_read_session.py":
         "976495baaee80a3f082ace835887f11fba2ccef705ebd23030db70719431fb3f",
     UPD_REL: UPD_SHA,

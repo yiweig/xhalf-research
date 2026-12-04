@@ -26,9 +26,12 @@ def sha(p):
 DRIVER = os.path.join(REPO, "scripts/disassembly/t300_strap_read_session.py")
 ck(sha(DRIVER) == "976495baaee80a3f082ace835887f11fba2ccef705ebd23030db70719431fb3f",
    "P1 driver SHA is 976495ba", sha(DRIVER)[:8])
+# T-315 bookkeeping re-pin (owner direction 2026-12-04): t300-validation's 46
+# stale-image checks were marked EXPECTED FAILURES (the XFAIL set, in-file);
+# 4075da87 -> 939f8a65, pin-only.
 ck(sha(os.path.join(REPO, "tests/t300-validation.py")) ==
-   "4075da8701455721fe84f58fb39972e72ac92300cce4b2b4c89d5184d30bbde9",
-   "P2 t300-validation SHA is 4075da87", "")
+   "939f8a65bdeed5b42dc91023bad092c3fac9c9ccdd79acf788147432e42a3ccd",
+   "P2 t300-validation SHA is 939f8a65", "")
 ck(sha(os.path.join(REPO, "research/captures/t300-strap-block-2026-12-03.txt")) ==
    "711fd24defc8c386148c7b592e9085465cfd47fb8b66a52ca7dc6497ce3426a6",
    "P3 committed capture SHA unchanged 711fd24d", "")
