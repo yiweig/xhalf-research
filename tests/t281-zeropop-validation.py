@@ -28,7 +28,7 @@ TOOL_SHA_T288 = "258c50dd78f6c9d4ab764fb685e7ebba4d0590fdb458aae39d68d769b4aa9e3
 # T-289c continuation apply (lead, 2026-12-02): the m4c image moved the hash.
 TOOL_SHA_T289C = "14b92e23779ac843236489908f24edd16ae638c8e2269110178e5a9331fab0bb"
 # T-288 relaunch fix (lead, 2026-12-02): the selector hygiene moved the hash.
-TOOL_SHA_T288R = "fef478a8694102e19d5b3361afef80f7e90bebbd8a689c3f244e96751999b662"
+TOOL_SHA_T288R = "37f1b8e3576fa36a56a4b72af680b3e90da8f20efdc60b22a9c237ef77ac4177"
 PATCH_SHA = "050d91af790d05e1073c6c5d0deabe1b1081b9a63f872864c6b67e72a82cec13"
 
 N = 0; FAILS = []
