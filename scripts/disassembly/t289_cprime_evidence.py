@@ -50,7 +50,7 @@ PIN = {
     CAP1B: "aad828f7c94a569d4400dea949adb3e93b8af8d3071de1f8a76379ab7e5ec7aa",
     CAP1C: "811c45082f1f13260196785aba4e1280358ac20e7f407835415817c24e9b0315",
     SLICE: "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
-    TOOL: "570cb339469c316810d79633eb4c1e1131e94ff6a673b6ce3229aef577c9515c",   # the T-288 selector fix (the layout constants are unchanged); then the 2026-12-02 external-review fix (the w45 ip-invariant load + the w47 count store-back)
+    TOOL: "7ab546e2ba01250ffae28ee3399e384f2ae1b3d92f41b8fa271c0f62b450b846",   # the T-288 selector fix (the layout constants are unchanged); then the 2026-12-02 external-review fix (the w45 ip-invariant load + the w47 count store-back)
 }
 
 # The measured values (the design's gate constants)

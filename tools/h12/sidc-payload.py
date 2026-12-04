@@ -99,6 +99,7 @@ import argparse
 import hashlib
 import importlib.util
 import os
+import signal
 import struct
 import sys
 import time
@@ -2464,6 +2465,7 @@ RESET_SETTLE_S = 0.75          # settle time after a port reset
 CLEANUP_RETRIES = 5            # the restore-first cleanup gets a wider budget
 EXIT_LINK_LOST = 70            # the link could not be re-established
 EXIT_CLEANUP_FAILED = 71       # the hook could not be verified restored
+EXIT_BRN_REFUSED = 72          # T-307 D5: the card-store .brn guard refused (nothing armed)
 
 
 def is_disconnect(exc: BaseException) -> bool:
@@ -2624,6 +2626,144 @@ def _pause(text: str, link: "Link | None" = None, confirm=None) -> None:
         link.reconnect("owner action complete: reopen the device")
 
 
+class TerminatedBySignal(SystemExit):
+    """T-307 D3: SIGTERM/SIGHUP turned into an exception so every ``finally`` /
+    ``_cleanup`` restore path runs (a SystemExit: no traceback, non-zero exit)."""
+
+    def __init__(self, signum: int):
+        super().__init__(128 + signum)
+        self.signum = signum
+
+
+def install_termination_handlers() -> dict:
+    """Route SIGTERM and SIGHUP through the restore path; returns the previous handlers."""
+    def _raise(signum, _frame):
+        raise TerminatedBySignal(signum)
+    prev: dict = {}
+    for name in ("SIGTERM", "SIGHUP"):
+        sig = getattr(signal, name, None)
+        if sig is None:
+            continue
+        try:
+            prev[sig] = signal.signal(sig, _raise)
+        except (ValueError, OSError):       # not the main thread: nothing to install
+            pass
+    return prev
+
+
+def restore_termination_handlers(prev: dict) -> None:
+    for sig, handler in prev.items():
+        try:
+            signal.signal(sig, handler)
+        except (ValueError, OSError):
+            pass
+
+
+def brn_guard(io, emit=None) -> bool:
+    """T-307 D5/D6: the standing .brn rule (AGENTS.md).  Enumerate the card store
+    (0x1007, store 0x00010001, all formats) and sweep 0x1008 GetObjectInfo for the
+    UTF-16LE extension '.brn'.  FAIL-CLOSED: refuse on a hit, a listing error, no
+    handles, ANY handle whose GetObjectInfo fails or returns no data (nothing is
+    skipped).  Uses only ops the tool already sends (0x1007/0x1008 through the
+    adapter whitelist).  Stated blind spot: the PTP listing is format-filtered and
+    may not expose non-media files; the owner's card attestation remains the
+    authoritative check."""
+    emit = emit or log
+    code, _params, data = io.cmd_data(0x1007, [0x00010001, 0, 0])
+    if code != 0x2001:
+        emit(f"BRN GUARD: GetObjectHandles 0x1007 -> {code:#06x} (cannot enumerate "
+             "the card store) -> REFUSING (fail-closed)")
+        return False
+    handles, how = _go_parse_handles(data)
+    if not handles:
+        emit(f"BRN GUARD: GetObjectHandles returned no handles ({how}) -> REFUSING "
+             "(fail-closed: the card state cannot be verified)")
+        return False
+    hits, unread = [], []
+    needle = b".\x00b\x00r\x00n\x00"
+    for cand in sorted(handles):
+        c, _p, odata = io.cmd_data(0x1008, [cand])
+        if c != 0x2001 or not odata:
+            unread.append(hex(cand))
+            continue
+        if needle in odata.lower():
+            hits.append(hex(cand))
+    if hits:
+        emit(f"BRN GUARD: REFUSING -- a '.brn' object is visible on the card store "
+             f"(handles {hits}). The standing rule: NEVER a .brn on the camera's card.")
+        return False
+    if unread:
+        emit(f"BRN GUARD: REFUSING (fail-closed) -- GetObjectInfo failed or returned "
+             f"no data for handles {unread}; the card state cannot be verified")
+        return False
+    emit(f"BRN GUARD: PASS -- no '.brn' (UTF-16) among the {len(handles)} enumerated "
+         "card objects (best-effort: the PTP listing is format-filtered)")
+    return True
+
+
+def _arm_guard_ok(state: dict) -> bool:
+    guard = state.get("guard")
+    return True if guard is None else bool(guard())
+
+
+_ABI_BAD_REGS = (4, 5, 6, 7, 8, 9, 10, 11, 13, 14)   # r4-r11, sp, lr (pc is the exit)
+
+
+def _abi_writes_bad_reg(w: int) -> bool:
+    # the same classifier as tests/t300-abi-gates.py (T-300 standing ABI gate)
+    if ((w >> 12) & 0xF) == 15:
+        return False
+    if (w & 0x0E100000) == 0x04100000:
+        return bool((w >> 20) & 1) and ((w >> 12) & 0xF) in _ABI_BAD_REGS
+    if (w & 0x0E000000) == 0x00000000 and ((w >> 20) & 0x19) == 0x01 and ((w >> 4) & 1) == 1:
+        return False
+    if (w & 0x0FE00000) == 0x01A00000:
+        return ((w >> 12) & 0xF) in _ABI_BAD_REGS
+    if (w & 0x0FE00000) in (0x03800000, 0x00800000):
+        opc = (w >> 21) & 0xF
+        return ((w >> 12) & 0xF) in _ABI_BAD_REGS and opc not in (0xA, 0x8)
+    return False
+
+
+def _abi_gate(words, pool: int, skip=()) -> list:
+    code_end = len(words) - pool
+    return [i for i in range(code_end) if i not in skip and _abi_writes_bad_reg(words[i])]
+
+
+def preflight_images(zeropop: bool, readout: bool, memread: bool) -> bool:
+    """T-307 D7: before any arm on a --run path -- the SHA-256 pins and layout
+    checks (the same _check_image* the --check-image CLI runs) plus the in-process
+    T-300 ABI gate (a hook payload is a callee: no write to r4-r11/sp/lr) on the
+    image(s) that would be armed.  Fail-closed."""
+    if zeropop:
+        rc = _check_image_zeropop()
+    else:
+        rc = _check_image()
+        if readout:
+            rc |= _check_image_readout()
+        if memread:
+            rc |= _check_image_memread()
+    bad = {}
+    if zeropop or memread:
+        skip = set(range(76, 92)) if M2SREAD else set()       # the m2s's table island
+        v = _abi_gate(MR_IMAGE_WORDS, MR_POOL_WORDS, skip)
+        if v:
+            bad["memread image"] = v
+    else:
+        for nm, w in (("A6 payload", PAYLOAD_WORDS), ("read-out image", RO_IMAGE_WORDS)):
+            if nm == "read-out image" and not readout:
+                continue
+            v = _abi_gate(w, 0)
+            if v:
+                bad[nm] = v
+    for nm, v in bad.items():
+        print(f"FAIL ABI gate: the {nm} writes a callee-saved register at word(s) {v[:6]}")
+    ok = rc == 0 and not bad
+    log("PREFLIGHT " + ("PASS: the image pins/layout checks and the ABI gate" if ok else
+        "FAIL: the image pins/layout checks or the ABI gate -> REFUSING (nothing armed)"))
+    return ok
+
+
 def restore_hook(link: "Link") -> bool:
     """Write the installed family over the +0x890 hook block and verify it.
 
@@ -2641,7 +2781,7 @@ def restore_hook(link: "Link") -> bool:
 
 def run_round(link: "Link", confirm=None, merged: bool = False,
               readout: bool = False, memread: bool = False, mem_mode: int = 0,
-              mem_arg0: int = 0, mem_arg1: int = 0) -> int:
+              mem_arg0: int = 0, mem_arg1: int = 0, guard=None) -> int:
     """Owner-gated live round.  Every failure path restores the hook first.
 
     The link must already hold a session (run_live opens it).  A link that
@@ -2654,10 +2794,12 @@ def run_round(link: "Link", confirm=None, merged: bool = False,
     + the read-back sweep); it is a third variant, not a modifier of the other
     two, and the CLI refuses --merged together with --readout.
     """
-    state: dict[str, bool] = {"hook_dirty": False}
+    state: dict = {"hook_dirty": False, "guard": guard}
     rc = 0                      # only read by _cleanup; a raised body keeps its exception
     try:
-        if memread:
+        if guard is not None and not guard():     # T-307 D5: before ANY write
+            rc = EXIT_BRN_REFUSED
+        elif memread:
             rc = _round_body_memread(link, state, confirm, mem_mode, mem_arg0, mem_arg1)
         elif readout:
             rc = _round_body_readout(link, state, confirm)
@@ -2679,7 +2821,9 @@ def _round_body(link: "Link", state: dict[str, bool], confirm=None) -> int:
         code, _ = link.write16(HOOK_OFF, words)
         code2, params = link.read16(HOOK_OFF)
         ok = code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == list(words)
-        state["hook_dirty"] = not ok
+        # T-307 D1: dirty = "not verified as the installed family" (an armed slot stays
+        # dirty until a restore verifies), not "the last write failed to verify"
+        state["hook_dirty"] = (not ok) or list(words) != FAMILY
         return ok
 
     def restore() -> bool:
@@ -2690,6 +2834,9 @@ def _round_body(link: "Link", state: dict[str, bool], confirm=None) -> int:
         return ok
 
     def install(target: int, label: str) -> bool:
+        if not _arm_guard_ok(state):       # T-307 D5: fail-closed .brn guard before EVERY arm
+            log(f"{label}: NOT installed (the .brn guard refused)")
+            return False
         ok = write_hook(hook_block(target))
         log(f"{label}: {'installed' if ok else 'FAILED'}")
         return ok
@@ -2792,7 +2939,9 @@ def _round_body_merged(link: "Link", state: dict[str, bool], confirm=None) -> in
         code, _ = link.write16(HOOK_OFF, words)
         code2, params = link.read16(HOOK_OFF)
         ok = code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == list(words)
-        state["hook_dirty"] = not ok
+        # T-307 D1: dirty = "not verified as the installed family" (an armed slot stays
+        # dirty until a restore verifies), not "the last write failed to verify"
+        state["hook_dirty"] = (not ok) or list(words) != FAMILY
         return ok
 
     def restore() -> bool:
@@ -2803,6 +2952,9 @@ def _round_body_merged(link: "Link", state: dict[str, bool], confirm=None) -> in
         return ok
 
     def install(target: int, label: str) -> bool:
+        if not _arm_guard_ok(state):       # T-307 D5: fail-closed .brn guard before EVERY arm
+            log(f"{label}: NOT installed (the .brn guard refused)")
+            return False
         ok = write_hook(hook_block(target))
         log(f"{label}: {'installed' if ok else 'FAILED'}")
         return ok
@@ -3094,7 +3246,9 @@ def _round_body_readout(link: "Link", state: dict[str, bool], confirm=None) -> i
         code, _ = link.write16(HOOK_OFF, words)
         code2, params = link.read16(HOOK_OFF)
         ok = code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == list(words)
-        state["hook_dirty"] = not ok
+        # T-307 D1: dirty = "not verified as the installed family" (an armed slot stays
+        # dirty until a restore verifies), not "the last write failed to verify"
+        state["hook_dirty"] = (not ok) or list(words) != FAMILY
         return ok
 
     def restore() -> bool:
@@ -3105,6 +3259,9 @@ def _round_body_readout(link: "Link", state: dict[str, bool], confirm=None) -> i
         return ok
 
     def install(target: int, label: str) -> bool:
+        if not _arm_guard_ok(state):       # T-307 D5: fail-closed .brn guard before EVERY arm
+            log(f"{label}: NOT installed (the .brn guard refused)")
+            return False
         ok = write_hook(hook_block(target))
         log(f"{label}: {'installed' if ok else 'FAILED'}")
         return ok
@@ -3349,7 +3506,9 @@ def _round_body_memread(link: "Link", state: dict[str, bool], confirm=None,
         code, _ = link.write16(HOOK_OFF, words)
         code2, params = link.read16(HOOK_OFF)
         ok = code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == list(words)
-        state["hook_dirty"] = not ok
+        # T-307 D1: dirty = "not verified as the installed family" (an armed slot stays
+        # dirty until a restore verifies), not "the last write failed to verify"
+        state["hook_dirty"] = (not ok) or list(words) != FAMILY
         return ok
 
     def restore() -> bool:
@@ -3360,6 +3519,9 @@ def _round_body_memread(link: "Link", state: dict[str, bool], confirm=None,
         return ok
 
     def install(target: int, label: str) -> bool:
+        if not _arm_guard_ok(state):       # T-307 D5: fail-closed .brn guard before EVERY arm
+            log(f"{label}: NOT installed (the .brn guard refused)")
+            return False
         ok = write_hook(hook_block(target))
         log(f"{label}: {'installed' if ok else 'FAILED'}")
         return ok
@@ -3614,9 +3776,9 @@ def _cleanup(link: "Link", state: dict[str, bool], rc: int) -> int:
         except LinkLost as exc:
             ok = False
             log(f"cleanup: the restore could not reach the camera: {exc}")
-        except Exception as exc:
+        except BaseException as exc:      # T-307 D4: a 2nd Ctrl-C / SIGTERM still warns
             ok = False
-            log(f"cleanup: the restore attempt failed: {exc}")
+            log(f"cleanup: the restore attempt failed: {type(exc).__name__}: {exc}")
         finally:
             link.retries = old
         state["hook_dirty"] = not ok
@@ -3624,8 +3786,8 @@ def _cleanup(link: "Link", state: dict[str, bool], rc: int) -> int:
             log("cleanup: the installed hook family was restored and verified")
         else:
             log("WARNING: the hook could NOT be verified restored — the +0x890 slot may "
-                "still hold a host target.  Do NOT reseat, power-cycle or re-run until "
-                "the slot reads back as the installed family.")
+                "still hold a host target.  Power-cycle the camera (the armed state is "
+                "RAM-only); do NOT reseat the card or re-run until it has been power-cycled.")
             if rc == 0:
                 rc = EXIT_CLEANUP_FAILED
     try:
@@ -3639,8 +3801,11 @@ def _cleanup(link: "Link", state: dict[str, bool], rc: int) -> int:
 def run_live(restore_only: bool, merged: bool = False,
              readout: bool = False, memread: bool = False, mem_mode: int = 0,
              mem_arg0: int = 0, mem_arg1: int = 0) -> int:
+    if not restore_only and not preflight_images(False, readout, memread):
+        return 2                                        # T-307 D7: before any USB access
     mod = _load_writer()
     link = Link(factory=mod.PtpUsb, port_reset=_usb_port_reset, log_fn=log)
+    prev_handlers = install_termination_handlers()      # T-307 D3
     try:
         try:
             link.reconnect("startup: reset the port and open a fresh session")
@@ -3657,9 +3822,13 @@ def run_live(restore_only: bool, merged: bool = False,
             except LinkLost as exc:
                 log(f"ABORT: the restore could not reach the camera: {exc}")
                 return 4
+        # T-307 D5: the guard runs before ANY write and before every arm (in install()),
+        # always with the slot verified restored, after the preceding reinsert/reconnect
         return run_round(link, merged=merged, readout=readout, memread=memread,
-                         mem_mode=mem_mode, mem_arg0=mem_arg0, mem_arg1=mem_arg1)
+                         mem_mode=mem_mode, mem_arg0=mem_arg0, mem_arg1=mem_arg1,
+                         guard=lambda: brn_guard(_ZpLinkIO(link), log))
     finally:
+        restore_termination_handlers(prev_handlers)
         try:
             link.close_session()
         except Exception:
@@ -3750,6 +3919,12 @@ def plan_zeropop(mode: int, arg0: int, arg1: int) -> int:
     print("#  (a camera hang is the T-279 wedge class: battery pull, stock reboot)")
     print("# dry run complete - nothing was sent")
     return 0
+
+
+ZP_FAIL_RESTORE_MSG = (
+    "FAIL_RESTORE — slot possibly armed — power-cycle the camera (the 0x124A slot may "
+    "hold a host target; the armed state is RAM-only); do NOT reseat the card or re-run "
+    "until it has been power-cycled")
 
 
 def _zp_verdict(res):
@@ -3985,13 +4160,18 @@ def go_zeropop_run(io, mode: int, arg0: int, arg1: int, emit=print) -> dict:
         return res
     finally:
         if armed:
-            ok, back = _zp_restore(io, emit)
+            # T-307 D2: ANY exception inside the restore (a verify-read timeout, a dead
+            # link, a 2nd Ctrl-C, SIGTERM) is an unverified restore, never a silent exit.
+            try:
+                ok, back = _zp_restore(io, emit)
+            except BaseException as exc:
+                ok, back = False, None
+                emit(f"RESTORE 0x124A: the restore raised {type(exc).__name__}: {exc}")
             res["restore_ok"] = ok
             if not ok:
                 res["verdict"] = "FAIL_RESTORE"
-                res["reasons"].append(
-                    "the 0x124A restore did not verify - do NOT reseat; the slot may hold "
-                    "a host target (power-cycle recovers the RAM-only state)")
+                res["reasons"].append(ZP_FAIL_RESTORE_MSG)
+                emit("WARNING: " + ZP_FAIL_RESTORE_MSG)
 
 
 class _ZpLinkIO:
@@ -4024,16 +4204,27 @@ class _ZpLinkIO:
 
 
 def run_zeropop_live(mode: int, arg0: int, arg1: int) -> int:
+    if not preflight_images(True, False, False):       # T-307 D7: before any USB access
+        return 2
     mod = _load_writer()
     link = Link(factory=mod.PtpUsb, port_reset=_usb_port_reset, log_fn=log)
+    prev_handlers = install_termination_handlers()      # T-307 D3
     try:
         try:
             link.reconnect("zeropop: reset the port and open a fresh session")
         except LinkLost as exc:
             log(f"ABORT: cannot open the camera: {exc}")
             return 3
+        io = _ZpLinkIO(link)
+        # T-307 D5: the .brn guard once, before the round's first arm.  A second guard
+        # between the round's two arms is impossible by design: the slot holds the
+        # merged gadget then and a 0x1008 on a JPG would itself fire it; no card event
+        # occurs inside a zero-pop round.
+        if not brn_guard(io, log):
+            log("REFUSED: the standing .brn rule -- nothing armed, the camera untouched")
+            return EXIT_BRN_REFUSED
         try:
-            res = go_zeropop_run(_ZpLinkIO(link), mode, arg0, arg1, emit=log)
+            res = go_zeropop_run(io, mode, arg0, arg1, emit=log)
         finally:
             link.close_session()
         log(f"VERDICT {res['verdict']}")
@@ -4048,6 +4239,7 @@ def run_zeropop_live(mode: int, arg0: int, arg1: int) -> int:
             log(f"  ENTRY {'PASS' if c['ok'] else 'FAIL'}  {c['name']}  ({c['detail']})")
         return (0 if res["verdict"] in ("PASS", "INCONCLUSIVE_ATTRIBUTION") else 1)
     finally:
+        restore_termination_handlers(prev_handlers)
         try:
             link.close_session()
         except Exception:

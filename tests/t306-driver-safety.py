@@ -134,6 +134,13 @@ class Camera:
         self.pauses = 0
         self.card_in = True
         self.wild = []           # hook invocations at an unknown target
+        self.shadow = bytearray(0x10020)   # what the HOST last wrote (T-307 Q6)
+        self.longname_writer = False       # T-255 model: a JPG open strcpy's its name to object 0
+        self.corrupt_exec = []             # hook fired into code that is not the host's bytes
+        self.hangup_on = None              # T-307: SIGHUP + dead tty at ("pause", n) | ("zp_payload",)
+        self.tty = None
+        self.on_seq = {}                   # seq -> callback (mid-session card change)
+        self.on_pause = {}                 # pause n -> callback (card content changed at a reinsert)
         self.statefile = None
         self.sleep_on = None     # ("pause", n) | ("zp_payload",) for the SIGTERM child
 
@@ -146,6 +153,19 @@ class Camera:
 
     def word(self, off):
         return struct.unpack_from("<I", self.mem, off)[0]
+
+    def check_exec(self, target):
+        off = (target - 0x40E4DF02) & 0xFFFFFFFF
+        if off < 0x10000 and self.mem[off:off + 0x20] != self.shadow[off:off + 0x20]:
+            self.corrupt_exec.append(hex(target))
+
+    def hangup(self, where):
+        if self.hangup_on == where:
+            self.hangup_on = None
+            if self.tty is not None:
+                self.tty.dead = True
+            exc = getattr(self.tool, "TerminatedBySignal", None)
+            raise exc(1) if exc else KeyboardInterrupt()
 
     def armed(self):
         return self.get(HOOK_OFF)[1] != FAMILY[1] or self.get(ZP_OFF)[0] != ZP_WORKER
@@ -179,6 +199,8 @@ class Camera:
         heads[0] = K0_BASE + ((((heads[0] - K0_BASE) // K0_STRIDE) + 1) % 90) * K0_STRIDE
         self.put(0x121A, heads)
         t = self.tool
+        if target in (t.PLACE_VA, t.RO_A_VA, t.MR_A_VA):
+            self.check_exec(target)
         if target == t.PLACE_VA and bytes(self.mem[t.PLACE_OFF:t.PLACE_OFF + 28]) == t.PAYLOAD[:28]:
             c = self.word(t.PLACE_OFF + 0x1C)
             struct.pack_into("<I", self.mem, t.PLACE_OFF + 0x1C, (c + 1) & 0xFFFFFFFF)
@@ -191,6 +213,8 @@ class Camera:
         target = self.get(ZP_OFF)[0]
         t = self.tool
         if target == t.MR_A_VA:
+            self.check_exec(target)
+            self.hangup(("zp_payload",))
             if self.sleep_on == ("zp_payload",):
                 self.dump_state()
                 sys.__stdout__.write("T306-ARMED-WAIT\n"); sys.__stdout__.flush()
@@ -243,6 +267,8 @@ class Transport:
             raise OSError(19, "No such device (closed handle)")
         cam.seq += 1
         self.tid += 1
+        if cam.seq in cam.on_seq:
+            cam.on_seq.pop(cam.seq)(cam)
         rec = {"seq": cam.seq, "op": code, "p": [int(x) & 0xFFFFFFFF for x in params],
                "applied": False, "delivered": False}
         cam.ops.append(rec)
@@ -281,6 +307,7 @@ class Transport:
                 self.q = [resp(0x2001, [0] + cam.get(off))]
             elif mode == 1 and len(p) == 5:
                 cam.put(off, p[1:5])
+                struct.pack_into("<4I", cam.shadow, off, *p[1:5])
                 self.q = [resp(0x2001)]
             else:
                 self.q = [resp(0x2002)]
@@ -304,6 +331,9 @@ class Transport:
                 _h, fmt, name = obj[0]
                 data = cam.objinfo(fmt, name) if code == 0x1008 else b"\xff" * 64
                 if code == 0x1008 and fmt == 0x3801:
+                    if cam.longname_writer:     # T-255: strcpy(object0 + 0, long name)
+                        nb = name.encode("ascii") + b"\0"
+                        cam.mem[0x9B6:0x9B6 + len(nb)] = nb
                     cam.k1_open()
                 self.q = [(None, _pkt(2, code, tid, data)), resp(0x2001)]
         else:
@@ -367,6 +397,9 @@ def patch_tool(mod, cam, ki_pause=None):
             cam.dump_state()
             sys.__stdout__.write("T306-ARMED-WAIT\n"); sys.__stdout__.flush()
             time.sleep(60)
+        cam.hangup(("pause", n))
+        if n in cam.on_pause:
+            cam.on_pause.pop(n)(cam)
         if ki_pause is not None and n in ki_pause:
             cam.pauses += 1
             raise KeyboardInterrupt()
@@ -451,7 +484,7 @@ GATE = ["--run", "--i-understand-this-is-owner-gated"]
 
 
 def run_cli(tool_path, mode, faults=(), objects=None, ki_pause=None, corrupt=None,
-            argv_extra=None, sleep_on=None, statefile=None, capture=True):
+            argv_extra=None, sleep_on=None, statefile=None, capture=True, setup=None):
     mod = load_module(tool_path, "sidc_payload_t306")
     cam = Camera(mod, objects)
     cam.faults = list(faults)
@@ -459,8 +492,11 @@ def run_cli(tool_path, mode, faults=(), objects=None, ki_pause=None, corrupt=Non
     patch_tool(mod, cam, ki_pause)
     if corrupt:
         corrupt(mod)
+    buf = TTY()
+    cam.tty = buf
+    if setup:
+        setup(cam)
     argv = ["sidc-payload.py"] + (argv_extra if argv_extra is not None else CLI_MODES[mode] + GATE)
-    buf = io.StringIO()
     rc, exc = None, None
     old = sys.argv
     sys.argv = argv
@@ -472,6 +508,16 @@ def run_cli(tool_path, mode, faults=(), objects=None, ki_pause=None, corrupt=Non
     finally:
         sys.argv = old
     return cam, buf.getvalue(), rc, exc
+
+
+class TTY(io.StringIO):
+    """A terminal that can hang up: after `dead`, every write raises EIO."""
+    dead = False
+
+    def write(self, s):
+        if self.dead:
+            raise OSError(5, "Input/output error (hung-up tty, injected)")
+        return super().write(s)
 
 
 class SubprocShim:
@@ -490,13 +536,16 @@ def fake_pass_sweep(st, blocks, n, mode, arg0, arg1):
 
 def run_driver(drv_path, tool_path, faults=(), objects=None, objinfo_fail=(),
                listing_code=0x2001, preflight="stub", corrupt=None, argv=None,
-               sleep_on=None, statefile=None, guard_exc=False, capture=True, tmp_parent=None):
+               sleep_on=None, statefile=None, guard_exc=False, capture=True, tmp_parent=None,
+               setup=None):
     mod = load_module(tool_path, "sidc_payload_t306")
     cam = Camera(mod, objects)
     cam.faults = list(faults)
     cam.objinfo_fail = set(objinfo_fail)
     cam.listing_code = listing_code
     cam.sleep_on, cam.statefile = sleep_on, statefile
+    if setup:
+        setup(cam)
     patch_tool(mod, cam)
     mod.memread_sweep = fake_pass_sweep          # the classifier only; not a safety element
     if corrupt:
@@ -520,7 +569,8 @@ def run_driver(drv_path, tool_path, faults=(), objects=None, objinfo_fail=(),
                 raise RuntimeError("injected guard-time failure")
             return orig(self, op, params, byte_cap)
         mod._ZpLinkIO.cmd_data = boom
-    buf = io.StringIO()
+    buf = TTY()
+    cam.tty = buf
     rc, exc = None, None
     old_argv, old_cwd = sys.argv, os.getcwd()
     tmp = tempfile.mkdtemp(prefix="xhf-t306-run-", dir=tmp_parent or os.environ.get("TMPDIR"))
@@ -709,6 +759,9 @@ def child_main(kind, mode, where, statefile, tool, t300):
                                           tmp_parent=os.path.dirname(statefile))
     sys.stdout.write(out)
     print(f"child finished rc={rc} exc={exc}")
+    if exc and exc.startswith("TerminatedBySignal"):
+        return 128 + 15           # what the real process would exit with (SystemExit code)
+    return 0
 
 
 def q1_drivers(tool, t294, t300, quick):
@@ -809,6 +862,85 @@ def q4(tool, t294, t300):
                f"first 0x1007 seq {first_l}; first window write seq {first_w}")
 
 
+LONG_JPG = "X" * 96 + ".JPG"          # a 100-character exFAT long name (T-255 reach needs >= 72)
+
+
+def q6(tool, t294, t300):
+    """T-307 regression checks: (a) no hook fires into code that differs from the host's
+    verified bytes when the card holds a long-named JPG and the T-255 long-name writer is
+    modelled (object 0 = window 0x9B6; layout-A code at 0x9FE is inside its 0x200 buffer);
+    (b) SIGHUP with a dead tty while armed still restores the slot."""
+    def longname(cam):
+        cam.longname_writer = True
+        cam.objects = [(1, 0x3001, "DCIM"), (2, 0x3801, LONG_JPG)]
+    for mode in [m for m in CLI_MODES if m in OPT["modes"]]:
+        cam, out, rc, exc = run_cli(tool, mode, setup=longname)
+        ALL_CAMS.append(cam)
+        record(f"Q6.cli.{mode}.no_exec_of_clobbered_code", not cam.corrupt_exec,
+               f"100-char JPG + long-name writer; rc={rc} exc={exc}; arms={len(arms(cam))}; "
+               f"hook fired into non-host bytes at {cam.corrupt_exec}")
+    # the card gains a long-named JPG at the reinsert before the LAST arm (the payload)
+    last_in = {"default": 4, "merged": 2, "readout": 2, "memread": 2}
+    for mode in [m for m in last_in if m in OPT["modes"]]:
+        def change(cam, k=last_in[mode]):
+            cam.longname_writer = True
+            cam.on_pause[k] = lambda c: c.objects.append((5, 0x3801, LONG_JPG))
+        cam, out, rc, exc = run_cli(tool, mode, setup=change)
+        ALL_CAMS.append(cam)
+        record(f"Q6.cli.{mode}.card_changed_at_reinsert", not cam.corrupt_exec,
+               f"long-named JPG appears at pause {last_in[mode]}; rc={rc} exc={exc}; "
+               f"arms={len(arms(cam))}; hook fired into non-host bytes at {cam.corrupt_exec}")
+    for name, path in [x for x in (("t294", t294), ("t300", t300)) if x[0] in OPT["drivers"]]:
+        cam, out, rc, exc, _ = run_driver(path, tool, setup=longname)
+        ALL_CAMS.append(cam)
+        record(f"Q6.{name}.no_exec_of_clobbered_code", not cam.corrupt_exec,
+               f"rc={rc} exc={exc}; arms={len(arms(cam))}; corrupt exec at {cam.corrupt_exec}")
+    for mode in [m for m in ("default", "merged", "readout", "memread-b", "zeropop")
+                 if m in OPT["modes"]]:
+        where = ("zp_payload",) if mode.startswith("zeropop") else ("pause", 1)
+
+        def hup(cam, where=where):
+            cam.hangup_on = where
+        cam, out, rc, exc = run_cli(tool, mode, setup=hup)
+        ALL_CAMS.append(cam)
+        record(f"Q1.cli.{mode}.sighup_dead_tty_restores", bool(arms(cam)) and not cam.armed()
+               and verified(cam),
+               f"SIGHUP at {where} with every later print raising EIO; exc={exc}; "
+               f"slot armed at end={cam.armed()}; verified={verified(cam)}")
+    if "t300" in OPT["drivers"]:
+        def hup(cam):
+            cam.hangup_on = ("zp_payload",)
+        cam, out, rc, exc, _ = run_driver(t300, tool, setup=hup)
+        ALL_CAMS.append(cam)
+        record("Q1.t300.sighup_dead_tty_restores", bool(arms(cam)) and not cam.armed()
+               and verified(cam),
+               f"exc={exc}; slot armed at end={cam.armed()}; verified={verified(cam)}")
+
+
+def residuals(tool, t294, t300):
+    """RESIDUAL.* (reported, not counted): a .brn appears behind a mid-session
+    reconnect after the once-per-session guard passed.  Characterises T-307 risk (a)."""
+    base_cam, _o, _r, _e, _ = run_driver(t300, tool)
+    a = arms(base_cam)
+    s = a[2] - 3 if len(a) > 2 else 10 ** 9            # inside round 1's P1, slot restored
+
+    def swap(cam):
+        def fire(c):
+            c.objects = c.objects + [(7, 0x3000, "FIRMWARE.BRN")]
+        cam.on_seq[s] = fire
+        cam.faults = [Fault(s, "disconnect", "pre")]
+    cam, out, rc, exc, _ = run_driver(t300, tool, setup=swap)
+    later = [x for x in arms(cam) if x > s]
+    RESIDUAL[f"RESIDUAL.t300.brn_after_midsession_reconnect"] = {
+        "ok": not later, "detail": f"disconnect+card change at seq {s}; reconnects="
+        f"{cam.factory_calls - 1}; arms after it={len(later)}"}
+    print(f"{'PASS' if not later else 'RESIDUAL'}  RESIDUAL.t300.brn_after_midsession_reconnect  -- "
+          f"{RESIDUAL['RESIDUAL.t300.brn_after_midsession_reconnect']['detail']}", flush=True)
+
+
+RESIDUAL = {}
+
+
 def corrupt_all_images(mod):
     """Flip one bit in every pinned image the CLI/drivers can select."""
     for nm in ("PAYLOAD_WORDS", "RO_IMAGE_WORDS", "MR_IMAGE_WORDS", "MR2_IMAGE_WORDS",
@@ -882,8 +1014,7 @@ def main():
     args = ap.parse_args()
     if args.child:
         kind, mode, where, sf = args.child
-        child_main(kind, mode, where, sf, args.tool, args.t300)
-        return 0
+        return child_main(kind, mode, where, sf, args.tool, args.t300)
     only = set(args.only.split(",")) if args.only else None
     OPT["modes"] = set(filter(None, args.modes.split(",")))
     OPT["drivers"] = set(filter(None, args.drivers.split(",")))
@@ -899,6 +1030,10 @@ def main():
         q4(args.tool, args.t294, args.t300)
     if sel("q5"):
         q5(args.tool, args.t294, args.t300)
+    if sel("q6"):
+        q6(args.tool, args.t294, args.t300)
+    if sel("res"):
+        residuals(args.tool, args.t294, args.t300)
     if sel("q2"):
         q2_q3(args.tool)
     npass = sum(1 for r in RESULTS.values() if r["ok"])
@@ -906,7 +1041,7 @@ def main():
           f"{len(ALL_CAMS)} recorded runs")
     if args.json:
         with open(args.json, "w") as f:
-            json.dump(RESULTS, f, indent=1, sort_keys=True)
+            json.dump({**RESULTS, **RESIDUAL}, f, indent=1, sort_keys=True)
     return 0 if npass == len(RESULTS) else 1
 
 

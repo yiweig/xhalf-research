@@ -79,7 +79,8 @@ def preflight(mod):
         sel()
         if mod._check_image_zeropop() != 0:
             fails.append(f"the tool's {name} image checks failed")
-    for test in ("tests/t294-m4i-image-audit.py", "tests/t294-m4i-emulation.py"):
+    for test in ("tests/t294-m4i-image-audit.py", "tests/t294-m4i-emulation.py",
+                 "tests/t300-abi-gates.py"):      # T-307 D7: the standing ABI gate (m2 + m4i)
         path = os.path.join(repo, test)
         try:
             r = subprocess.run([sys.executable, "-I", path],
@@ -94,7 +95,7 @@ def preflight(mod):
         print("T294 PREFLIGHT FAIL: " + "; ".join(fails), flush=True)
         return False
     print("T294 PREFLIGHT PASS: the m2 + m4i image checks, the m4i audit (55), "
-          "and the S4 emulation (33) all green", flush=True)
+          "the S4 emulation (33), and the ABI gates (13) all green", flush=True)
     return True
 
 
@@ -138,7 +139,10 @@ def _round(mod, io, sel, name, mode, src, ln, data_parts=None):
           f"{saved_r1 if saved_r1 is None else format(saved_r1, '#010x')}", flush=True)
     if v != "PASS":
         print("T294 STOP: verdict " + str(v) + "; " + "; ".join(res.get("reasons", []))
-              + " — the tool's restore ran; stop, record, the owner decides", flush=True)
+              + (" — the tool's restore ran; stop, record, the owner decides"
+                 if v != "FAIL_RESTORE" else
+                 " — RESTORE UNVERIFIED: slot possibly armed — power-cycle the camera; "
+                 "then stop, record, the owner decides"), flush=True)
         return None
     if saved_r1 != free_head:
         print("T294 STOP: the STRICT free-head check failed even though the verdict "
@@ -189,11 +193,12 @@ def _brn_guard(mod, io):
               f"-> REFUSING (fail-closed: the card state cannot be verified)",
               flush=True)
         return False
-    hits = []
+    hits, unread = [], []
     needle = b".\x00b\x00r\x00n\x00"          # UTF-16LE '.brn'
     for cand in sorted(handles):
         c, _p, odata = io.cmd_data(0x1008, [cand])
         if c != 0x2001 or not odata:
+            unread.append(hex(cand))       # T-307 D6: fail-closed -- never skip a handle
             continue
         if needle in odata.lower():
             hits.append(hex(cand))
@@ -202,6 +207,11 @@ def _brn_guard(mod, io):
               f"card store (handles {hits}). The standing rule: NEVER a .brn "
               f"on the camera's card -- remove it before any session.",
               flush=True)
+        return False
+    if unread:
+        print(f"T294 BRN GUARD: GetObjectInfo 0x1008 failed or returned no data for "
+              f"handles {unread} -> REFUSING (fail-closed: the card state cannot be "
+              f"verified)", flush=True)
         return False
     print(f"T294 BRN GUARD: PASS -- no '.brn' (UTF-16) among the {len(handles)} "
           f"enumerated card objects (best-effort: the PTP listing is "
@@ -217,6 +227,7 @@ def run_live(mod):
     link = mod.Link(factory=writer.PtpUsb, port_reset=mod._usb_port_reset,
                     log_fn=print)
     io = mod._ZpLinkIO(link)
+    prev_handlers = mod.install_termination_handlers()   # T-307 D3: SIGTERM/SIGHUP -> restore path
     try:
         link.reconnect("T-294: the dual-read session")
         if not _brn_guard(mod, io):
@@ -294,6 +305,7 @@ def run_live(mod):
               flush=True)
         return 0
     finally:
+        mod.restore_termination_handlers(prev_handlers)
         try:
             io.close()
         except Exception:

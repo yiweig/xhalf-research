@@ -397,9 +397,17 @@ def _startup_run():
     mod._load_writer = lambda: _fake_writer(mod, dev)
     mod._usb_port_reset = dev.port_reset
     mod._default_confirm = make_confirm(dev, card_in_cues={2, 4, 6})
+    # T-307 scoping: this check is about session/reopen counting, not the .brn guard
+    # (tested with a card store by tests/t306-driver-safety.py Q4.cli.*).  The stub
+    # has no card store, so the guard is replaced by a counting pass -- and the count
+    # is asserted, so a run_live that stops calling the guard still fails here.
+    guard_calls = []
+    mod.brn_guard = lambda io, emit=None: guard_calls.append(1) or True
     rc = mod.run_live(False)
     if rc != 0:
         raise AssertionError(f"run_live rc={rc}")
+    if len(guard_calls) != 4:
+        raise AssertionError(f"expected 4 guard calls (round start + 3 arms), got {len(guard_calls)}")
     if dev.opens_ok != 7:
         raise AssertionError(f"expected 7 sessions (startup + 6 pauses), got {dev.opens_ok}")
     if dev.hook != list(mod.FAMILY):

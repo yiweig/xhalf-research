@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""T-306 controls that bite: mutate THROWAWAY COPIES of the drivers under
+"""T-306/T-307 controls that bite: mutate THROWAWAY COPIES of the drivers under
 $TMPDIR/xhf-t306-*/ and show the t306 stub suite flips the targeted property.
 The originals are never edited (their SHA-256 is checked before and after).
 
-Each control: (name, file to mutate, exact old text, new text, suite args,
-property, expected on the original, expected on the mutant).  The exact old
-text must occur exactly once (asserted) so a mutation cannot silently miss.
-The positive-fix control (C6) applies the report's proposed fix to a copy and
-shows the Ctrl-C-at-pause property flips FAIL -> PASS.
+Each control: (name, file, edits, suite args, properties, expected on the original,
+expected on the mutant).  `edits` is a list of (old, new, count): `old` must occur
+exactly `count` times (asserted), so a mutation cannot silently miss.
+  C1-C5   T-306 negative controls (break a safety property -> PASS flips to FAIL).
+  R1-R8   T-307 REVERT controls: undo one D-fix on a copy -> its property PASS -> FAIL.
+  P1      T-307 POSITIVE control for the proposed SIGHUP/dead-tty fix: FAIL -> PASS.
 
-Usage: python3 -I tests/t306-mutation-controls.py      (exit 0 iff every control bites)
+Usage: python3 -I tests/t306-mutation-controls.py [--only C1,R3,...]
+       (exit 0 iff every selected control bites)
 """
 import hashlib
 import json
@@ -26,55 +28,94 @@ ORIG = {
     "t294": os.path.join(REPO, "scripts", "disassembly", "t294_dual_read_session.py"),
     "t300": os.path.join(REPO, "scripts", "disassembly", "t300_strap_read_session.py"),
 }
-PINS = {
-    "tool": "570cb339469c316810d79633eb4c1e1131e94ff6a673b6ce3229aef577c9515c",
-    "t294": "78293778fb44657b26731c068637141cf4cab6daa21801b34b996061491287cc",
-    "t300": "8300da12f464956866d4c5feda847780c16acda0fbf54e87382180784c6ec7be",
+PINS = {   # the T-307 fixed files under review
+    "tool": "7ab546e2ba01250ffae28ee3399e384f2ae1b3d92f41b8fa271c0f62b450b846",
+    "t294": "822c2a0f2412c4537500f781a0cc72920cd71f9750d2c2218852306543b21700",
+    "t300": "db34d0031f4941829461814a2245daa56689a97ae3c516aa06b109e5856e5d6b",
 }
+Q1_LEGACY = ["--only", "q1", "--modes", "default,merged", "--drivers", "", "--no-sweep",
+             "--no-sigterm"]
+D1_NEW = 'state["hook_dirty"] = (not ok) or list(words) != FAMILY'
+D6_NEW = "            unread.append(hex(cand))       # T-307 D6: fail-closed -- never skip a handle\n"
+CLEAN_LOG = '        log("cleanup: the +0x890 hook is dirty \u2014 attempting the family restore")\n'
 
 CONTROLS = [
     ("C1 delete the zero-pop restore call", "tool",
-     "            ok, back = _zp_restore(io, emit)\n",
-     "            ok, back = True, None\n",
+     [("                ok, back = _zp_restore(io, emit)\n",
+       "                ok, back = True, None\n", 1)],
      ["--only", "q1", "--modes", "zeropop", "--drivers", "t300", "--no-sweep", "--no-sigterm"],
      ["Q1.cli.zeropop.clean", "Q1.t300.clean"], True, False),
     ("C2 bypass the t300 .brn guard", "t300",
-     "        if not _brn_guard(mod, io):\n",
-     "        if False and not _brn_guard(mod, io):\n",
+     [("        if not _brn_guard(mod, io):\n", "        if False and not _brn_guard(mod, io):\n", 1)],
      ["--only", "q4", "--modes", "", "--drivers", "t300"],
      ["Q4.t300.brn_listed"], True, False),
     ("C3 send 0x1025 at every OpenSession", "tool",
-     "        p.cmd(OP_OPEN, [1])\n",
-     "        p.cmd(0x1025, [1]); p.read_reply()\n        p.cmd(OP_OPEN, [1])\n",
+     [("        p.cmd(OP_OPEN, [1])\n",
+       "        p.cmd(0x1025, [1]); p.read_reply()\n        p.cmd(OP_OPEN, [1])\n", 1)],
      ["--only", "q1,q2", "--modes", "default", "--drivers", "", "--no-sweep", "--no-sigterm"],
      ["Q2.op_stream.no_0x1021_0x1026"], True, False),
     ("C4 write the shim into the COLDDATA record (0x3F0)", "tool",
-     "    code, _ = link.write16(PLACE_OFF, PAYLOAD_WORDS[0:4])\n    code2, _ = link.write16(PLACE_OFF + 0x10, PAYLOAD_WORDS[4:8])\n    if code != 0x2001 or code2 != 0x2001 or not payload_ok(\"write verify\"):\n        log(\"ABORT: payload write/verify failed\")\n        return 12\n    log(\"payload written and verified\")\n\n    for idx",
-     "    code, _ = link.write16(0x3F0, PAYLOAD_WORDS[0:4])\n    code, _ = link.write16(PLACE_OFF, PAYLOAD_WORDS[0:4])\n    code2, _ = link.write16(PLACE_OFF + 0x10, PAYLOAD_WORDS[4:8])\n    if code != 0x2001 or code2 != 0x2001 or not payload_ok(\"write verify\"):\n        log(\"ABORT: payload write/verify failed\")\n        return 12\n    log(\"payload written and verified\")\n\n    for idx",
+     [("    code, _ = link.write16(PLACE_OFF, PAYLOAD_WORDS[0:4])\n",
+       "    code, _ = link.write16(0x3F0, PAYLOAD_WORDS[0:4])\n"
+       "    code, _ = link.write16(PLACE_OFF, PAYLOAD_WORDS[0:4])\n", 2)],
      ["--only", "q1,q2", "--modes", "default", "--drivers", "", "--no-sweep", "--no-sigterm"],
      ["Q3.op_stream.no_write_below_0x400"], True, False),
     ("C5 skip the t294 preflight (pins + gates)", "t294",
-     "    if not preflight(mod):\n        return 2\n",
-     "    if False:\n        return 2\n",
+     [("    if not preflight(mod):\n        return 2\n", "    if False:\n        return 2\n", 1)],
      ["--only", "q5", "--modes", "", "--drivers", "t294"],
      ["Q5.t294.sha_mismatch_refused_before_usb"], True, False),
-    ("C6 POSITIVE: the proposed fix (an armed slot stays dirty) in all four bodies", "tool",
-     None, None,
-     ["--only", "q1", "--modes", "default,merged", "--drivers", "", "--no-sweep", "--no-sigterm"],
-     ["Q1.cli.default.ctrl_c_at_pause", "Q1.cli.merged.ctrl_c_at_pause"], False, True),
-    ("C7 POSITIVE: C6 + _cleanup catches BaseException (a 2nd Ctrl-C still warns)", "tool",
-     "FIX+CLEANUP", None,
-     ["--only", "q1", "--modes", "default,merged", "--drivers", "", "--no-sweep", "--no-sigterm"],
-     ["Q1.cli.default.ctrl_c_at_pause_then_in_cleanup",
-      "Q1.cli.merged.ctrl_c_at_pause_then_in_cleanup"], False, True),
+    # ---- T-307 revert controls: one per fix ----
+    ("R1 REVERT D1 (an armed write clears hook_dirty)", "tool",
+     [(D1_NEW, 'state["hook_dirty"] = not ok', 4)],
+     Q1_LEGACY, ["Q1.cli.default.ctrl_c_at_pause", "Q1.cli.merged.ctrl_c_at_pause"], True, False),
+    ("R2 REVERT D2 (the zero-pop finally lets a restore exception escape)", "tool",
+     [("            except BaseException as exc:\n                ok, back = False, None\n",
+       "            except ZeroDivisionError as exc:\n                ok, back = False, None\n", 1)],
+     ["--only", "q1", "--modes", "zeropop", "--drivers", "", "--no-sigterm", "--quick"],
+     ["Q1.cli.zeropop.faults"], True, False),
+    ("R3 REVERT D3 (no SIGTERM/SIGHUP handlers)", "tool",
+     [("    prev: dict = {}\n", "    prev: dict = {}\n    return prev\n", 1)],
+     ["--only", "q1", "--modes", "default", "--drivers", "", "--no-sweep"],
+     ["Q1.sigterm.cli.default", "Q1.sigterm.cli.memread-b"], True, False),
+    ("R4 REVERT D4 (_cleanup catches only Exception)", "tool",
+     [("except BaseException as exc:      # T-307 D4", "except Exception as exc:      # T-307 D4", 1)],
+     Q1_LEGACY, ["Q1.cli.default.ctrl_c_at_pause_then_in_cleanup",
+                 "Q1.cli.merged.ctrl_c_at_pause_then_in_cleanup"], True, False),
+    ("R5 REVERT D5 (no .brn guard in the tool: run_round, install, zero-pop)", "tool",
+     [("    return True if guard is None else bool(guard())", "    return True", 1),
+      ("        if guard is not None and not guard():", "        if False:", 1),
+      ("        if not brn_guard(io, log):\n", "        if False:\n", 1)],
+     ["--only", "q4", "--modes", "default,merged,zeropop", "--drivers", ""],
+     ["Q4.cli.default.brn_on_card_blocks_arm", "Q4.cli.merged.brn_on_card_blocks_arm",
+      "Q4.cli.zeropop.brn_on_card_blocks_arm"], True, False),
+    ("R6a REVERT D6 in t300 (a failed GetObjectInfo is skipped)", "t300",
+     [(D6_NEW, "            pass\n", 1)],
+     ["--only", "q4", "--modes", "", "--drivers", "t300"],
+     ["Q4.t300.objinfo_fails_on_brn_handle"], True, False),
+    ("R6b REVERT D6 in t294 (a failed GetObjectInfo is skipped)", "t294",
+     [(D6_NEW, "            pass\n", 1)],
+     ["--only", "q4", "--modes", "", "--drivers", "t294"],
+     ["Q4.t294.objinfo_fails_on_brn_handle"], True, False),
+    ("R7 REVERT D7 (no image pin/ABI preflight on CLI --run)", "tool",
+     [("def preflight_images(zeropop: bool, readout: bool, memread: bool) -> bool:\n",
+       "def preflight_images(zeropop: bool, readout: bool, memread: bool) -> bool:\n"
+       "    return True\n", 1)],
+     ["--only", "q5", "--modes", "default,readout,memread,zeropop", "--drivers", ""],
+     ["Q5.cli.default.sha_mismatch_blocks_arm", "Q5.cli.readout.sha_mismatch_blocks_arm",
+      "Q5.cli.memread.sha_mismatch_blocks_arm", "Q5.cli.zeropop.sha_mismatch_blocks_arm"],
+     True, False),
+    ("R8 REVERT D8 (t294 preflight without the ABI gate)", "t294",
+     [('                 "tests/t300-abi-gates.py"):', '                 ):', 1)],
+     ["--only", "q5", "--modes", "", "--drivers", "t294"],
+     ["Q5.t294.abi_gate_in_preflight"], True, False),
+    # ---- T-307 positive control: the proposed one-line fix for the dead-tty SIGHUP ----
+    ("P1 POSITIVE: _cleanup's first log cannot pre-empt the restore", "tool",
+     [(CLEAN_LOG, "        try:\n    " + CLEAN_LOG + "        except BaseException:\n            pass\n", 1)],
+     ["--only", "q6", "--modes", "default,merged,readout,memread-b", "--drivers", ""],
+     ["Q1.cli.default.sighup_dead_tty_restores", "Q1.cli.merged.sighup_dead_tty_restores",
+      "Q1.cli.readout.sighup_dead_tty_restores", "Q1.cli.memread-b.sighup_dead_tty_restores"],
+     False, True),
 ]
-CLEANUP_OLD = ('        except Exception as exc:\n            ok = False\n'
-               '            log(f"cleanup: the restore attempt failed: {exc}")\n')
-CLEANUP_NEW = CLEANUP_OLD.replace("except Exception", "except BaseException")
-FIX_OLD = ('list(params[1:5]) == list(words)\n'
-           '        state["hook_dirty"] = not ok\n')            # write_hook only (not _cleanup)
-FIX_NEW = ('list(params[1:5]) == list(words)\n'
-           '        state["hook_dirty"] = (not ok) or list(words) != FAMILY\n')
 
 
 def sha(p):
@@ -91,10 +132,12 @@ def run_suite(paths, args, jpath):
 def main():
     for k, p in ORIG.items():
         assert sha(p) == PINS[k], f"{k} hash drifted: {sha(p)}"
+    only = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else None
+    sel = [c for c in CONTROLS if only is None or c[0].split()[0] in only]
     base = tempfile.mkdtemp(prefix="xhf-t306-", dir=os.environ.get("TMPDIR"))
     bites = 0
     try:
-        for name, key, old, new, args, props, want_orig, want_mut in CONTROLS:
+        for name, key, edits, args, props, want_orig, want_mut in sel:
             d = os.path.join(base, name.split()[0])
             os.makedirs(os.path.join(d, "h12"))
             paths = dict(ORIG)
@@ -104,14 +147,8 @@ def main():
                 shutil.copy(os.path.join(os.path.dirname(ORIG["tool"]), "sidc-write.py"),
                             os.path.join(d, "h12", "sidc-write.py"))
             src = open(mp).read()
-            if old in (None, "FIX+CLEANUP"):
-                assert src.count(FIX_OLD) == 4, src.count(FIX_OLD)
-                src = src.replace(FIX_OLD, FIX_NEW)
-                if old == "FIX+CLEANUP":
-                    assert src.count(CLEANUP_OLD) == 1, src.count(CLEANUP_OLD)
-                    src = src.replace(CLEANUP_OLD, CLEANUP_NEW)
-            else:
-                assert src.count(old) == 1, f"{name}: mutation anchor count {src.count(old)}"
+            for old, new, cnt in edits:
+                assert src.count(old) == cnt, f"{name}: anchor count {src.count(old)} != {cnt}"
                 src = src.replace(old, new)
             open(mp, "w").write(src)
             paths[key] = mp
@@ -132,9 +169,9 @@ def main():
         shutil.rmtree(base, ignore_errors=True)
     for k, p in ORIG.items():
         assert sha(p) == PINS[k], f"{k} hash changed during the controls!"
-    print(f"\nT306 CONTROLS: {bites}/{len(CONTROLS)} bite; originals unchanged "
+    print(f"\nT306 CONTROLS: {bites}/{len(sel)} bite; originals unchanged "
           f"(SHA-256 re-verified); scratch {base} removed={not os.path.exists(base)}")
-    return 0 if bites == len(CONTROLS) else 1
+    return 0 if bites == len(sel) else 1
 
 
 if __name__ == "__main__":
