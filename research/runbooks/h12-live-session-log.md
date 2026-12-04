@@ -2395,3 +2395,46 @@ FILENAME/GATE/AUTH READS.** The corrections were the decode label, the record co
 hygiene — all applied and re-gated. THE STRAP-BLOCK READ SESSION IS READY FOR THE OWNER'S DAY-OF
 GO (--run + --i-understand-this-is-owner-gated + the exclusivity preconditions). No live rounds were
 run; the camera stock and un-armed throughout.
+
+## 63 (2026-12-03) — THE T-300 LIVE SESSION: ROUND 0 PASS; ROUND 1a CRASHED THE CAMERA AT THE SYSTEM LEVEL — the USB device vanished mid-payload. The stop rule fired clean; the recovery pass refused (no device); THE CAMERA NEEDS A POWER CYCLE.
+
+**The arc (17:24:41 -> 17:24:54, 13 seconds):** the S4 pre-flight PASS (the m2 + m2s image
+checks + the audit + the emulation + the build validation); the reconnect + OpenSession OK; **THE
+.BRN GUARD PASS** (11 card objects enumerated, no '.brn'; the owner's attestation on record);
+**ROUND 0 (the re-pin) PASS** — verdict PASS, n=2, the strict free-head contract held
+(free_head 0x40E62CA0 == saved_r1), the read-back MATCHED, the restore verified. **ROUND 1a's
+arming all PASS** — P0/P0b/P1 (32 k1 image + 26 request blocks written), the merged-gadget ARM,
+**the m2s ARM 0x124A <- 0x40E4EF10: PASS** — then **the trigger's ordinary 0x1008 reply TIMED
+OUT mid-payload, and the follow-up restore read timed out with it.** The driver stopped clean
+(rc=1); the traceback shows the first timeout in the P3 trigger read and the second in the
+tool's restore path — **the payload was EXECUTING when the transport died.**
+
+**The read-only recovery (the §46 lesson, applied immediately): REFUSED — the device is GONE
+from the bus** ("No such device (it may have been disconnected)" on all three attempts). This is
+beyond the m2w's w45 wedge class (three camera crashes that kept USB enumerable): **the m2s's
+first live execution killed the USB stack itself** — a system-level death during the payload's
+LDRH read of [0x10004054, 0x10004056), the first-ever APP-context access of the strap window.
+
+**The honest state:** the camera is DOWN (USB dead) and needs the owner's POWER CYCLE. The
+payload was READ-ONLY (no writes in flight; the NAND untouched); after the power cycle the RAM
+clears and the camera returns to stock — the armed hook clears with it. Nothing persistent was
+written; the crash was the execution context's death, not a flash event.
+
+**THE EPISTEMOLOGICAL RECORD (the T-101 lesson, live again):** every offline gate passed — the
+audit (51), the S4 emulation (52), the build validation (26), the independent validation (258
+checks, its own interpreter, its own planted defects that bite) — and the live execution still
+crashed. The gates are NECESSARY, not SUFFICIENT: they proved the image's semantics against the
+modelled world; the device's live behaviour at the strap window is outside the model. This is
+exactly why every live round runs behind the owner's explicit go, the stop rules, and the
+read-only recovery discipline.
+
+**The candidate classes (for the crash analysis, NOT conclusions):** (1) the strap register's
+live behaviour under the payload's read — the T-299 census showed the APP reads 0x10004054 at 4
+sites ROUTINELY, but the payload's read runs in the PTP-thread hook context, and the strap
+window's descriptor [L1[0x100] = 0x10010417, Shareable Device] may carry live-hardware read
+semantics the static census cannot see; (2) the m2s's install span (0x200, 32 blocks) extends
+0x40 beyond the m4i's live-proven 0x1C0 end — inside the censused gap per the records, but the
+census's own limits apply; (3) the middle's live behaviour — the emulation's model of the strap
+reads as plain memory is the gap between the model and the device. The m2s's LIVE route is
+SUSPENDED pending the owner's decision; NO further live rounds run without the owner's explicit
+word. The camera: power-cycle it; confirm it boots stock.

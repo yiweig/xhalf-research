@@ -1,0 +1,10 @@
+reconnect: T-300 recovery: read-only, no writes
+reconnect: attempt 1/3 failed: [Errno 60] Operation timed out
+reconnect: attempt 2/3 failed: [Errno 19] No such device (it may have been disconnected)
+reconnect: attempt 3/3 failed: [Errno 19] No such device (it may have been disconnected)
+Traceback (most recent call last):
+  File "/tmp/t300_recovery.py", line 19, in <module>
+    link.reconnect("T-300 recovery: read-only, no writes")
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 2547, in reconnect
+    raise LinkLost(f"no session after {budget} attempts: {last}")
+sidc.LinkLost: no session after 3 attempts: [Errno 19] No such device (it may have been disconnected)
