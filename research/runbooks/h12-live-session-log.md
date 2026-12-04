@@ -1,5 +1,10 @@
 # H12 live-session log (the operational record)
 
+> **Privacy scrub (2026-12-04, before external sharing).** Device-unique identifiers and the
+> camera's AP passphrase are redacted as `[redacted]`. No technical claim changed: the
+> passphrase is still recorded as *exposed in a plaintext GATT read* (that is the finding),
+> and the SSID still appears and remains host-triggerable. Values were removed, properties kept.
+
 **Approvals:** the owner approved the hardware session 2026-11-23 ("connect the
 camera and try things"), then asked the lead to drive it live over the cable.
 Scope: the runbook's Phases 0–3 (passive / reversible / restorable RTC writes);
@@ -30,14 +35,14 @@ own go. The owner's machine: this Mac; the lead drives all software.
    path F65 missed). The owner reports everything else on the camera is normal.
 5. **The WiFi edge.** The camera's connections menu offers pairing (no manual
    WiFi toggle — matches the map's UI-gated AP-start). With the FUJIFILM X app
-   on the owner's phone: the camera's AP comes up as **`FUJIFILM-X-HF1-0976`**
-   (rssi -31), password `5+TTJRA80x7uO25uZ8BA`. The phone joins it.
+   on the owner's phone: the camera's AP comes up as **`FUJIFILM-X-HF1-[redacted]`**
+   (rssi -31), passphrase `[redacted]`. The phone joins it.
    - The Mac CANNOT join while the phone is connected (`-3913 tmpErr` on both
      the networksetup and the CoreWLAN `associate` paths).
    - The moment the phone's WiFi drops, **the camera tears the AP down** —
      the network is single-client and app-connection-gated (a live confirmation
      of the map's pairing-driven AP lifecycle).
-   - While the Mac (wrongly) sat on the home XFINITY net, the scan of
+   - While the Mac (wrongly) sat on the owner's home network, the scan of
      10.0.0.1 was the home router (not the camera) — corrected; no camera
      network was ever scanned from inside.
 
@@ -79,10 +84,10 @@ manufacturer id 1240 (Microchip) with empty payload; mtu 515 on connect (no bond
 
 | Service | Chars (props) | Live-read values |
 |---|---|---|
-| `0000180a` device-info | 2a29/2a24/2a25/2a27/2a26/2a28 (read) | FUJIFILM / X-HF1 / serial `5F800976` / hw `0000` / **fw `2.0006`** / sw `0000` |
-| `117c4142-edd4-4c77-8696-dd18eebb770a` | 5 read chars | `Y-057661`; **`9C-B8-B4-FD-E8-2E`** (AMPAK OUI = the camera's own WiFi-module MAC); config blobs (zeros/0xFF padding); 240B `a58022d3` |
+| `0000180a` device-info | 2a29/2a24/2a25/2a27/2a26/2a28 (read) | FUJIFILM / X-HF1 / serial `[redacted]` / hw `0000` / **fw `2.0006`** / sw `0000` |
+| `117c4142-edd4-4c77-8696-dd18eebb770a` | 5 read chars | `[redacted]`; **`[redacted]`** (AMPAK OUI = the camera's own WiFi-module MAC); config blobs (zeros/0xFF padding); 240B `a58022d3` |
 | `91f1de68-dff6-466e-8b65-ff13b0f16fb8` | 2 write; 1 write+indicate (`ab835737`); `f557d96b` (read+write) | `f557d96b` read = `70 27 d6 19` (4B nonce/key?) |
-| `4e941240-d01d-46b9-a5ea-67636806830b` | `bf6dc9cf` r+w+n; `aab609c4` r+w+n; `c95d91ae` r+w+n; `e809256a` r | **SSID `FUJIFILM-X-HF1-0976`** (bf6dc9cf); state words `0100`/`0a00`; **WPA password `5+TTJRA80x7uO25uZ8BA` in a plaintext GATT read** (e809256a) |
+| `4e941240-d01d-46b9-a5ea-67636806830b` | `bf6dc9cf` r+w+n; `aab609c4` r+w+n; `c95d91ae` r+w+n; `e809256a` r | **SSID `FUJIFILM-X-HF1-[redacted]`** (bf6dc9cf); state words `0100`/`0a00`; **WPA passphrase exposed in a plaintext GATT read** (e809256a) |
 | `4c0020fe-f3b6-40de-acc9-77d129067b14` | 4 r+n/i; 1 r | state words (`0040`, `0100`×3, `0000`) |
 | `6514eb81-4e8f-458d-aa2a-e691336cdfac` | 2 write (`600655e6`, `b1307521`) | — |
 | `e872b11f-d526-4ae1-9bb4-89a99d48fa59` | 1 write (`c52edbce`) | — |
@@ -452,7 +457,7 @@ FAT32/DCIM, ejected cleanly), camera booted normally with the card in, THEN the 
 1. **THE GATE IS ARMED — F79's activation is LIVE-CONFIRMED on the normal cable-in path**
    (U1's attach-route caveat closes for this flow: the ops registered in this exact
    USB-PTP session; every read answered `0x2001` with the 5-param reply shape).
-2. **The COLDDATA record (all 0x400 B, this unit's live content):** serial `5F800976`
+2. **The COLDDATA record (all 0x400 B, this unit's live content):** serial `[redacted]`
    embedded at +0x24 (ASCII, matching the BLE dump); `000808` at +0x12; calibration-ish
    fields through +0x2xx; two identical 16-B structs at +0x3CC/+0x3DC. **b0=0x00, b1=0x00
    → byte-1 bit-3 (D) = 0** — under the F71 conjunction (validated T-188: the next-boot

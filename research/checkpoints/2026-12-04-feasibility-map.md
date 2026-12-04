@@ -20,7 +20,8 @@
 > - **N12:** `RawCBootGet` has 6 callers, not 3.
 > - **Five existing-test defects** are recorded, with replacement tests in T-305; the original tests were not edited.
 >
-> The current H13 state is the 2026-12-04 header on XHF-27.
+> The current H13 state is the **appended `H13 CURRENT STATE` note at the end of §3**; the same
+> content is on XHF-27 for readers with Linear access.
 
 
 **What this is.** AGENTS.md's success criterion for this phase is "a validated, bounded
@@ -213,6 +214,43 @@ reads `UNKNOWN (T-032/T-033)`, which predates T-297/T-300/T-302):
 > the standing .brn rule forbids the test on this camera. Open: the boot ROM's selection
 > (unheld), the RawCBoot records' content (device-side), and the :DEF_FW1-vs-:DEF_FW2
 > runtime reading (PROVISIONAL).**
+
+---
+
+> **H13 CURRENT STATE — appended 2026-12-04, after the owner's item-C regrade.** This supersedes
+> the "Proposed regrade" immediately above and the ISP-as-the-answer framing in §1 and the §3
+> rows. The rows are preserved unchanged as the historical record. Grade today: **PROVISIONAL** —
+> a static model, independently validated, never run on a camera. Not CONFIRMED.
+>
+> **The claim.** On this unit (blank strap name, T-300), a main-boot failure reaches the card
+> path, and a non-empty `D:\firmware.brn` is opened, read whole, DMA-copied to `0x40000000`, and
+> entered at **file offset `0x200`** with **no magic, length, checksum, signature or entry-field
+> check**. The recovery image would therefore be the *raw main-application image*, not the
+> `FPUPDATE.DAT` container: the stock 2.00 APP slice would **pass** the loader's conditions in
+> the model. Evidence: `research/disassembly/T-308-f270-plainfile.md` (@ `9996f3f`) and
+> `research/validation/T-309.md` (@ `9295561`); the third audit of the F107 routing is
+> `research/audits/h13-c3b-third-audit-2026-12-04.md` (@ `fdfd9f9`); the bit-7 tension did not
+> overturn the model (`research/disassembly/T-312-bit7.md` @ `8db00d8`,
+> `research/validation/T-312.md` @ `f697f87`).
+>
+> **What is NOT established.** "Passes `0x4000F270`" is not "boots": what the APP does when
+> started this way has not been analysed. Open: the heap bound (the image is 14.2 MiB),
+> `blx 0xB34(base,size)` between the copy and the jump (UNKNOWN — outside both held slices, and
+> it could veto only by not returning), the malloc/alignment assumptions, which core runs the
+> handoff, and a fully quiesced interrupt controller at the jump.
+>
+> **Hazards.** The success path writes no flash. The **rejection** path is not inert: it runs RTC
+> init (`0x40069374`) — a persistent RTC write, possibly a clock reset — behind a once-guard
+> whose state is UNKNOWN (T-309 defect D-1). And the trigger file is a `.brn` on the card, so the
+> standing rule still forbids the test: this is a genuine-repair-only, owner-decision route. The
+> safe test bench named in the record is the UART monitor's `boot <file>`, which enters the same
+> function.
+>
+> **The card ISP** remains a real mechanism (`research/disassembly/T-302-b-brn-recovery.md` +
+> `research/validation/T-302.md`, F105): it accepts the `FPUPDATE.DAT` container unchanged,
+> rewrites the APP slot and the NAND RSV header, and never rewrites the first stage. But it is
+> **not automatic on this unit** (F107), it needs a strap-supplied `.brn` name, and it can reject
+> a container *after* writing (F108).
 
 ---
 

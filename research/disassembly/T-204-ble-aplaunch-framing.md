@@ -474,7 +474,7 @@ descriptor; nothing else is needed.
 
 * Preconditions: the phone app's BLE link released (the camera's BLE server is
   single-connection in practice), no system-file writes, AP scan from the Mac.
-* PASS: SSID `FUJIFILM-X-HF1-0976` appears **without** the app driving it; then the Mac
+* PASS: SSID `FUJIFILM-X-HF1-[redacted]` appears **without** the app driving it; then the Mac
   can join (the `-3913` race is irrelevant once the AP is up from the host).
 * FAIL: no AP → the write did not reach the server (try ATT Write Request vs Write
   Command; try `05 00`; try the echo first). A second FAIL shape — the AP comes up but
@@ -719,7 +719,7 @@ Ordered by expected information gain per attempt, all cheap and reversible:
    (§11.3).
 5. **Record the discriminators**: (a) does the screen leave pairing and show the error page
    *immediately* (R2) or does nothing change (R1)? (b) does the SSID appear at all
-   (`FUJIFILM-X-HF1-0976`)? (c) does an indication arrive on `ab835737`? (d) does a second
+   (`FUJIFILM-X-HF1-[redacted]`)? (c) does an indication arrive on `ab835737`? (d) does a second
    `03 00` produce a different screen? Those four answers separate R1 / R2 / "AP up but app
    never connected" without any firmware change.
 
