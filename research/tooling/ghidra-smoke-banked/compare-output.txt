@@ -1,0 +1,164 @@
+normalizer selftest: 5 must-differ + 2 must-match, 0 failures []
+
+== APP: 88 words
+40000ee0 e121f303 ref=msr sp_irq, r3         ghidra=<undefined>            capstone=msr sp_irq, r3         llvm7ve=msr	sp_irq, r3         llvm8a=msr	sp_irq, r3         miss=G---
+40000ee4 e12df202 ref=msr sp_fiq, r2         ghidra=<undefined>            capstone=msr sp_fiq, r2         llvm7ve=msr	sp_fiq, r2         llvm8a=msr	sp_fiq, r2         miss=G---
+40000ee8 e125f302 ref=msr sp_abt, r2         ghidra=<undefined>            capstone=msr sp_abt, r2         llvm7ve=msr	sp_abt, r2         llvm8a=msr	sp_abt, r2         miss=G---
+40000eec e127f302 ref=msr sp_und, r2         ghidra=<undefined>            capstone=msr sp_und, r2         llvm7ve=msr	sp_und, r2         llvm8a=msr	sp_und, r2         miss=G---
+40001734 e121f303 ref=msr sp_irq, r3         ghidra=<undefined>            capstone=msr sp_irq, r3         llvm7ve=msr	sp_irq, r3         llvm8a=msr	sp_irq, r3         miss=G---
+40001738 e12df202 ref=msr sp_fiq, r2         ghidra=<undefined>            capstone=msr sp_fiq, r2         llvm7ve=msr	sp_fiq, r2         llvm8a=msr	sp_fiq, r2         miss=G---
+4000173c e125f302 ref=msr sp_abt, r2         ghidra=<undefined>            capstone=msr sp_abt, r2         llvm7ve=msr	sp_abt, r2         llvm8a=msr	sp_abt, r2         miss=G---
+40001740 e127f302 ref=msr sp_und, r2         ghidra=<undefined>            capstone=msr sp_und, r2         llvm7ve=msr	sp_und, r2         llvm8a=msr	sp_und, r2         miss=G---
+40001908 1140c300 ref=mrsne r12, spsr_irq    ghidra=<undefined>            capstone=mrsne ip, spsr_irq     llvm7ve=mrsne	r12, SPSR_irq    llvm8a=mrsne	r12, SPSR_irq    miss=G---
+40001910 11003300 ref=mrsne r3, lr_irq       ghidra=<undefined>            capstone=mrsne r3, lr_irq       llvm7ve=mrsne	r3, lr_irq       llvm8a=mrsne	r3, lr_irq       miss=G---
+4000199c e1051200 ref=mrs r1, sp_usr         ghidra=<undefined>            capstone=mrs r1, sp_usr         llvm7ve=mrs	r1, sp_usr         llvm8a=mrs	r1, sp_usr         miss=G---
+400019a8 e140c300 ref=mrs r12, spsr_irq      ghidra=<undefined>            capstone=mrs ip, spsr_irq       llvm7ve=mrs	r12, SPSR_irq      llvm8a=mrs	r12, SPSR_irq      miss=G---
+400019ac e100e300 ref=mrs r14, lr_irq        ghidra=<undefined>            capstone=mrs lr, lr_irq         llvm7ve=mrs	lr, lr_irq         llvm8a=mrs	lr, lr_irq         miss=G---
+400019b0 e125f203 ref=msr sp_usr, r3         ghidra=<undefined>            capstone=msr sp_usr, r3         llvm7ve=msr	sp_usr, r3         llvm8a=msr	sp_usr, r3         miss=G---
+400019c0 e1051200 ref=mrs r1, sp_usr         ghidra=<undefined>            capstone=mrs r1, sp_usr         llvm7ve=mrs	r1, sp_usr         llvm8a=mrs	r1, sp_usr         miss=G---
+400019c4 e1402300 ref=mrs r2, spsr_irq       ghidra=<undefined>            capstone=mrs r2, spsr_irq       llvm7ve=mrs	r2, SPSR_irq       llvm8a=mrs	r2, SPSR_irq       miss=G---
+400019c8 e1003300 ref=mrs r3, lr_irq         ghidra=<undefined>            capstone=mrs r3, lr_irq         llvm7ve=mrs	r3, lr_irq         llvm8a=mrs	r3, lr_irq         miss=G---
+400019e0 e125f201 ref=msr sp_usr, r1         ghidra=<undefined>            capstone=msr sp_usr, r1         llvm7ve=msr	sp_usr, r1         llvm8a=msr	sp_usr, r1         miss=G---
+40001af8 e125f203 ref=msr sp_usr, r3         ghidra=<undefined>            capstone=msr sp_usr, r3         llvm7ve=msr	sp_usr, r3         llvm8a=msr	sp_usr, r3         miss=G---
+40001b04 e125f201 ref=msr sp_usr, r1         ghidra=<undefined>            capstone=msr sp_usr, r1         llvm7ve=msr	sp_usr, r1         llvm8a=msr	sp_usr, r1         miss=G---
+40001b7c 01003300 ref=mrseq r3, lr_irq       ghidra=<undefined>            capstone=mrseq r3, lr_irq       llvm7ve=mrseq	r3, lr_irq       llvm8a=mrseq	r3, lr_irq       miss=G---
+40001b98 0140c300 ref=mrseq r12, spsr_irq    ghidra=<undefined>            capstone=mrseq ip, spsr_irq     llvm7ve=mrseq	r12, SPSR_irq    llvm8a=mrseq	r12, SPSR_irq    miss=G---
+40601414 01000200 ref=mrseq r0, r8_usr       ghidra=<undefined>            capstone=mrseq r0, r8_usr       llvm7ve=mrseq	r0, r8_usr       llvm8a=mrseq	r0, r8_usr       miss=G---
+40601438 01001300 ref=mrseq r1, lr_irq       ghidra=<undefined>            capstone=mrseq r1, lr_irq       llvm7ve=mrseq	r1, lr_irq       llvm8a=mrseq	r1, lr_irq       miss=G---
+40601444 01001200 ref=mrseq r1, r8_usr       ghidra=<undefined>            capstone=mrseq r1, r8_usr       llvm7ve=mrseq	r1, r8_usr       llvm8a=mrseq	r1, r8_usr       miss=G---
+4060145c 01002200 ref=mrseq r2, r8_usr       ghidra=<undefined>            capstone=mrseq r2, r8_usr       llvm7ve=mrseq	r2, r8_usr       llvm8a=mrseq	r2, r8_usr       miss=G---
+406015a8 01000300 ref=mrseq r0, lr_irq       ghidra=<undefined>            capstone=mrseq r0, lr_irq       llvm7ve=mrseq	r0, lr_irq       llvm8a=mrseq	r0, lr_irq       miss=G---
+4090da58 414dd300 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+4096d1c4 01000200 ref=mrseq r0, r8_usr       ghidra=<undefined>            capstone=mrseq r0, r8_usr       llvm7ve=mrseq	r0, r8_usr       llvm8a=mrseq	r0, r8_usr       miss=G---
+4098c428 01057300 ref=mrseq r7, sp_abt       ghidra=<undefined>            capstone=mrseq r7, sp_abt       llvm7ve=mrseq	r7, sp_abt       llvm8a=mrseq	r7, sp_abt       miss=G---
+4098c920 01011300 ref=mrseq r1, sp_irq       ghidra=<undefined>            capstone=mrseq r1, sp_irq       llvm7ve=mrseq	r1, sp_irq       llvm8a=mrseq	r1, sp_irq       miss=G---
+4098d048 0103d300 ref=mrseq r13, sp_svc      ghidra=<undefined>            capstone=mrseq sp, sp_svc       llvm7ve=mrseq	sp, sp_svc       llvm8a=mrseq	sp, sp_svc       miss=G---
+4098d4b4 01036300 ref=mrseq r6, sp_svc       ghidra=<undefined>            capstone=mrseq r6, sp_svc       llvm7ve=mrseq	r6, sp_svc       llvm8a=mrseq	r6, sp_svc       miss=G---
+4098d4d0 01081200 ref=mrseq r1, r8_fiq       ghidra=<undefined>            capstone=mrseq r1, r8_fiq       llvm7ve=mrseq	r1, r8_fiq       llvm8a=mrseq	r1, r8_fiq       miss=G---
+4098d4ec 010c0200 ref=mrseq r0, r12_fiq      ghidra=<undefined>            capstone=mrseq r0, r12_fiq      llvm7ve=mrseq	r0, r12_fiq      llvm8a=mrseq	r0, r12_fiq      miss=G---
+4098d508 010f5200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+4098fafc 010f0300 ref=mrseq r0, sp_hyp       ghidra=<undefined>            capstone=mrseq r0, sp_hyp       llvm7ve=mrseq	r0, sp_hyp       llvm8a=mrseq	r0, sp_hyp       miss=G---
+40990160 010f3200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+409956a8 01057300 ref=mrseq r7, sp_abt       ghidra=<undefined>            capstone=mrseq r7, sp_abt       llvm7ve=mrseq	r7, sp_abt       llvm8a=mrseq	r7, sp_abt       miss=G---
+40995ba0 01011300 ref=mrseq r1, sp_irq       ghidra=<undefined>            capstone=mrseq r1, sp_irq       llvm7ve=mrseq	r1, sp_irq       llvm8a=mrseq	r1, sp_irq       miss=G---
+409962c8 0103d300 ref=mrseq r13, sp_svc      ghidra=<undefined>            capstone=mrseq sp, sp_svc       llvm7ve=mrseq	sp, sp_svc       llvm8a=mrseq	sp, sp_svc       miss=G---
+40996734 01036300 ref=mrseq r6, sp_svc       ghidra=<undefined>            capstone=mrseq r6, sp_svc       llvm7ve=mrseq	r6, sp_svc       llvm8a=mrseq	r6, sp_svc       miss=G---
+40996750 01081200 ref=mrseq r1, r8_fiq       ghidra=<undefined>            capstone=mrseq r1, r8_fiq       llvm7ve=mrseq	r1, r8_fiq       llvm8a=mrseq	r1, r8_fiq       miss=G---
+4099676c 010c0200 ref=mrseq r0, r12_fiq      ghidra=<undefined>            capstone=mrseq r0, r12_fiq      llvm7ve=mrseq	r0, r12_fiq      llvm8a=mrseq	r0, r12_fiq      miss=G---
+40996788 010f5200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40998d7c 010f0300 ref=mrseq r0, sp_hyp       ghidra=<undefined>            capstone=mrseq r0, sp_hyp       llvm7ve=mrseq	r0, sp_hyp       llvm8a=mrseq	r0, sp_hyp       miss=G---
+409993e0 010f3200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+4099ce6c 01041200 ref=mrseq r1, r12_usr      ghidra=<undefined>            capstone=mrseq r1, r12_usr      llvm7ve=mrseq	r1, r12_usr      llvm8a=mrseq	r1, r12_usr      miss=G---
+4099ce88 01082300 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40ae2ecc 01050300 ref=mrseq r0, sp_abt       ghidra=<undefined>            capstone=mrseq r0, sp_abt       llvm7ve=mrseq	r0, sp_abt       llvm8a=mrseq	r0, sp_abt       miss=G---
+40aeb194 01000300 ref=mrseq r0, lr_irq       ghidra=<undefined>            capstone=mrseq r0, lr_irq       llvm7ve=mrseq	r0, lr_irq       llvm8a=mrseq	r0, lr_irq       miss=G---
+40afada8 41475200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40afc068 414e5300 ref=mrsmi r5, spsr_hyp     ghidra=<undefined>            capstone=mrsmi r5, spsr_hyp     llvm7ve=mrsmi	r5, SPSR_hyp     llvm8a=mrsmi	r5, SPSR_hyp     miss=G---
+40afc0cc 414e5300 ref=mrsmi r5, spsr_hyp     ghidra=<undefined>            capstone=mrsmi r5, spsr_hyp     llvm7ve=mrsmi	r5, SPSR_hyp     llvm8a=mrsmi	r5, SPSR_hyp     miss=G---
+40b0f988 414e5300 ref=mrsmi r5, spsr_hyp     ghidra=<undefined>            capstone=mrsmi r5, spsr_hyp     llvm7ve=mrsmi	r5, SPSR_hyp     llvm8a=mrsmi	r5, SPSR_hyp     miss=G---
+40b30604 01000200 ref=mrseq r0, r8_usr       ghidra=<undefined>            capstone=mrseq r0, r8_usr       llvm7ve=mrseq	r0, r8_usr       llvm8a=mrseq	r0, r8_usr       miss=G---
+40b5b80c 31445300 ref=mrslo r5, spsr_abt     ghidra=<undefined>            capstone=mrslo r5, spsr_abt     llvm7ve=mrslo	r5, SPSR_abt     llvm8a=mrslo	r5, SPSR_abt     miss=G---
+40b90034 01000200 ref=mrseq r0, r8_usr       ghidra=<undefined>            capstone=mrseq r0, r8_usr       llvm7ve=mrseq	r0, r8_usr       llvm8a=mrseq	r0, r8_usr       miss=G---
+40b93700 414e5300 ref=mrsmi r5, spsr_hyp     ghidra=<undefined>            capstone=mrsmi r5, spsr_hyp     llvm7ve=mrsmi	r5, SPSR_hyp     llvm8a=mrsmi	r5, SPSR_hyp     miss=G---
+40b93758 414e5300 ref=mrsmi r5, spsr_hyp     ghidra=<undefined>            capstone=mrsmi r5, spsr_hyp     llvm7ve=mrsmi	r5, SPSR_hyp     llvm8a=mrsmi	r5, SPSR_hyp     miss=G---
+40b9cdc0 61436200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40b9ce24 61426200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40b9d45c 614d6200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40bb3610 41455200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40bcf7e4 01000300 ref=mrseq r0, lr_irq       ghidra=<undefined>            capstone=mrseq r0, lr_irq       llvm7ve=mrseq	r0, lr_irq       llvm8a=mrseq	r0, lr_irq       miss=G---
+40bd34c4 614d6200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40be369c 11011300 ref=mrsne r1, sp_irq       ghidra=<undefined>            capstone=mrsne r1, sp_irq       llvm7ve=mrsne	r1, sp_irq       llvm8a=mrsne	r1, sp_irq       miss=G---
+40c07de4 61422200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40d70ccc 01000300 ref=mrseq r0, lr_irq       ghidra=<undefined>            capstone=mrseq r0, lr_irq       llvm7ve=mrseq	r0, lr_irq       llvm8a=mrseq	r0, lr_irq       miss=G---
+40d70f8c 01000200 ref=mrseq r0, r8_usr       ghidra=<undefined>            capstone=mrseq r0, r8_usr       llvm7ve=mrseq	r0, r8_usr       llvm8a=mrseq	r0, r8_usr       miss=G---
+40d7160c 01000200 ref=mrseq r0, r8_usr       ghidra=<undefined>            capstone=mrseq r0, r8_usr       llvm7ve=mrseq	r0, r8_usr       llvm8a=mrseq	r0, r8_usr       miss=G---
+40e06ec8 41455200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40e07afc 41464300 ref=mrsmi r4, spsr_und     ghidra=<undefined>            capstone=mrsmi r4, spsr_und     llvm7ve=mrsmi	r4, SPSR_und     llvm8a=mrsmi	r4, SPSR_und     miss=G---
+40e0f67c 61480200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40e0fc94 61420200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40e100a4 614d0200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40e105b8 61440200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40e2840c 01431200 ref=<reserved/undef>       ghidra=<undefined>            capstone=<undefined>            llvm7ve=<undefined>            llvm8a=<undefined>            miss=----
+40e2cd5c 71064300 ref=mrsvc r4, lr_und       ghidra=<undefined>            capstone=mrsvc r4, lr_und       llvm7ve=mrsvc	r4, lr_und       llvm8a=mrsvc	r4, lr_und       miss=G---
+40e2d4d4 710c2300 ref=mrsvc r2, lr_mon       ghidra=<undefined>            capstone=mrsvc r2, lr_mon       llvm7ve=mrsvc	r2, lr_mon       llvm8a=mrsvc	r2, lr_mon       miss=G---
+40e35868 01050300 ref=mrseq r0, sp_abt       ghidra=<undefined>            capstone=mrseq r0, sp_abt       llvm7ve=mrseq	r0, sp_abt       llvm8a=mrseq	r0, sp_abt       miss=G---
+40e35d38 01030200 ref=mrseq r0, r11_usr      ghidra=<undefined>            capstone=mrseq r0, r11_usr      llvm7ve=mrseq	r0, r11_usr      llvm8a=mrseq	r0, r11_usr      miss=G---
+40e35fdc 01010200 ref=mrseq r0, r9_usr       ghidra=<undefined>            capstone=mrseq r0, r9_usr       llvm7ve=mrseq	r0, r9_usr       llvm8a=mrseq	r0, r9_usr       miss=G---
+40e36010 01000200 ref=mrseq r0, r8_usr       ghidra=<undefined>            capstone=mrseq r0, r8_usr       llvm7ve=mrseq	r0, r8_usr       llvm8a=mrseq	r0, r8_usr       miss=G---
+40e36054 01020200 ref=mrseq r0, r10_usr      ghidra=<undefined>            capstone=mrseq r0, r10_usr      llvm7ve=mrseq	r0, r10_usr      llvm8a=mrseq	r0, r10_usr      miss=G---
+40e36138 01010200 ref=mrseq r0, r9_usr       ghidra=<undefined>            capstone=mrseq r0, r9_usr       llvm7ve=mrseq	r0, r9_usr       llvm8a=mrseq	r0, r9_usr       miss=G---
+40e36150 01000200 ref=mrseq r0, r8_usr       ghidra=<undefined>            capstone=mrseq r0, r8_usr       llvm7ve=mrseq	r0, r8_usr       llvm8a=mrseq	r0, r8_usr       miss=G---
+40e3617c 01020200 ref=mrseq r0, r10_usr      ghidra=<undefined>            capstone=mrseq r0, r10_usr      llvm7ve=mrseq	r0, r10_usr      llvm8a=mrseq	r0, r10_usr      miss=G---
+   APP agreement with the DDI0406C table: {'ghidra_ok': 19, 'capstone_ok': 88, 'llvm_v7ve_ok': 88, 'llvm_v8a_ok': 88, 'n': 88}
+
+== UPD: 0 words
+   UPD agreement with the DDI0406C table: {'ghidra_ok': 0, 'capstone_ok': 0, 'llvm_v7ve_ok': 0, 'llvm_v8a_ok': 0, 'n': 0}
+
+== CTL: 128 words
+40000000 e120f203 ref=msr r8_usr, r3         ghidra=<undefined>            capstone=msr r8_usr, r3         llvm7ve=msr	r8_usr, r3         llvm8a=msr	r8_usr, r3         miss=G---
+40000004 e1005200 ref=mrs r5, r8_usr         ghidra=<undefined>            capstone=mrs r5, r8_usr         llvm7ve=mrs	r5, r8_usr         llvm8a=mrs	r5, r8_usr         miss=G---
+40000008 e121f203 ref=msr r9_usr, r3         ghidra=<undefined>            capstone=msr r9_usr, r3         llvm7ve=msr	r9_usr, r3         llvm8a=msr	r9_usr, r3         miss=G---
+4000000c e1015200 ref=mrs r5, r9_usr         ghidra=<undefined>            capstone=mrs r5, r9_usr         llvm7ve=mrs	r5, r9_usr         llvm8a=mrs	r5, r9_usr         miss=G---
+40000010 e122f203 ref=msr r10_usr, r3        ghidra=<undefined>            capstone=msr r10_usr, r3        llvm7ve=msr	r10_usr, r3        llvm8a=msr	r10_usr, r3        miss=G---
+40000014 e1025200 ref=mrs r5, r10_usr        ghidra=<undefined>            capstone=mrs r5, r10_usr        llvm7ve=mrs	r5, r10_usr        llvm8a=mrs	r5, r10_usr        miss=G---
+40000018 e123f203 ref=msr r11_usr, r3        ghidra=<undefined>            capstone=msr r11_usr, r3        llvm7ve=msr	r11_usr, r3        llvm8a=msr	r11_usr, r3        miss=G---
+4000001c e1035200 ref=mrs r5, r11_usr        ghidra=<undefined>            capstone=mrs r5, r11_usr        llvm7ve=mrs	r5, r11_usr        llvm8a=mrs	r5, r11_usr        miss=G---
+40000020 e124f203 ref=msr r12_usr, r3        ghidra=<undefined>            capstone=msr r12_usr, r3        llvm7ve=msr	r12_usr, r3        llvm8a=msr	r12_usr, r3        miss=G---
+40000024 e1045200 ref=mrs r5, r12_usr        ghidra=<undefined>            capstone=mrs r5, r12_usr        llvm7ve=mrs	r5, r12_usr        llvm8a=mrs	r5, r12_usr        miss=G---
+40000028 e125f203 ref=msr sp_usr, r3         ghidra=<undefined>            capstone=msr sp_usr, r3         llvm7ve=msr	sp_usr, r3         llvm8a=msr	sp_usr, r3         miss=G---
+4000002c e1055200 ref=mrs r5, sp_usr         ghidra=<undefined>            capstone=mrs r5, sp_usr         llvm7ve=mrs	r5, sp_usr         llvm8a=mrs	r5, sp_usr         miss=G---
+40000030 e126f203 ref=msr lr_usr, r3         ghidra=<undefined>            capstone=msr lr_usr, r3         llvm7ve=msr	lr_usr, r3         llvm8a=msr	lr_usr, r3         miss=G---
+40000034 e1065200 ref=mrs r5, lr_usr         ghidra=<undefined>            capstone=mrs r5, lr_usr         llvm7ve=mrs	r5, lr_usr         llvm8a=mrs	r5, lr_usr         miss=G---
+40000040 e128f203 ref=msr r8_fiq, r3         ghidra=<undefined>            capstone=msr r8_fiq, r3         llvm7ve=msr	r8_fiq, r3         llvm8a=msr	r8_fiq, r3         miss=G---
+40000044 e1085200 ref=mrs r5, r8_fiq         ghidra=<undefined>            capstone=mrs r5, r8_fiq         llvm7ve=mrs	r5, r8_fiq         llvm8a=mrs	r5, r8_fiq         miss=G---
+40000048 e129f203 ref=msr r9_fiq, r3         ghidra=<undefined>            capstone=msr r9_fiq, r3         llvm7ve=msr	r9_fiq, r3         llvm8a=msr	r9_fiq, r3         miss=G---
+4000004c e1095200 ref=mrs r5, r9_fiq         ghidra=<undefined>            capstone=mrs r5, r9_fiq         llvm7ve=mrs	r5, r9_fiq         llvm8a=mrs	r5, r9_fiq         miss=G---
+40000050 e12af203 ref=msr r10_fiq, r3        ghidra=<undefined>            capstone=msr r10_fiq, r3        llvm7ve=msr	r10_fiq, r3        llvm8a=msr	r10_fiq, r3        miss=G---
+40000054 e10a5200 ref=mrs r5, r10_fiq        ghidra=<undefined>            capstone=mrs r5, r10_fiq        llvm7ve=mrs	r5, r10_fiq        llvm8a=mrs	r5, r10_fiq        miss=G---
+40000058 e12bf203 ref=msr r11_fiq, r3        ghidra=<undefined>            capstone=msr r11_fiq, r3        llvm7ve=msr	r11_fiq, r3        llvm8a=msr	r11_fiq, r3        miss=G---
+4000005c e10b5200 ref=mrs r5, r11_fiq        ghidra=<undefined>            capstone=mrs r5, r11_fiq        llvm7ve=mrs	r5, r11_fiq        llvm8a=mrs	r5, r11_fiq        miss=G---
+40000060 e12cf203 ref=msr r12_fiq, r3        ghidra=<undefined>            capstone=msr r12_fiq, r3        llvm7ve=msr	r12_fiq, r3        llvm8a=msr	r12_fiq, r3        miss=G---
+40000064 e10c5200 ref=mrs r5, r12_fiq        ghidra=<undefined>            capstone=mrs r5, r12_fiq        llvm7ve=mrs	r5, r12_fiq        llvm8a=mrs	r5, r12_fiq        miss=G---
+40000068 e12df203 ref=msr sp_fiq, r3         ghidra=<undefined>            capstone=msr sp_fiq, r3         llvm7ve=msr	sp_fiq, r3         llvm8a=msr	sp_fiq, r3         miss=G---
+4000006c e10d5200 ref=mrs r5, sp_fiq         ghidra=<undefined>            capstone=mrs r5, sp_fiq         llvm7ve=mrs	r5, sp_fiq         llvm8a=mrs	r5, sp_fiq         miss=G---
+40000070 e12ef203 ref=msr lr_fiq, r3         ghidra=<undefined>            capstone=msr lr_fiq, r3         llvm7ve=msr	lr_fiq, r3         llvm8a=msr	lr_fiq, r3         miss=G---
+40000074 e10e5200 ref=mrs r5, lr_fiq         ghidra=<undefined>            capstone=mrs r5, lr_fiq         llvm7ve=mrs	r5, lr_fiq         llvm8a=mrs	r5, lr_fiq         miss=G---
+40000080 e120f303 ref=msr lr_irq, r3         ghidra=<undefined>            capstone=msr lr_irq, r3         llvm7ve=msr	lr_irq, r3         llvm8a=msr	lr_irq, r3         miss=G---
+40000084 e1005300 ref=mrs r5, lr_irq         ghidra=<undefined>            capstone=mrs r5, lr_irq         llvm7ve=mrs	r5, lr_irq         llvm8a=mrs	r5, lr_irq         miss=G---
+40000088 e121f303 ref=msr sp_irq, r3         ghidra=<undefined>            capstone=msr sp_irq, r3         llvm7ve=msr	sp_irq, r3         llvm8a=msr	sp_irq, r3         miss=G---
+4000008c e1015300 ref=mrs r5, sp_irq         ghidra=<undefined>            capstone=mrs r5, sp_irq         llvm7ve=mrs	r5, sp_irq         llvm8a=mrs	r5, sp_irq         miss=G---
+40000090 e122f303 ref=msr lr_svc, r3         ghidra=<undefined>            capstone=msr lr_svc, r3         llvm7ve=msr	lr_svc, r3         llvm8a=msr	lr_svc, r3         miss=G---
+40000094 e1025300 ref=mrs r5, lr_svc         ghidra=<undefined>            capstone=mrs r5, lr_svc         llvm7ve=mrs	r5, lr_svc         llvm8a=mrs	r5, lr_svc         miss=G---
+40000098 e123f303 ref=msr sp_svc, r3         ghidra=<undefined>            capstone=msr sp_svc, r3         llvm7ve=msr	sp_svc, r3         llvm8a=msr	sp_svc, r3         miss=G---
+4000009c e1035300 ref=mrs r5, sp_svc         ghidra=<undefined>            capstone=mrs r5, sp_svc         llvm7ve=mrs	r5, sp_svc         llvm8a=mrs	r5, sp_svc         miss=G---
+400000a0 e124f303 ref=msr lr_abt, r3         ghidra=<undefined>            capstone=msr lr_abt, r3         llvm7ve=msr	lr_abt, r3         llvm8a=msr	lr_abt, r3         miss=G---
+400000a4 e1045300 ref=mrs r5, lr_abt         ghidra=<undefined>            capstone=mrs r5, lr_abt         llvm7ve=mrs	r5, lr_abt         llvm8a=mrs	r5, lr_abt         miss=G---
+400000a8 e125f303 ref=msr sp_abt, r3         ghidra=<undefined>            capstone=msr sp_abt, r3         llvm7ve=msr	sp_abt, r3         llvm8a=msr	sp_abt, r3         miss=G---
+400000ac e1055300 ref=mrs r5, sp_abt         ghidra=<undefined>            capstone=mrs r5, sp_abt         llvm7ve=mrs	r5, sp_abt         llvm8a=mrs	r5, sp_abt         miss=G---
+400000b0 e126f303 ref=msr lr_und, r3         ghidra=<undefined>            capstone=msr lr_und, r3         llvm7ve=msr	lr_und, r3         llvm8a=msr	lr_und, r3         miss=G---
+400000b4 e1065300 ref=mrs r5, lr_und         ghidra=<undefined>            capstone=mrs r5, lr_und         llvm7ve=mrs	r5, lr_und         llvm8a=mrs	r5, lr_und         miss=G---
+400000b8 e127f303 ref=msr sp_und, r3         ghidra=<undefined>            capstone=msr sp_und, r3         llvm7ve=msr	sp_und, r3         llvm8a=msr	sp_und, r3         miss=G---
+400000bc e1075300 ref=mrs r5, sp_und         ghidra=<undefined>            capstone=mrs r5, sp_und         llvm7ve=mrs	r5, sp_und         llvm8a=mrs	r5, sp_und         miss=G---
+400000e0 e12cf303 ref=msr lr_mon, r3         ghidra=<undefined>            capstone=msr lr_mon, r3         llvm7ve=msr	lr_mon, r3         llvm8a=msr	lr_mon, r3         miss=G---
+400000e4 e10c5300 ref=mrs r5, lr_mon         ghidra=<undefined>            capstone=mrs r5, lr_mon         llvm7ve=mrs	r5, lr_mon         llvm8a=mrs	r5, lr_mon         miss=G---
+400000e8 e12df303 ref=msr sp_mon, r3         ghidra=<undefined>            capstone=msr sp_mon, r3         llvm7ve=msr	sp_mon, r3         llvm8a=msr	sp_mon, r3         miss=G---
+400000ec e10d5300 ref=mrs r5, sp_mon         ghidra=<undefined>            capstone=mrs r5, sp_mon         llvm7ve=mrs	r5, sp_mon         llvm8a=mrs	r5, sp_mon         miss=G---
+400000f0 e12ef303 ref=msr elr_hyp, r3        ghidra=<undefined>            capstone=msr elr_hyp, r3        llvm7ve=msr	elr_hyp, r3        llvm8a=msr	elr_hyp, r3        miss=G---
+400000f4 e10e5300 ref=mrs r5, elr_hyp        ghidra=<undefined>            capstone=mrs r5, elr_hyp        llvm7ve=mrs	r5, elr_hyp        llvm8a=mrs	r5, elr_hyp        miss=G---
+400000f8 e12ff303 ref=msr sp_hyp, r3         ghidra=<undefined>            capstone=msr sp_hyp, r3         llvm7ve=msr	sp_hyp, r3         llvm8a=msr	sp_hyp, r3         miss=G---
+400000fc e10f5300 ref=mrs r5, sp_hyp         ghidra=<undefined>            capstone=mrs r5, sp_hyp         llvm7ve=mrs	r5, sp_hyp         llvm8a=mrs	r5, sp_hyp         miss=G---
+40000170 e16ef203 ref=msr spsr_fiq, r3       ghidra=<undefined>            capstone=msr spsr_fiq, r3       llvm7ve=msr	SPSR_fiq, r3       llvm8a=msr	SPSR_fiq, r3       miss=G---
+40000174 e14e5200 ref=mrs r5, spsr_fiq       ghidra=<undefined>            capstone=mrs r5, spsr_fiq       llvm7ve=mrs	r5, SPSR_fiq       llvm8a=mrs	r5, SPSR_fiq       miss=G---
+40000180 e160f303 ref=msr spsr_irq, r3       ghidra=<undefined>            capstone=msr spsr_irq, r3       llvm7ve=msr	SPSR_irq, r3       llvm8a=msr	SPSR_irq, r3       miss=G---
+40000184 e1405300 ref=mrs r5, spsr_irq       ghidra=<undefined>            capstone=mrs r5, spsr_irq       llvm7ve=mrs	r5, SPSR_irq       llvm8a=mrs	r5, SPSR_irq       miss=G---
+40000190 e162f303 ref=msr spsr_svc, r3       ghidra=<undefined>            capstone=msr spsr_svc, r3       llvm7ve=msr	SPSR_svc, r3       llvm8a=msr	SPSR_svc, r3       miss=G---
+40000194 e1425300 ref=mrs r5, spsr_svc       ghidra=<undefined>            capstone=mrs r5, spsr_svc       llvm7ve=mrs	r5, SPSR_svc       llvm8a=mrs	r5, SPSR_svc       miss=G---
+400001a0 e164f303 ref=msr spsr_abt, r3       ghidra=<undefined>            capstone=msr spsr_abt, r3       llvm7ve=msr	SPSR_abt, r3       llvm8a=msr	SPSR_abt, r3       miss=G---
+400001a4 e1445300 ref=mrs r5, spsr_abt       ghidra=<undefined>            capstone=mrs r5, spsr_abt       llvm7ve=mrs	r5, SPSR_abt       llvm8a=mrs	r5, SPSR_abt       miss=G---
+400001b0 e166f303 ref=msr spsr_und, r3       ghidra=<undefined>            capstone=msr spsr_und, r3       llvm7ve=msr	SPSR_und, r3       llvm8a=msr	SPSR_und, r3       miss=G---
+400001b4 e1465300 ref=mrs r5, spsr_und       ghidra=<undefined>            capstone=mrs r5, spsr_und       llvm7ve=mrs	r5, SPSR_und       llvm8a=mrs	r5, SPSR_und       miss=G---
+400001e0 e16cf303 ref=msr spsr_mon, r3       ghidra=<undefined>            capstone=msr spsr_mon, r3       llvm7ve=msr	SPSR_mon, r3       llvm8a=msr	SPSR_mon, r3       miss=G---
+400001e4 e14c5300 ref=mrs r5, spsr_mon       ghidra=<undefined>            capstone=mrs r5, spsr_mon       llvm7ve=mrs	r5, SPSR_mon       llvm8a=mrs	r5, SPSR_mon       miss=G---
+400001f0 e16ef303 ref=msr spsr_hyp, r3       ghidra=<undefined>            capstone=msr spsr_hyp, r3       llvm7ve=msr	SPSR_hyp, r3       llvm8a=msr	SPSR_hyp, r3       miss=G---
+400001f4 e14e5300 ref=mrs r5, spsr_hyp       ghidra=<undefined>            capstone=mrs r5, spsr_hyp       llvm7ve=mrs	r5, SPSR_hyp       llvm8a=mrs	r5, SPSR_hyp       miss=G---
+   CTL agreement with the DDI0406C table: {'ghidra_ok': 62, 'capstone_ok': 128, 'llvm_v7ve_ok': 128, 'llvm_v8a_ok': 128, 'n': 128}
