@@ -1,0 +1,127 @@
+T-310 section 2: execute the card-path block from the raw bytes
+========================================================================
+input /Users/yiweigao/Code/scratch/xhalf-research/firmware/extracted/2.00/updater_0x000200-0x0A2C00.bin
+size 666112  sha256 4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976
+
+Callee-saved r4 checks (calls between 0x40000F18 and 0x40001008):
+  0x400881B4 (default-name copy (before r4 is set)): 8 insns, term 400881D0 bx lr
+    push_r4=False pop_r4=False r4_writes=[]
+    preserved=True (does not write r4 at all)
+  0x4007AC04 (log call at 0x40000FE4): 11 insns, term 4007AC2C bx lr
+    push_r4=False pop_r4=False r4_writes=[]
+    preserved=True (does not write r4 at all)
+  0x40041728 (file-exists call at 0x40000FEC): 19 insns, term 40041770 pop {r3, r4, r5, pc}
+    push_r4=True pop_r4=True r4_writes=['4004172C ldr r4, [pc, #0x40]']
+    preserved=True (push/pop restores r4)
+[PASS] r4 survives every intervening call
+
+--- blank-strap default ---
+  strap bytes   : 00 00 00 00 00 00 00 00
+  ext bytes     : 
+  buffer        : 44 3a 5c 66 69 72 6d 77 61 72 65 2e 62 72 6e 00 00 00 00 00  'D:\\firmware.brn'
+  r4 at stop    : 1074790440
+  test probes   : 0x4010001B=66(f)
+  calls         : ['log', 'file_exists', 'GENERIC_0x4000F270']
+  final pc      : 0x4000F270 (loader)
+
+--- blank-strap, strap ext nonzero ---
+  strap bytes   : 00 00 00 00 00 00 00 00
+  ext bytes     : 62 72 6e
+  buffer        : 44 3a 5c 66 69 72 6d 77 61 72 65 2e 62 72 6e 00 00 00 00 00  'D:\\firmware.brn'
+  r4 at stop    : 1074790440
+  test probes   : 0x4010001B=66(f)
+  calls         : ['log', 'file_exists', 'GENERIC_0x4000F270']
+  final pc      : 0x4000F270 (loader)
+
+--- full 8-byte name + brn ---
+  strap bytes   : 66 69 72 6d 77 61 72 65
+  ext bytes     : 62 72 6e
+  buffer        : 44 3a 5c 66 69 72 6d 77 61 72 65 2e 62 72 6e 00 00 00 00 00  'D:\\firmware.brn'
+  r4 at stop    : 1074790448
+  test probes   : 0x40100023=2E(.), 0x40100024=62(b), 0x40100025=72(r), 0x40100026=6E(n)
+  calls         : ['log', 'file_exists', 'pre_isp', 'CARD_ISP_0x4000FC70']
+  final pc      : 0x4000FC70 (loader)
+
+--- full 8-byte name + empty ext ---
+  strap bytes   : 66 69 72 6d 77 61 72 65
+  ext bytes     : 
+  buffer        : 44 3a 5c 66 69 72 6d 77 61 72 65 2e 62 72 6e 00 00 00 00 00  'D:\\firmware.brn'
+  r4 at stop    : 1074790448
+  test probes   : 0x40100023=2E(.), 0x40100024=62(b), 0x40100025=72(r), 0x40100026=6E(n)
+  calls         : ['log', 'file_exists', 'pre_isp', 'CARD_ISP_0x4000FC70']
+  final pc      : 0x4000FC70 (loader)
+
+--- full 8-byte name + txt ---
+  strap bytes   : 66 69 72 6d 77 61 72 65
+  ext bytes     : 74 78 74
+  buffer        : 44 3a 5c 66 69 72 6d 77 61 72 65 2e 74 78 74 00 00 00 00 00  'D:\\firmware.txt'
+  r4 at stop    : 1074790448
+  test probes   : 0x40100023=2E(.), 0x40100024=74(t)
+  calls         : ['log', 'file_exists', 'GENERIC_0x4000F270']
+  final pc      : 0x4000F270 (loader)
+
+--- full 8-byte name + BRN ---
+  strap bytes   : 66 69 72 6d 77 61 72 65
+  ext bytes     : 42 52 4e
+  buffer        : 44 3a 5c 66 69 72 6d 77 61 72 65 2e 42 52 4e 00 00 00 00 00  'D:\\firmware.BRN'
+  r4 at stop    : 1074790448
+  test probes   : 0x40100023=2E(.), 0x40100024=42(B)
+  calls         : ['log', 'file_exists', 'GENERIC_0x4000F270']
+  final pc      : 0x4000F270 (loader)
+
+--- three-byte name + brn ---
+  strap bytes   : 61 62 63 00 00 00 00 00
+  ext bytes     : 62 72 6e
+  buffer        : 44 3a 5c 61 62 63 2e 62 72 6e 00 2e 62 72 6e 00 00 00 00 00  'D:\\abc.brn'
+  r4 at stop    : 1074790443
+  test probes   : 0x4010001E=2E(.), 0x4010001F=62(b), 0x40100020=72(r), 0x40100021=6E(n)
+  calls         : ['log', 'file_exists', 'pre_isp', 'CARD_ISP_0x4000FC70']
+  final pc      : 0x4000FC70 (loader)
+
+--- seven-byte name + brn ---
+  strap bytes   : 61 62 63 64 65 66 67 00
+  ext bytes     : 62 72 6e
+  buffer        : 44 3a 5c 61 62 63 64 65 66 67 2e 62 72 6e 00 00 00 00 00 00  'D:\\abcdefg.brn'
+  r4 at stop    : 1074790447
+  test probes   : 0x40100022=2E(.), 0x40100023=62(b), 0x40100024=72(r), 0x40100025=6E(n)
+  calls         : ['log', 'file_exists', 'pre_isp', 'CARD_ISP_0x4000FC70']
+  final pc      : 0x4000FC70 (loader)
+
+--- one nonzero byte, rest NUL ---
+  strap bytes   : 58 00 00 00 00 00 00 00
+  ext bytes     : 
+  buffer        : 44 3a 5c 58 2e 62 72 6e 00 72 65 2e 62 72 6e 00 00 00 00 00  'D:\\X.brn'
+  r4 at stop    : 1074790441
+  test probes   : 0x4010001C=2E(.), 0x4010001D=62(b), 0x4010001E=72(r), 0x4010001F=6E(n)
+  calls         : ['log', 'file_exists', 'pre_isp', 'CARD_ISP_0x4000FC70']
+  final pc      : 0x4000FC70 (loader)
+
+--- blank-strap, file absent ---
+  strap bytes   : 00 00 00 00 00 00 00 00
+  ext bytes     : 
+  buffer        : 44 3a 5c 66 69 72 6d 77 61 72 65 2e 62 72 6e 00 00 00 00 00  'D:\\firmware.brn'
+  r4 at stop    : 0
+  test probes   : 
+  calls         : ['log', 'file_exists', 'log']
+  final pc      : 0x40001094 (stop)
+
+--- COUNTERFACTUAL blank + r4=8 ---
+  buffer        : 44 3a 5c 66 69 72 6d 77 61 72 65 2e 62 72 6e 00 00 00 00 00  'D:\\firmware.brn'
+  r4 at stop    : 1074790432
+  test probes   : 0x40100013=2E(.), 0x40100014=62(b), 0x40100015=72(r), 0x40100016=6E(n)
+  calls         : ['log', 'file_exists', 'pre_isp', 'CARD_ISP_0x4000FC70']
+
+Verdicts:
+  [PASS] blank strap routes to 0x4000F270
+  [PASS] blank strap, nonzero ext bytes still default-name
+  [PASS] full name + brn routes to ISP
+  [PASS] full name + empty ext appends brn and routes to ISP
+  [PASS] full name + txt routes to generic
+  [PASS] full name + BRN routes to generic
+  [PASS] three-byte name + brn routes to ISP
+  [PASS] seven-byte name + brn routes to ISP
+  [PASS] one nonzero byte gives i=1 and ISP
+  [PASS] missing file takes neither loader
+  [PASS] counterfactual r4=8 flips blank case to ISP
+
+RESULT: PASS

@@ -1,0 +1,132 @@
+T-310 section 3: static references to the card ISP 0x4000FC70
+========================================================================
+input sha256 4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976  size 666112
+
+1. Whole-slice reference census (per aligned word, Capstone 5.0.7)
+  ISP 0x4000FC70:
+    branch/call sites: [('0x40001048', 'bl', '#0x4000fc70'), ('0x40009E64', 'b', '#0x4000fc70')]
+    literal-word loads: []
+    immediate mentions : [('0x40001048', 'bl', '#0x4000fc70'), ('0x40009E64', 'b', '#0x4000fc70')]
+  ISP tail 0x400172AC:
+    branch/call sites: [('0x4000FCA8', 'b', '#0x400172ac')]
+    literal-word loads: []
+    immediate mentions : [('0x4000FCA8', 'b', '#0x400172ac')]
+  generic loader 0x4000F270:
+    branch/call sites: [('0x4000097C', 'bl', '#0x4000f270'), ('0x400009A0', 'b', '#0x4000f270'), ('0x40001084', 'bl', '#0x4000f270'), ('0x40009DDC', 'b', '#0x4000f270')]
+    literal-word loads: []
+    immediate mentions : [('0x4000097C', 'bl', '#0x4000f270'), ('0x400009A0', 'b', '#0x4000f270'), ('0x40001084', 'bl', '#0x4000f270'), ('0x40009DDC', 'b', '#0x4000f270')]
+
+2. Controls
+  absent target 0x4000FC74: 0 branches, 0 literals, 0 immediates
+  planted B 0x4000FC70 at 0x40007000: DETECTED (['0x40001048', '0x40007000', '0x40009E64'])
+
+3. Generic loader 0x4000F270: direct calls and indirect calls
+  instructions decoded: 606
+  direct BL sites: 85
+  direct BL to ISP/ISP-tail: []
+  direct B/tail sites: 21
+  direct B to ISP/ISP-tail: []
+  indirect blx/bx sites: 16
+    [('0x4000F4D0', 'blx', 'r3'), ('0x4000F4F4', 'blx', 'r3'), ('0x4000F508', 'blx', 'r3'), ('0x4000F6B8', 'blx', 'r3'), ('0x4000F6D0', 'blx', 'r3'), ('0x4000F6E4', 'blx', 'r3'), ('0x4000F8AC', 'blx', 'r3'), ('0x4000F8E8', 'blx', 'r3'), ('0x4000F8FC', 'blx', 'r3'), ('0x4000F938', 'blx', 'r3'), ('0x4000F968', 'blx', 'ip'), ('0x4000F9D0', 'blx', 'r3'), ('0x4000F9E4', 'blx', 'r3'), ('0x4000FA9C', 'blx', 'r3'), ('0x4000FACC', 'blx', 'ip'), ('0x4000FB54', 'blx', 'r3')]
+  source of each indirect call (preceding 3 instructions):
+    0x4000F4D0 blx r3 <- 0x4000F4C4 ldr r3, [r8, #0x60] | 0x4000F4C8 mov r1, #0xc | 0x4000F4CC mov r0, #4
+    0x4000F4F4 blx r3 <- 0x4000F4E8 ldr r3, [r8, #0x60] | 0x4000F4EC mov r1, #0xd | 0x4000F4F0 mov r0, #4
+    0x4000F508 blx r3 <- 0x4000F4FC mov r5, r0 | 0x4000F500 mov r1, #0xf | 0x4000F504 mov r0, #4
+    0x4000F6B8 blx r3 <- 0x4000F6AC mov r0, #0x17 | 0x4000F6B0 add r1, r1, #8 | 0x4000F6B4 mov r2, sl
+    0x4000F6D0 blx r3 <- 0x4000F6C4 ldr r3, [r8, #0x60] | 0x4000F6C8 mov r1, #0 | 0x4000F6CC mov r0, #4
+    0x4000F6E4 blx r3 <- 0x4000F6D8 mov r5, r0 | 0x4000F6DC mov r1, #1 | 0x4000F6E0 mov r0, #4
+    0x4000F8AC blx r3 <- 0x4000F8A0 mov r0, #0x17 | 0x4000F8A4 ldr r1, [pc, #0x3a0] | 0x4000F8A8 mov r2, sl
+    0x4000F8E8 blx r3 <- 0x4000F8DC bne #0x4000f914 | 0x4000F8E0 ldr r3, [r8, #0x60] | 0x4000F8E4 mov r0, #4
+    0x4000F8FC blx r3 <- 0x4000F8F0 mov r5, r0 | 0x4000F8F4 mov r1, #1 | 0x4000F8F8 mov r0, #4
+    0x4000F938 blx r3 <- 0x4000F92C mov r1, sb | 0x4000F930 ldr r0, [r2, #0x10] | 0x4000F934 mov r2, sl
+    0x4000F968 blx ip <- 0x4000F95C mov r0, #5 | 0x4000F960 mov r2, sb | 0x4000F964 sub r3, r3, #1
+    0x4000F9D0 blx r3 <- 0x4000F9C4 ldr r3, [r8, #0x60] | 0x4000F9C8 mov r1, #0 | 0x4000F9CC mov r0, #4
+    0x4000F9E4 blx r3 <- 0x4000F9D8 mov r5, r0 | 0x4000F9DC mov r1, #1 | 0x4000F9E0 mov r0, #4
+    0x4000FA9C blx r3 <- 0x4000FA90 mov r3, r0 | 0x4000FA94 mov r2, sl | 0x4000FA98 ldr r0, [r6, #0x10]
+    0x4000FACC blx ip <- 0x4000FAC0 mov r2, sb | 0x4000FAC4 sub r3, lr, #1 | 0x4000FAC8 str lr, [sp, #0x14]
+    0x4000FB54 blx r3 <- 0x4000FB48 mov r0, #0xa | 0x4000FB4C add r1, r1, #0x800 | 0x4000FB50 mvn r2, #0
+
+4. Address formation census for 0x4000FC70 (whole slice)
+  MOVW/MOVT with immediate 0xFC70 or 0x72AC: []
+  PC-relative add/sub/adr: [('0x400003E4', 'sub', 'lr, pc, #0x1c'), ('0x4008A784', 'add', 'r2, pc, #8')]
+
+5. The two ISP code references
+  site 0x40001048: bl #0x4000fc70
+    context: 0x40001038 bne #0x4000107c | 0x4000103C bl #0x40009ca0 | 0x40001040 add r0, sp, #0x18 | 0x40001044 ldr r1, [pc, #0xf0] | 0x40001048 bl #0x4000fc70 | 0x4000104C subs r4, r0, #0 | 0x40001050 bne #0x40001070
+  site 0x40009E64: b #0x4000fc70
+    context: 0x40009E54 bl #0x400182fc | 0x40009E58 ldr r0, [r4] | 0x40009E5C ldr r1, [pc, #0x14] | 0x40009E60 pop {r3, r4, r5, lr} | 0x40009E64 b #0x4000fc70 | 0x40009E68 andmi r0, sb, sb, asr #5 | 0x40009E6C strhmi r1, [sb], -r0
+
+6. Identity chain of the two destinations
+  ISP entry 0x4000FC70:
+    0x4000FC70: 70402de9 push     {r4, r5, r6, lr}
+    0x4000FC74: 0160a0e1 mov      r6, r1
+    0x4000FC78: 0050a0e1 mov      r5, r0
+    0x4000FC7C: f21b00eb bl       #0x40016c4c
+    0x4000FC80: 5a30a0e3 mov      r3, #0x5a
+    0x4000FC84: 0040a0e1 mov      r4, r0
+    0x4000FC88: 043084e4 str      r3, [r4], #4
+    0x4000FC8C: 0600a0e1 mov      r0, r6
+    0x4000FC90: 0010a0e3 mov      r1, #0
+    0x4000FC94: f31b00eb bl       #0x40016c68
+    0x4000FC98: 0400a0e1 mov      r0, r4
+    0x4000FC9C: 0510a0e1 mov      r1, r5
+    0x4000FCA0: a6e101eb bl       #0x40088340
+    0x4000FCA4: 7040bde8 pop      {r4, r5, r6, lr}
+    0x4000FCA8: 7f1d00ea b        #0x400172ac
+    0x4000FCAC: f8402de9 push     {r3, r4, r5, r6, r7, lr}
+  0x400172AC head:
+    0x400172AC: 37402de9 push     {r0, r1, r2, r4, r5, lr}
+    0x400172B0: e8509fe5 ldr      r5, [pc, #0xe8]
+    0x400172B4: e8409fe5 ldr      r4, [pc, #0xe8]
+    0x400172B8: 0430d5e5 ldrb     r3, [r5, #4]
+    0x400172BC: 5a0053e3 cmp      r3, #0x5a
+    0x400172C0: 2700001a bne      #0x40017364
+    0x400172C4: dc009fe5 ldr      r0, [pc, #0xdc]
+    0x400172C8: 34ff2fe1 blx      r4
+    0x400172CC: d8009fe5 ldr      r0, [pc, #0xd8]
+    0x400172D0: 34ff2fe1 blx      r4
+    0x400172D4: d4009fe5 ldr      r0, [pc, #0xd4]
+    0x400172D8: 34ff2fe1 blx      r4
+  parser 0x40016758 magic strings:
+    0x400944FC: b'SUNP BURN FILE'
+    0x4009450B: b'ICAT BURN FILE'
+  literal pool 0x40016BFC/0x40016C04:
+    0x40016BFC: 0x400944FC
+    0x40016C00: 0x40088324
+    0x40016C04: 0x4009450B
+
+7. The generic loader's dynamic handoff
+  0x4001219C head (boot task):
+    0x4001219C: f3472de9 push     {r0, r1, r4, r5, r6, r7, r8, sb, sl, lr}
+    0x400121A0: 0080a0e1 mov      r8, r0
+    0x400121A4: c0419fe5 ldr      r4, [pc, #0x1c0]
+    0x400121A8: 0160a0e1 mov      r6, r1
+    0x400121AC: bc019fe5 ldr      r0, [pc, #0x1bc]
+    0x400121B0: 0810a0e1 mov      r1, r8
+    0x400121B4: 0250a0e1 mov      r5, r2
+    0x400121B8: 0370a0e1 mov      r7, r3
+  handoff site:
+    0x40012340: 045082e5 str      r5, [r2, #4]
+    0x40012344: 087082e5 str      r7, [r2, #8]
+    0x40012348: 0c3082e5 str      r3, [r2, #0xc]
+    0x4001234C: 84309fe5 ldr      r3, [pc, #0x84]
+    0x40012350: 003093e5 ldr      r3, [r3]
+    0x40012354: 103082e5 str      r3, [r2, #0x10]
+    0x40012358: 36ff2fe1 blx      r6
+    0x4001235C: 0a00a0e1 mov      r0, sl
+    0x40012360: 18309fe5 ldr      r3, [pc, #0x18]
+    0x40012364: 33ff2fe1 blx      r3
+    0x40012368: feffffea b        #0x40012368
+    0x4001236C: 04ac0740 andmi    sl, r7, r4, lsl #24
+  r6 is the caller's r1 (mov r6,r1 at 0x400121A8), i.e. the
+  loaded image's entry argument, not a code-address constant.
+
+8. String anchors
+  0x4008F105: b'D:\\firmware.brn'
+  0x4008F0BC: b'card file %s\n'
+  0x4008F0CA: b'file not exist\n'
+  0x4008F0F3: b'FW boot error %x\n'
+  0x4008F044: b':DEF_FW2'
+
+RESULT:
+  PASS

@@ -1,0 +1,30 @@
+T-310 section 4: LLVM objdump cross-decode
+========================================================================
+input sha256 4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976  size 666112
+
+card path and extension test [0x40000D0C, 0x40001094):
+  instructions: 226  compared: 221  mismatches: 0  gaps: 5
+    gap 0x40000D54: objdump unknown: mulmi r0, r4, sp
+    gap 0x40000D58: objdump unknown: mulmi r0, ip, sp
+    gap 0x40000DEC: objdump unknown: movw r4, #0xffff
+    gap 0x40000E00: objdump unknown: uxtb r0, r3
+    gap 0x4000105C: objdump unknown: movw r0, #0xbb8
+
+generic loader 0x4000F270 [0x4000F270, 0x4000FBE8):
+  instructions: 606  compared: 588  mismatches: 0  gaps: 18
+    gap 0x4000F4D0: objdump unknown: blx r3
+    gap 0x4000F4F4: objdump unknown: blx r3
+    gap 0x4000F508: objdump unknown: blx r3
+    gap 0x4000F6B8: objdump unknown: blx r3
+    gap 0x4000F6D0: objdump unknown: blx r3
+
+ISP entry 0x4000FC70 [0x4000FC70, 0x4000FCAC):
+  instructions: 15  compared: 15  mismatches: 0  gaps: 0
+
+ISP tail 0x400172AC [0x400172AC, 0x400172CC):
+  instructions: 8  compared: 7  mismatches: 0  gaps: 1
+    gap 0x400172C8: objdump unknown: blx r4
+
+Planted mutation at 0x40001014: objdump decodes 'beq' (DETECTED)
+
+RESULT: PASS

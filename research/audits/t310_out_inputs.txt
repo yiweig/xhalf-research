@@ -1,0 +1,58 @@
+T-310 section 1: inputs and load address
+========================================================================
+[PASS] UPD size: 666112
+[PASS] UPD SHA-256: '4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976'
+[PASS] container size: 165795434
+[PASS] container SHA-256: '3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68'
+[PASS] container slice size: 666112
+[PASS] container slice SHA-256: '4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976'
+[PASS] extracted UPD == container [0x200, 0xA2C00)
+
+Vector table words at 0x40000000:
+  0x40000000: EA0000CE -> ('b', '0x40000340')
+  0x40000004: EA00008F -> ('b', '0x40000248')
+  0x40000008: EA000092 -> ('b', '0x40000258')
+  0x4000000C: EA000099 -> ('b', '0x40000278')
+  0x40000010: EA00009C -> ('b', '0x40000288')
+  0x40000014: EA0000A0 -> ('b', '0x4000029C')
+  0x40000018: EA0000B9 -> ('b', '0x40000304')
+  0x4000001C: E24EE004 -> None
+
+Instructions in the reset path naming CP15 c12 c0 0 (VBAR):
+  0x400003B8: 103f0cee  mcr p15, #0, r3, c12, c0, #0
+  count=1
+
+MOVW/MOVT around the reset handler:
+  0x40000344: 00d000e3  movw sp, #0
+  0x40000348: 01df43e3  movt sp, #0x3f01
+  0x40000394: ef2f0ee3  movw r2, #0xefef
+  0x40000398: ef2f4ee3  movt r2, #0xefef
+  0x400003B0: 003000e3  movw r3, #0
+  0x400003B4: 003044e3  movt r3, #0x4000
+
+String-pointer scoring (aligned literal word == base+string offset):
+  base 0x40000000: 979 of 1049 strings are literal targets
+  base 0x40010000: 19 of 1049 strings are literal targets
+  base 0x3FFF0000: 7 of 1049 strings are literal targets
+  base 0x3FF90000: 6 of 1049 strings are literal targets
+  base 0x3FF80000: 5 of 1049 strings are literal targets
+
+Default name literal at 0x4008F105: b'D:\\firmware.brn' (15 bytes)
+  literal pool word at 0x4000110C = 0x4008F105
+  copy site:
+    0x40000D0C: 1020a0e3  mov r2, #0x10
+    0x40000D10: 18008de2  add r0, sp, #0x18
+    0x40000D14: f0139fe5  ldr r1, [pc, #0x3f0]
+    0x40000D18: 251d02eb  bl #0x400881b4
+
+Strap-name block literals:
+  0x40001118: 0x100040B9
+  0x4000111C: 0x100040C1
+  0x40001120: 0xEFFFBF47
+  0x40001124: 0xEFFFBF4A
+  0x40001128: 0x100040C4
+  0x4000112C: 0xEFFFBF3F
+  0x40001130: 0xEFFFBF43
+  0x4000113C: 0x40000870
+
+RESULT: PASS
