@@ -37,45 +37,60 @@ images.
 
 ### H13 — if the installed main firmware were broken, is there a recovery path that does not depend on it?
 
-**Probably yes, and volatile — PROVISIONAL: a static model, independently validated, never run
-on a camera.** The answer lives in the first stage, which runs before the main application and
-never rewrites itself.
+**Yes — CONFIRMED-static, scoped: a validated model, never run on a camera**
+([XHF-27](https://linear.app/yiwei-gao/issue/XHF-27/h13-regraded-2026-12-04-owner-approved-after-t-315t-318-volatile-card),
+regraded 2026-12-04 with the owner's approval after T-315..T-318).
 
-- The first stage's decision function `0x400009C4` runs six persistent `RawCBoot` records
-  before the `:DEF_FW2` fallback; a failed NAND reserved-header validation suppresses the
-  automatic boot entirely.
-- Every traced way the installed main can be broken (checksum mismatch, zero size, read error,
-  record garbage, damaged reserved-block header) reaches the card-file path `0x40000D0C`.
-- With this unit's **blank strap name**, the default `D:\firmware.brn` is handed to the
-  **generic boot loader `0x4000F270`**, not the card ISP. That loader opens the file, reads it
-  whole into a heap buffer, DMA-copies it to `0x40000000`, and enters it at **file offset
-  `0x200`** — with **no magic, length, checksum, signature or entry-field check of any kind**
-  (T-308, validated by T-309; the bit-7 doubt did not overturn the model, T-312).
-- So the recovery image would be the **raw main-application image**, not the update container.
-  The stock 2.00 APP slice would *pass* the loader's conditions in the model.
+In plain language: **if the main firmware ever breaks, this is what should bring the camera
+back.** Put the **raw main-application image** on the SD card as `D:\firmware.brn` — *not* the
+update container — and the first stage, which runs before the main application and never
+rewrites itself, will reach the card path on every traced way the main can be broken, load that
+file with **no content check of any kind**, copy it to the application's address, and start it
+**exactly the way a normal boot starts the installed application**. Afterwards the camera is
+repaired by the ordinary `FPUPDATE.DAT` update from the running APP. It is **untested** because
+reaching the card path requires a failed main boot — which no task may deliberately cause — and
+the only safe bench is the UART monitor's `boot <file>` command, an owner hardware decision.
 
-**What this does and does not establish.** The file reaches the entry point. It is **not** shown
-that the application *boots* from there — "passes `0x4000F270`" is not "boots", and what the APP
-does when started this way has not been analysed. Open: the heap bound (the image is 14.2 MiB),
-the `blx 0xB34(base,size)` service between the copy and the jump (UNKNOWN — outside both held
-slices, and it could veto only by not returning), the malloc/alignment assumptions, which core
-runs the handoff, and a fully quiesced interrupt controller at the jump. The success path writes
-no flash. **The rejection path is not inert:** it runs RTC init — a persistent RTC write,
-possibly a clock reset — behind a once-guard whose state is UNKNOWN.
+Technical scope, validated end-to-end
+([T-315 → T-317](https://linear.app/yiwei-gao/issue/XHF-532/t-315-close-h13s-model-gaps-for-the-stock-200-app-slice-as-a-raw) ·
+[validation](https://linear.app/yiwei-gao/issue/XHF-534/t-317-independent-validation-of-t-315-the-heap-bound-g1-the-0xb34);
+the no-live-channel census
+[T-316 → T-318](https://linear.app/yiwei-gao/issue/XHF-533/t-316-how-does-the-running-app-make-the-next-boot-do-something) ·
+[validation](https://linear.app/yiwei-gao/issue/XHF-535/t-318-independent-validation-of-t-316-the-in-place-fpupdatedat-update);
+on the underlying loader model
+[T-308/T-309](https://linear.app/yiwei-gao/issue/XHF-524/t-308-what-does-0x4000f270-accept-as-a-plain-card-file-the-blank-strap)):
+on this unit (blank strap name) a non-empty raw `D:\firmware.brn` is loaded by the plain-file
+arm of `0x4000F270` with **no magic, length, checksum, signature or entry-field check**, DMA'd
+to `0x40000000`, and entered at `0x40000200` in the **same CPU/MMU/IRQ state as a normal
+`:DEF_FW2` boot** — the only difference is `[0x10004054]` bit 1 — and the stock 2.00 APP slice
+(14,910,464 B) **fits the first stage's heap** for every DRAM strap F ≥ 1 on a fresh heap (F ≥ 2
+after one leaked failed-boot set). The `blx 0xB34(base,size)` call before the jump has an UNKNOWN
+effect (its PA `0xB34` bytes are in no held slice) — but it sits on the **shared handoff that
+every normal boot also executes**, so it is no new risk specific to the card path. The failure
+tail — one pass, then the monitor; no retry loop, no flash write — **cannot reset the clock via
+the time bytes `RTC[0x10..0x15]`**; it does write `RTC[0xD0]/[0xC0]` (and others on the invalid
+arm), whose chip semantics are UNKNOWN. **What this is not:** live-demonstrated. No
+software-settable, volatile, power-cycle-cleared channel steers a healthy camera into the card
+path — the official update is *in-place* (it rewrites the slots and powers off),
+`0x10001300` is a hand-off marker only, and the APP has no live writer of `0x10004054`.
 
 The **card ISP** remains a real mechanism: it accepts the `FPUPDATE.DAT` container unchanged and
 rewrites the application slot and NAND reserved-block header while never touching the first
 stage. But it is **not automatic on this unit** — with a blank strap name the default file goes
-to `0x4000F270` (Failure F107) — and it needs a strap-supplied `.brn` name and can reject a
-container *after* writing (Failure F108).
+to `0x4000F270`
+([Failure F107](https://linear.app/yiwei-gao/issue/XHF-521/failure-f107-the-default-dfirmwarebrn-routes-to-the-card-isp-falsified))
+— and it needs a strap-supplied `.brn` name and can reject a container *after* writing
+(Failure F108).
 
-**Not live-tested, and the standing rule still governs.** Reaching the card path needs a failed
-main boot, and the file that trips it is a `.brn` file on the card — which the hard rules below
-forbid. This is a genuine-repair-only, owner-decision route, not an experiment. The safe test
-bench named in the record is the UART monitor's `boot <file>`, which enters the same function.
+**The standing `.brn` rule is absolute:** on a failed boot, **any** non-empty `firmware.brn` is
+executed, with no content check — which is exactly why the card must never hold one outside a
+genuine repair. **Keep the raw APP slice as the recovery image, NOT a renamed `FPUPDATE.DAT`** —
+the loader would jump into the container at its `0x200` offset as code.
 
-The standalone, Linear-free statement of this state is the **appended H13 note** in the
-[feasibility map](research/checkpoints/2026-12-04-feasibility-map.md) §3.
+The canonical record is the H13 line issue
+([XHF-27](https://linear.app/yiwei-gao/issue/XHF-27/h13-regraded-2026-12-04-owner-approved-after-t-315t-318-volatile-card));
+the phase summary is the
+[feasibility map](research/checkpoints/2026-12-04-feasibility-map.md).
 
 ---
 
@@ -201,7 +216,7 @@ is not proof of a claim the checks do not cover.
 | **The strap meanings** | Bit 8 of `0x10004054` has no consumer and no writer in either held image; strap vs boot-ROM status vs reserved is not decidable from held bytes. |
 | **The `RawCBoot` records** | The device-side 0x1000-B record area has no RAM-resident copy. Dumping it means calling the APP's own NAND driver from a payload — a new risk class, on hold by the owner. |
 | **`:DEF_FW1` vs `:DEF_FW2` on stock** | PROVISIONAL; resolving it needs the static record-consumer trace. |
-| **Whether the card-boot recovery actually boots** | The card file reaches the entry point, but the heap bound, `blx 0xB34`, alignment, core selection and interrupt state at the jump are open, and the APP's behaviour when started this way is unanalysed. |
+| **Whether the card-boot recovery actually boots** | The loader model is validated end-to-end (heap fit, handoff parity, failure tail — T-315/T-317), but the APP's behaviour **when started this way** is unanalysed: it is entered 0x40000000 below its link address and no held stage has ever taken this path. The `0xB34` service's effect and the RTC `0xC0`/`0xD0` chip semantics remain UNKNOWN. |
 | **The T-279 wedge** | A read-only GetObject probe once wedged the camera; cause UNKNOWN. The drain rule governs any data-phase op meanwhile. |
 
 ---
@@ -209,18 +224,20 @@ is not proof of a claim the checks do not cover.
 ## Where the work stands
 
 H12 is the **primary** line and is live-proven; H13 is a **parallel, independent** objective
-that does not gate it. The feasibility map's first recommended step — an independent
+that does not gate it — and its card-boot model is now **CONFIRMED-static, scoped** (regraded
+2026-12-04 after T-315..T-318). The feasibility map's first recommended step — an independent
 verification pass over the shared tooling — was executed as `T-303`–`T-314` (blind audit,
 negatives inventory, driver fixes, ABI and guard gates, the bit-7 adjudication). Remaining
 owner decisions, in the map's order:
 
 1. **The boot-ROM location search** — chipset/documentation line and board pads; names H13's one
    unheld dependency. Offline, no device risk.
-2. **The UART hardware decision** — the monitor console plus the boot-ROM banner: the only direct
-   view of the unheld boot ROM, and its `boot <file>` command is the named safe bench for the H13
-   card-boot model. Physical, the owner's hands.
-3. **The optional `RawCBoot` record-consumer trace** — static; closes the last PROVISIONAL leg of
-   the H13 map.
+2. **The UART hardware decision** — **the only route to a live demonstration** of the H13
+   card-boot model (the monitor's `boot <file>` command enters the same function) **and the only
+   direct view of the unheld boot ROM** (the boot-ROM banner). Physical, the owner's hands.
+3. **The optional `RawCBoot` registrar trace** — static; would decide whether the official
+   update rewrites the boot records. Useful context, not load-bearing for H13; queued only on
+   the owner's request.
 4. **A pause** is always on the menu: the board is reconciled, the camera is stock, and every
    open question has its next check named.
 
