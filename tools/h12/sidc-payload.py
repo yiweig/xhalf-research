@@ -2626,6 +2626,22 @@ def _pause(text: str, link: "Link | None" = None, confirm=None) -> None:
         link.reconnect("owner action complete: reopen the device")
 
 
+def _safe_log(msg: str) -> None:
+    """T-307 F2: a log/print on a restore path must never skip or abort the restore
+    (a dead tty raises EIO from print): swallow every failure."""
+    try:
+        log(msg)
+    except BaseException:
+        pass
+
+
+def _safe_emit(emit, msg: str) -> None:
+    try:
+        emit(msg)
+    except BaseException:
+        pass
+
+
 class TerminatedBySignal(SystemExit):
     """T-307 D3: SIGTERM/SIGHUP turned into an exception so every ``finally`` /
     ``_cleanup`` restore path runs (a SystemExit: no traceback, non-zero exit)."""
@@ -2773,7 +2789,7 @@ def restore_hook(link: "Link") -> bool:
     code, _ = link.write16(HOOK_OFF, FAMILY)
     code2, params = link.read16(HOOK_OFF)
     ok = code == 0x2001 and code2 == 0x2001 and list(params[1:5]) == FAMILY
-    log("RESTORE +0x890 hook family: "
+    _safe_log("RESTORE +0x890 hook family: "
         + ("PASS - read back as the installed family" if ok else
            "FAIL - the slot did not read back as the installed family"))
     return ok
@@ -2828,7 +2844,7 @@ def _round_body(link: "Link", state: dict[str, bool], confirm=None) -> int:
 
     def restore() -> bool:
         ok = write_hook(FAMILY)
-        log("RESTORE +0x890 hook family: "
+        _safe_log("RESTORE +0x890 hook family: "
             + ("PASS - read back as the installed family" if ok else
                "FAIL - the slot did not read back as the installed family"))
         return ok
@@ -2836,6 +2852,12 @@ def _round_body(link: "Link", state: dict[str, bool], confirm=None) -> int:
     def install(target: int, label: str) -> bool:
         if not _arm_guard_ok(state):       # T-307 D5: fail-closed .brn guard before EVERY arm
             log(f"{label}: NOT installed (the .brn guard refused)")
+            return False
+        # T-307 F1: the guard's 0x1008 sweep can run a host-path name copy over the staged
+        # layout-A code (T-252/T-255); re-verify the WHOLE staged image after the guard and
+        # immediately before the arm (nothing else runs in between).  Only when a guard ran.
+        if state.get("guard") is not None and not payload_ok(f"{label} post-guard"):
+            log(f"{label}: NOT installed (the staged image changed after the .brn guard)")
             return False
         ok = write_hook(hook_block(target))
         log(f"{label}: {'installed' if ok else 'FAILED'}")
@@ -2946,7 +2968,7 @@ def _round_body_merged(link: "Link", state: dict[str, bool], confirm=None) -> in
 
     def restore() -> bool:
         ok = write_hook(FAMILY)
-        log("RESTORE +0x890 hook family: "
+        _safe_log("RESTORE +0x890 hook family: "
             + ("PASS - read back as the installed family" if ok else
                "FAIL - the slot did not read back as the installed family"))
         return ok
@@ -2954,6 +2976,12 @@ def _round_body_merged(link: "Link", state: dict[str, bool], confirm=None) -> in
     def install(target: int, label: str) -> bool:
         if not _arm_guard_ok(state):       # T-307 D5: fail-closed .brn guard before EVERY arm
             log(f"{label}: NOT installed (the .brn guard refused)")
+            return False
+        # T-307 F1: the guard's 0x1008 sweep can run a host-path name copy over the staged
+        # layout-A code (T-252/T-255); re-verify the WHOLE staged image after the guard and
+        # immediately before the arm (nothing else runs in between).  Only when a guard ran.
+        if state.get("guard") is not None and not payload_ok(f"{label} post-guard"):
+            log(f"{label}: NOT installed (the staged image changed after the .brn guard)")
             return False
         ok = write_hook(hook_block(target))
         log(f"{label}: {'installed' if ok else 'FAILED'}")
@@ -3253,7 +3281,7 @@ def _round_body_readout(link: "Link", state: dict[str, bool], confirm=None) -> i
 
     def restore() -> bool:
         ok = write_hook(FAMILY)
-        log("RESTORE +0x890 hook family: "
+        _safe_log("RESTORE +0x890 hook family: "
             + ("PASS - read back as the installed family" if ok else
                "FAIL - the slot did not read back as the installed family"))
         return ok
@@ -3513,7 +3541,7 @@ def _round_body_memread(link: "Link", state: dict[str, bool], confirm=None,
 
     def restore() -> bool:
         ok = write_hook(FAMILY)
-        log("RESTORE +0x890 hook family: "
+        _safe_log("RESTORE +0x890 hook family: "
             + ("PASS - read back as the installed family" if ok else
                "FAIL - the slot did not read back as the installed family"))
         return ok
@@ -3768,24 +3796,24 @@ def _round_body_memread(link: "Link", state: dict[str, bool], confirm=None,
 def _cleanup(link: "Link", state: dict[str, bool], rc: int) -> int:
     """Restore-first cleanup.  Never exits silently on an unverified hook."""
     if state.get("hook_dirty"):
-        log("cleanup: the +0x890 hook is dirty — attempting the family restore")
+        _safe_log("cleanup: the +0x890 hook is dirty — attempting the family restore")
         old = link.retries
         link.retries = max(old, CLEANUP_RETRIES)
         try:
             ok = restore_hook(link)
         except LinkLost as exc:
             ok = False
-            log(f"cleanup: the restore could not reach the camera: {exc}")
+            _safe_log(f"cleanup: the restore could not reach the camera: {exc}")
         except BaseException as exc:      # T-307 D4: a 2nd Ctrl-C / SIGTERM still warns
             ok = False
-            log(f"cleanup: the restore attempt failed: {type(exc).__name__}: {exc}")
+            _safe_log(f"cleanup: the restore attempt failed: {type(exc).__name__}: {exc}")
         finally:
             link.retries = old
         state["hook_dirty"] = not ok
         if ok:
-            log("cleanup: the installed hook family was restored and verified")
+            _safe_log("cleanup: the installed hook family was restored and verified")
         else:
-            log("WARNING: the hook could NOT be verified restored — the +0x890 slot may "
+            _safe_log("WARNING: the hook could NOT be verified restored — the +0x890 slot may "
                 "still hold a host target.  Power-cycle the camera (the armed state is "
                 "RAM-only); do NOT reseat the card or re-run until it has been power-cycled.")
             if rc == 0:
@@ -3934,14 +3962,14 @@ def _zp_verdict(res):
 def _zp_restore(io, emit) -> tuple[bool, tuple | None]:
     code, blk = io.read16(ZP_HOOK_OFF)
     if code != 0x2001 or blk is None or len(blk) != 4:
-        emit(f"RESTORE: the 0x124A read failed ({code:#06x})")
+        _safe_emit(emit, f"RESTORE: the 0x124A read failed ({code:#06x})")
         return False, None
     words = [ZP_WORKER, 0, 0, int(blk[3]) & 0xFFFFFFFF]
     code, _ = io.write16(ZP_HOOK_OFF, words)
     code2, back = io.read16(ZP_HOOK_OFF)
     ok = (code == 0x2001 and code2 == 0x2001 and back is not None
           and list(back) == words)
-    emit("RESTORE 0x124A: " + ("PASS - read back as the installed k1 worker, dword3 "
+    _safe_emit(emit, "RESTORE 0x124A: " + ("PASS - read back as the installed k1 worker, dword3 "
                                f"{words[3]:#010x}" if ok else
                                "FAIL - the slot did not read back as restored"))
     return ok, (tuple(back) if back is not None else None)
@@ -4166,12 +4194,12 @@ def go_zeropop_run(io, mode: int, arg0: int, arg1: int, emit=print) -> dict:
                 ok, back = _zp_restore(io, emit)
             except BaseException as exc:
                 ok, back = False, None
-                emit(f"RESTORE 0x124A: the restore raised {type(exc).__name__}: {exc}")
+                _safe_emit(emit, f"RESTORE 0x124A: the restore raised {type(exc).__name__}: {exc}")
             res["restore_ok"] = ok
             if not ok:
                 res["verdict"] = "FAIL_RESTORE"
                 res["reasons"].append(ZP_FAIL_RESTORE_MSG)
-                emit("WARNING: " + ZP_FAIL_RESTORE_MSG)
+                _safe_emit(emit, "WARNING: " + ZP_FAIL_RESTORE_MSG)
 
 
 class _ZpLinkIO:

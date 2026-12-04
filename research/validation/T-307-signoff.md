@@ -198,3 +198,122 @@ The following are as listed by the analyst, and I confirm they are not blocking:
 - **C-2:** after the fix, `Q1.cli.*.sighup_dead_tty_restores` PASS (P1 already shows this on a copy).
 - **C-3:** after a re-guard on reconnect, `RESIDUAL.t300.brn_after_midsession_reconnect` shows 0 arms after the change.
 - **C-4:** a widened classifier flags the 10 missed encodings above and still passes the pinned images.
+
+## F1/F2 re-check (2026-12-04)
+
+The analyst's F1/F2 follow-up is uncommitted on top of 66b4930. HEAD is now 9295561, a later T-309 commit that does not touch the tool.
+
+The files under review:
+
+| File | SHA-256 | Change since 66b4930 |
+|---|---|---|
+| tools/h12/sidc-payload.py | d114dd36b31edf0a59fa2d4158e590ec4b5bdd0ce9491d948a0f76f2966b9de7 | Changed |
+| t294 | 822c2a0f…1700 | Unchanged |
+| t300 | db34d003…6b | Unchanged |
+
+The tool diff against 66b4930 contains only three things:
+- the `_safe_log` and `_safe_emit` helpers;
+- 14 `log`/`emit` → `_safe_*` swaps on restore paths;
+- two post-guard `payload_ok(... post-guard)` re-verifies, in the default and merged `install()`.
+
+Method: offline, with the USB poison planted. Mutated copies were made only under `$TMPDIR/xhf-t306-*`, and all of them were removed.
+
+### F1: PASS
+
+- **The property now holds.** `Q6.cli.default.card_changed_at_reinsert` PASSes: the round aborts with rc 51 after 2 arms, and the hook never fires into code that differs from the host's bytes. `Q6.cli.merged.card_changed_at_reinsert` PASSes with rc 41.
+- **The revert control bites.** R9 removes both re-verifies, and both properties go from PASS to FAIL (default rc 0, hook fires into code at 0x40e4e900).
+- **The condition "only when a guard is supplied" cannot be bypassed on any `--run` path:**
+  - `run_round` has exactly one caller in the tool: `run_live` at line 3855.
+  - That call always passes `guard=lambda: brn_guard(...)`, which is never None.
+  - `state["guard"]` is assigned once, at line 2813, and never reassigned.
+  - `--restore` without `--run` makes no arm.
+  - `--run --restore` gives `restore_only=False`, so the round runs with the guard.
+  - The t294/t300 drivers never call `run_round`; they use zero-pop, which runs in layout B.
+- **The condition is logically tight.** The guard is the only thing that sends 0x1008 between the verify and the arm. `guard is None` therefore means no 0x1008 was sent, so there is nothing to re-verify.
+- **One test-only direct caller exists.** `tests/t240` calls `run_round` without a guard. That path is test-only, and its run has no host-driven 0x1008.
+- **Readout and memread installs were not changed, and that is acceptable.** They still rely on their pre-pop first-block freshness check, which catches any contiguous strcpy reach. `Q6.cli.{readout,memread}.card_changed_at_reinsert` PASS.
+- **Model caveats are as in the main section.**
+
+### F2: PASS
+
+- **The property now holds.** `Q1.cli.{default,merged,readout,memread-b}.sighup_dead_tty_restores` all PASS.
+- **The revert control bites.** R10 restores the plain `log(msg)` and `emit(msg)` bodies, and all 4 properties go from PASS to FAIL.
+- **P1 is retired.** Its anchor no longer exists, and R10 supersedes it.
+
+### Can `_safe_log` swallowing BaseException hide anything? One new defect, F3
+
+I added Q7 to the suite. In Q7, a stub terminal raises a chosen exception from exactly one print.
+
+**Safety holds in both cases tested.**
+- A SIGTERM (`TerminatedBySignal`) raised from a mid-round `restore()` PASS print does not leave the slot armed. `Q7.cli.{default,merged}.signal_in_restore_log_no_silent_arm` PASS.
+- A second Ctrl-C raised from the cleanup WARNING print, after a restore that failed on a dead link, does not turn the exit into rc 0. The first `KeyboardInterrupt` still propagates, giving a non-zero exit. `Q7.cli.*.ki_on_fail_restore_warning_keeps_nonzero_exit` PASS.
+
+**No restore is skipped and no FAIL_RESTORE exit is suppressed:**
+- In every `_safe_*` site, the restore write and read-back happen before the swallowed print. The one exception is the first `_cleanup` message, where swallowing is what we want, because the restore must still run.
+- `rc = EXIT_CLEANUP_FAILED` and `res["verdict"] = "FAIL_RESTORE"` are assigned after, or independently of, the swallowed print.
+
+**F3 is a regression introduced by the F2 fix: a termination request can be lost.**
+- When the signal lands in a mid-round `restore()` print, the exception is swallowed. The round continues, arms again (2 more arms in default, 1 in merged) and exits rc 0. `Q7.cli.{default,merged}.signal_in_restore_log_honoured` FAIL.
+- On the pre-follow-up tool (7ab546e2), the same scenario exits through `TerminatedBySignal` 143 with 0 further arms.
+- The `restore()` closures run in the normal round flow, at 15 call sites.
+- **Consequence.** A supervisor's SIGTERM, or an owner's Ctrl-C, that lands during one print is silently ignored, and the tool re-arms. If the supervisor then escalates to SIGKILL while the slot is armed, the slot is left armed with no message.
+- The window is narrow: one `log()` call.
+
+**Proposed fix, proven by positive control P2.**
+- `_safe_log` and `_safe_emit` catch only `Exception`. The EIO from a dead terminal is an `OSError`, so it is still caught.
+- The single pre-restore message in `_cleanup` keeps a `try/except BaseException`.
+- With P2 applied, `Q7.*.signal_in_restore_log_honoured` go from FAIL to PASS. On the same copy, `--only q1,q6,q7 --no-sweep` gives 68/68 PASS: F2's SIGHUP properties, D4's second-Ctrl-C properties and Q7's safety properties all stay green.
+- Why this is safe: a KeyboardInterrupt or SystemExit escaping from a log placed *after* a verified restore is harmless. `hook_dirty` is already False, so `_cleanup` exits cleanly with the signal's exit code.
+
+### Outputs
+
+**Full suite:** `python3 -I tests/t306-driver-safety.py --json …`, rc 1
+```
+T306 SUMMARY: 133/135 properties PASS; 27084 recorded runs
+FAIL  Q7.cli.default.signal_in_restore_log_honoured  -- exc=None rc=0; arms after it=2
+FAIL  Q7.cli.merged.signal_in_restore_log_honoured   -- exc=None rc=0; arms after it=1
+RESIDUAL  RESIDUAL.t300.brn_after_midsession_reconnect  -- arms after it=8   (C-3, unchanged)
+```
+- All 105 T-306 properties, the 24 T-307 properties (Q6 and SIGHUP) and the 4 other Q7 properties PASS.
+- Q2 and Q3 hold over 27,084 runs: no op in 0x1021–0x1026, no op off the whitelist, no write below 0x400, and only modes 0 and 1. The adapters refuse 14/14 forbidden ops and 4/4 forbidden offsets.
+
+**Controls:** `python3 -I tests/t306-mutation-controls.py`, rc 0
+```
+T306 CONTROLS: 17/17 bite; originals unchanged (SHA-256 re-verified); scratch removed=True
+```
+- C1–C5 and R1–R8 bite as before.
+- R9 (F1 revert) bites: PASS → FAIL.
+- R10 (F2 revert) bites: PASS → FAIL.
+- P2 (F3 fix) bites: FAIL → PASS.
+
+**Preflight and pin tests:** all rc 0 with 0 FAIL.
+- t294-m4i image-audit 55, emulation 33, build-validation 161
+- t300-m2s image-audit 56, emulation 66, build-validation 26
+- t300-abi-gates 13
+- t276 94, t278 382, t281 145, t286 181
+
+**Round tests:**
+- t240 17/17 and t247 104/104.
+- t253 is 54/56, unchanged. Both failing checks come from the t252 W5.9 mutation, which predates T-307 and reproduces at 570cb339.
+
+**Pins:** `grep -rn 7ab546e2 --include='*.py' .` finds no active pin.
+
+### Files changed in this re-check
+
+| File | SHA-256 | Change |
+|---|---|---|
+| tests/t306-driver-safety.py | 4055c4cab03a73f22d4a440873e566ccf953ef11a84946e29bf509a0f51c3942 | Q7: `TTY.raise_once`, `_run_with_tty` |
+| tests/t306-mutation-controls.py | df06c08ec22b4b5437a5b59360de936b5317d2cbb269b4391bd51315a8d5beff | Pin d114dd36; R9, R10, P2; P1 retired |
+| tests/t240-reseat-resilience.py | ccf5afb9807d0b07e91dce6b615989964693b5e657f6e2a211660fcbad288607 | Unchanged since the sign-off |
+
+### Final verdict: SIGN-OFF WITH CONDITIONS
+
+| # | Condition | Grade |
+|---|---|---|
+| C-1 (F1) | — | **Closed (PASS)** |
+| C-2 (F2) | — | **Closed (PASS)** |
+| C-5 (F3, new) | Narrow `_safe_log` and `_safe_emit` to `except Exception`, and keep `BaseException` only around `_cleanup`'s pre-restore message (proven by P2). The owner may instead accept that a signal landing during one restore-path print is ignored for legacy `--run`. | Fix before a live legacy round, or owner decision |
+| C-3 | Re-guard after a reconnect, or the owner attests the card is untouched during unattended runs. | Owner decision, carried unchanged |
+| C-4 | Widen the ABI classifier before any new image is pinned. | Owner decision, carried unchanged; not blocking for pinned images |
+
+The t294/t300 drivers and the CLI zero-pop modes remain signed off. F3 does not affect their safety: in zero-pop, `_safe_emit` runs only in the final `finally`, after the restore, so a swallowed signal there only changes the exit code of a run that is already ending.

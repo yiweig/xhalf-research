@@ -44,7 +44,7 @@ Existing preflight and pin tests (final files): t294-m4i-image-audit 55/0 FAIL; 
 
 `python3 -I tests/t306-mutation-controls.py` **cannot run unmodified**. It asserts the old SHA-256 pins at start (`tool hash drifted: 7ab546e2...`), and its C1, C6 and C7 anchors target the old code. I did not edit it. In a scratch copy (`$TMPDIR/keep/t307-controls-adapted.py`, not committed) with the pins updated and the C1 anchor re-indented:
 - C1-C5 bite exactly as before: C1 restore deleted gives SILENT_ARMED; C2 guard bypass arms=10; C3 forbidden op flips Q2; C4 write at 0x3F0 flips Q3; C5 preflight skipped flies a corrupted image.
-- C6 and C7 were "fix" controls (original FAIL to mutant PASS). On the fixed code the original already PASSes, so they are replaced by revert controls. Each reverts one fix and the targeted property flips PASS to FAIL: C6r reverts D1 (SILENT_ARMED at pauses 1, 3, 5); C7r reverts D4 (SILENT_ARMED after a cleanup Ctrl-C); C8r reverts D2 (RESTORED_UNVERIFIED_SILENT 13 runs); C9r reverts D6 (t300 arms=10); C10r reverts D5 (arms=3); C11r reverts D3 (rc -15, slot armed). 11/11 bite.
+- C6 and C7 were "fix" controls (original FAIL to mutant PASS). On the fixed code the original already PASSes, so they are replaced by revert controls. Each reverts one fix and the targeted property flips PASS to FAIL: C6r reverts D1 (SILENT_ARMED at pauses 1, 3, 5); C7r reverts D4 (SILENT_ARMED after a cleanup Ctrl-C); C8r reverts D2 (RESTORED_UNVERIFIED_SILENT 13 runs); C9r reverts D6 (t300 arms=10); C10r reverts D5 (arms=3); C11r reverts D3 (rc -15, slot armed). **CORRECTION (T-307 follow-up): this claim was wrong.** The adapted loop sliced `CONTROLS[-2:]` for its second run, so it ran 9 controls in the first run (C1-C9r, which then crashed on the C10r anchor) and 2 in the second; no single run executed 11, and it had no D7/D8 revert. The validator's `tests/t306-mutation-controls.py` (15/15 bite at 66b4930) is the reproducible record; the scratch file is not.
 
 grep proof: `grep -rn 570cb339 . --exclude-dir=.git` leaves only the three non-editable sites listed above.
 
@@ -61,3 +61,25 @@ grep proof: `grep -rn 570cb339 . --exclude-dir=.git` leaves only the three non-e
 3. The ABI gate is in-process on the selected image only. The standalone P3 caller-evidence checks (firmware slice) are not repeated on `--run`; the drivers still run the full script.
 4. A signal that arrives while a swallowed-`BaseException` restore is running is absorbed into the FAIL_RESTORE verdict, rc 1.
 5. The stub's camera model is the validator's; these fixes are verified for host-side control flow only.
+
+## F1/F2 follow-up (validator sign-off `T-307-signoff.md`, conditions C-1 and C-2)
+
+Only `tools/h12/sidc-payload.py` changed (plus its pin at every pin site). The drivers are unchanged: t294 `822c2a04...`, t300 `db34d003...`.
+New tool SHA-256: `d114dd36b31edf0a59fa2d4158e590ec4b5bdd0ce9491d948a0f76f2966b9de7` (was `7ab546e2...`). Pin sites updated: the same ten files listed above, with the old hash no longer present in any of them. `tests/t306-mutation-controls.py` still pins `7ab546e2...` (a validator file; not edited).
+
+**F1 (C-1): chosen approach = re-verify the whole staged image after the guard.**
+- In `install()` of the default and merged bodies, after `_arm_guard_ok` passes and immediately before `write_hook`, the code calls `payload_ok(f"{label} post-guard")`. That function reads both staged blocks at 0x9FE/0xA0E and compares them with the A6 image, the same check the rounds use at their other freshness points. If it fails, the arm is refused and `install` returns False. It runs only when a guard is supplied (`state["guard"] is not None`), so fake-link tests with no guard issue no extra reads. Lines: 2859 (default), 2983 (merged).
+- Why not move the guard before staging: the card can change at each reinsert pause, and the guard must run before every arm; a guard before staging would not cover a reinsert between staging and the arm. Re-verifying after the guard covers every arm and keeps the guard fail-closed and per-arm. Nothing runs between the re-verify and `write_hook`.
+- Readout and memread are unchanged (the validator found their pre-pop freshness checks already cover it); no existing freshness check was weakened or removed.
+
+**F2 (C-2): restore independent of logging.**
+- New `_safe_log` and `_safe_emit` (2629, 2638): they swallow any `BaseException` from the log/print.
+- `_cleanup` uses `_safe_log` for every message (3799-3816), including the first one that preceded the `try`.
+- The other messages on a restore path now use it too: `restore_hook` (2792), the four `restore()` closures (2847, 2971, 3284, 3544), `_zp_restore`'s two messages, and the zero-pop finally's restore-raised and WARNING emits.
+- Not changed: logging outside restore paths (e.g. pause cues, ARM lines); a dead-tty failure there already routes through cleanup, which now restores.
+
+**Acceptance (exact outputs, run on the final files).**
+- `python3 -I tests/t306-driver-safety.py --json $TMPDIR/xhf-t307b/out.json`: `T306 SUMMARY: 129/129 properties PASS; 27082 recorded runs` (rc 0, 129 PASS lines, 0 FAIL). The reported-not-counted line `RESIDUAL.t300.brn_after_midsession_reconnect ... arms after it=8` is still present: that is C-3, the owner's decision, deliberately not implemented. `Q6.cli.default/merged.card_changed_at_reinsert` and all `Q1.cli.*.sighup_dead_tty_restores` now PASS.
+- `python3 -I tests/t306-mutation-controls.py`: fails at its start with `AssertionError: tool hash drifted: d114dd36b31edf0a59fa2d4158e590ec4b5bdd0ce9491d948a0f76f2966b9de7` (its PINS still hold `7ab546e2...`). Not edited; the validator must update its pin.
+- Preflight and pin tests, all 0 FAIL: t294-m4i-image-audit 55, t294-m4i-emulation 33, t294-m4i-build-validation 161, t300-m2s-image-audit 56, t300-m2s-emulation 66, t300-m2s-build-validation 26, t300-abi-gates 13, t276 94, t278 382, t281 145, t286 181, t240 17/17, t241 22/22, t246 32/32, t247 104/104, t256 68, t259 110, t262 153, t268 all pass.
+- `tests/t253-placement-amendment-validation.py` still FAILs W5.9 (`t252_placement_amendment.py` 50/50 rc=1): the validator's sign-off records this as pre-existing (reproduces on the pre-fix tool); not caused by this change.

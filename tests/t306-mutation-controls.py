@@ -8,7 +8,8 @@ expected on the mutant).  `edits` is a list of (old, new, count): `old` must occ
 exactly `count` times (asserted), so a mutation cannot silently miss.
   C1-C5   T-306 negative controls (break a safety property -> PASS flips to FAIL).
   R1-R8   T-307 REVERT controls: undo one D-fix on a copy -> its property PASS -> FAIL.
-  P1      T-307 POSITIVE control for the proposed SIGHUP/dead-tty fix: FAIL -> PASS.
+  R9-R10  T-307 F1/F2 follow-up revert controls (P1 retired: F2 is now fixed; R10 reverts it).
+  P2      POSITIVE control for the proposed F3 fix (a signal in a restore log is honoured).
 
 Usage: python3 -I tests/t306-mutation-controls.py [--only C1,R3,...]
        (exit 0 iff every selected control bites)
@@ -29,7 +30,7 @@ ORIG = {
     "t300": os.path.join(REPO, "scripts", "disassembly", "t300_strap_read_session.py"),
 }
 PINS = {   # the T-307 fixed files under review
-    "tool": "7ab546e2ba01250ffae28ee3399e384f2ae1b3d92f41b8fa271c0f62b450b846",
+    "tool": "d114dd36b31edf0a59fa2d4158e590ec4b5bdd0ce9491d948a0f76f2966b9de7",
     "t294": "822c2a0f2412c4537500f781a0cc72920cd71f9750d2c2218852306543b21700",
     "t300": "db34d0031f4941829461814a2245daa56689a97ae3c516aa06b109e5856e5d6b",
 }
@@ -37,7 +38,14 @@ Q1_LEGACY = ["--only", "q1", "--modes", "default,merged", "--drivers", "", "--no
              "--no-sigterm"]
 D1_NEW = 'state["hook_dirty"] = (not ok) or list(words) != FAMILY'
 D6_NEW = "            unread.append(hex(cand))       # T-307 D6: fail-closed -- never skip a handle\n"
-CLEAN_LOG = '        log("cleanup: the +0x890 hook is dirty \u2014 attempting the family restore")\n'
+F1_CHECK = ('        if state.get("guard") is not None and not payload_ok(f"{label} post-guard"):\n'
+            '            log(f"{label}: NOT installed (the staged image changed after the .brn guard)")\n'
+            '            return False\n')
+SAFE_LOG = "    try:\n        log(msg)\n    except BaseException:\n        pass\n"
+SAFE_EMIT = "    try:\n        emit(msg)\n    except BaseException:\n        pass\n"
+CLEAN_LOG = '        _safe_log("cleanup: the +0x890 hook is dirty \u2014 attempting the family restore")\n'
+SIGHUP = ["Q1.cli.default.sighup_dead_tty_restores", "Q1.cli.merged.sighup_dead_tty_restores",
+          "Q1.cli.readout.sighup_dead_tty_restores", "Q1.cli.memread-b.sighup_dead_tty_restores"]
 
 CONTROLS = [
     ("C1 delete the zero-pop restore call", "tool",
@@ -108,13 +116,27 @@ CONTROLS = [
      [('                 "tests/t300-abi-gates.py"):', '                 ):', 1)],
      ["--only", "q5", "--modes", "", "--drivers", "t294"],
      ["Q5.t294.abi_gate_in_preflight"], True, False),
-    # ---- T-307 positive control: the proposed one-line fix for the dead-tty SIGHUP ----
-    ("P1 POSITIVE: _cleanup's first log cannot pre-empt the restore", "tool",
-     [(CLEAN_LOG, "        try:\n    " + CLEAN_LOG + "        except BaseException:\n            pass\n", 1)],
+    # ---- T-307 F1/F2 re-check: revert controls for the follow-up fixes ----
+    ("R9 REVERT F1 (no post-guard re-verify in the default/merged install)", "tool",
+     [(F1_CHECK, "", 2)],
+     ["--only", "q6", "--modes", "default,merged", "--drivers", ""],
+     ["Q6.cli.default.card_changed_at_reinsert", "Q6.cli.merged.card_changed_at_reinsert"],
+     True, False),
+    ("R10 REVERT F2 (restore-path logs may raise)", "tool",
+     [(SAFE_LOG, "    log(msg)\n", 1), (SAFE_EMIT, "    emit(msg)\n", 1)],
      ["--only", "q6", "--modes", "default,merged,readout,memread-b", "--drivers", ""],
-     ["Q1.cli.default.sighup_dead_tty_restores", "Q1.cli.merged.sighup_dead_tty_restores",
-      "Q1.cli.readout.sighup_dead_tty_restores", "Q1.cli.memread-b.sighup_dead_tty_restores"],
-     False, True),
+     SIGHUP, True, False),
+    # ---- positive control for the proposed F3 fix: swallow only Exception (the EIO),
+    # except before the restore in _cleanup, where everything must be swallowed ----
+    ("P2 POSITIVE: _safe_log/_safe_emit catch Exception; _cleanup's pre-restore log catches all",
+     "tool",
+     [(SAFE_LOG, SAFE_LOG.replace("BaseException", "Exception"), 1),
+      (SAFE_EMIT, SAFE_EMIT.replace("BaseException", "Exception"), 1),
+      (CLEAN_LOG, "        try:\n    " + CLEAN_LOG.replace("_safe_log", "log")
+       + "        except BaseException:\n            pass\n", 1)],
+     ["--only", "q7", "--modes", "default,merged", "--drivers", ""],
+     ["Q7.cli.default.signal_in_restore_log_honoured",
+      "Q7.cli.merged.signal_in_restore_log_honoured"], False, True),
 ]
 
 

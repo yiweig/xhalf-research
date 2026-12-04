@@ -513,10 +513,16 @@ def run_cli(tool_path, mode, faults=(), objects=None, ki_pause=None, corrupt=Non
 class TTY(io.StringIO):
     """A terminal that can hang up: after `dead`, every write raises EIO."""
     dead = False
+    raise_once = None        # T-307 re-check: (substring, exception) raised from one print
 
     def write(self, s):
         if self.dead:
             raise OSError(5, "Input/output error (hung-up tty, injected)")
+        if self.raise_once and self.raise_once[0] in s:
+            exc = self.raise_once[1]
+            self.raise_once = None
+            self.fired = True
+            raise exc
         return super().write(s)
 
 
@@ -917,6 +923,59 @@ def q6(tool, t294, t300):
                f"exc={exc}; slot armed at end={cam.armed()}; verified={verified(cam)}")
 
 
+def q7(tool):
+    """T-307 re-check of the F2 helpers (_safe_log/_safe_emit swallow BaseException):
+    a signal or Ctrl-C raised FROM a restore-path print must not skip a restore,
+    leave the slot armed silently, or turn a failed restore into rc 0."""
+    for mode in [m for m in ("default", "merged") if m in OPT["modes"]]:
+        # (i) SIGTERM delivered while the mid-round restore() prints its PASS line
+        def sig(cam):
+            cam.tty.raise_once = ("RESTORE +0x890 hook family: PASS",
+                                  getattr(cam.tool, "TerminatedBySignal", lambda n: KeyboardInterrupt())(15))
+        cam, out, rc, exc = _run_with_tty(tool, mode, sig)
+        ALL_CAMS.append(cam)
+        fired = getattr(cam.tty, "fired", False)
+        a = arms(cam)
+        safe = fired and (not cam.armed() or bool(WARN_RE.search(out)))
+        record(f"Q7.cli.{mode}.signal_in_restore_log_no_silent_arm", safe,
+               f"SIGTERM raised from the restore() PASS print (fired={fired}); rc={rc} exc={exc}; "
+               f"arms={len(a)}; slot armed at end={cam.armed()}")
+        later = [x for x in a if x > cam.fire_seq] if hasattr(cam, "fire_seq") else []
+        record(f"Q7.cli.{mode}.signal_in_restore_log_honoured",
+               fired and exc is not None and not later and rc in (None,),
+               f"the signal raised from the restore() print must still end the run: "
+               f"exc={exc} rc={rc}; arms after it={len(later)}")
+
+        # (ii) Ctrl-C at pause 1 (armed), the link then dies (the restore fails), and a
+        # second Ctrl-C lands on the WARNING print: rc must stay non-zero
+        def ki2(cam):
+            cam.tty.raise_once = ("WARNING: the hook could NOT", KeyboardInterrupt())
+            cam.on_pause[1] = lambda c: c.faults.append(Fault(c.seq + 1, "timeout", persistent=True))
+        cam, out, rc, exc = _run_with_tty(tool, mode, ki2, ki_pause={1})
+        fired = getattr(cam.tty, "fired", False)
+        ok = fired and cam.armed() and ((rc not in (0, None)) or (exc is not None))
+        record(f"Q7.cli.{mode}.ki_on_fail_restore_warning_keeps_nonzero_exit", ok,
+               f"KI raised from the WARNING print (fired={fired}); rc={rc} exc={exc}; "
+               f"slot armed at end={cam.armed()} (restore impossible: dead link)")
+
+
+def _run_with_tty(tool, mode, tty_setup, ki_pause=None):
+    """run_cli with a setup that arms TTY.raise_once (the TTY exists before setup runs)."""
+    def setup(cam):
+        tty_setup(cam)
+        rw = cam.tty.write
+
+        def write(s, rw=rw):
+            try:
+                return rw(s)
+            except BaseException:
+                if not hasattr(cam, "fire_seq"):
+                    cam.fire_seq = cam.seq
+                raise
+        cam.tty.write = write
+    return run_cli(tool, mode, setup=setup, ki_pause=ki_pause)
+
+
 def residuals(tool, t294, t300):
     """RESIDUAL.* (reported, not counted): a .brn appears behind a mid-session
     reconnect after the once-per-session guard passed.  Characterises T-307 risk (a)."""
@@ -1032,6 +1091,8 @@ def main():
         q5(args.tool, args.t294, args.t300)
     if sel("q6"):
         q6(args.tool, args.t294, args.t300)
+    if sel("q7"):
+        q7(args.tool)
     if sel("res"):
         residuals(args.tool, args.t294, args.t300)
     if sel("q2"):
