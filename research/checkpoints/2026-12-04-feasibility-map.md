@@ -184,6 +184,15 @@ would put a flash writer one accident away from the owner's camera.
 | 5 | **What it writes.** Firmware1 = the container's `[0x1C,0x24)` section (**the APP**, bit-for-bit — its SHA equals the extracted APP slice) -> device image 0 (op 3 -> header `+0x1C/+0x42/+0x44`); Firmware2 absent in all four containers -> kept; plus the NAND header repair, resources + both FAT volumes, rawC, DRAM parameters, and card `?:/IBACKUP` backups. **No write is sourced from the loader region `[0x200,0xA2C00)` — the ISP never rewrites the first stage.** | CONFIRMED / STATIC+VALIDATED | T-302 + validation (V5/V6/V7) -> F105 |
 | 6 | **Dependencies + the asymmetry.** The recovery path needs the first stage (never ISP-written), the boot ROM's media selection (unheld), the NAND RSV header (which the ISP itself rewrites), and the card controller. The asymmetry that makes H13 work: a corrupted RSV header is **itself** a route to the card path, so an interrupted ISP can lose the *automatic* boot but not the recovery path. | CONFIRMED (structural) / STATIC+VALIDATED | T-302 + validation (V1/V9) -> F105 |
 
+
+> **Correction note (2026-12-04, per the owner's item-D direction; Failure F107 / XHF-521, upheld by
+> T-310 XHF-526):** row 2's parenthetical -- "the default name `D:\firmware.brn`, the `.brn` class" --
+> carries the OVERTURNED routing model. With a blank strap name (this unit), the default file goes to
+> the generic boot loader `0x4000F270`: a **volatile boot whose effects are UNKNOWN**, not the card
+> ISP; the ISP route requires a strap-supplied name with a `.brn` extension and can reject a
+> container after writing (F108 / XHF-522). Row 2's live values themselves stand; only the routing
+> class is corrected. The row's body is preserved unchanged as the historical record.
+
 **Why this is STATIC+VALIDATED and not live-tested — and why it should stay that way.** The
 live test would require placing a `.brn` on the camera's card and tripping a boot into the
 card path — i.e. deliberately arming the flash writer. The standing `.brn` rule (S5 below)

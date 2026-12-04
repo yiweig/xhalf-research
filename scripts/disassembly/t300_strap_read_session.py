@@ -250,6 +250,14 @@ def _decode(captures):
         lines.append(f"    -> {'no key gate (the callback registered unconditionally)' if not any(desc) else 'the key gate is ARMED'}")
         nul = name.split(b'\\x00')[0]
         if not any(name):
+            # CORRECTION (2026-12-04, research lead, per the owner's item-D direction; Failure F107
+            # / XHF-521, upheld by T-310 XHF-526): the historical line printed below carries the
+            # OVERTURNED routing model -- with a blank strap name (this unit, T-300) the default
+            # D:\firmware.brn goes to the generic boot loader 0x4000F270 (a VOLATILE boot, effects
+            # UNKNOWN), NOT the card ISP; the ISP route needs a strap-supplied .brn name and can
+            # reject a container after writing (F108 / XHF-522). The same overturned wording also
+            # appears in this file's header docstring -- the same correction applies there. Kept
+            # as the historical record; the corrected decode follows under T-314 (XHF-530).
             lines.append("  0x100040B9..C3 (the filename) = all NUL -> the DEFAULT card name D:\\\\firmware.brn")
             lines.append("    -> the T-297 row-6 automatic volatile route is NOT live on this camera")
         else:
