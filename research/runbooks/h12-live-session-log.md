@@ -2485,3 +2485,38 @@ byte-exact reads unchanged.
 
 THE CORRECTED m2s SESSION IS READY FOR THE OWNER'S DAY-OF GO (the same plan, the same amended
 ranges, the same .brn guard + attestation). No live rounds run without the owner's explicit word.
+
+## 65 (2026-12-03) — THE T-300 STRAP-BLOCK READ SESSION COMPLETE (the ABI-clean v6, the owner's day-of go, take two): ALL FIVE ROUNDS PASS, a 4-second arc, ZERO incidents. The strap words banked; the pre-declared decode answers decisively.
+
+**The arc (17:43:14 -> 17:43:18):** the 20-suite pre-flight PASS (the ABI gates + the sentinels
+included); the .brn guard PASS (11 objects, no '.brn'; the owner's attestation on record); **the
+re-pin PASS** (free_head 0x40E62C70 == saved_r1, the read-back MATCHED, the restore verified);
+**the FOUR m2s rounds ALL PASS** — (0x10004054, padded 4) the ONE LDRH; (0x100040B4, padded 16)
+the SIXTEEN LDRB; (0x10001300, padded 4) the ONE LDR; (0x10001304, padded 4) the ONE LDRB —
+each n=2, the read-backs MATCHING, the restore+verify clean, the free-head contract held at
+every round. The capture: research/captures/t300-strap-block-2026-12-03.txt (SHA f5b6275c…).
+The camera ends the session stock; nothing armed.
+
+**THE PRE-DECLARED DECODE (the strap words, live):**
+- **0x10004054 (LDRH) = 0x0100** — bit 7 CLEAR (no card-path skip force); the RMW-masked bits
+  (union 0xFE) = 0x0000 (the boot-time RMW's own values all zero); the UNMASKED pre-RMW state
+  = 0x0100 (bit 8 set; bit 0 clear).
+- **0x100040B4..B8 (the key-gate descriptor) = ALL ZERO -> NO KEY GATE** — the boot callback
+  registered unconditionally; the "skip load FW" button path is INERT on this camera.
+- **0x100040B9..C3 (the filename) = ALL NUL -> the DEFAULT card name D:\\firmware.brn** —
+  **the T-297 row-6 automatic volatile route is NOT live on this camera** (the default name is
+  .brn — the PERSISTENT card-ISP class; exactly the hazard the standing .brn rule guards).
+- **0x10001300 (LDR) = 0x12345678 -> THE APP's OWN GATE COPY RAN** (the T-299 two-writers
+  finding corroborated live: the last gate write is the APP's, not the UPD's 0x88888888).
+- **0x10001304 (LDRB) = 0x01 -> the gate's auth arm 2 was satisfiable at boot** (its own read
+  word non-zero at steady state).
+
+**THE H13 SIGNIFICANCE (the honest reading):** the strap name is NOT live on this unit — the
+H13 "card-boot demonstration via the strap name" premise is DEAD as specified. The remaining
+volatile card route is the MONITOR's `boot <file> [addr]` command (T-297 row 7) — and the
+monitor's console runs through the UART: **the parked UART hardware observation is now the gate
+for the entire remaining volatile-card-route line.** The key-gate path is inert; the boot flags
+carry no skip force. The camera: stock, un-armed; the owner may power it down or leave it.
+
+No incidents; every stop rule unused; the ABI-clean payload's first live flight is a full
+success — the crash analysis -> the fix -> the gates arc is COMPLETE and VINDICATED.
