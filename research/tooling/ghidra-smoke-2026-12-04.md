@@ -220,3 +220,61 @@ execution confirmed, output verified against capstone), but **scratch-file creat
 via the write tool is blocked for every agent profile with `external_directory: "*"`** —
 decide the unblock above before any agent task that needs to write its own tooling scripts
 outside the repo.
+
+---
+
+## Addendum 2 — the option-1 grant arc: the wrong shape, the diagnosis, the corrected rule, the PASS (2026-12-04; recorded by the lead)
+
+The owner chose option 1 (a typed-tool temp-root grant over blessing the shell-heredoc
+channel). Applying it took three steps, each on the record:
+
+1. **The first grant (`f4418c1`) had the wrong action shape.** It added `write` and `edit`
+   allows for `/private/var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T/opencode/xhf-*` to
+   the disassembly-analyst, evidence-auditor and independent-validator permission blocks.
+   A fresh confirmation run's two-probe test (write one level under the root; write nested)
+   returned the **identical denial on both**:
+   `{"error":{"type":"permission.rejected","message":"Permission denied: external_directory"}}`.
+2. **The diagnosis, read from the installed opencode v2.4.4 binary by the analyst (not
+   inferred):** the write/edit file tools authorize external targets via an action named
+   **`external_directory`** (resource `<parent>/*`) *before* their own `edit` assertion, and
+   rule resolution is **last-match-wins per action** — so the profile's only
+   `external_directory` rule (`"*"` deny) fired first; the added `write` rule was **inert**
+   (no file tool ever asserts `write`), and the correctly-shaped `edit` allow was never
+   reached. Ruled out with evidence: glob depth (the matcher compiles `*` to `.*`,
+   multi-segment — the nested probe would have matched) and staleness (the service logged
+   `agent.updated` at the profile files' mtime). Secondary datum: shell's **structured
+   `workdir`** is also gated by `external_directory` (a bare `pwd` with
+   `workdir=<scratch>` was denied) — "shell is open" is precisely "only the command string
+   is unpoliced".
+3. **The corrected grant (`43644a9`, the analyst's minimal spec, converging with the
+   parallel session's `6e503c7` proposal):** ONE appended rule —
+   `action: external_directory`, `resource: …/T/opencode/xhf-*`, `effect: allow` — placed
+   after the deny (last-match-wins), covering both emitted forms (`<dir>/*` for file
+   targets, the bare `<dir>` for `workdir`); the inert `write` rule removed; the `edit`
+   allow kept.
+
+**The confirmation (a fresh analyst run, all file creation through the previously-blocked
+write tool):**
+
+| Probe / step | Result |
+|---|---|
+| A — `write`, one level under the root | **PASS** |
+| B — `write`, nested (`inner/probeB.txt`) | **PASS** |
+| C — shell with structured `workdir` = the scratch dir | **PASS** (the form denied last run) |
+| Hash gate | `80350bd2…d923`, 14,910,464 B; the pinned Ghidra 12.1.4 (`ghidra-pin.md`, analyzeHeadless SHA equal) |
+| Headless import (`ARM:LE:32:v8`, base `0x40000000`, `-noanalysis`, `-deleteProject`) | **rc 0, 3.37 s**; both ranges applied |
+| The 24-row Ghidra↔capstone comparison | **24 compared, 0 mismatches** under the declared R1–R4 syntax-only normalizations; the four F82/F105 anchors and both PC-relative literals included |
+| Planted-mutation control | **exactly 3 flagged rows** (`blx r2` ×2; `#0x4`), rc 1 — the comparator bites |
+| Cleanup / repo state | scratch deleted; `git status --porcelain` shows only the parallel session's pre-existing untracked work |
+
+**Result: PASS — the smoke is closed on both harnesses.** The write/edit +
+`external_directory` grant is validated end to end: agents can now produce task-owned
+reports, scripts, Ghidra projects and comparators through the **file tools** in the one
+granted scratch root, without shell workarounds; everything else external stays denied.
+Companion records: the owner's Claude Code smoke (`e261fa5`, the main body above); the
+owner-approved evidence-auditor tooling clause + the Ghidra 12.1.4 pin (`6e503c7`); and the
+banked-MSR/MRS smoke (`c7a2299` — Ghidra 12.1.4 decodes none of the banked MSR/MRS
+encodings while capstone and LLVM are correct, which closes this report's own named
+follow-up: the T-015 banked-MSR gap is confirmed, so use capstone/LLVM for any banked-MSR
+window). The auditor's shell channel remains instruction-level (the recorded default) with
+the lead verifying post-hoc.
