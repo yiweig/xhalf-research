@@ -64,6 +64,16 @@ permissions:
   - action: shell
     resource: "*"
     effect: ask
+  # Temp-root scratch (option 1, applied by the owner's instruction 2026-12-04; see
+  # research/tooling/ghidra-smoke-2026-12-04.md and its OpenCode addendum): ONE writable
+  # scratch root outside the repo for Ghidra projects, comparators and throwaway fixtures.
+  # Everything else external stays denied (the external_directory deny is unchanged).
+  - action: write
+    resource: "/private/var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T/opencode/xhf-*"
+    effect: allow
+  - action: edit
+    resource: "/private/var/folders/6v/54rg6r5n4x13cdxgll_fxvfh0000gn/T/opencode/xhf-*"
+    effect: allow
 ---
 
 # Notion and Linear isolation
