@@ -2520,3 +2520,32 @@ carry no skip force. The camera: stock, un-armed; the owner may power it down or
 
 No incidents; every stop rule unused; the ABI-clean payload's first live flight is a full
 success — the crash analysis -> the fix -> the gates arc is COMPLETE and VINDICATED.
+
+## 66 (2026-12-03) — THE OWNER'S RECORD CORRECTION (T-300 ACCEPTED): 0x10001300 = 0x12345678 IS THE EXPECTED NORMAL-BOOT VALUE — and the same handoff semantics are exactly why 0x88888888 is never seen on a normal boot.
+
+**The corrected statement (the owner's wording, verified against the held bytes):** the first
+stage's loader stub jumps to 0x40000200 (T-292: `0x400124BC blx r3`, pool `0x400124D8`), and by
+then that address holds the APP's code — so **the APP's copy of the gate runs and writes
+0x12345678** (the APP's store at its VA 0x40000228; T-299 §2/§5). The live reading is therefore
+the EXPECTED steady state of a normal boot, not an anomaly; the T-299 two-writers finding is
+confirmed exactly as predicted. §65's "corroborated live" framing is superseded by this statement.
+
+**Why 0x88888888 (the UPD gate's value) is never seen on a normal boot — YES, the same
+mechanism:** the two held writers of 0x10001300 are the UPD's store at VA 0x40000240 (0x88888888)
+and the APP's store at VA 0x40000228 (0x12345678) — each inside its own image's gate code at VA
+0x40000200, each executing only when THAT image is the resident main at the dest==0x40000000
+handoff (`0x400124B0 cmp r4,#0x40000000` / `0x400124B4 bne` skips the gate call for every other
+dest, T-299 §1 VA.e/g; no branch — any condition — and no vector targets 0x40000200 in either
+slice, VA.o/p). On a normal boot the incoming main is the APP (the UPD is overwritten by the APP
+at 0x40000000 before the handoff, T-299 §5), so the UPD's gate writer never executes and
+0x88888888 is never written; it would appear only on a handoff whose incoming image is the UPD
+itself — an update/fallback-class boot, which a normal boot is not. (When the UPD gate does run,
+its own auth arms — 0x10401D18 bit 0x40 and 0x10001304 != 0 — gate the write; their runtime
+values remain UNKNOWN, T-299 §1. Scoped to the held slices; the unheld boot ROM is outside this
+evidence, as always.)
+
+**The owner's direction recorded with the acceptance (2026-12-03):** T-300 is accepted; two
+static tasks are authorized in parallel — T-301 (the bit-8 decode) and T-302 (the .brn card-ISP
+recovery analysis, H13, ANALYSIS ONLY: no .brn is created, staged or placed on any card; the
+standing .brn rule is unchanged); one validator at a time; the UART observation stays PARKED as
+the owner's hardware decision on its own timeline; NO live rounds are approved by the direction.
