@@ -432,10 +432,11 @@ c13c91ff719e54410ffae49dee4381d508081121d6b4ee5c140f86ea2d2e627c  t310_out_model
 2a16816a3ad9b3a6f411779f101d0f6598efad958872679d4962abc1cb5b09d2  t310_out_xcheck.txt
 ```
 
-**Task bookkeeping.** This report is a third-audit evidence artefact, not a
-canonical Linear promotion. `T-310` is the next free local task number; no
-Linear record was created or modified by this session. The lead should decide
-whether to record it under a claimed `T-310` and whether to append the §6
-refinements to F105/F107. The F107 conclusion itself needs no change.
+**Task bookkeeping.** Recorded in Linear as **XHF-526** (T-310, Done) under
+P-XHF-2 (H13), with evidence comments on XHF-521 (F107), XHF-514 (F105) and
+XHF-27 (H13). No canonical finding grade was changed by this task; the comments
+are corroboration and two minor refinements. The audit evidence commit is
+`fdfd9f9`; this bookkeeping line is a separate follow-up commit so that the
+audit commit remains immutable.
 
 **SEALED** — T-310 third independent audit, 2026-12-04.
