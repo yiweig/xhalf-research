@@ -92,7 +92,7 @@ def preflight(mod):
         if mod._check_image_memread() != 0:
             fails.append(f"the tool's {name} image checks failed")
     for test in ("tests/t300-m2s-image-audit.py", "tests/t300-m2s-emulation.py",
-                 "tests/t300-m2s-build-validation.py"):
+                 "tests/t300-m2s-build-validation.py", "tests/t300-abi-gates.py"):
         path = os.path.join(repo, test)
         try:
             r = subprocess.run([sys.executable, "-I", path],
@@ -106,8 +106,9 @@ def preflight(mod):
     if fails:
         print("T300 PREFLIGHT FAIL: " + "; ".join(fails), flush=True)
         return False
-    print("T300 PREFLIGHT PASS: the m2 + m2s image checks, the m2s audit (55), "
-          "the S4 emulation (52), and the build validation (25) all green", flush=True)
+    print("T300 PREFLIGHT PASS: the m2 + m2s image checks, the m2s audit (56), "
+          "the S4 emulation (66, with the ABI sentinels), the build validation, "
+          "and the ABI gates (13) all green", flush=True)
     return True
 
 

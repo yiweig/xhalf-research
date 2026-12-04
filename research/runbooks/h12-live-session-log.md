@@ -2438,3 +2438,50 @@ census's own limits apply; (3) the middle's live behaviour — the emulation's m
 reads as plain memory is the gap between the model and the device. The m2s's LIVE route is
 SUSPENDED pending the owner's decision; NO further live rounds run without the owner's explicit
 word. The camera: power-cycle it; confirm it boots stock.
+
+## 64 (2026-12-03) — THE ROUND-1a CRASH'S CAUSE SEALED (the external review, CONFIRMED from the committed image and the held slice): A PAYLOAD ABI BUG — the m2s clobbered the CALLEE-SAVED r4/r5. THE ABI-CLEAN REDESIGN + THE STANDING ABI GATES. The strap read NOT implicated.
+
+**The review's claims, each verified before recording:**
+- **The defect (from the committed image):** the v5 middle's w42 `ldr r4,[r0,#8]` (the shift) + w43
+  `ldr r5,[r0,#0xC]` (the actual len) — CALLEE-SAVED registers loaded and NEVER restored; the tail
+  restores only r0/r1; the writeback's w96 `lsr r3,r3,r4` USED the clobbered r4.
+- **The corpus evidence (the write-set scan):** every other image's code writes ONLY r0-r3/ip —
+  the m2s v5 was the FIRST and ONLY violator (the rule was in the briefs since T-236; no gate
+  enforced it).
+- **The caller (the seal):** AllocNode sets up the hook call with `mov r0,r5` / `mov r1,r4` at
+  0x4005C6E4/E8 — BOTH LIVE GOING IN — and on the taken post-hook path **stores through r4:
+  `str r3,[r4]` at 0x4005C71C.** With the payload leaving r4 = 1 (the LDRH shift): the store to
+  ADDRESS 1 → the data abort → the system-level USB death. **The worker 0x4005B8C4 itself is
+  AAPCS-clean (`push {r4,lr}` / `pop {r4,pc}`)** — the established chain is clean; the payload
+  broke it.
+- **§63's suspect framing CORRECTED:** "the first-ever APP-context access of the strap window"
+  was NOT the cause. The strap read is NOT implicated by this evidence; the device-read hazard
+  stays UNTESTED, not refuted.
+
+**THE ABI-CLEAN REDESIGN (v6):** SCRATCH-ONLY — r0-r3/ip throughout; the shift loads into r3
+(a scratch), is STASHED in the block's free +0x3C slot at the dispatch (`str r3,[ip,#0x3C]`), and
+the writeback RELOADS it (`ldr r2,[ip,#0x3C]; lsr r3,r3,r2`). 128 words / 512 B — the image FILLS
+its 0x200 span exactly (the m4i precedent); SHA 40837405…; the padded-transport design and the
+byte-exact reads unchanged.
+
+**THE STANDING ABI GATES (the rule: A HOOK PAYLOAD IS A CALLEE: preserve r4-r11, sp):**
+- **tests/t300-abi-gates.py (13 checks):** the static write-set scan over EVERY image's code
+  (all 8 pass: m2/m4/m2w/m4c/m4i/m2s/s1s/l1 write no callee-saved register; the pc-tail is the
+  intentional exit; the pools and the m2s's table island are data) + the planted-v5 negative
+  control (the exact r4/r5 words ARE flagged — the gate bites) + the caller evidence re-verified
+  from the slice bytes.
+- **The S4 emulation's SENTINELS (the t300 emulation, now 66 checks):** r4-r11/sp/lr seeded
+  with DISTINCT sentinels at entry and asserted UNCHANGED at the tail-call's exit on EVERY
+  emulated path — the four requests, the wrong-counter/mode guards, the five out-of-whitelist
+  refusals, the unaligned silent returns — plus **P16a: the planted v5 r4-word MUST fail the
+  sentinel gate** (it does).
+- **The §4 checklist rule recorded:** every future image brief carries "a hook payload is a
+  callee: preserve r4-r11, sp"; the audit carries the write-set + the caller-evidence checks
+  (P5b1-P5b5).
+
+**The battery: TWENTY suites all green** (the 16 established + the t300 audit 56 / the emulation
+66 / the build validation 26 / the abi gates 13); the lineage: 10 pins moved to the v6 tool SHA
+570cb339… in lockstep. The driver's preflight now runs the ABI gates alongside the S4 set.
+
+THE CORRECTED m2s SESSION IS READY FOR THE OWNER'S DAY-OF GO (the same plan, the same amended
+ranges, the same .brn guard + attestation). No live rounds run without the owner's explicit word.

@@ -129,7 +129,15 @@ def emulate(counter=None, mode=2, src=0, ln=0, img=None, max_steps=5000):
     if counter is None:
         counter = tool.MR_SEED
     words = IMG if img is None else img
+    # THE ABI SENTINELS (the round-1a crash's lesson): r4-r11/sp/lr seeded with
+    # DISTINCT sentinels; the exit asserts them UNCHANGED on EVERY path. The
+    # caller (AllocNode) holds live values in r4/r5 across the hook (mov r0,r5;
+    # mov r1,r4; str r3,[r4] at 0x4005C71C) -- a hook payload is a CALLEE.
+    SENT = {4: 0xA4A4A4A4, 5: 0xA5A5A5A5, 6: 0xA6A6A6A6, 7: 0xA7A7A7A7,
+            8: 0xA8A8A8A8, 9: 0xA9A9A9A9, 10: 0xAAAAAAA0, 11: 0xABABABAB,
+            13: 0xADE0ADE0, 14: 0xABC0ABC0}
     r = {0: 0x4185B700, 1: src, 2: ln, 3: 0, 4: 0, 12: OUT}
+    r.update(SENT)
     mem = Mem({0x00: tool.MR_REQ_MAGIC, 0x04: mode, 0x08: src, 0x0C: ln,
                0x10: 0, 0x14: tool.mr_request_check(mode, src, ln),
                0x20: counter, 0x24: 0})
@@ -160,7 +168,7 @@ def emulate(counter=None, mode=2, src=0, ln=0, img=None, max_steps=5000):
             continue
         # ---- the exit forms
         if (w & 0x0FF0FFF0) == 0x012FFF10 or ((w >> 12) & 0xF) == 15:
-            return "exit", r, stores, load_addrs
+            return "exit", (r, dict(SENT)), stores, load_addrs
         # ---- the halfword extra class (LDRH/STRH, immediate)
         if ((w >> 25) & 7) == 0 and (w >> 7) & 1 == 1 and (w >> 4) & 1 == 1:
             L = (w >> 20) & 1
@@ -319,6 +327,17 @@ def result_fields(kind, info, stores):
     return out
 
 
+def sentinels_ok(kind, info):
+    """THE ABI GATE: r4-r11/sp/lr unchanged at the exit (every path)."""
+    if kind != "exit":
+        return True, "non-exit"
+    r, sent = info
+    for reg, want in sent.items():
+        if r.get(reg) != want:
+            return False, f"r{reg} clobbered: {r.get(reg):#010x} != {want:#010x}"
+    return True, "preserved"
+
+
 # (src, PADDED len, wcls, ACTUAL len, units)
 ENTRIES = ((0x10004054, 4, "ldrh", 2, 1), (0x100040B4, 16, "ldrb", 16, 16),
            (0x10001300, 4, "ldr", 4, 1), (0x10001304, 4, "ldrb", 1, 1))
@@ -329,7 +348,9 @@ for src, pln, wcls, aln, units in ENTRIES:
     kind, info, stores, load_addrs = run_req(src, ln)
     tag = f"{src:#010x}/pad{pln}/act{aln}"
     ck(kind == "exit", f"P1 {tag}: the exit reached, not a fault/runoff", str(kind))
-    r = info if kind == "exit" else {}
+    okk, why = sentinels_ok(kind, info)
+    ck(okk, f"P1b {tag}: THE CALLEE-SAVED SENTINELS preserved (r4-r11/sp/lr)", why)
+    r = info[0] if kind == "exit" else {}
     dl = [(c, a) for c, a in load_addrs if src <= a < src + aln]
     other = [(c, a) for c, a in load_addrs
              if any(lo <= a < lo + p2 for lo, p2, _w, _a2 in ((e2[0], e2[1], e2[2], e2[3]) for e2 in ENTRIES))
@@ -383,10 +404,14 @@ _f = {t[0] - OUT: t[1] for t in stores}
 ck(kind == "exit" and 0x24 not in _f,
    "P11 the wrong counter slot (+0x20): the w6-w8 mismatch -> the silent return, the STATE untouched",
    str(kind))
+okk, why = sentinels_ok(kind, info)
+ck(okk, "P11b the wrong counter: the sentinels preserved (the guard path is ABI-clean)", why)
 kind, info, stores, load_addrs = emulate(mode=3, src=0x10004054, ln=4)
 _f = {t[0] - OUT: t[1] for t in stores}
 ck(kind == "exit" and 0x24 not in _f,
    "P12 the wrong mode (+0x04): the silent return -- the STATE slot untouched", str(kind))
+okk, why = sentinels_ok(kind, info)
+ck(okk, "P12b the wrong mode: the sentinels preserved", why)
 for src, ln in ((0x10004058, 4), (0x10004000, 4), (0x10001308, 4), (0x10004054, 8),
                  (0x10004054, 16)):
     kind, info, stores, load_addrs = run_req(src, ln)
@@ -397,32 +422,45 @@ for src, ln in ((0x10004058, 4), (0x10004000, 4), (0x10001308, 4), (0x10004054, 
     ck(kind == "exit" and fld.get(0x24) == 0xE1,
        f"P13 the out-of-whitelist ({src:#x},{ln}): the E1 refusal, TERMINATED",
        f"{kind}/{fld.get(0x24):#x}" if fld.get(0x24) else str(kind))
+    okk, why = sentinels_ok(kind, info)
+    ck(okk, f"P13b the refusal ({src:#x},{ln}): the sentinels preserved (the E1 path is ABI-clean)", why)
 # the UNALIGNED BASE (the head's own tst r1,#3): the SILENT return, not the E1
 kind, info, stores, load_addrs = run_req(0x10004056, 4)
 _f = {t[0] - OUT: t[1] for t in stores}
 ck(kind == "exit" and 0x24 not in _f,
    "P13c the unaligned base (0x10004056): the head's arg0-alignment -> the SILENT return",
    str(kind))
+okk, why = sentinels_ok(kind, info)
+ck(okk, "P13d the unaligned base: the sentinels preserved", why)
 # the UNALIGNED len (the head's own tst r2,#3): the SILENT return, not the E1
 kind, info, stores, load_addrs = run_req(0x10004054, 2)
 fld = {t[0] - OUT: t[1] for t in stores if t[0] - OUT == 0x24}
 ck(kind == "exit" and 0x24 not in fld,
    "P13b the unaligned len (2): the head's alignment check -> the SILENT return (the state slot untouched)",
    f"{kind}/{fld}")
+okk, why = sentinels_ok(kind, info)
+ck(okk, "P13e the unaligned len: the sentinels preserved", why)
 ck(True, "P14 no session or refusal run hit the step bound (all exits above)", "")
 
 # ---- P8-style negative controls: planted defects MUST fail the gate ----
+# THE ABI PLANT (the round-1a crash's exact class): the v5's ldr r4,[r0,#8]
+# planted at the shift load -> the sentinel gate MUST catch it.
+abi_bad = list(IMG)
+abi_bad[33 + 9] = 0xE5904008        # the v5's ldr r4,[r0,#8]
+kind, info, stores, load_addrs = run_req(0x10004054, 4, img=abi_bad)
+okk, why = sentinels_ok(kind, info)
+ck(not okk, "P16a the planted r4 clobber (the v5's exact word): the SENTINEL GATE bites", why)
 # (i) the m2w's historic no-store-back class: the count never decrements ->
 #     the non-matching request runs off.
 bad = list(IMG)
-bad[33 + 38] = 0xE1A03003   # the SUBS decrement replaced by mov r3,r3 (no flags, no change)
+bad[33 + 39] = 0xE1A03003   # the SUBS decrement replaced by mov r3,r3 (no flags, no change)
 kind, info, stores, load_addrs = run_req(0x10004058, 4, img=bad)
 ck(kind in ("runoff", "fault"),
    "P15 the planted no-decrement: the non-match cannot terminate (runoff, or the runaway table pointer faults) -- the gate bites",
    str(kind))
 # (ii) the wrong-register width load (the w45 class): r4 -> ip, the destroyed base
 bad2 = list(IMG)
-bad2[33 + 9] = 0xE59CC008
+bad2[33 + 3] = 0xE59CC008
 kind, info, stores, load_addrs = run_req(0x100040B4, 16, img=bad2)
 ck(kind == "fault", "P16 the planted wrong-register width load: the gate FAULTS", str(kind)[:60])
 

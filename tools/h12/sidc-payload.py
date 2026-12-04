@@ -538,36 +538,45 @@ def use_m2w_image() -> None:
 
 
 # --- T-300 strap-block variant (SELECTABLE, NOT the default) ------------------
-# The m2w skeleton with the whitelist loop specialized to an EXACT-match
-# 4-entry table in the PADDED-TRANSPORT form: (base, PADDED_LEN, WIDTH,
-# ACTUAL_LEN) host-side; (base, padded, shift, actual) in the image.  THE
-# REASON (caught by the S4 emulation gate before any live arm): the
-# inherited m2w HEAD enforces 4-aligned request lengths (tst r2,#3 at w29)
-# -- the native 2-B and 1-B entries were silently refused.  The fix: the
-# request len is the 4-aligned PADDED transport length; the payload reads
-# exactly the ACTUAL bytes at the entry's native width, never touching
-# the padding (0x10004056 and 0x10001305..08 are NEVER read -- the owner's
-# corrections hold byte-exact):
-#   (0x10004054, padded 4, LDRH, actual 2)  the boot-flags halfword
+# THE ABI-CLEAN REDESIGN (v6, after the round-1a live crash -- the external
+# review, confirmed): the v5 middle loaded r4 (the shift) + r5 (the actual
+# len) -- CALLEE-SAVED registers per AAPCS -- and never restored them.
+# THE SEALED CAUSE: AllocNode sets up the hook call with mov r0,r5 / mov
+# r1,r4 (both live going in) and, on the taken post-hook path, stores
+# THROUGH r4 (str r3,[r4] at 0x4005C71C); the payload left r4=1 -> the
+# store to address 1 -> the data abort -> the USB-stack death. The worker
+# 0x4005B8C4 itself is AAPCS-clean (push {r4,lr} / pop {r4,pc}); the m2s was
+# the FIRST image in the corpus to break the chain (the write-set scan:
+# every other image writes only r0-r3/ip). THE STRAP READ IS NOT IMPLICATED
+# -- the device-read hazard stays UNTESTED, not refuted.
+# THE FIX: SCRATCH-ONLY -- r0-r3/ip throughout; the shift loads into r3,
+# is STASHED in the block's free +0x3C slot (str r3,[ip,#0x3C]) at the
+# dispatch, and the writeback RELOADS it (ldr r2,[ip,#0x3C]; lsr r3,r3,r2).
+# The +0x3C slot is free in the m2s block (the m2w endmark check does not
+# apply; the sweep never reads it).
+# The padded-transport design stands (the inherited head demands 4-aligned
+# request lengths; the payload reads exactly the ACTUAL native bytes; the
+# padding -- 0x10004056 and 0x10001305..08 -- is NEVER read):
+#   (0x10004054, padded 4, LDRH, actual 2)   the boot-flags halfword
 #   (0x100040B4, padded 16, LDRB, actual 16) the descriptor + filename
-#   (0x10001300, padded 4, LDR, actual 4)   the gate value word
-#   (0x10001304, padded 4, LDRB, actual 1)  the gate's own auth byte
-# Every other (src, padded-len) is REFUSED (the E1 state, reachable and
-# emulated; the head's length-overrun branch also targets E1).
-# Layout: HEAD w0..w32 VERBATIM from the m2w (the handshake + the request
-# checks + the 4-alignment demand -- unchanged, now satisfied by design) |
-# the exact-match dispatch/read middle w33..w74 (the shift + the ACTUAL len
-# straight from the table; the end = base + ACTUAL; one common MISS path:
-# r0 += 16) | the table w75..w90 (mid-image) | the writeback w91..w105
-# (w72 -> lsr r4: the per-width unit count) | the E1 + converge + tail
-# verbatim | the pool LAST.  126 words / 504 B; the span 0x200 = 32 blocks
-# (the end 0x40E4F110 <= the censused boundary +0x1216, 0x106 spare).
+#   (0x10001300, padded 4, LDR, actual 4)    the gate value word
+#   (0x10001304, padded 4, LDRB, actual 1)   the gate's own auth byte
+# Every other (src, padded-len) is REFUSED (the E1 state).
+# Layout: HEAD w0..w32 verbatim | the scratch-only middle w33..w75 (43 words:
+# the shift into r3 + the +0x3C stash at M+10) | the table w76..w91 (16
+# words: base, padded, shift, actual) | the writeback w92..w107 (16 words:
+# the +0x3C reload + the lsr by r2 replacing the v5's lsr r4) | the E1 +
+# converge + tail verbatim | the pool LAST. 128 words / 512 B -- the image
+# FILLS its 0x200 span exactly (the m4i precedent); the end 0x40E4F110 <= +
+# 0x1216 (8 B of offset margin).
+# THE S4 CHECKLIST RULE (new, standing): A HOOK PAYLOAD IS A CALLEE:
+# preserve r4-r11, sp. The gates: the static write-set check (no code word
+# writes r4-r11/sp/lr -- tests/t300-abi-gates.py) + the emulation's r4-r11/
+# sp/lr sentinels asserted unchanged at the tail-call on EVERY path.
 # Driver-selected only (use_m2s_image, ALWAYS paired with
-# use_memread_layout_b -- the literals are baked for layout B); no CLI flag.
-# REQUIRED before any live arm: tests/t300-m2s-image-audit.py +
-# tests/t300-m2s-emulation.py (the S4 gate) + tests/t300-m2s-build-validation.py.
+# use_memread_layout_b); no CLI flag. REQUIRED before any live arm: the
+# t300 audit + emulation + build-validation + the abi gates.
 M2SREAD = False
-# (base, PADDED_LEN, WIDTH, ACTUAL_LEN): width 4=LDR, 2=LDRH, 1=LDRB
 MR2S_ENTRIES = ((0x10004054, 4, 0x00000002, 2),
                 (0x100040B4, 16, 0x00000001, 16),
                 (0x10001300, 4, 0x00000004, 4),
@@ -575,35 +584,36 @@ MR2S_ENTRIES = ((0x10004054, 4, 0x00000002, 2),
 MR2S_TABLE_WORDS = [e for b, p, w, a in MR2S_ENTRIES
                    for e in (b, p, {4: 2, 2: 1, 1: 0}[w], a)]
 MR2S_IMAGE_SPAN = 0x200
-MR2S_IMAGE_LEN = 504
-MR2S_IMAGE_SHA256 = "2c48c2b53b6e0668279b3251d2c6d871fdc0f69e81bd51a50c21db24722b49ec"
+MR2S_IMAGE_LEN = 512
+MR2S_IMAGE_SHA256 = "40837405dc0b64bb016220c51b8cc0b864711443db4aa8c65f0227d22aff0fac"
 MR2S_IMAGE_WORDS = [
-    0xE59FC1C8, 0xE58C0018, 0xE58C101C, 0xE59C3020, 0xE2833001, 0xE58C3020,
-    0xE59F21B4, 0xE1530002, 0x1A000064, 0xE59C3000, 0xE59F21A8, 0xE1530002,
-    0x1A00005C, 0xE59C0004, 0xE3500002, 0x1A000059, 0xE59C1008, 0xE59C200C,
-    0xE59C3010, 0xE0833001, 0xE0833002, 0xE0833000, 0xE59F017C, 0xE0833000,
-    0xE59C0014, 0xE1530000, 0x1A00004E, 0xE3110003, 0x1A00004C, 0xE3120003,
-    0x1A00004A, 0xE3520E16, 0x8A000049, 0xE59F0154, 0xE3A03004, 0xE58C3038,
-    0xE5903000, 0xE1530001, 0x1A00001D, 0xE5903004, 0xE1520003, 0x1A00001A,
-    0xE5904008, 0xE590500C, 0xE0812005, 0xE28C0040, 0xE3A0C000, 0xE3540002,
-    0x0A000007, 0xE3540001, 0x0A00000B, 0xE1510002, 0x2A000025, 0xE4D13001,
-    0xE4C03001, 0xE08CC003, 0xEAFFFFF9, 0xE1510002, 0x2A00001F, 0xE4913004,
-    0xE4803004, 0xE08CC003, 0xEAFFFFF9, 0xE1510002, 0x2A000019, 0xE0D130B2,
-    0xE0C030B2, 0xE08CC003, 0xEAFFFFF9, 0xE2800010, 0xE59C3038, 0xE2533001,
-    0xE58C3038, 0x1AFFFFD9, 0xEA00001F, 0x10004054, 0x00000004, 0x00000001,
-    0x00000002, 0x100040B4, 0x00000010, 0x00000000, 0x00000010, 0x10001300,
-    0x00000004, 0x00000002, 0x00000004, 0x10001304, 0x00000004, 0x00000000,
-    0x00000001, 0xE1A0200C, 0xE59FC058, 0xE58C202C, 0xE040300C, 0xE2433040,
-    0xE1A03433, 0xE58C3028, 0xE59C1008, 0xE58C1034, 0xE59C200C, 0xE58C2038,
-    0xE59F2054, 0xE58C2030, 0xE3A02001, 0xE58C2024, 0xEA000003, 0xE3A020E1,
-    0xEAFFFFFF, 0xE58C2024, 0xEAFFFFFF, 0xE59C0018, 0xE59C101C, 0xE59FF000,
-    0xE320F000, 0x4005B90C, 0x40E4EB00, 0x5A5A0001, 0x52455100, 0x5A5A5A5A,
-    0x40E4F03C, 0xFFFFE000, 0x3F004000, 0xFFFF0033, 0x3F000011, 0x52454144,
+    0xE59FC1D0, 0xE58C0018, 0xE58C101C, 0xE59C3020, 0xE2833001, 0xE58C3020,
+    0xE59F21BC, 0xE1530002, 0x1A000066, 0xE59C3000, 0xE59F21B0, 0xE1530002,
+    0x1A00005E, 0xE59C0004, 0xE3500002, 0x1A00005B, 0xE59C1008, 0xE59C200C,
+    0xE59C3010, 0xE0833001, 0xE0833002, 0xE0833000, 0xE59F0184, 0xE0833000,
+    0xE59C0014, 0xE1530000, 0x1A000050, 0xE3110003, 0x1A00004E, 0xE3120003,
+    0x1A00004C, 0xE3520E16, 0x8A00004B, 0xE59F015C, 0xE3A03004, 0xE58C3038,
+    0xE5903000, 0xE1530001, 0x1A00001E, 0xE5903004, 0xE1520003, 0x1A00001B,
+    0xE5903008, 0xE58C303C, 0xE590200C, 0xE0812002, 0xE28C0040, 0xE3A0C000,
+    0xE3530002, 0x0A000007, 0xE3530001, 0x0A00000B, 0xE1510002, 0x2A000025,
+    0xE4D13001, 0xE4C03001, 0xE08CC003, 0xEAFFFFF9, 0xE1510002, 0x2A00001F,
+    0xE4913004, 0xE4803004, 0xE08CC003, 0xEAFFFFF9, 0xE1510002, 0x2A000019,
+    0xE0D130B2, 0xE0C030B2, 0xE08CC003, 0xEAFFFFF9, 0xE2800010, 0xE59C3038,
+    0xE2533001, 0xE58C3038, 0x1AFFFFD8, 0xEA000020, 0x10004054, 0x00000004,
+    0x00000001, 0x00000002, 0x100040B4, 0x00000010, 0x00000000, 0x00000010,
+    0x10001300, 0x00000004, 0x00000002, 0x00000004, 0x10001304, 0x00000004,
+    0x00000000, 0x00000001, 0xE1A0200C, 0xE59FC05C, 0xE58C202C, 0xE040300C,
+    0xE2433040, 0xE59C203C, 0xE1A03233, 0xE58C3028, 0xE59C1008, 0xE58C1034,
+    0xE59C200C, 0xE58C2038, 0xE59F2054, 0xE58C2030, 0xE3A02001, 0xE58C2024,
+    0xEA000003, 0xE3A020E1, 0xEAFFFFFF, 0xE58C2024, 0xEAFFFFFF, 0xE59C0018,
+    0xE59C101C, 0xE59FF000, 0xE320F000, 0x4005B90C, 0x40E4EB00, 0x5A5A0001,
+    0x52455100, 0x5A5A5A5A, 0x40E4F040, 0xFFFFE000, 0x3F004000, 0xFFFF0033,
+    0x3F000011, 0x52454144,
 ]
 
 
 def use_m2s_image() -> None:
-    """T-300: install the strap-block variant (the padded-transport table)."""
+    """T-300: install the strap-block variant (the ABI-clean padded transport)."""
     global M2SREAD, MR_IMAGE_WORDS, MR_IMAGE_LEN, MR_IMAGE_SHA256, MR_MAX_ENTRIES
     global MR_POOL_WORDS, M2READ, M2WREAD, M4READ, M4CREAD, M4IREAD
     M2SREAD = True
@@ -1484,7 +1494,7 @@ def _check_image_memread() -> int:
         need(MR_IMAGE_LEN <= MR_IMAGE_SPAN, "the m2s image exceeds its install span")
         need(MR_A_OFF + MR_IMAGE_SPAN <= 0x1216,
              "the m2s install leaves the censused gap")
-        need(MR_IMAGE_WORDS[75:91] == MR2S_TABLE_WORDS,
+        need(MR_IMAGE_WORDS[76:92] == MR2S_TABLE_WORDS,
              "the m2s table words drifted")
         _ri = MR_IMAGE_WORDS.index(0x4005B90C)
         need(_ri == len(MR_IMAGE_WORDS) - 11

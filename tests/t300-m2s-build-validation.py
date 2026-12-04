@@ -49,14 +49,14 @@ tool.use_m2s_image()
 img = b"".join(int(w & 0xFFFFFFFF).to_bytes(4, "little") for w in tool.MR_IMAGE_WORDS)
 ck(hashlib.sha256(img).hexdigest() == tool.MR2S_IMAGE_SHA256 == tool.MR_IMAGE_SHA256,
    "P1a the image SHA matches its pin (the tool's active image)")
-ck(len(tool.MR_IMAGE_WORDS) == 126 and tool.MR_IMAGE_LEN == 504, "P1b 126 words / 504 B")
+ck(len(tool.MR_IMAGE_WORDS) == 128 and tool.MR_IMAGE_LEN == 512, "P1b 128 words / 512 B (the ABI-clean v6)")
 ck(tool.MR_IMAGE_SPAN == 0x200 and tool.MR_IMAGE_BLOCKS == 32, "P1c the 0x200 span / 32 blocks")
 ck(tool.MR_A_OFF + tool.MR_IMAGE_SPAN <= 0x1216, "P1d inside the censused gap",
    f"{tool.MR_A_OFF + tool.MR_IMAGE_SPAN:#x}")
 tbl = [e for b, p, w, a in tool.MR2S_ENTRIES for e in (b, p, {4: 2, 2: 1, 1: 0}[w], a)]
-ck(tool.MR_IMAGE_WORDS[75:91] == tbl, "P1e the table words == the entries' derivation")
+ck(tool.MR_IMAGE_WORDS[76:92] == tbl, "P1e the table words == the entries' derivation")
 ri = tool.MR_IMAGE_WORDS.index(0x4005B90C)
-ck(ri == 115 and tool.MR_IMAGE_WORDS[ri-1] == 0xE320F000 and tool.MR_IMAGE_WORDS[ri-2] == 0xE59FF000,
+ck(ri == 117 and tool.MR_IMAGE_WORDS[ri-1] == 0xE320F000 and tool.MR_IMAGE_WORDS[ri-2] == 0xE59FF000,
    "P1f the tail/pool adjacency")
 
 # ---- P2: the four entries' transport/actual pairs ----
@@ -128,8 +128,8 @@ for path, name in ((AUDIT_PATH, "audit"), (EMU_PATH, "emulation")):
        (r.stdout or r.stderr).strip().splitlines()[-1] if (r.stdout or r.stderr).strip() else "")
 
 # ---- P7: the REAL pins (constants -- a pin that compares a file to itself proves nothing) ----
-DRIVER_SHA_EXPECTED = "6bcf89253cb6bef39a1a64a99243b11fe52160735a9a0875320f2d081b65b769"
-TOOL_SHA_EXPECTED = "37f1b8e3576fa36a56a4b72af680b3e90da8f20efdc60b22a9c237ef77ac4177"
+DRIVER_SHA_EXPECTED = "8300da12f464956866d4c5feda847780c16acda0fbf54e87382180784c6ec7be"
+TOOL_SHA_EXPECTED = "570cb339469c316810d79633eb4c1e1131e94ff6a673b6ce3229aef577c9515c"
 ck(sha_of(DRIVER_PATH) == DRIVER_SHA_EXPECTED, "P7a the driver SHA pins (the session vehicle)")
 ck(sha_of(TOOL_PATH) == TOOL_SHA_EXPECTED, "P7a2 the tool SHA pins (the lineage head)")
 ck("use_m2s_image" in open(DRIVER_PATH).read() and "_brn_guard" in open(DRIVER_PATH).read(),

@@ -76,7 +76,7 @@ TOOL_SHA_T289 = "7a335fb307f172c1bd8d0f2bf0c8c3235fb0809d0cf5f717207a28dc019ee73
 # T-288 whitelist-variant apply (lead, 2026-12-02): accept it.
 TOOL_SHA_T288 = "258c50dd78f6c9d4ab764fb685e7ebba4d0590fdb458aae39d68d769b4aa9e39"
 TOOL_SHA_T289C = "14b92e23779ac843236489908f24edd16ae638c8e2269110178e5a9331fab0bb"   # the T-289c continuation apply
-TOOL_SHA_T288R = "37f1b8e3576fa36a56a4b72af680b3e90da8f20efdc60b22a9c237ef77ac4177"   # the T-288 selector-hygiene fix; then the 2026-12-02 external-review fix (the w45 ip-invariant load + the w47 count store-back)
+TOOL_SHA_T288R = "570cb339469c316810d79633eb4c1e1131e94ff6a673b6ce3229aef577c9515c"   # the T-288 selector-hygiene fix; then the 2026-12-02 external-review fix (the w45 ip-invariant load + the w47 count store-back)
 ZP_PLAN_PIN_PRE = "b23159be000fa4980f8382271e41092f4d776d0163d2816929e6e72c7663b367"
 
 # the 16 standing invocations (T-276/T-279 catalogue) that must keep their pins
