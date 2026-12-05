@@ -74,9 +74,12 @@ SHIFTED_FINAL = (0x4EA0, CHUNK)                                   # [0x4EA0,0x50
 CHUNKS = FULL_ROUNDS + [SHIFTED_FINAL]
 PLAN_SHORT_ROUND = (0x4FC0, 0x40)      # the plan's round 50; NOT used (would read past 0x5000)
 
-# The T-326 session is NOT owner-approved: --run refuses fail-closed (nothing is
-# sent) even with the owner flag until the lead sets this after the plan update,
-# the independent validation and the owner's explicit go.
+# Fail-closed between sessions (restored by the lead, 2026-12-05, post-session):
+# the 2026-12-05 T-323 session flew at the APPROVED state sha bc928dfa307b72
+# 9aeed33a845c39b2e75b9f4e250cf809fd169aa3795b2a096 (the go + the day-of card
+# attestation recorded in the runbook section 67 and the T-326 readback
+# provenance); every future session needs its own plan update + validation +
+# the owner's explicit go before this is set again.
 SESSION_APPROVED = False
 
 SENTINEL_BASE = 0x5EED0000

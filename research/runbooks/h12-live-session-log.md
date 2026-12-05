@@ -2554,3 +2554,37 @@ static tasks are authorized in parallel — T-301 (the bit-8 decode) and T-302 (
 recovery analysis, H13, ANALYSIS ONLY: no .brn is created, staged or placed on any card; the
 standing .brn rule is unchanged); one validator at a time; the UART observation stays PARKED as
 the owner's hardware decision on its own timeline; NO live rounds are approved by the direction.
+
+## 67 (2026-12-05) — THE T-323 PA-0 TAIL READ: **THE BOOT CODE IS LIVE-READABLE AT RUNTIME** (the corrected m4c2 vehicle, the owner's go + the no-.brn card attestation): all 58 rounds PASS over `[0x160,0x5000)`, the sentinel fully overwritten every round, every restore verified — and the window holds a coherent A32 image: the reset handler at `0x200`, the exception handlers at `0x340..0x394`, and every declared service entry (`0x788`, `0xB24`, **`0xB34` — `push {r0,r1,r2,lr}`**, `0x2700`, `0x2D18`, `0x31D8`, `0x4E34`); 4,990/5,032 words non-zero, 99% decodable. **The pre-declared CODE outcome: recorded; no extension without the owner's go.**
+
+The vehicle: the corrected m4c2 image (`80f4f0ac…`, 105 words, dual-encoded; T-326 built it after X113
+showed the pinned m4c copies 0 words; T-329 validated it, 81/81 on the validator's own interpreter).
+The go sequence held to the letter: the plan update (`8b1388c`), the validation (`bbdfcf4`), the owner's
+explicit go **plus the day-of card-state attestation (no `.brn` of any name; `EnablePTPAP.txt` at the
+root)**, then the lead set `SESSION_APPROVED` (the approved driver `bc928dfa…`). Two host-side stumbles
+on the way, both fail-closed and both harmless: the system `python3` lacks pyusb (the live driver's home
+is the repo venv, per this log's §56 note) and the venv lacked capstone for the pre-flight's m4c audit
+(installed into the venv). Neither sent anything; the camera was untouched until the real run.
+
+The session itself: the pre-flight canaries PASS (88/88 twice; the pinned broken m4c refusing as the
+negative control), the guard PASS, then 58 rounds — each: P0 free-head, P1 the 27-block k1 install,
+P2 the arming, P3 the trigger with n==2, the read, and RESTORE verified. Per-round: state 0x1, count 88,
+the chunk checksums recorded, `obs_L1=0`, `L1_post=0`, `sentinels 0/88` — **no NOTHING-COPIED anywhere**.
+The overlap control: rounds 57/58 agree word-for-word on all 72 overlap words.
+
+The outcome decode (capstone, the pre-declared entries): `0x200` `mov r0,#0` … `0x230` `mrc p15,0,r0,c1,c0,0`
+(the SCTLR read of a reset handler); `0x2B4/0x2B8` BL calls; `0x280` `cps #0x1b`; the exception-return
+adjustments at `0x340/0x370/0x380/0x394`; the data-abort frame at `0x350`; `0x390` `mov r0,#5`; the
+services: `0x788` `mrc p15` (an SCTLR read service), `0xB24` `mov r2,#0`, **`0xB34` `push {r0,r1,r2,lr}`**
+— the very service the first stage calls on every boot — `0x2700` `push {r0-r3}`, `0x2D18` `mrrc p15`
+(a timer read), `0x31D8` `push {r3,lr}`, `0x4E34` `push {r4-r11,lr}`. 4,990/5,032 words non-zero; 99%
+decodable as A32. **The 'expected zeros' premise is dead: the boot-time content is NOT gone — it remains
+readable at runtime through the proven mapping.**
+
+Artifacts (the bytes git-ignored, the provenance committed): the capture
+`firmware/extracted/t326-pa0-tail-2026-12-05.txt` (sha `b7f95e66…`); the readback union
+`firmware/extracted/t326-pa0-readback-2026-12-05.bin` — 20,128 B, sha `cc959fe0…` (the owner-approved
+storage path); the committed provenance `research/disassembly/T-326-readback-provenance.json`. What this
+does NOT yet say: what the code DOES (the services' bodies await static analysis), and whether the window
+extends past `0x5000` — the extension is a separate owner decision. The `0xB34` service's bytes are now
+HELD (superseding the "unheld" premise of the H13 residue) — its effect is now answerable offline.

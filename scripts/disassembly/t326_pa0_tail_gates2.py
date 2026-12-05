@@ -70,7 +70,12 @@ M4C_LEN = 428
 CPI_SHA256 = "4f78e3ce14b2a69db637b5524cc401567bc3c0640c3130dad4b54270fee3fe4b"
 # the T-326 builder + driver: filled from the sealed files; a change exits 1.
 BUILDER_SHA256 = "47f8661007541a8c9bdd9b60a46ee34bac71fae4a0aca3aaddc7da60bcc5aad8"
-DRIVER_SHA256 = "725a779c24cf6b58aa0fa2857bed64b4ee9875ea5aeaf1e366405d730d72f038"
+# Dated pin update (lead, 2026-12-05, post-session): the sealed T-326 driver was
+# 725a779c...; the owner-approved state that flew the T-323 session was bc928dfa...
+# (runbook section 67 + the T-326 readback provenance); the driver is now restored
+# to fail-closed (SESSION_APPROVED=False) at the sha below -- the refusal path the
+# J12/J13/J14 checks exercise is the standing inter-session state.
+DRIVER_SHA256 = "9cd3506f72ca38dca2329d5566ac48f0b628aa3be60714daa686a4d2ae0118df"
 CORRECTED_SHA256 = "80f4f0ac341848637ee1f62502af71987f572c07fa19ec0e2cb038c34afd29db"
 CORRECTED_LEN = 420
 CORRECTED_WORDS = 105
