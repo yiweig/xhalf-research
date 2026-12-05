@@ -205,3 +205,52 @@ the owner at the camera. Until then, this plan sends nothing.
 > **The go sequence:** the owner's explicit go (with the pre-declared decode, the day-of card
 >    attestation, and the owner at the camera) → the lead sets `SESSION_APPROVED` → the guarded
 >    58-round read. Extending to `[0x5000,0x10000)` remains a separate decision.
+
+---
+
+> **DATED ADDENDUM #3 (2026-12-05 — THE EXTENSION SESSION `[0x5000,0x10000)`, prepared and
+> validated; T-331/T-332 @ `6a64394`/`52e6435`, the decode T-330/T-333 @ `77e46a6`/`d62da9f`
+> → Finding F112. STILL PLAN ONLY: nothing has run; the driver's `SESSION_APPROVED=False` and
+> `SESSION_APPROVAL_SCOPE=None` hold `--run` until the owner's explicit go.)**
+>
+> **The corrected arithmetic (the owner's): 128 rounds at `0x160`** — `arg0 = 0x5000 + k*0x160`
+> (k = 0..127), all `arg1 = 0x160`; the last round `(0xFEA0, 0x160)` ends **exactly at
+> `0x10000`**, and the in-image bound is **inclusive** (the equality case proven three ways and
+> executed, with boundary precision to the word: `0xFEA0` accepted, `0xFEA4` refused). No
+> overlap, no shifted round. The gates: 239/239 (the sealed coverage retained + 80 new: the
+> 128/128 S4 sweep, the four hi canary windows with the X113-reintroduction mutants failing and
+> the broken image failing 0/88 as the negative control, the 6 new read-mutants, the
+> 32,643-command dry-run byte-identical, the 45,056-B renderer). The driver delta (`13b91264…`):
+> `--range hi` with NEW capture/readback targets, **the first union immutable** (the clobber
+> refusal), the same sentinel rule (NOTHING COPIED = ANOMALY, never zeros), the same refusals
+> and C-2/C-3 plumbing. Independently validated (T-332, 78/78 on the validator's own emulator;
+> the dated re-pin).
+>
+> **THE PRE-DECLARED OUTCOMES (census-informed, per Finding F112's priority map):** the held
+> code makes **39 outward BL sites / 22 targets** past `0x5000` (`0x5040`, `0x5208`, `0x53EC`,
+> `0x6160`, `0x61E0`, `0x64B4`, `0x66CC`, `0x71A0` ×6, `0x722C`, `0x8224`, `0x86F0`, `0x88EC`,
+> `0x8A4C`, `0x8B1C`, `0xA308`, `0xA808`, `0xA8D4`, `0xAC14`, `0xAEA4`, `0xAF00`, `0xAF1C`,
+> `0xC500`) **plus the two mid-function B continuations** (`0x4F2C→0x5018`, `0x4F80→0x5028` —
+> the `0x4E34` tail spills across the boundary). Expected: **valid A32 at the 22 targets and
+> the two continuations** (the highest-value first page is `[0x5000,0x7000)`: the continuations,
+> the staging path `0x5040/0x5208/0x53EC`, and the 0xC0-class loader prologues `0x6160..0x66CC`);
+> the string/format pool `0xDC1C..0xE5xx` and the device DB `0xD640..0xD738` as data; the
+> **name-bytes writer and the medium drivers expected past `0x5000`** (Finding F112's unheld
+> list). Decode rules: code at the targets ⇒ **RECORDED; NO FURTHER EXTENSION WITHOUT THE
+> OWNER'S GO** (`0x10000` is the page boundary; beyond needs a section descriptor — a different
+> risk class); zeros-with-sentinel-overwritten ⇒ the code ends within/at the low window;
+> non-zero non-code ⇒ INCONCLUSIVE; a refusal ⇒ REFUSED; a hang ⇒ FAIL, battery out
+> (volatile). Stop at the first ANOMALY, refusal or NOTHING COPIED.
+>
+> **THE STORAGE PROPOSAL (the owner approved the path pattern; restated for this session):**
+> `firmware/extracted/t326-pa0-readback-hi-<date>.bin` (git-ignored, the 45,056-byte
+> `[0x5000,0x10000)` union) + the raw capture `t326-pa0-tail-hi-<date>.txt` + the committed
+> `research/disassembly/T-326-readback-hi-provenance.json` (the PA range, the vehicle/driver/
+> tool SHAs, the session + the go/card attestation, all 128 pairs with the per-round
+> state/count/sum/sentinel, the size + SHA-256). **The first union stays immutable. Commit only
+> reports and hashes, never the bytes.**
+>
+> **THE GO SEQUENCE:** the owner's explicit go + the day-of card-state attestation (no `.brn`
+> of any name; `EnablePTPAP.txt` at the root) + the owner at the camera → the lead sets
+> `SESSION_APPROVED = True` and `SESSION_APPROVAL_SCOPE = "hi"` → the guarded 128-round read →
+> post-session both restored to fail-closed. **Nothing past `0x10000`.**
