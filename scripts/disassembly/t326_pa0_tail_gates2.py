@@ -41,6 +41,29 @@ WHAT IT PROVES (every check prints ok/FAIL; exit 0 iff all pass, 1 otherwise):
      broken image in the same harness) is reported NOTHING COPIED (ANOMALY).
   L  the round list and the coverage: 57 full + the shifted final, the union
      exactly [0x160,0x5000), the excluded short round.
+  M  (T-331) the EXTENSION grid and THE BOUND EQUALITY: 0x10000-0x5000 ==
+     0xB000 == 128 x 0x160; the tiling [0x5000,0x10000) with the last round
+     ending AT 0x10000; the bound words decoded mechanically; the hand-computed
+     bhi flags; the equality case PASSES and a start past the last grid point
+     is REFUSED (0xE0); the driver's grid guard accepts the grid and refuses
+     four mutants of it.
+  N  (T-331) the S4 emulation of ALL 128 extension requests: exact in-order
+     copy, sums, L1[0] restored/verified, in-window writes, the tool's sweep
+     PASS, the union exactly [0x5000,0x10000), no read at the page boundary.
+  O  (T-331) the canary over the extension: the first [0x5000,..) window, a
+     middle window and THE FINAL EQUALITY WINDOW [0xFEA0,0x10000); the X113
+     reintroduction mutants and the pinned broken m4c FAIL there too.
+  P  (T-331) the Failure-F107 read-mutants on the extension's own selecting
+     compare/load (arg0 field, base, addend, page, copy source): each must flip
+     the verdict (the equality case and a past-grid refusal).
+  Q  (T-331) the 128-round dry run: the session body twice, byte-identical, the
+     command count; --plan --range hi twice byte-identical with every command;
+     --run --range hi refuses rc 2 with AND without the owner flag; the lo plan
+     is unchanged (14,793 commands, 58 rounds) and the default is lo.
+  R  (T-331) the storage proposal's pure renderer: the 45,056-byte
+     [0x5000,0x10000) union, byte-for-byte deterministic, the lo overlap
+     written once, and a missing round / a disagreeing overlap raising; the
+     sentinel rule demonstrated on the extension's first round.
 
 Run: python3 -I scripts/disassembly/t326_pa0_tail_gates2.py
 Two consecutive runs must be byte-identical.
@@ -72,14 +95,19 @@ CPI_SHA256 = "4f78e3ce14b2a69db637b5524cc401567bc3c0640c3130dad4b54270fee3fe4b"
 BUILDER_SHA256 = "47f8661007541a8c9bdd9b60a46ee34bac71fae4a0aca3aaddc7da60bcc5aad8"
 # Dated pin update (lead, 2026-12-05, post-session): the sealed T-326 driver was
 # 725a779c...; the owner-approved state that flew the T-323 session was bc928dfa...
-# (runbook section 67 + the T-326 readback provenance); the driver is now restored
-# to fail-closed (SESSION_APPROVED=False) at the sha below -- the refusal path the
-# J12/J13/J14 checks exercise is the standing inter-session state.
-DRIVER_SHA256 = "9cd3506f72ca38dca2329d5566ac48f0b628aa3be60714daa686a4d2ae0118df"
+# (runbook section 67 + the T-326 readback provenance); the driver was restored
+# to fail-closed (SESSION_APPROVED=False) at 9cd3506f... (the T-323 commit).
+# T-331 pin update (investigator, 2026-12-05): the extension delta adds --range hi
+# (and SESSION_APPROVAL_SCOPE); the driver pin moves to the new file, the lo
+# behaviour and the 14,793-command trace are unchanged (Q6/Q7).  The T-329 suite
+# pins the OLD driver/gates shas and is now red AT ITS PIN GATE by design (the
+# historical record; the T-331 validation is the dated re-pin -- no tests/ edit).
+DRIVER_SHA256 = "13b912645b8e711bc4c2217fd5ec5525661c4904e08b77a2a9c7ed74c25b9957"
 CORRECTED_SHA256 = "80f4f0ac341848637ee1f62502af71987f572c07fa19ec0e2cb038c34afd29db"
 CORRECTED_LEN = 420
 CORRECTED_WORDS = 105
 EXPECTED_COMMANDS = 14793
+EXPECTED_COMMANDS_HI = 32643          # 3 guard commands + 128 rounds x 255
 
 # every pinned image in the tool (name, the tool's constant, the recorded value)
 PINNED_IMAGES = [
@@ -495,7 +523,9 @@ def abi_gate(tool, bld):
              ("mode refusal", dict(mode=5)),
              ("bound refusal", dict(arg0=0xFF00)),
              ("L1 refusal", dict(l1={0: 0x1D406})),
-             ("n==2", dict(n=2))]
+             ("n==2", dict(n=2)),
+             ("hi happy", dict(arg0=0xFEA0)),
+             ("hi bound refusal", dict(arg0=0xFEB0))]
     bad = []
     for nm, kw in paths:
         a0 = kw.pop("arg0", 0x160)
@@ -797,7 +827,7 @@ def dryrun_gates(drv, tool, bld):
        "J13 --run (no flag) refuses rc 2", f"rc {rn.returncode}")
     # source order: the SESSION_APPROVED refusal precedes _load_writer()/Link(
     src = open(DRIVER).read()
-    ri = src.find("def run_live(mod):")
+    ri = src.find("def run_live(mod")
     s1 = src.find("if not SESSION_APPROVED:", ri)
     s2 = src.find("mod._load_writer()", ri)
     s3 = src.find("mod.Link(", ri)
@@ -887,6 +917,497 @@ def grid_gates(drv):
 
 
 # ===========================================================================
+# M. the extension grid and the bound equality (T-331)
+# ===========================================================================
+def _raises_sysexit(fn):
+    try:
+        fn()
+    except SystemExit as exc:
+        return exc.code not in (0, None)
+    return False
+
+
+def _accepted(bld, tool, r):
+    return (r["abort"] is None and bld.field(r, tool.MR_RES_STATE_OFF) == 1
+            and bld.field(r, tool.MR_RES_COUNT_OFF) == 88 and r["l1_writes"] == 2
+            and r["l1"].get(0, 0) == 0)
+
+
+def _refused_e0(bld, tool, r):
+    return (r["abort"] is None and bld.field(r, tool.MR_RES_STATE_OFF) == 0xE0
+            and r["l1_writes"] == 0 and bld.field(r, tool.MR_RES_COUNT_OFF) == 0)
+
+
+def extension_bound_gates(tool, bld, drv):
+    W = bld.WORDS
+    page = bld.page_distinct()
+    chunks = drv.HI_CHUNKS
+    ck(drv.HI_START == 0x5000 and drv.HI_END == 0x10000 and drv.HI_ROUNDS == 128
+       and drv.HI_PAGE_LIMIT == 0x10000,
+       "M0 the extension bounds are [0x5000,0x10000), 128 rounds, page limit 0x10000")
+    ck(drv.HI_END - drv.HI_START == 0xB000 == drv.HI_ROUNDS * drv.CHUNK,
+       "M1 the corrected arithmetic: 0x10000-0x5000 == 0xB000 == 128 x 0x160",
+       f"{drv.HI_END - drv.HI_START:#x} == {drv.HI_ROUNDS * drv.CHUNK:#x}")
+    ck(len(chunks) == 128 and all(l == 0x160 for _a, l in chunks)
+       and chunks[0] == (0x5000, 0x160) and chunks[-1] == (0xFEA0, 0x160),
+       "M2 the grid is (0x5000+k*0x160, 0x160) for k=0..127; first 0x5000, last 0xFEA0")
+    cov = sorted((a, a + l) for a, l in chunks)
+    ck(cov[0][0] == 0x5000 and max(e for _s, e in cov) == 0x10000
+       and all(b[0] == a[1] for a, b in zip(cov, cov[1:])),
+       "M3 the grid tiles [0x5000,0x10000) exactly: no gap, no overlap, and the last "
+       "round ends AT 0x10000")
+    seen = set()
+    for a, l in chunks:
+        seen.update(range(a, a + l))
+    ck(seen == set(range(0x5000, 0x10000)),
+       "M4 the union of the rounds is exactly [0x5000,0x10000)")
+    # M5-M7: the bound words decoded mechanically (independent of the emulator)
+    ck(W[17] == 0xE3A00801 and bld.CPI.decode_imm(W[17]) == 0x10000
+       and ((W[17] >> 12) & 0xF) == 0,
+       "M5 w17 = mov r0,#0x10000 (the page bound register r0)", f"{W[17]:#010x}")
+    ck(((W[18] >> 16) & 0xF) == 1 and ((W[18] >> 12) & 0xF) == 3
+       and ((W[18] >> 21) & 0xF) == 0x4 and bld.CPI.decode_imm(W[18]) == 0x160,
+       "M6 w18 = add r3,r1,#0x160: the end is arg0 (r1) + the FIXED 0x160",
+       f"{W[18]:#010x}")
+    off = W[20] & 0xFFFFFF
+    off = off - 0x1000000 if off & 0x800000 else off
+    tgt = bld.A + 4 * 20 + 8 + 4 * off
+    ck(W[19] == 0xE1530000 and ((W[19] >> 16) & 0xF) == 3 and (W[19] & 0xF) == 0
+       and ((W[20] >> 28) & 0xF) == 0x8 and tgt == bld.LABELS["store"],
+       "M7 w19/w20 = cmp r3,r0 ; bHI store (unsigned higher, cond 0x8); the target "
+       "recomputes to the refusal store", f"{W[19]:#010x} / {W[20]:#010x} -> {tgt:#x}")
+
+    # M8: the ARM flag semantics by hand (a second implementation)
+    def flags(a, b):
+        d = (a - b) & 0xFFFFFFFF
+        return ((d >> 31) & 1, int(d == 0), int(a >= b))
+
+    def bhi(a, b):
+        _n, z, c = flags(a, b)
+        return bool(c and not z)
+
+    ck((not bhi(0x10000, 0x10000)) and bhi(0x10010, 0x10000) and bhi(0x10000, 0xFF00)
+       and (flags(0x10000, 0x10000) == (0, 1, 1)),
+       "M8 the hand-computed ARM flags: bhi(0x10000,0x10000)=False (Z=1,C=1); "
+       "bhi(0x10010,0x10000)=True -- the equality is INCLUSIVE")
+    # M8b: a second decoder (capstone) agrees on the four bound words
+    try:
+        cs = bld.capstone_words(W)
+        ck(cs[17] == "mov r0, #0x10000" and cs[18] == "add r3, r1, #0x160"
+           and cs[19] == "cmp r3, r0" and cs[20].startswith("bhi "),
+           "M8b capstone independently decodes w17-w20 as mov/add/cmp/bhi",
+           f"{cs[17]} | {cs[18]} | {cs[19]} | {cs[20]}")
+    except ImportError:
+        ck(False, "M8b capstone missing (a dependency, fail closed)")
+
+    # M9: THE EQUALITY CASE, on the real bytes (the decoy at PA 0x10000 is not read)
+    ok, d = bld.canary_case(W, 0xFEA0, 0x160)
+    ck(ok and d["past_writes"] == 0 and d["dest_writes"] == 88,
+       "M9 THE EQUALITY CASE: [0xFEA0,0x10000) PASSES -- 88/88 in order, sum, restore, "
+       "no destination write at or past 0x10000",
+       f"copied {d['copied']}/88 dest {d['dest_writes']} past {d['past_writes']}")
+    # M10: every start past the last grid point is REFUSED, before any table write
+    bad = []
+    for a0 in (0xFEB0, 0xFF00, 0x10000):
+        r = bld.run_case(W, a0, 0x160, page0=page)
+        if not (_refused_e0(bld, tool, r) and r["sentinel_ok"]):
+            bad.append((hex(a0), hex(bld.field(r, tool.MR_RES_STATE_OFF)),
+                        r["l1_writes"], r["abort"]))
+    ck(not bad, "M10 a start past the last grid point (0xFEB0 / 0xFF00 / 0x10000) is "
+       "REFUSED in-image: state 0xE0, no table write, sentinels intact", str(bad))
+    # M11: the pinned broken image at the equality window (negative control)
+    okb, bd = bld.canary_case(tool.MR4C_IMAGE_WORDS, 0xFEA0, 0x160)
+    ck(not okb and bd["copied"] == 0,
+       "M11 the pinned broken m4c at the equality window: 0/88 (negative control)",
+       f"copied {bd['copied']}/88")
+    # M12-M17: the driver's own grid guard: accepts the grid, refuses four mutants
+    ck(not _raises_sysexit(lambda: drv.check_chunks(chunks, drv.HI_START, drv.HI_END)),
+       "M12 the driver ACCEPTS the extension grid")
+    ck(_raises_sysexit(lambda: drv.check_chunks(chunks[:-1] + [(0xFEB0, 0x160)],
+                                                drv.HI_START, drv.HI_END)),
+       "M13 the driver REFUSES a grid whose last round starts at 0xFEB0 (ends past "
+       "the page)")
+    ck(_raises_sysexit(lambda: drv.check_chunks(chunks[:5] + chunks[6:],
+                                                drv.HI_START, drv.HI_END)),
+       "M14 the driver REFUSES a grid with a dropped round (a gap)")
+    ck(_raises_sysexit(lambda: drv.check_chunks(chunks[:-1] + [(0xFEA0, 0x140)],
+                                                drv.HI_START, drv.HI_END)),
+       "M15 the driver REFUSES a non-0x160 round")
+    ck(_raises_sysexit(lambda: drv.check_chunks([(0x4F00, 0x160)] + chunks[1:],
+                                                drv.HI_START, drv.HI_END)),
+       "M16 the driver REFUSES a grid that starts before 0x5000 (an overlap with the "
+       "completed sweep)")
+    ck(_raises_sysexit(lambda: drv.check_chunks([(0xFF00, 0x160)], 0xFF00, 0x10160)),
+       "M17 the driver REFUSES a range whose end leaves the 64-KiB page")
+
+
+# ===========================================================================
+# N. the S4 emulation of all 128 extension requests
+# ===========================================================================
+def extension_emulation_gates(tool, bld, drv):
+    page = bld.page_distinct()
+    ok_rounds = 0
+    seen = set()
+    for arg0, arg1 in drv.HI_CHUNKS:
+        r = bld.run_case(bld.WORDS, arg0, arg1, page0=page)
+        flat = r["flat"]
+        want = [page[arg0 + 4 * i] for i in range(arg1 // 4)]
+        good = (r["abort"] is None
+                and flat[tool.MR_RES_STATE_OFF // 4] == 1
+                and flat[tool.MR_RES_COUNT_OFF // 4] == 88
+                and flat[tool.MR_RES_SUM_OFF // 4] == (sum(want) & 0xFFFFFFFF)
+                and flat[tool.MR_RES_MAGIC_OFF // 4] == 0x52454144
+                and flat[tool.MR_RES_ARG0_OFF // 4] == 0
+                and flat[tool.MR_RES_ARG1_OFF // 4] == 0x6000001F
+                and flat[15] == 0
+                and r["l1_writes"] == 2 and r["l1"].get(0, 0) == 0
+                and r["data"] == want)
+        inwin = all(va == 0x3F004000
+                    or tool.MR_OUT_VA <= va < tool.MR_OUT_VA + tool.MR_OUT_LEN
+                    for va in r["writes"])
+        sweep = sweep_from_flat(tool, flat, 1, arg0, arg1)
+        if good and inwin and sweep["label"] == "PASS":
+            ok_rounds += 1
+            seen.update(range(arg0, arg0 + arg1))
+        else:
+            ck(False, f"N round {arg0:#06x}: extension emulation",
+               f"good={good} inwin={inwin} sweep={sweep['label']} abort={r['abort']}")
+    ck(ok_rounds == len(drv.HI_CHUNKS),
+       "N1 all 128 extension requests: exact in-order copy, RES_COUNT/RES_SUM, L1[0] "
+       "restored and verified, every write in-window, the tool's sweep PASS",
+       f"{ok_rounds}/{len(drv.HI_CHUNKS)}")
+    ck(seen == set(range(0x5000, 0x10000)),
+       "N2 the emulated copies cover exactly [0x5000,0x10000) (no gap)")
+    r_last = bld.run_case(bld.WORDS, 0xFEA0, 0x160, page0=page)
+    ck(r_last["abort"] is None and r_last["data"][0] == page[0xFEA0]
+       and r_last["data"][-1] == page[0xFFFC] and len(r_last["data"]) == 88,
+       "N3 the last round copies PA 0xFEA0 first and PA 0xFFFC last (88 words)")
+    ck(0x10000 not in page and ok_rounds == len(drv.HI_CHUNKS),
+       "N4 no round reads PA 0x10000: it is absent from the page model and every "
+       "round completes abort-free (a read there would abort)")
+    # N5: the n==2 no-op at an extension request (the path exits before the args)
+    r2 = bld.run_case(bld.WORDS, 0xFEA0, 0x160, page0=page, n=2)
+    allowed = {bld.OUT + 0x18, bld.OUT + 0x1C, bld.OUT + 0x20}
+    ck(r2["abort"] is None and r2["steps"] < 20 and r2["l1_writes"] == 0
+       and set(r2["writes"]) <= allowed and r2["l1"].get(0, 0) == 0
+       and r2["tail"] == bld.TAIL and r2["sentinel_ok"]
+       and bld.field(r2, tool.MR_COUNTER_OFF) == (tool.MR_SEED + 2) & 0xFFFFFFFF,
+       "N5 the n==2 no-op at an extension request (0xFEA0): <20 steps, no MMU table "
+       "write, only the save/counter slots", f"steps {r2['steps']}")
+    # N6: the pre-map refusals are reachable at an extension request too
+    bad = []
+    for nm, kw, code in (("mode", dict(mode=5), 0xE0),
+                         ("L1[0] != 0", dict(l1={0: 0x1D406}), 0xE3)):
+        r = bld.run_case(bld.WORDS, 0xFEA0, 0x160, page0=page, **kw)
+        st = bld.field(r, tool.MR_RES_STATE_OFF)
+        if not (st == code and r["l1_writes"] == 0 and r["abort"] is None
+                and r["sentinel_ok"]):
+            bad.append((nm, hex(st), r["l1_writes"]))
+    ck(not bad, "N6 the mode and L1[0] refusals are reachable at an extension request "
+       "(0xFEA0): their codes, no table write, sentinels intact", str(bad))
+
+
+# ===========================================================================
+# O. the canary over the extension (with the mutants and the negative control)
+# ===========================================================================
+def extension_canary_gates(tool, bld, drv):
+    windows = [
+        ("the first extension window [0x5000,0x5160)", 0x5000),
+        ("a middle window [0x8000,0x8160)", 0x8000),
+        ("[0xDE00,0xDF60)", 0xDE00),
+        ("THE FINAL EQUALITY WINDOW [0xFEA0,0x10000)", 0xFEA0),
+    ]
+    for name, arg0 in windows:
+        ok, d = bld.canary_case(bld.WORDS, arg0, 0x160)
+        ck(ok, f"O canary {name}: 88/88 in order, first/middle/last markers, sum, "
+               f"count, restore",
+           f"copied {d['copied']}/88 dest {d['dest_writes']} sum {d['sum']:#010x}")
+    ok, d = bld.canary_case(bld.WORDS, 0xFEA0, 0x160)
+    ck(d["data"][0] == 0xC0DE0001 and d["data"][44] == 0xC0DE0002
+       and d["data"][87] == 0xC0DE0003,
+       "O5 the three markers land at data[0]/[44]/[87] in the equality window")
+    for nm, mw in (("the X113 w62/w63 reload (through zeroed r12)",
+                    bld.mutant_reload_words()),
+                   ("the w68-class end corruption (the sum into the end register)",
+                    bld.mutant_endcorrupt_words())):
+        okm, md = bld.canary_case(mw, 0x5000, 0x160)
+        ck(not okm, f"O mutant FAILS the extension canary: {nm}",
+           f"copied {md['copied']}/88 dest {md['dest_writes']} "
+           f"past {md['past_writes']} abort {md['abort']}")
+    okm, md = bld.canary_case(bld.mutant_endcorrupt_words(), 0xFEA0, 0x160)
+    ck(not okm, "O7 the end-corruption mutant FAILS at the equality window too (its "
+                "corrupted end makes it read/copy beyond the window, then abort)",
+       f"copied {md['copied']}/88 past {md['past_writes']} abort {md['abort']}")
+    okb, bd = bld.canary_case(tool.MR4C_IMAGE_WORDS, 0x5000, 0x160)
+    ck(not okb and bd["copied"] == 0,
+       "O8 the pinned broken m4c FAILS the extension canary (negative control)",
+       f"copied {bd['copied']}/88")
+    okp, dp = bld.canary_case(bld.WORDS, 0x8000, 0x160, pa3c=0x5000)
+    ck(okp, "O9 PA 0x3C = 0x5000 (the X113 trigger) does not change an extension "
+            "copy", f"copied {dp['copied']}/88")
+
+
+# ===========================================================================
+# P. the Failure-F107 read-mutants on the extension's selecting compare/load
+# ===========================================================================
+def extension_f107_gates(tool, bld, drv):
+    A = bld.A
+    W = list(bld.WORDS)
+    page = bld.page_distinct()
+    bites = total = 0
+
+    def two(name, real, mut, prop):
+        nonlocal bites, total
+        total += 1
+        good, bad = prop(real), prop(mut)
+        ck(good is True, f"P {name}: the gate reads the right source")
+        ck(bad is not True, f"P {name}: the read-mutant bites", f"real={good} mutant={bad}")
+        if good is True and bad is not True:
+            bites += 1
+
+    def differ(name, obj, orig, mut):
+        nonlocal bites, total
+        total += 1
+        ck(orig(obj) != mut(obj), f"P {name}: the read-mutant bites on the object",
+           f"orig={orig(obj)} mut={mut(obj)}")
+        if orig(obj) != mut(obj):
+            bites += 1
+
+    bi = W.index(0xE3A00801)                       # w17, the page load
+    # 1 the bound ADDEND 0x160 -> 0x164 (an in-range equality request is refused)
+    m = list(W)
+    m[bi + 1] = bld.CPI.enc_dp_imm("add", 3, 1, 0x164)
+    two("bound-addend", bld.run_case(W, 0xFEA0, 0x160, page0=page),
+        bld.run_case(m, 0xFEA0, 0x160, page0=page),
+        lambda v: _accepted(bld, tool, v))
+    # 2 the bound PAGE 0x10000 -> 0xFF00 (the equality request is refused)
+    m = list(W)
+    m[bi] = bld.CPI.enc_dp_imm("mov", 0, 0, 0xFF00)
+    two("bound-page", bld.run_case(W, 0xFEA0, 0x160, page0=page),
+        bld.run_case(m, 0xFEA0, 0x160, page0=page),
+        lambda v: _accepted(bld, tool, v))
+    # 3 THE ADDRESS/BASE MUTANT: the end's base r1 -> r2 (r2 == 0xE0 at the bound).
+    #    The real image REFUSES 0xFEB0; the mutant accepts it (and then fault-reads
+    #    past the page) -- the refusal verdict flips.
+    m = list(W)
+    m[bi + 1] = bld.CPI.enc_dp_imm("add", 3, 2, 0x160)
+    two("bound-base-r2 (address/base)", bld.run_case(W, 0xFEB0, 0x160, page0=page),
+        bld.run_case(m, 0xFEB0, 0x160, page0=page),
+        lambda v: _refused_e0(bld, tool, v))
+    # 4 the arg0 FIELD the bound reads: w13 [r12,#8] -> [r12,#0xC] (reads arg1).
+    #    The real image refuses 0xFEB0; the mutant accepts it, then fault-reads.
+    fi = 13
+    ck(W[fi] == 0xE59C1008, "P arg0-field: w13 is the bound's arg0 load")
+    m = list(W)
+    m[fi] = bld.CPI.enc_ldr_str(True, 1, 12, 0x0C)
+    two("arg0-field", bld.run_case(W, 0xFEB0, 0x160, page0=page),
+        bld.run_case(m, 0xFEB0, 0x160, page0=page),
+        lambda v: _refused_e0(bld, tool, v))
+    # 5 the COPY source load: w58 [r12,#8] -> [r12,#0xC] (copies from arg1=0x160)
+    li = (bld.LABELS["rdloop"] - A) // 4
+    si = li - 3
+    ck(W[si] == 0xE59C1008 and si != fi, "P copy-source: w58 is the loop's arg0 reload")
+    m = list(W)
+    m[si] = bld.CPI.enc_ldr_str(True, 1, 12, 0x0C)
+    want = [page[0xFEA0 + 4 * i] for i in range(88)]
+    two("copy-source", bld.run_case(W, 0xFEA0, 0x160, page0=page),
+        bld.run_case(m, 0xFEA0, 0x160, page0=page),
+        lambda v: v["abort"] is None and v["data"] == want)
+    # 6 the driver's grid-end read (a predicate over the grid object)
+    differ("grid-end", drv.HI_CHUNKS,
+           lambda cs: cs[-1][0] + cs[-1][1] == 0x10000,
+           lambda cs: cs[-2][0] + cs[-2][1] == 0x10000)
+    ck(bites == total, f"P SUMMARY: {bites}/{total} Failure-F107 read-mutants bite")
+    # the real decode of the bound (the gate reads the right bytes)
+    ck(((W[bi + 1] >> 16) & 0xF) == 1 and ((W[bi + 1] >> 12) & 0xF) == 3
+       and bld.CPI.decode_imm(W[bi + 1]) == 0x160,
+       "P real: the extension bound end is arg0 (r1) + 0x160 -> r3")
+    ck(((W[li] >> 16) & 0xF) == 1 and (W[li] & 0xF) == 3,
+       "P real: the loop compares r1 (the cursor) with r3 (the end)")
+
+
+# ===========================================================================
+# Q. the 128-round dry run and the fail-closed --run
+# ===========================================================================
+def build_hi_trace(drv, tool):
+    stub = drv.StubIO(tool)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        if not drv._brn_guard(tool, stub):
+            return None
+        gstate = {"at": stub.generation()}
+        rc, recs = drv.execute_session(tool, stub, gstate, emit=lambda *a, **k: None,
+                                       chunks=drv.HI_CHUNKS)
+    return rc, list(stub.cmds), [r["arg0"] for r in recs], buf.getvalue()
+
+
+def extension_dryrun_gates(drv, tool, bld):
+    t1 = build_hi_trace(drv, tool)
+    t2 = build_hi_trace(drv, tool)
+    ck(t1 is not None and t2 is not None, "Q0 the extension stub session completes")
+    if t1 is None or t2 is None:
+        return
+    ck(t1[0] == 0 and len(t1[2]) == 128 and t1[2][0] == 0x5000 and t1[2][-1] == 0xFEA0,
+       "Q1 the stub ran all 128 rounds, first 0x5000, last 0xFEA0",
+       f"rc {t1[0]} rounds {len(t1[2])}")
+    tx1, tx2 = trace_text(t1[1]), trace_text(t2[1])
+    ck(tx1 == tx2, "Q2 two extension session traces are byte-identical",
+       f"sha {hashlib.sha256(tx1.encode()).hexdigest()[:16]}..")
+    ck(len(t1[1]) == EXPECTED_COMMANDS_HI,
+       "Q3 the extension command count is the pinned value "
+       f"({EXPECTED_COMMANDS_HI} = 3 + 128 x 255)", str(len(t1[1])))
+    ck(all(op in (0x1002, 0x1014, 0x1027, 0x1007, 0x1008, 0x1009)
+           for _r, _k, op, _d in t1[1]),
+       "Q4 only the allowed PTP ops appear in the extension trace")
+    first_round = [c for c in t1[1] if c[0] == 1][:3]
+    ck([(k, op, d) for _r, k, op, d in first_round]
+       == [("R", 0x1027, 0x123A), ("R", 0x1027, 0x124A), ("R", 0x1027, 0x124A)],
+       "Q5 extension round 1 opens P0 0x123A then the 0x124A baselines")
+
+    r1 = subprocess.run([sys.executable, "-I", DRIVER, "--plan", "--range", "hi"],
+                        capture_output=True, text=True)
+    r2 = subprocess.run([sys.executable, "-I", DRIVER, "--plan", "--range", "hi"],
+                        capture_output=True, text=True)
+    ck(r1.returncode == 0 and r1.stdout == r2.stdout,
+       "Q6 --plan --range hi is byte-identical twice",
+       f"sha {hashlib.sha256(r1.stdout.encode()).hexdigest()[:16]}..")
+    cmds = [ln for ln in r1.stdout.splitlines() if ln.startswith("CMD ")]
+    ck(len(cmds) == EXPECTED_COMMANDS_HI,
+       "Q7 --plan --range hi prints every command of the 128-round plan",
+       str(len(cmds)))
+    ck("ROUND 128" in r1.stdout and "arg0 0xfea0" in r1.stdout
+       and f"commands: {EXPECTED_COMMANDS_HI}" in r1.stdout
+       and "VEHICLE ADEQUACY: PASS" in r1.stdout,
+       "Q8 the extension plan completes all 128 rounds and the adequacy canary passes")
+    ck("0x10000-0x5000 = 0xb000 = 128 x 0x160" in r1.stdout
+       and "arg0+0x160 <= 0x10000 is INCLUSIVE" in r1.stdout
+       and "0xfea0+0x160 == 0x10000 PASSES" in r1.stdout,
+       "Q9 the extension plan states the corrected arithmetic and the bound equality")
+    ck("T323 CAPTURE:" not in r1.stdout and "T323 READBACK:" not in r1.stdout,
+       "Q10 the extension plan writes nothing (no CAPTURE/READBACK line)")
+
+    # --run --range hi refuses fail-closed, with AND without the owner flag
+    rr = subprocess.run([sys.executable, "-I", DRIVER, "--run", "--range", "hi",
+                         "--i-understand-this-is-owner-gated"],
+                        capture_output=True, text=True)
+    ck(rr.returncode == 2 and "REFUSED" in rr.stdout
+       and "no USB device opened" in rr.stdout,
+       "Q11 --run --range hi (owner flag) refuses rc 2 and opens NO USB",
+       f"rc {rr.returncode}")
+    rn = subprocess.run([sys.executable, "-I", DRIVER, "--run", "--range", "hi"],
+                        capture_output=True, text=True)
+    ck(rn.returncode == 2 and "REFUSED" in rn.stdout,
+       "Q12 --run --range hi (no flag) refuses rc 2", f"rc {rn.returncode}")
+
+    # the lo range is unchanged
+    rl = subprocess.run([sys.executable, "-I", DRIVER, "--plan"],
+                        capture_output=True, text=True)
+    ck(rl.returncode == 0 and f"commands: {EXPECTED_COMMANDS}" in rl.stdout
+       and "ROUND 58" in rl.stdout
+       and "EXCLUDED (it would read past 0x5000)" in rl.stdout,
+       "Q13 the lo plan is unchanged: 14,793 commands and Round 58",
+       f"rc {rl.returncode}")
+    r0 = subprocess.run([sys.executable, "-I", DRIVER], capture_output=True, text=True)
+    ck(r0.returncode == 0 and r0.stdout == rl.stdout,
+       "Q14 the default (no argument) mode sends NOTHING and equals --plan (lo)")
+
+    src = open(DRIVER).read()
+    ck(drv.SESSION_APPROVED is False and drv.SESSION_APPROVAL_SCOPE is None,
+       "Q15 SESSION_APPROVED is False and the approval SCOPE is None (fail-closed)")
+    ck('firmware/extracted/t326-pa0-tail-hi-<date>.txt' in src
+       and 'firmware/extracted/t326-pa0-readback-hi-<date>.bin' in src,
+       "Q16 the extension writes to its OWN new capture + readback paths")
+    ck(drv.RANGES["lo"]["out_bin"] is None
+       and drv.RANGES["lo"]["out_txt"] == drv.OUT_TXT,
+       "Q17 the lo readback is never rewritten (the first union stays immutable)")
+    ri = src.find("def run_live(mod")
+    ex = src.find("os.path.exists(p)", ri)
+    ld = src.find("mod._load_writer()", ri)
+    ck(0 <= ex < ld, "Q18 the overwrite refusal precedes _load_writer in run_live",
+       f"{ex} < {ld}")
+    ck("--range" in src and 'choices=tuple(RANGES)' in src,
+       "Q19 the --range selection is explicit")
+
+
+# ===========================================================================
+# R. the storage proposal's pure renderer + the sentinel rule on the extension
+# ===========================================================================
+def extension_storage_gates(drv, tool):
+    stub = drv.StubIO(tool)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        if not drv._brn_guard(tool, stub):
+            ck(False, "R0 the extension stub guard (unexpected)")
+            return
+        gs = {"at": stub.generation()}
+        rc, recs = drv.execute_session(tool, stub, gs, emit=lambda *a, **k: None,
+                                       installer=drv.install_broken,
+                                       chunks=drv.HI_CHUNKS)
+    txt = buf.getvalue()
+    ck(rc == 1 and len(recs) == 0 and "NOTHING COPIED (ANOMALY)" in txt,
+       "R1 the broken image at the extension's first round is NOTHING COPIED "
+       "(ANOMALY), never zeros", f"rc {rc} rounds {len(recs)}")
+    line = [ln for ln in txt.splitlines() if "NOTHING COPIED" in ln]
+    ck(bool(line) and "0x5000" in line[0] and "sentinel" in line[0].lower(),
+       "R2 the ANOMALY line names the extension window and the sentinel",
+       line[0][:110] if line else "absent")
+
+    stub2 = drv.StubIO(tool)
+    buf2 = io.StringIO()
+    with contextlib.redirect_stdout(buf2):
+        drv._brn_guard(tool, stub2)
+        gs2 = {"at": stub2.generation()}
+        with drv.SentinelPrestate(tool):
+            rec = drv._round(tool, stub2, 128, 0xFEA0, 0x160, gs2,
+                             emit=lambda *a, **k: None)
+    ck(rec is not None and "NOTHING COPIED" not in buf2.getvalue()
+       and rec["sentinels_matched"] < 88,
+       "R3 the corrected image overwrites the sentinel at the equality round (not "
+       "flagged)", f"sentinels matched {rec['sentinels_matched'] if rec else '-'}/88")
+
+    stub3 = drv.StubIO(tool)
+    with contextlib.redirect_stdout(io.StringIO()):
+        drv._brn_guard(tool, stub3)
+        gs3 = {"at": stub3.generation()}
+        rc3, recs3 = drv.execute_session(tool, stub3, gs3, emit=lambda *a, **k: None,
+                                         chunks=drv.HI_CHUNKS)
+    blob = drv._render_readback(recs3, drv.HI_START, drv.HI_END)
+    ck(rc3 == 0 and len(recs3) == 128 and len(blob) == 0xB000 == 45056,
+       "R4 the extension readback is the exact 45,056-byte [0x5000,0x10000) union",
+       f"{len(blob)} B")
+    ck(blob[:4] == struct.pack("<I", 0xB0B05000)
+       and blob[-4:] == struct.pack("<I", 0xB0B0FFFC),
+       "R5 the readback's first/last words are PA 0x5000 / 0xFFFC (the stub page)")
+    ck(drv._render_readback(recs3, drv.HI_START, drv.HI_END) == blob,
+       "R6 the readback renderer is byte-for-byte deterministic")
+    inc = False
+    try:
+        drv._render_readback(recs3[:-1], drv.HI_START, drv.HI_END)
+    except ValueError:
+        inc = True
+    ck(inc, "R7 a missing round is REFUSED (the union is incomplete)")
+    r0 = dict(recs3[0])
+    r0["data"] = [(w + 1) & 0xFFFFFFFF for w in r0["data"]]
+    ov = False
+    try:
+        drv._render_readback(recs3 + [r0], drv.HI_START, drv.HI_END)
+    except ValueError:
+        ov = True
+    ck(ov, "R8 a disagreeing duplicate is REFUSED (the overlap must agree)")
+
+    # the lo renderer still handles the declared 0x120 overlap (written once)
+    stub4 = drv.StubIO(tool)
+    with contextlib.redirect_stdout(io.StringIO()):
+        drv._brn_guard(tool, stub4)
+        gs4 = {"at": stub4.generation()}
+        rc4, recs4 = drv.execute_session(tool, stub4, gs4, emit=lambda *a, **k: None)
+    blob_lo = drv._render_readback(recs4, drv.START, drv.END)
+    ck(rc4 == 0 and len(recs4) == 58 and len(blob_lo) == 0x4EA0 == 20128,
+       "R9 the lo readback renderer: 58 rounds -> the exact 20,128-byte union (the "
+       "declared 0x120 overlap written once)", f"{len(blob_lo)} B")
+
+
+# ===========================================================================
 def main():
     print("# T-326 the corrected m4c2 image + PA-0 tail driver gates (offline, no USB)")
     if not pin_gate():
@@ -911,6 +1432,12 @@ def main():
     dryrun_gates(drv, tool, bld)
     sentinel_demo(drv, tool)
     grid_gates(drv)
+    extension_bound_gates(tool, bld, drv)
+    extension_emulation_gates(tool, bld, drv)
+    extension_canary_gates(tool_broken, bld, drv)
+    extension_f107_gates(tool, bld, drv)
+    extension_dryrun_gates(drv, tool, bld)
+    extension_storage_gates(drv, tool)
     print(f"\n     gate sha256 {sha_file(os.path.abspath(__file__))}")
     print(f"     driver sha256 {sha_file(DRIVER)}")
     print(f"     builder sha256 {sha_file(BUILDER)}")
