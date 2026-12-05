@@ -1,0 +1,121 @@
+# The PA-0 tail probe — SESSION PLAN (PLAN ONLY; the owner's go required)
+
+> **STATUS: PLAN ONLY. Nothing in this document has run. No execution is authorized by this
+> plan; the owner reads item 1's validated result (T-321/T-322, the Linux device tree) and then
+> gives — or withholds — the go.** Prepared 2026-12-04 per the owner's direction after
+> T-319/T-320. Nothing in this plan requires opening the camera; nothing writes NAND, the RTC
+> record or COLDDATA; no `.brn` file is ever placed on a card; the probe is volatile-only and
+> every round restores and verifies what it touches.
+
+## 1. Purpose
+
+The C' rounds read PA `[0x0, 0xC60)` at runtime: a 44-byte boot-family vector table, then zeros —
+including the `0x788`/`0xB24`/`0xB34` service entries (Finding F102; T-296). T-319 (Finding
+F109) showed the first stage also calls low-address services at **`0x2700`, `0x2D18`, `0x31D8`
+and `0x4E34`** — all beyond what was read. This probe reads **PA `[0xC60, 0x5000)`** through
+the same proven mapping to see whether those addresses hold **code or zeros at runtime**.
+
+## 2. The vehicle — the validated C' image, UNCHANGED
+
+- **Image: the m4c continuation image, byte-identical to the validated live artifact** — 428 B,
+  SHA-256 `76a9fef7dc3115357c8a30cd69232c6cdf0dbb1d917f6f5d725c314e67df6c72`
+  (`use_m4c_image` in `tools/h12/sidc-payload.py`; the image of the C' continuation rounds
+  T-289c, captured live 2026-12-02).
+- **No image change is needed.** The read window is **request arguments, not image words**: the
+  C' vehicle takes a host-chosen start (`arg0`) and length (`arg1`) with an in-image bound
+  `start + len <= 0x10000`, and enforces its own refusals in-image. The planned offsets
+  (`0xC60..0x5000`) are entirely inside the bound. **Only the arguments change.**
+- **Driver changes (host-side only; recorded as the standing condition C2 of the T-313
+  sign-off):** the live session script (the `t289c_rounds.py` family) is one of the older live
+  scripts that predate the guard plumbing. Before any live reuse it receives the C-2 treatment
+  (the pre-flight `.brn` guard with the C-3 re-guard after any mid-session reconnect, fail
+  closed; the generation plumbing), plus this plan's chunk list, then is **re-pinned and
+  independently validated before the owner's go** (the modified driver is host-side only —
+  nothing it changes is sent to the camera as payload; the image above stays untouched).
+
+## 3. In-image refusal checks (already in the validated image; unchanged)
+
+As in the C' rounds, every round aborts before any mapping write unless:
+
+- `L1[0] == 0` before the write (the dormant PA-0 section must be absent);
+- the 16 words at `0x3F006000 == 0x00005615` (the reset-path L2 to PA 0, per Finding F109);
+- the measured `TTBR0`/`TTBCR`/`DACR` match the pinned machine facts;
+- IRQ/FIQ are masked across the mapping;
+- after the read: `L1[0]` is **restored to 0 and verified before return**;
+- the hook is **restore-and-verified every round**; the `n==2` no-op guard holds.
+
+## 4. The safety stack (current, post-T-313/T-314)
+
+- The driver SHA pins as re-pinned after this plan's C-2 treatment; the battery: the t306
+  mutation controls (145/145 at HEAD), the ABI write-set gate (the widened C-4 classifier,
+  capstone-agreed over the pinned images), the S4-style plan emulation of **every request this
+  session will send**, with the Failure-F107 read-mutant discipline applied to the plan's own
+  argument-checking code.
+- The pre-flight `.brn` guard (the PTP card-store enumeration + GetObjectInfo sweep, fail
+  closed) **plus the C-3 re-guard after any mid-session reconnect** — fail closed.
+- The fail-closed restore path (T-307): any restore-verify failure aborts the session.
+- **The owner's card-state attestation at session time** (the camera's PTP listing is
+  format-filtered and may not expose non-media files, so the owner attests the card holds no
+  `.brn`).
+
+## 5. Chunking
+
+**49 full rounds + 1 short round.** Rounds 1–49: `arg0 = 0xC60 + k*0x160` (k = 0..48), `arg1 =
+0x160` — covering `[0xC60, 0x4FC0)`. Round 50: `arg0 = 0x4FC0`, `arg1 = 0x40` — the final
+64 bytes to `0x5000`. Every `arg0 + arg1 <= 0x5000 <= 0x10000` (within the in-image bound).
+**Recorded per round:** the chunk's checksum, the C' status words (the `len`/`n`/magic/
+CPSR/`L1post`/sum fields, as in the prior C' captures), and the restore-verify results.
+**Contingency:** if the in-image bound check rejects a short final length (the prior rounds
+always used the fixed `0x160`), round 50 is skipped and the sweep reports `[0xC60,0x4FC0)` read
+with the 64-byte residue declared unread — no over-read past the declared scope.
+
+**Stop the sweep at the first ANOMALY or refusal. No blind retries.**
+
+## 6. Pre-declared outcomes (the owner's list, verbatim)
+
+- **ZEROS throughout `[0xC60, 0x5000)`** ⇒ the runtime PA-0 window holds no boot-time code at
+  any of the service addresses; consistent with T-296/T-319 (the boot-time content is gone or
+  remapped); **closes the software route to reading the ROM through PA 0**.
+- **CODE at or around `0x2700`/`0x2D18`/`0x31D8`/`0x4E34`** (valid A32 at the service entries)
+  ⇒ a real surprise; **stop after the sweep and bring the owner the bytes; no extension without
+  the owner's go**.
+- **Non-zero non-code** (repeating or open-bus patterns) ⇒ INCONCLUSIVE; record and stop.
+- **A refusal code** ⇒ REFUSED; stop.
+- **A hang** ⇒ FAIL: battery out (volatile; nothing persistent is written by this probe).
+
+## 7. Scope limit
+
+**`[0xC60, 0x5000)` only.** Extending to `0x10000`, or using any new mapping, is a separate
+owner decision. The `.brn` rule stays absolute; the camera's card never holds a `.brn` file.
+
+## 8. Adjustment in light of item 1 (T-321/T-322, the Linux device tree — validated)
+
+**Finding F110 (XHF-546): the Linux side contributes no hardware description that can arbitrate
+the PA-0 question.** There is no device tree in any held image (0 FDT magic hits across ~196 MB;
+the container gap after the zImage is all zero) and the kernel is an ATAGS-only build that could
+not parse one. The one PA-0 statement — `default_tags`' `ATAG_MEM(start 0, size 0x01000000)` — is
+the ARM no-ATAGS fallback: a link-time constant describing a generic 16-MiB RAM bank, selected
+only when no valid ATAG list is passed, and bypassed on every normal boot (the APP passes one).
+It is not a measurement of this SoC, so it neither supports nor refutes H-a (RAM populated at
+boot and later cleared) or H-b (a visibility switch to a vectors-only view). `0x3F000000` is
+described (the 64-KiB type-`0x0A` window at VA `0xF1000000`); nothing static at or above
+`0x80000000` except the 21-pair `0xB0000000` diagnostic dump list (Finding F109's C5
+corroborated as device-like, not a ROM).
+
+**Expected result: UNCHANGED — zeros, exactly as `[0x2C,0xC60)` read. Keep the range
+`[0xC60,0x5000)`; do not widen it in this step**, for three reasons (the live premises carried
+from T-319/Finding F109, validated as carried by T-322): (i) the range lies inside the same
+64-KiB large page (`0x5615`, Normal WB-WA) whose `[0,0xC60)` prefix is live-proven readable — the
+fault/hang profile is the proven one, not a new risk class; (ii) it is exactly the span in which
+the boot-time low-VA service bodies would live — the highest called entry is `0x4E34`, so
+`0x4E34..0x4FFF` is the first place a surviving handler could appear, making this the
+highest-information first tail read; (iii) `0x4E38..0x10000` adds no known call target, and
+extending past `0x10000` would require a 1-MiB section descriptor (Finding F109 C1's different
+risk class) for no discriminating gain. **A ZERO result is logged as 'vectors-only residue
+confirmed to `0x5000`', NOT as a PA-0/ROM verdict** — the read cannot distinguish H-a from H-b;
+it tests only whether any boot code survives at runtime.
+
+## 9. The go gate
+
+The owner's explicit go, with the pre-declared decode above, the day-of card attestation, and
+the owner at the camera. Until then, this plan sends nothing.
