@@ -22,7 +22,7 @@ decoders) / STATIC (single analyst).
 `firmware/extracted/2.00/`: the first stage/updater (`4bdcdb06…`, 666,112 B) and the main
 application (`80350bd2…`, 14,910,464 B); `VA = 0x40000000 + slice offset` (PROVISIONAL by
 origin, live-anchored: the computed window descriptor measured exactly — S33; the whole APP
-span identity-mapped at runtime — F99/T-272 `5a3c12b`).
+span identity-mapped at runtime — Finding F99 / T-272 `5a3c12b`).
 
 ---
 
@@ -81,7 +81,7 @@ corrected — and it hardened the live-session machinery so the next round canno
 - **The fixes:** T-307 (the driver defects D1–D8 closed; the sign-off with conditions),
   T-313 (XHF-529; the owner-approved C-3/C-4 — re-guard after every mid-session reconnect, and
   the widened ABI write-set classifier; `33ab233`, sign-off `a86c248`), T-314 (XHF-530; the
-  broken record scripts fixed, the byte-only strap decode, the F107 mutants for D7–D19;
+  broken record scripts fixed, the byte-only strap decode, the Failure-F107-gate read-mutants for D7–D19;
   `34e9246`, re-check `452aa4b`).
 - **The bit-7 adjudication — T-312 (XHF-528), validated `f697f87` (no claim falls).** The live
   read `0x10004054 = 0x0100` (bit 8 set, bits 7/1 clear) against the success-path RMW that sets
@@ -89,8 +89,8 @@ corrected — and it hardened the live-session machinery so the next round canno
   write-as-next-boot-request / read-as-current-latch semantics. Three refined facts: the
   mask-0x82 value is arm-dependent (`0x82` only on `:DEF_FW2`), the RawCBoot class field is
   descriptor bits [30:28], and the APP gate's bit-1 read-back reads 0 on this unit (which arm
-  ran stays INCONCLUSIVE; the literal `:DEF_FW2` arm disfavoured). **The F100/F104/T-297 boot
-  model stands, refined not overturned.**
+  ran stays INCONCLUSIVE; the literal `:DEF_FW2` arm disfavoured). **The boot model (Finding F100, Finding F104, T-297)
+  stands, refined not overturned.**
 - **Record hygiene:** the T-300 validation suite's 46 stale-image checks (the T-311-era image
   epoch) were marked **expected failures, not retired** — the suite is now plainly green
   (278 checks, 0 FAIL, 46 xfail; `3dd847b`), with an `XPASS` (a re-epoch) going red.
@@ -132,7 +132,7 @@ the UART monitor's `boot <file>` (owner hardware decision).
 ## 4. The camera's memory and boot map (current)
 
 - **DRAM: 1 GiB, strap F = 16** — derived from the committed runtime L1 map
-  (`research/captures/l1-map-complete.json`, sha `a3a49196…`, captured live by T-272/F99,
+  (`research/captures/l1-map-complete.json`, sha `a3a49196…`, captured live by T-272 / Finding F99,
   `5a3c12b`): exactly 1024 contiguous identity 1-MiB sections at L1 indices `0x400..0x7ff`
   (VA==PA `0x40000000..0x80000000`), no holes, nothing mapped above `0x800`. The map is the
   running APP's; the APP reads the 5-bit strap (`0x10015000+0x872`, `&0x1F`, `<<26`) as
@@ -208,7 +208,7 @@ the UART monitor's `boot <file>` (owner hardware decision).
 
 ## 8. Lessons — what the audit caught and why
 
-- **The F107 address/base mutant gate.** The routing claim passed two validations before it
+- **The Failure F107 address/base mutant gate.** The routing claim passed two validations before it
   fell, because those validations mutated the *branch* and never the *compared ADDRESS/BASE*.
   Since T-311 every selecting compare/load gets a mutant that changes **what is READ**
   (address/base/offset/displacement/literal) and the check must fail on it — retrofitted to
@@ -227,8 +227,8 @@ the UART monitor's `boot <file>` (owner hardware decision).
 - **Keep the recorded evidence runnable.** The 46 stale-image checks were marked as expected
   failures rather than deleted: the record stays inspectable, the suite is honestly green, and
   a future re-epoch (an unexpected XPASS) goes red instead of silently rotting.
-- **Blind audits earn their cost.** T-304/T-310 falsified two load-bearing statements (F107,
-  F108) that two prior validations had passed; the negatives inventory (T-305) turned "no
+- **Blind audits earn their cost.** T-304/T-310 falsified two load-bearing statements (Failure F107,
+  Failure F108) that two prior validations had passed; the negatives inventory (T-305) turned "no
   writer" claims into scoped, scanner-named facts. The phase's headline regrade would not
   have been credible without them.
 

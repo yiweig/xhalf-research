@@ -17,6 +17,22 @@ These instructions apply to the research lead and all subagents. Agent-specific 
 - Hypotheses: issues labeled `hypothesis` — H12/H13 and alternatives, status, falsifiable checks; no automatic promotion.
 - Confirmed Findings: issues titled `Finding FNN:` labeled `finding` — lead-only promotion after appropriate independent validation; exact Git commit/path/range/validator.
 - Failed Attempts & Corrections: issues titled `Failure FNN:` labeled `failure` — retain negative evidence and overturned assumptions.
+- **ID series (owner direction, 2026-12-04, after the second checkpoint).** Findings keep the `F` prefix. **From the next Failure on, Failures use the `X` prefix** with their own continuing number series: the last pre-change Failure is **F111** (XHF-538); the next Failure is **X112**. Failures F001–F111 predate the change and keep their `F` numbers — do NOT rename or renumber any existing record, commit, report or file. **Disambiguation rule, effective now:** in all NEW prose (reports, Linear comments, README, checkpoints, commit messages), write the series out in full for every pre-X Failure — "Failure F107", never a bare "F107" — and qualify Findings in the colliding range likewise ("Finding F107"). Colliding numbers (present in BOTH live Linear series), with issue IDs and one-line titles:
+
+  | # | Finding | Failure |
+  |---|---|---|
+  | F69 | XHF-328 — the kdeb 2 halt-config consumer is a boot-armed watchdog | XHF-431 — the T-249 Phase-A corrections (the reset-path page-table structure) |
+  | F71 | XHF-340 — the arm-selection condition is a single persistent bit | XHF-440 — the T-256 amendments (the long-name store's layout impact) |
+  | F72 | XHF-347 — the RTC record is writable via the rtcreg diagnostic | XHF-445 — the T-259 amendments (the VA 0xB34 alias claim refuted) |
+  | F73 | XHF-355 — the message dispatcher's composed indirect-call primitive | XHF-450 — the T-262 amendments (T-258 section 3.1's store form) |
+  | F99 | XHF-482 — the complete runtime L1 map, live-dumped pop-free | XHF-483 — the L1[0x100..0x104] entry-type mislabel corrected |
+  | F100 | XHF-487 — the resident block's writer (the APP loader's tail copy) | XHF-495 — the m2w w45 encoding defect |
+  | F101 | XHF-489 — the complete second-level map (the live L2 at 0x3F006400) | XHF-499 — the T-291 Q2 scope correction |
+  | F102 | XHF-493 — the boot ROM observed (PA 0 populated executable memory) | XHF-501 — the staged-payload capture reading corrected |
+  | F103 | XHF-498 — the staged boot header is the NAND reserved-block header | XHF-504 — the fold model's UXTH truncation |
+  | F106 | XHF-515 — the strap word's bit 8 has no consumer (55 accessor sites) | XHF-516 — the T-301 exact-set defect |
+  | F107 | XHF-537 — the H13 model-gap closure (heap bound, 0xB34, handoff, tail) | XHF-521 — the blank-strap default routes to 0x4000F270, NOT the card ISP |
+  | F108 | XHF-539 — the APP-to-next-boot mechanism mapped (no live-demo channel) | XHF-522 — the ISP reject-after-write over-generalisation |
 - Reports index document: `Reports index — X half research` — generated from the repo; new reproducible reports continue as versioned GitHub artifacts, linked from Linear.
 - Migration map: `research/linear-import-manifest.json` — every source record (Notion page → `XHF-N`), the verified 2026-11-20 import, and the incident log.
 
