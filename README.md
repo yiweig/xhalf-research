@@ -10,8 +10,10 @@ repository flashes a camera, executes unknown firmware, or writes to the origina
 images.
 
 **If you are an agent catching up, read in this order:** this file →
-[`research/checkpoints/2026-12-04-feasibility-map.md`](research/checkpoints/2026-12-04-feasibility-map.md)
-→ [`AGENTS.md`](AGENTS.md). Linear access is **not** required.
+[`research/checkpoints/2026-12-04-feasibility-map-2.md`](research/checkpoints/2026-12-04-feasibility-map-2.md)
+(the current phase record; it supersedes the first
+[feasibility map](research/checkpoints/2026-12-04-feasibility-map.md), which is retained as
+history) → [`AGENTS.md`](AGENTS.md). Linear access is **not** required.
 
 ---
 
@@ -90,7 +92,8 @@ the loader would jump into the container at its `0x200` offset as code.
 The canonical record is the H13 line issue
 ([XHF-27](https://linear.app/yiwei-gao/issue/XHF-27/h13-regraded-2026-12-04-owner-approved-after-t-315t-318-volatile-card));
 the phase summary is the
-[feasibility map](research/checkpoints/2026-12-04-feasibility-map.md).
+[second feasibility map](research/checkpoints/2026-12-04-feasibility-map-2.md)
+(superseding the first, which is retained as history).
 
 ---
 
@@ -146,7 +149,7 @@ is not.
 
 | Need | Go to |
 |---|---|
-| The whole result in one standalone document | [`research/checkpoints/2026-12-04-feasibility-map.md`](research/checkpoints/2026-12-04-feasibility-map.md) |
+| The whole result in one standalone document | [`research/checkpoints/2026-12-04-feasibility-map-2.md`](research/checkpoints/2026-12-04-feasibility-map-2.md) (supersedes the first map, retained as history) |
 | Rules every agent and human follows | [`AGENTS.md`](AGENTS.md) |
 | Primary narrative record of the LIVE claims (S1–S66) | [`research/runbooks/h12-live-session-log.md`](research/runbooks/h12-live-session-log.md) |
 | A specific investigation | `research/disassembly/T-XXX-*.md` |
