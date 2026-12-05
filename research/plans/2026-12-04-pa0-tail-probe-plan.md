@@ -154,3 +154,54 @@ the owner at the camera. Until then, this plan sends nothing.
 > the pinned image as the negative control) **before any re-pin**, then the gates + an
 > independent validation; (b) a different vehicle; or (c) dropping the tail probe. **Nothing
 > sends until that decision and the go.**
+
+---
+
+> **DATED ADDENDUM #2 (2026-12-05 — the corrected vehicle built, gated and validated; T-326/T-329
+> @ `e2b5b0e`/`bbdfcf4`. This addendum supersedes Addendum #1's BLOCKED state and the body's
+> session parameters wherever they conflict. STILL PLAN ONLY: nothing has run; the `--run` path
+> is held by the driver's `SESSION_APPROVED = False` gate until the lead sets it after THIS plan
+> update and the owner's explicit go.)**
+>
+> **The corrected vehicle:** the m4c2 image (`scripts/disassembly/t326_m4c2_image.py`, the image
+> 105 words / 420 B, SHA-256 `80f4f0ac…`, dual-encoded — the repo encoder and clang agreeing
+> byte-identically) — the copy end lives only in `r3` (no `[r12,#k]` load in the loop), the
+> checksum only in `r12`, **`arg1` fixed `0x160`, unused and unread** (the tool's mode-4 sweep
+> hard-requires `RES_COUNT==88`), **D5 fixed** (the mode and bound refusals store `0xE0`), every
+> validated C' invariant kept. Gates 159/159 (the S4 sweep, the refusals, the canary with the
+> X113-reintroduction mutants failing and the pinned broken m4c failing 0/88 as the standing
+> negative control, the ABI gate, 26/26 read-mutants, the t306 suite 145/145 + 20/20 controls);
+> independently validated (T-329, 81/81 on the validator's own interpreter).
+>
+> **The session parameters (corrected):** range **`[0x160, 0x5000)`** — 58 rounds, all
+> `arg1 = 0x160`: rounds 1–57 at `arg0 = 0x160 + k*0x160` (k = 0..56, covering `[0x160,0x4FC0)`),
+> round 58 at `(0x4EA0, 0x160)` (0x120 overlap; union exactly `[0x160,0x5000)`; no over-read).
+> The earlier short round `(0x4FC0,0x40)` is **excluded** (the image's length is fixed).
+> **The NOTHING-COPIED sentinel rule is standing:** the driver pre-fills the output with a
+> non-zero sentinel before each pop; a sentinel-still-present round reports **NOTHING COPIED
+> (ANOMALY)**, never zeros. Stop at the first ANOMALY, refusal or NOTHING COPIED.
+>
+> **Pre-declared outcomes (the owner's list):** valid A32 at the handler entries
+> (`0x200..0x3B4`) and/or the service entries (`0x788`, `0xB24`, `0xB34`, `0x2700`, `0x2D18`,
+> `0x31D8`, `0x4E34`) ⇒ boot code readable at runtime (record it; no extension without the
+> owner's go); **zeros with the sentinel overwritten** ⇒ the runtime PA-0 window holds no boot
+> code there; non-zero non-code ⇒ INCONCLUSIVE; a refusal ⇒ REFUSED; a hang ⇒ FAIL, battery out
+> (volatile).
+>
+> **THE OWNER'S TWO DECISIONS BEFORE THE GO:**
+> 1. **The storage proposal (not executed):** if the bytes are boot code, they are a firmware
+>    component under AGENTS.md's extraction rule — proposed path
+>    `firmware/extracted/t326-pa0-readback-<date>.bin` (git-ignored; the exact 20,128-byte
+>    `[0x160,0x5000)` union, the overlap written once) plus a committed
+>    `research/disassembly/T-326-readback-provenance.json` (PA range, the image SHA, the session
+>    id, the driver/tool SHAs, the 58 pairs with per-round state/count/sum/sentinel results, the
+>    file size and SHA-256). **Commit only reports and hashes, never the bytes.**
+> 2. **The optional tool edit (not applied; the driver works without it via in-process
+>    install):** a first-class `M4C2READ` mode in `tools/h12/sidc-payload.py` — applying it
+>    changes the tool SHA and would require re-baselining the t306 pins, the t289 pin, the
+>    T-313 references and the T-326 gate's A3 in one approved change. Recommended: defer until
+>    after the session (the in-process install is validated and pinned by the T-329 suite).
+>
+> **The go sequence:** the owner's explicit go (with the pre-declared decode, the day-of card
+>    attestation, and the owner at the camera) → the lead sets `SESSION_APPROVED` → the guarded
+>    58-round read. Extending to `[0x5000,0x10000)` remains a separate decision.
