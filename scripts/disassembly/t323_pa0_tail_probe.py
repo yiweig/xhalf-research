@@ -1,64 +1,58 @@
 #!/usr/bin/env python3
-"""T-323: the PA-0 tail probe session driver (the T-323 plan @ a39dd5f).
+"""T-323/T-326: the PA-0 tail probe session driver (the CORRECTED m4c2 vehicle).
 
 MODE OF THIS FILE: PLAN-ONLY BY DEFAULT.  `--plan` (or no flag) prints every
 command the session would send and sends NOTHING.  `--run` requires
-``--i-understand-this-is-owner-gated`` and the owner at the camera; without the
-flag it refuses with rc 2.  The driver is host-side only: it changes no image
-word, no tool constant and no camera state in plan mode.
+``--i-understand-this-is-owner-gated`` AND the T-326 session approval; it refuses
+with rc 2 otherwise (and it still refuses today: SESSION_APPROVED is False -- no
+live session is approved until the lead records the plan update, the independent
+validation and the owner's go).  The driver is host-side only in plan mode.
 
-THE PLAN (research/plans/2026-12-04-pa0-tail-probe-plan.md @ a39dd5f): read the
-runtime PA window [0xC60, 0x5000) through the m4c C' mapping to look for the
-low-address services at 0x2700/0x2D18/0x31D8/0x4E34 (Finding F109).
+THE RANGE (T-326, the corrected grid): read the runtime PA window
+``[0x160, 0x5000)`` -- the start moved from 0xC60 because ``[0x160, 0xC60)`` was
+never really read (the m4c rounds 2-9 were the host pre-state, X113/XHF-550).
+58 rounds: 57 full 0x160 rounds at ``0x160 + k*0x160`` (k = 0..56), covering
+``[0x160, 0x4FC0)``, plus ONE shifted full round at ``0x4EA0`` covering
+``[0x4EA0, 0x5000)`` (a 0x120 overlap with round 57, no read past 0x5000).  The
+union is exactly ``[0x160, 0x5000)``.  The plan's short ``(0x4FC0, 0x40)`` round
+stays recorded and excluded: with the fixed-0x160 image it would read
+``[0x4FC0, 0x5120)`` -- PAST the declared scope.
 
-THE VEHICLE (UNCHANGED; sha 76a9fef7...): the m4c continuation image
-(use_m4c_image, 428 B).  The plan said "the read window is request arguments,
-not image words".  T-324 measured the image words and found that this is only
-half true -- and the missing half blocks the session:
+THE VEHICLE (the T-326 corrected image, built and gated emulator-only):
+``scripts/disassembly/t326_m4c2_image.py`` (105 words / 420 B, sha printed at
+run time).  It differs from the pinned broken m4c (which stays UNCHANGED, sha
+76a9fef7..., the negative control) in exactly the X113 defects:
 
-  * the in-image bound (w18..w21) is `mov r0,#0x10000; add r3,r1,#0x160;
-    cmp r3,r0; bhi refuse` with r1 = the request's arg0 ([ip,#8], w13).  It is
-    a FIXED 0x160 end, not start+len: arg1 ([ip,#0xC], w14) is loaded and then
-    never consulted.  So a `len=0x40` request at arg0=0x4FC0 is *accepted by
-    the bound* (0x4FC0+0x160=0x5120 <= 0x10000) but arg1 selects nothing.
-  * the copy end is stashed at [ip,#0x3C] (w22) and the loop head (w63)
-    reloads it with `ldr r2,[ip,#0x3C]` -- but ip is r12 and w62 is
-    `mov ip,#0` (the checksum accumulator).  The load therefore reads VA 0x3C,
-    whose runtime value is 0 (the T-289 round-1 capture: the vector window is
-    ~0x2C bytes then zeros).  `cmp r1,r2` with r2=0 takes `bhs` on the first
-    iteration: EVERY round copies 0 words.  Worse, the loop's checksum
-    `add r12,r12,r2` (w68) destroys r12 after one word, so the loop could not
-    run two iterations even if VA 0x3C were nonzero.
-    Emulated: 183 steps, RES_STATE=1, RES_COUNT=88, RES_SUM=0, data untouched.
-  * the bound refusal (w21 -> w92) stores r2, which on that path still holds
-    arg1 (w14); it does not set 0xE0.  A scenario guard, not a blocker.
+  * the copy END lives only in r3 and is never reloaded; the checksum lives only
+    in r12; the loop compares the source cursor against r3 and adds into r12 --
+    there is no load from [r12,#k] in the loop and no write to the end register;
+  * arg1 is a FIXED 0x160, unused and unread (documented; chosen because the
+    tool's mode-4 sweep hard-requires RES_COUNT == 88, so a short round would be
+    mislabelled ANOMALY by a tool this task may not edit, and because the
+    shifted final round yields a free overlap-consistency control);
+  * the bound refusal stores its OWN code 0xE0 (D5), never arg1.
 
-T-324 CONCLUSION: the pinned m4c image cannot copy a multi-word region.  The
-plan's [0xC60,0x5000) read is NOT realizable without an image change.  This
-driver therefore refuses `--run` after preflight (vehicle adequacy: a nonzero
-PA-0 canary is not copied) -- the owner flag alone is not enough.  Fixing the
-image is a separate owner decision (the T-324 stop condition); nothing here
-changes the image.
+Everything else is the validated C' design: the in-image refusals, the measured
+CP15 gate, IRQ/FIQ masked across the mapping, L1[0] restored to 0 AND verified,
+the n==2 no-op, AAPCS, layout B, the k=1 zero-pop tail.
 
-THE CHUNK PROGRAM (after the T-324 static resolution; the lead updates plan
-section 5): the image's only native read is a fixed 0x160.  The plan's short
-round (arg0=0x4FC0, arg1=0x40) is not implementable.  The range is covered by
-49 full rounds at 0xC60 + k*0x160 (k=0..48, [0xC60,0x4FC0)) plus ONE shifted
-full round [0x4EA0,0x5000) (a 0x120 overlap with the 49th, no over-read past
-0x5000, the union exactly [0xC60,0x5000)).  `PLAN_SHORT_ROUND` records the
-unrealizable plan round for the report.
+THE SENTINEL RULE (new standing rule, T-326): before every pop the output data
+area is pre-filled with a nonzero sentinel pattern derived from arg0 (through a
+scoped in-process wrap of the tool's mr_prestate_blocks -- the tool FILE is never
+edited).  After the round, a data area that still holds the sentinel is reported
+as "NOTHING COPIED (ANOMALY)" -- never as zeros.  The tool's own sweep also sees
+it (RES_SUM 0 vs the sentinel sum).
 
-THE C-2/C-3 TREATMENT (ported verbatim in shape from the validated
-scripts/disassembly/t300_strap_read_session.py @ 976495ba, the T-313 C-3/C-4
-reference): the pre-flight .brn guard (PTP 0x1007 enumeration + one 0x1008 per
-handle, UTF-16 '.brn' scan, fail closed), the C-3 generation capture and the
-re-guard after any mid-session reconnect (go_zeropop_run's guard/guard_generation
-arguments), the fail-closed restore path, and the per-round P0 0x123A strict
-free-head check.
+THE C-2/C-3 TREATMENT: the pre-flight .brn guard (PTP 0x1007 enumeration + one
+0x1008 per handle, UTF-16 '.brn' scan, fail closed), the C-3 generation capture
+and the re-guard after any mid-session reconnect, the fail-closed restore path,
+and the per-round P0 0x123A strict free-head check -- all ported unchanged in
+shape from scripts/disassembly/t300_strap_read_session.py (the T-313 C-3/C-4
+reference).
 
---plan prints, in order, the guard commands and then every PTP/container
-command of every round (0x1027 reads/writes, 0x1007, 0x1008), produced by
-executing the SAME session body against a no-USB recorded stub.  Deterministic.
+--plan prints, in order, the guard commands and then every PTP/container command
+of every round, produced by executing the SAME session body against a no-USB
+recorded stub.  Deterministic.
 """
 import argparse
 import hashlib
@@ -73,18 +67,27 @@ M4C_SHA256 = "76a9fef7dc3115357c8a30cd69232c6cdf0dbb1d917f6f5d725c314e67df6c72"
 M4C_LEN = 428
 FREE_HEAD_OFF = 0x123A
 
-START, END = 0xC60, 0x5000
+START, END = 0x160, 0x5000
 CHUNK = 0x160
-FULL_ROUNDS = [(START + k * CHUNK, CHUNK) for k in range(49)]      # [0xC60,0x4FC0)
-SHIFTED_FINAL = (0x4EA0, CHUNK)                                    # [0x4EA0,0x5000)
+FULL_ROUNDS = [(START + k * CHUNK, CHUNK) for k in range(57)]     # [0x160,0x4FC0)
+SHIFTED_FINAL = (0x4EA0, CHUNK)                                   # [0x4EA0,0x5000)
 CHUNKS = FULL_ROUNDS + [SHIFTED_FINAL]
-PLAN_SHORT_ROUND = (0x4FC0, 0x40)          # the plan's round 50; NOT implementable
-OUT_TXT = "research/captures/t323-pa0-tail-<date>.txt"
+PLAN_SHORT_ROUND = (0x4FC0, 0x40)      # the plan's round 50; NOT used (would read past 0x5000)
 
-# the companions this driver is sealed against (printed at runtime; the gate
-# script pins THIS driver's sha and the report pins all three)
-COMPANION_FILES = ("scripts/disassembly/t324_pa0_tail_gates.py",
-                   "research/disassembly/T-324-pa0-tail-driver-delta.md")
+# The T-326 session is NOT owner-approved: --run refuses fail-closed (nothing is
+# sent) even with the owner flag until the lead sets this after the plan update,
+# the independent validation and the owner's explicit go.
+SESSION_APPROVED = False
+
+SENTINEL_BASE = 0x5EED0000
+# the raw capture CONTAINS the PA-0 bytes: it goes to the git-ignored
+# firmware/extracted/ tree (AGENTS.md: commit only reports and hashes)
+OUT_TXT = "firmware/extracted/t326-pa0-tail-<date>.txt"
+
+# the companions this driver is sealed against (printed at run time)
+COMPANION_FILES = ("scripts/disassembly/t326_m4c2_image.py",
+                   "scripts/disassembly/t326_pa0_tail_gates2.py",
+                   "research/disassembly/T-326-corrected-m4c.md")
 
 
 def _sha256_file(path):
@@ -92,20 +95,20 @@ def _sha256_file(path):
         return hashlib.sha256(fh.read()).hexdigest()
 
 
+def _load(name, rel):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(REPO, rel))
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def load_tool():
-    spec = importlib.util.spec_from_file_location(
-        "sidc_payload_mod", os.path.join(REPO, "tools/h12/sidc-payload.py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    return _load("sidc_payload_t323", "tools/h12/sidc-payload.py")
 
 
-def load_cprime():
-    spec = importlib.util.spec_from_file_location(
-        "t289_cprime_mod", os.path.join(REPO, "scripts/disassembly/t289_cprime_image.py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+def load_builder():
+    return _load("t326_m4c2_t323", "scripts/disassembly/t326_m4c2_image.py")
 
 
 def check_chunks():
@@ -114,7 +117,7 @@ def check_chunks():
     for arg0, arg1 in CHUNKS:
         if arg1 != CHUNK:
             raise SystemExit(f"REFUSING: chunk {arg0:#x}/{arg1:#x} is not a fixed "
-                             f"{CHUNK:#x} round (the m4c accepts no other length)")
+                             f"{CHUNK:#x} round (the image honours no other length)")
         if arg0 % 4:
             raise SystemExit(f"REFUSING: chunk {arg0:#x} is not word-aligned")
         if arg0 + arg1 > 0x10000:
@@ -129,17 +132,73 @@ def check_chunks():
 
 
 # ===========================================================================
-# The no-USB stub (plan mode + the T-324 gate share it)
+# The vehicle install (in-process; the tool file is never edited)
+# ===========================================================================
+def install_image(mod, bld=None):
+    """Install the CORRECTED m4c2 image on the tool module."""
+    (bld or load_builder()).install(mod)
+
+
+def install_broken(mod, bld=None):
+    """Install the PINNED broken m4c (the negative control)."""
+    (bld or load_builder()).install_broken(mod)
+
+
+# ===========================================================================
+# The sentinel pre-state (a scoped in-process wrap; the tool file is unchanged)
+# ===========================================================================
+def sent_word(arg0, i):
+    return (SENTINEL_BASE | ((arg0 + 4 * i) & 0xFFFF)) & 0xFFFFFFFF
+
+
+def sentinel_words(arg0, arg1):
+    return [sent_word(arg0, i) for i in range(arg1 // 4)]
+
+
+class SentinelPrestate:
+    """Wrap the tool's mr_prestate_blocks so the data area carries the sentinel.
+
+    The request words are the tool's; only [MR_DATA_OFF, MR_DATA_OFF+arg1) is
+    replaced with the round's sentinel.  The wrap is scoped to the session and
+    restored in __exit__; the tool source is not touched.
+    """
+
+    def __init__(self, mod):
+        self.mod = mod
+        self.orig = None
+
+    def __enter__(self):
+        self.orig = self.mod.mr_prestate_blocks
+        orig = self.orig
+        mod = self.mod
+
+        def patched(mode, arg0, arg1, arg2=0):
+            blocks = [list(b) for b in orig(mode, arg0, arg1, arg2)]
+            if mode == 4 and arg1 > 0:
+                for i in range(min(arg1 // 4, (mod.MR_OUT_LEN - mod.MR_DATA_OFF) // 4)):
+                    off = mod.MR_DATA_OFF + 4 * i
+                    blocks[off // 16][(off % 16) // 4] = sent_word(arg0, i)
+            return blocks
+
+        self.mod.mr_prestate_blocks = patched
+        return self
+
+    def __exit__(self, *exc):
+        self.mod.mr_prestate_blocks = self.orig
+        return False
+
+
+# ===========================================================================
+# The no-USB stub (plan mode + the gates share it)
 # ===========================================================================
 class StubIO:
     """A recording PTP / 0x1027 stub: same surface as _ZpLinkIO, no USB.
 
     read16/write16 address the 0x1027 window (offsets 0..0xFFFF); cmd_data
     models 0x1007 (handles) and 0x1008 (object info; a JPG 0x1008 fires the
-    0x124A slot).  When the slot holds the m4c entry, the ACTUAL image words run
-    on the S4 Machine (the t289_cprime_image model) over the request block, so
-    the stub's replies carry the true image behaviour (including the inert
-    read).  Every command is appended to ``cmds`` as (round, kind, op, detail).
+    0x124A slot).  When the slot holds the installed image entry, the ACTUAL
+    image words run on the S4 Machine over the request block.  Every command is
+    appended to ``cmds`` as (round, kind, op, detail).
     """
 
     def __init__(self, mod, *, page0=None, objects=None, gen=0):
@@ -150,8 +209,12 @@ class StubIO:
         self.round = 0
         self.objects = list(objects if objects is not None else
                             [(1, 0x3001, "DCIM"), (2, 0x3801, "DSCF0001.JPG")])
-        self.page0 = dict(page0 if page0 is not None else {0x3C: 0})
+        self.page0 = dict(page0 if page0 is not None else
+                          {pa: (0xB0B00000 | pa) & 0xFFFFFFFF
+                           for pa in range(0, 0x10000, 4)})
+        self.page0[0x3C] = 0
         self.fires = []
+        self.is_stub = True
         self.trace = None            # optional print callback for --plan
         self._put(0x124A, [mod.ZP_WORKER, 0, 0, 0x40E4F3F8])
         self._put(0x123A, [0x40E62C70, 0x40E62C58, 0x18, 0x3C])
@@ -221,9 +284,9 @@ class StubIO:
             m = cpi.Machine(page0=dict(self.page0), l1={})
             for i in range(mod.MR_OUT_LEN // 4):
                 m.mem[cpi.OUT + 4 * i] = self.mem.get(mod.MR_OUT_OFF + 4 * i, 0)
-            for i, w in enumerate(mod.MR4C_IMAGE_WORDS):
+            for i, w in enumerate(mod.MR_IMAGE_WORDS):
                 m.mem[cpi.A + 4 * i] = w & 0xFFFFFFFF
-            m.words = list(mod.MR4C_IMAGE_WORDS)
+            m.words = list(mod.MR_IMAGE_WORDS)
             m.regs[0] = 0x40E50000               # a non-zero FS record
             m.regs[1] = 0x40E62C70               # the P0 free head (node 1)
             try:
@@ -240,98 +303,54 @@ def _objinfo(fmt, name):
     return b + bytes([len(s)]) + s.encode("utf-16-le") + b"\0\0\0"
 
 
+def load_cprime():
+    return _load("t289_cprime_t323", "scripts/disassembly/t289_cprime_image.py")
+
+
 # ===========================================================================
-# The S4 emulation helpers (shared with the T-324 gate)
+# The S4 emulation helpers (shared with the T-326 gate)
 # ===========================================================================
-def m4c_emulate(mod, arg0, arg1, page0, *, l1=None, l2=None,
-                ttbr0=None, n=1, mode=4, record_writes=True):
-    """Execute the REAL m4c image words on the t289 Machine for one request.
-
-    Returns a dict: flat (the 0x1A0-byte output block), writes, l1, l1_writes,
-    steps, abort.  No device; the tool's image words are read, never changed.
-    """
-    cpi = load_cprime()
-    class _Rec(cpi.Machine):
-        def __init__(self, **kw):
-            super().__init__(**kw)
-            self.writes = []
-
-        def write(self, va, val):
-            if record_writes:
-                self.writes.append(va)
-            return super().write(va, val)
-
-    kw = {}
-    if ttbr0 is not None:
-        kw["ttbr0"] = ttbr0
-    m = _Rec(page0=dict(page0), l1=dict(l1 or {}),
-             l2=dict(l2) if l2 is not None else None, **kw)
-    pre = mod.mr_prestate_words(mode, arg0, arg1)
-    pre[mod.MR_COUNTER_OFF // 4] = (mod.MR_SEED + (0 if n == 1 else n - 1)) & 0xFFFFFFFF
-    pre[mod.MR_REQ_MODE_OFF // 4] = mode & 0xFFFFFFFF
-    pre[mod.MR_REQ_ARG0_OFF // 4] = arg0 & 0xFFFFFFFF
-    pre[mod.MR_REQ_ARG1_OFF // 4] = arg1 & 0xFFFFFFFF
-    pre[mod.MR_REQ_CHECK_OFF // 4] = mod.mr_request_check(mode, arg0, arg1)
-    for i, w in enumerate(pre):
-        m.mem[cpi.OUT + 4 * i] = w & 0xFFFFFFFF
-    for i, w in enumerate(mod.MR4C_IMAGE_WORDS):
-        m.mem[cpi.A + 4 * i] = w & 0xFFFFFFFF
-    m.words = list(mod.MR4C_IMAGE_WORDS)
-    m.regs[0] = 0x40E50000
-    m.regs[1] = 0x40E62C70
-    out = {"abort": None, "steps": 0, "writes": m.writes,
-           "l1_writes": 0, "l1": m.l1, "flat": None}
-    try:
-        r = m.run(m.words, {}, {})
-        out["steps"] = r["steps"]
-    except cpi.Abort as exc:
-        out["abort"] = str(exc)
-    out["l1_writes"] = m.l1_writes
-    out["flat"] = [m.mem.get(cpi.OUT + 4 * i, 0) for i in range(mod.MR_OUT_LEN // 4)]
-    return out
+def m4c_emulate(mod, arg0, arg1, page0, *, l1=None, l2=None, ttbr0=None,
+                ttbcr=None, dacr=None, n=1, mode=4, words=None):
+    """Execute the installed image words on the S4 Machine for one request."""
+    bld = load_builder()
+    use = list(words if words is not None else mod.MR_IMAGE_WORDS)
+    r = bld.run_case(use, arg0, arg1, page0=page0, l1=l1, l2=l2, ttbr0=ttbr0,
+                     ttbcr=ttbcr, dacr=dacr, mode=mode, n=n)
+    return {"abort": r["abort"], "steps": r["steps"], "writes": r["writes"],
+            "l1_writes": r["l1_writes"], "l1": r["l1"], "flat": r["flat"],
+            "data": r["data"], "sentinel_ok": r["sentinel_ok"]}
 
 
 def vehicle_adequacy(mod):
-    """Does the pinned image actually COPY a requested region?
+    """Does the CORRECTED image actually copy a requested region?  And does the
+    PINNED broken image fail the same test (the standing negative control)?
 
-    A canary: PA [0xC60, 0xDC0) holds known nonzero words, PA 0x3C = 0 (the
-    measured runtime value).  A working fixed-0x160 read would copy them; the
-    shipped image copies 0 words.  Returns (ok, lines).
+    Returns (ok, lines).  A canary is planted over the whole requested window at
+    the first round's start (0x160) and the final shifted round (0x4EA0); the
+    corrected image must copy all 88 words of each in order; the pinned m4c must
+    not.
     """
-    cpi = load_cprime()
-    want = [0xC0DE0000 | (0xC60 + 4 * i) for i in range(CHUNK // 4)]
-    page0 = {0x3C: 0}
-    for i in range(CHUNK // 4):
-        page0[0xC60 + 4 * i] = want[i]
-    r = m4c_emulate(mod, 0xC60, CHUNK, page0)
-    data = r["flat"][mod.MR_DATA_OFF // 4: mod.MR_DATA_OFF // 4 + CHUNK // 4]
+    bld = load_builder()
     lines = []
-    ok = r["abort"] is None and data == want
+    ok = True
+    for arg0 in (START, SHIFTED_FINAL[0]):
+        c_ok, d = bld.canary_case(bld.WORDS, arg0, CHUNK)
+        lines.append(f"VEHICLE ADEQUACY canary [{arg0:#06x},{arg0 + CHUNK:#06x}): "
+                     f"{'PASS' if c_ok else 'FAIL'} -- copied {d['copied']}/88, "
+                     f"dest writes {d['dest_writes']}, sum {d['sum']:#010x}, "
+                     f"abort {d['abort']}")
+        ok = ok and c_ok
+    b_ok, bd = bld.canary_case(mod.MR4C_IMAGE_WORDS, START, CHUNK)
+    lines.append(f"VEHICLE NEGATIVE CONTROL (the pinned m4c, sha {M4C_SHA256[:12]}..): "
+                 f"{'COPIED (unexpected!)' if b_ok else 'NOTHING COPIED (expected)'} "
+                 f"-- {bd['copied']}/88")
+    ok = ok and (not b_ok)
     if not ok:
-        lines.append("VEHICLE ADEQUACY: FAIL -- the m4c image did not copy the PA-0 "
-                     "canary")
-        lines.append(f"  request arg0=0xC60 arg1=0x160; abort {r['abort']}; "
-                     f"RES_COUNT {r['flat'][mod.MR_RES_COUNT_OFF // 4]}, "
-                     f"RES_SUM {r['flat'][mod.MR_RES_SUM_OFF // 4]:#010x}")
-        lines.append(f"  data[0] {data[0]:#010x} (canary {want[0]:#010x}); "
-                     f"words matching the canary "
-                     f"{sum(1 for a, b in zip(data, want) if a == b)}/{len(want)}")
-        lines.append("  CAUSE (the bytes): w62 mov ip,#0 zeroes r12 (the checksum) "
-                     "before w63 ldr r2,[ip,#0x3C] reloads the stashed end; the load "
-                     "reads VA 0x3C (=0 at runtime) -> bhs on the first iteration. "
-                     "The image also conflates r12 (checksum) with the block pointer, "
-                     "so it could not copy two words even if VA 0x3C were nonzero.")
-        lines.append("  STOP CONDITION (T-324): an image change is needed; the "
-                     "unchanged-image session would read nothing. Nothing armed.")
+        lines.append("VEHICLE ADEQUACY: FAIL -- do not arm; no USB path is reached")
     else:
-        lines.append("VEHICLE ADEQUACY: PASS -- the image copied the canary")
-    # the bound is fixed 0x160 and arg1 is ignored: show it (accepted, 0 words)
-    q = m4c_emulate(mod, PLAN_SHORT_ROUND[0], PLAN_SHORT_ROUND[1], {0x3C: 0})
-    st = q["flat"][mod.MR_RES_STATE_OFF // 4]
-    lines.append(f"BOUND PROBE arg0=0x4FC0 arg1=0x40: RES_STATE {st:#x} "
-                 f"(0xE0 would be the bound refusal), words copied "
-                 f"{q['flat'][mod.MR_RES_COUNT_OFF // 4]} (hard-coded 88), "
-                 f"abort {q['abort']}")
+        lines.append("VEHICLE ADEQUACY: PASS -- the corrected image copies; the "
+                     "pinned image copies nothing")
     return ok, lines
 
 
@@ -339,18 +358,29 @@ def vehicle_adequacy(mod):
 # The pre-flight gates + the C-2/C-3 guard (ported from t300)
 # ===========================================================================
 def preflight(mod):
-    """The in-process image checks, the ABI gate and the two standing tests."""
+    """The in-process image pins, the ABI gate and the two standing tests."""
+    bld = load_builder()
     mod.use_memread_layout_b()
-    mod.use_m4c_image()
     fails = []
+    # 1. the pinned broken m4c must be present and unchanged (the negative control)
+    install_broken(mod, bld)
     blob = b"".join(struct.pack("<I", w) for w in mod.MR4C_IMAGE_WORDS)
-    if hashlib.sha256(blob).hexdigest() != M4C_SHA256 or mod.MR_IMAGE_LEN != M4C_LEN:
-        fails.append("the m4c image sha/length changed (FAIL CLOSED)")
+    if hashlib.sha256(blob).hexdigest() != M4C_SHA256 or mod.MR4C_IMAGE_LEN != M4C_LEN:
+        fails.append("the pinned m4c image sha/length changed (FAIL CLOSED)")
     if mod._check_image_memread() != 0:
-        fails.append("the tool's m4c image checks failed")
+        fails.append("the tool's m4c image checks failed (negative control broken)")
+    # 2. install the corrected image and check it
+    install_image(mod, bld)
+    if mod.MR_IMAGE_SHA256 != bld.IMAGE_SHA256 or mod.MR_IMAGE_LEN != bld.IMAGE_LEN:
+        fails.append("the corrected image did not install")
+    if bld.decode_check():
+        fails.append("the corrected image does not decode cleanly: "
+                     + bld.decode_check()[0])
+    if len(bld.WORDS) * 4 > mod.MR_CODE_SPAN or mod.MR_IMAGE_BLOCKS != mod.MR_CODE_SPAN // 16:
+        fails.append("the corrected image does not fit the 27-block layout-B span")
     viol = mod.abi_gate_current()
     if viol:
-        fails.append(f"the m4c image writes a callee-saved register at word(s) {viol[:6]}")
+        fails.append(f"the corrected image writes a callee-saved register at word(s) {viol[:6]}")
     import subprocess
     for test in ("tests/t300-abi-gates.py", "tests/t289c-m4c-image-audit.py"):
         try:
@@ -364,8 +394,10 @@ def preflight(mod):
     if fails:
         print("T323 PREFLIGHT FAIL: " + "; ".join(fails), flush=True)
         return False
-    print("T323 PREFLIGHT PASS: the m4c image checks, the ABI gate (widened C-4), "
-          "tests/t300-abi-gates.py and tests/t289c-m4c-image-audit.py are green",
+    print(f"T323 PREFLIGHT PASS: the pinned m4c unchanged ({M4C_SHA256[:12]}..) and its "
+          f"checks green; the corrected image {mod.MR_IMAGE_LEN} B "
+          f"{mod.MR_IMAGE_SHA256[:12]}.. decodes, fits and passes the ABI gate "
+          f"(widened C-4); tests/t300-abi-gates.py and tests/t289c-m4c-image-audit.py green",
           flush=True)
     return True
 
@@ -424,12 +456,15 @@ def _p0(io):
     return int(blk[0]) & 0xFFFFFFFF
 
 
-def _round(mod, io, rnd, arg0, arg1, gstate, emit=print):
-    """One round: P0, go_zeropop_run (with the C-3 guard plumbing), read-back."""
+def _round(mod, io, rnd, arg0, arg1, gstate, emit=print, installer=None,
+           sentinel=None):
+    """One round: P0, go_zeropop_run (with the C-3 guard plumbing), read-back,
+    and THE SENTINEL CHECK (a data area still holding the pre-pop sentinel is
+    NOTHING COPIED -- an ANOMALY, never zeros)."""
     if hasattr(io, "round"):
         io.round = rnd
     mod.use_memread_layout_b()
-    mod.use_m4c_image()
+    (installer or install_image)(mod)
     free_head = _p0(io)
     if free_head is None:
         return None
@@ -439,10 +474,28 @@ def _round(mod, io, rnd, arg0, arg1, gstate, emit=print):
                              guarded_at=gstate["at"])
     if res.get("guard_gen") is not None:
         gstate["at"] = res["guard_gen"]
+    want_sent = sentinel_words(arg0, arg1)
+    sweep = res.get("sweep")
+    sent_survived = bool(sweep and sweep.get("data")
+                         and list(sweep["data"]) == want_sent)
     st = res.get("state")
     saved_r1 = (int(st[1]) & 0xFFFFFFFF) if st else None
     v = res.get("verdict")
+    if v == "REFUSED":
+        # a refusal is a legitimate outcome: the payload refused BEFORE any table
+        # write.  The sentinel surviving is expected here and is NOT "nothing copied".
+        state = (int(st[3]) & 0xFFFFFFFF) if st else None
+        print(f"T323 ROUND {rnd:02d}: REFUSED -- state {state:#x} at [{arg0:#06x},"
+              f"{arg0 + arg1:#06x}); no table write; stop, record, the owner decides",
+              flush=True)
+        return None
     if v != "PASS":
+        if sent_survived:
+            print(f"T323 ROUND {rnd:02d}: NOTHING COPIED (ANOMALY) -- the output data "
+                  f"area still holds the pre-pop sentinel for [{arg0:#06x},"
+                  f"{arg0 + arg1:#06x}); the image did not copy (verdict {v}). STOP.",
+                  flush=True)
+            return None
         print(f"T323 STOP round {rnd}: verdict {v}; " + "; ".join(res.get("reasons", []))
               + " -- the tool's restore ran; stop, record, the owner decides",
               flush=True)
@@ -460,7 +513,10 @@ def _round(mod, io, rnd, arg0, arg1, gstate, emit=print):
         blocks.append([int(w) & 0xFFFFFFFF for w in b])
     flat = [w for b in blocks for w in b]
     data = flat[mod.MR_DATA_OFF // 4: mod.MR_DATA_OFF // 4 + arg1 // 4]
-    # the C' status words, exactly the fields the prior captures record
+    if data == want_sent:
+        print(f"T323 ROUND {rnd:02d}: NOTHING COPIED (ANOMALY) -- the sentinel survived "
+              f"the round; STOP.", flush=True)
+        return None
     rec = {
         "round": rnd, "arg0": arg0, "arg1": arg1,
         "state": flat[mod.MR_RES_STATE_OFF // 4],
@@ -473,6 +529,7 @@ def _round(mod, io, rnd, arg0, arg1, gstate, emit=print):
         "chunk_sum": sum(data) & 0xFFFFFFFF,
         "nonzero": sum(1 for w in data if w),
         "data": data,
+        "sentinels_matched": sum(1 for a, b in zip(data, want_sent) if a == b),
         "free_head": free_head, "saved_r1": saved_r1,
     }
     print(f"T323 ROUND {rnd:02d}: arg0 {arg0:#06x} arg1 {arg1:#04x} verdict {v} "
@@ -481,7 +538,7 @@ def _round(mod, io, rnd, arg0, arg1, gstate, emit=print):
           f"nonzero {rec['nonzero']}/{arg1 // 4} "
           f"obs_L1 {rec['obs_l1']:#010x} CPSR {rec['cpsr']:#010x} "
           f"L1_post {rec['l1_post']:#010x}", flush=True)
-    if rec["nonzero"]:
+    if rec["nonzero"] and not getattr(io, "is_stub", False):
         print(f"T323 NOTE round {rnd:02d}: NON-ZERO bytes captured -- the plan "
               f"section 6 pre-declared outcome applies (CODE or non-code); record, "
               f"finish the sweep, bring the bytes to the owner, no extension",
@@ -489,27 +546,32 @@ def _round(mod, io, rnd, arg0, arg1, gstate, emit=print):
     return rec
 
 
-def execute_session(mod, io, gstate, emit=print):
-    """The round loop.  Returns (rc, records)."""
+def execute_session(mod, io, gstate, emit=print, installer=None):
+    """The round loop, inside the scoped sentinel pre-state wrap."""
     records = []
-    for rnd, (arg0, arg1) in enumerate(CHUNKS, start=1):
-        rec = _round(mod, io, rnd, arg0, arg1, gstate, emit=emit)
-        if rec is None:
-            return 1, records
-        records.append(rec)
+    with SentinelPrestate(mod) as sp:
+        for rnd, (arg0, arg1) in enumerate(CHUNKS, start=1):
+            rec = _round(mod, io, rnd, arg0, arg1, gstate, emit=emit,
+                         installer=installer, sentinel=sp)
+            if rec is None:
+                return 1, records
+            records.append(rec)
     return 0, records
 
 
 def _render_capture(records):
-    lines = ["# T-323 the PA-0 tail probe capture (the m4c, UNCHANGED)",
+    lines = ["# T-326 the PA-0 tail probe capture (the CORRECTED m4c2 image)",
              "# fields: state/count/sum/magic/obs_L1/CPSR/L1_post + the chunk sum",
+             "# each round's data area was pre-filled with a nonzero sentinel; a",
+             "# round whose data still matched the sentinel would be NOTHING COPIED",
              ""]
     for r in records:
         lines.append(f"round {r['round']:02d} [{r['arg0']:#06x},{r['arg0'] + r['arg1']:#06x}) "
                      f"state {r['state']:#x} count {r['count']} sum {r['sum']:#010x} "
                      f"magic {r['magic']:#010x} obs_L1 {r['obs_l1']:#010x} "
                      f"CPSR {r['cpsr']:#010x} L1_post {r['l1_post']:#010x} "
-                     f"chunk {r['chunk_sum']:#010x}")
+                     f"chunk {r['chunk_sum']:#010x} sentinels {r['sentinels_matched']}/"
+                     f"{r['arg1'] // 4}")
         for i in range(0, len(r["data"]), 8):
             base = r["arg0"] + 4 * i
             lines.append("  " + " ".join(
@@ -520,36 +582,27 @@ def _render_capture(records):
 # ===========================================================================
 # plan / run / main
 # ===========================================================================
-def _companion_shas():
-    lines = []
-    for rel in COMPANION_FILES:
-        p = os.path.join(REPO, rel)
-        lines.append(f"# companion {rel}: "
-                     + (_sha256_file(p) if os.path.exists(p) else "(absent at plan time)"))
-    return lines
-
-
 def plan_only(mod):
-    print("# T-323 --plan (send NOTHING): the PA-0 tail probe session")
-    print(f"# the m4c image: {M4C_LEN} B sha {M4C_SHA256}")
+    bld = load_builder()
+    print("# T-323/T-326 --plan (send NOTHING): the PA-0 tail probe session")
+    print(f"# the corrected image: {bld.IMAGE_LEN} B sha {bld.IMAGE_SHA256}")
+    print(f"# the pinned broken m4c (negative control): {M4C_LEN} B sha {M4C_SHA256}")
     print(f"# rounds: {len(CHUNKS)} fixed-0x160 rounds covering "
-          f"[{START:#06x},{END:#06x}); the plan's short round "
-          f"{PLAN_SHORT_ROUND[0]:#x}/{PLAN_SHORT_ROUND[1]:#x} is NOT implementable")
-    print("#   (arg1 is never consulted by the image; a 0x40 read does not exist)")
+          f"[{START:#06x},{END:#06x}); arg1 is a FIXED 0x160 (unused)")
+    print(f"#   the plan's short round {PLAN_SHORT_ROUND[0]:#x}/{PLAN_SHORT_ROUND[1]:#x} "
+          f"is EXCLUDED (it would read past 0x5000)")
     for rel in COMPANION_FILES:
         p = os.path.join(REPO, rel)
         print(f"# companion {rel}: "
               + (_sha256_file(p) if os.path.exists(p) else "(absent at plan time)"))
-    # preflight (read-only)
     if not preflight(mod):
         print("# PLAN REFUSED: preflight failed")
         return 2
     print("# guard: 0x1007 enumerate + one 0x1008 per handle, UTF-16 '.brn' scan, "
           "fail closed; the C-3 re-guard after any reconnect")
-    # the C-3 reference replay against the recorded stub, so the printed plan is
-    # exactly the command stream the session body produces
+    print("# sentinel: each round's output data area is pre-filled with a nonzero "
+          "sentinel pattern; a surviving sentinel is NOTHING COPIED (ANOMALY)")
     stub = StubIO(mod)
-    # every command is printed IN EXECUTION ORDER as the session body emits it
     last_round = [None]
 
     def _trace(rnd, kind, op, detail):
@@ -572,21 +625,23 @@ def plan_only(mod):
         return 2
     gstate = {"at": stub.generation()}
     rc, records = execute_session(mod, stub, gstate, emit=lambda *a, **k: None)
-    print(f"# commands: {len(stub.cmds)} (deterministic; the T-324 gate compares two "
+    print(f"# commands: {len(stub.cmds)} (deterministic; the T-326 gate compares two "
           f"runs byte-for-byte)")
+    print(f"# stub rounds completed: {len(records)}/{len(CHUNKS)}")
     if rc != 0:
         print("# PLAN: the stub session stopped before the end (see above)")
     ok, lines = vehicle_adequacy(mod)
     for ln in lines:
         print(ln)
     if ok:
-        print("# PLAN RESULT: READY")
+        print("# PLAN RESULT: READY (the vehicle is adequate; the session is still "
+              "NOT owner-approved -- see SESSION_APPROVED)")
     else:
-        print("# PLAN RESULT: BLOCKED -- the unchanged m4c image cannot read the "
-              "requested region; an image change is needed (T-324)")
-    print("# --run is owner-gated AND refuses while the vehicle adequacy check "
-          "fails; nothing was armed and no USB access occurred")
-    return 0   # the plan is a report; --run carries the refusal
+        print("# PLAN RESULT: BLOCKED -- the corrected image failed the canary or the "
+              "negative control moved")
+    print("# --run is owner-gated, refuses while SESSION_APPROVED is False, and refuses "
+          "if the adequacy gate fails; nothing was armed and no USB access occurred")
+    return 0
 
 
 def run_live(mod):
@@ -596,17 +651,23 @@ def run_live(mod):
     for ln in lines:
         print(ln, flush=True)
     if not ok:
-        print("T323 REFUSED: the pinned m4c image cannot copy the requested "
-              "region; an image change is needed before any session (T-324). "
+        print("T323 REFUSED: the vehicle adequacy gate failed. Nothing armed; no USB "
+              "device opened.", flush=True)
+        return 2
+    if not SESSION_APPROVED:
+        print("T323 REFUSED: the T-326 corrected-vehicle session is NOT owner-approved "
+              "(SESSION_APPROVED is False). The lead sets it only after the plan "
+              "update, the independent validation and the owner's explicit go. "
               "Nothing armed; no USB device opened.", flush=True)
         return 2
     mod.use_memread_layout_b()
+    install_image(mod, load_builder())
     writer = mod._load_writer()
     link = mod.Link(factory=writer.PtpUsb, port_reset=mod._usb_port_reset, log_fn=print)
     io = mod._ZpLinkIO(link)
     prev_handlers = mod.install_termination_handlers()
     try:
-        link.reconnect("T-323: the PA-0 tail probe")
+        link.reconnect("T-323: the PA-0 tail probe (the corrected m4c2 vehicle)")
         if not _brn_guard(mod, io):
             print("T323 REFUSED: the standing .brn rule -- nothing armed", flush=True)
             return 1
