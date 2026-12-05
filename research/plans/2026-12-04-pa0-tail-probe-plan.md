@@ -119,3 +119,38 @@ it tests only whether any boot code survives at runtime.
 
 The owner's explicit go, with the pre-declared decode above, the day-of card attestation, and
 the owner at the camera. Until then, this plan sends nothing.
+
+---
+
+> **DATED ADDENDUM (2026-12-04, evening — T-324/T-325; the plan's state supersedes the body where they conflict).**
+>
+> **THIS PLAN IS BLOCKED FOR THE GO.** The host-side driver delta is implemented, gated and
+> independently validated (`scripts/disassembly/t323_pa0_tail_probe.py` sha `03eeeb38…`, gates
+> `t324_pa0_tail_gates.py`; the T-325 sign-off @ `016b77e`): the dry-run prints all 12,753
+> commands byte-identically, the S4 emulation of all 50 requests is green, and `--run` refuses
+> fail-closed (rc 2, no USB) **even with the owner flag**. But the vehicle is broken:
+>
+> * **The pinned m4c image copies 0 words per request** (X113/XHF-550, confirmed by two
+>   independent canaries: the copy-end stash at `OUT+0x3C` is reloaded after the checksum
+>   zeroes `r12`, so the reload reads VA `0x3C` = 0 and the loop exits on the first iteration).
+>   The image is UNCHANGED (sha `76a9fef7…`) — the defect is in the image as pinned, and the
+>   T-289c rounds 2–9's all-zero captures are the **host pre-state, not PA-0 content**.
+> * **The short round is unrealizable:** the image's bound is a FIXED `0x160`
+>   (`arg0+0x160 <= 0x10000`); `arg1` is loaded once and never used as a length (only leaked as
+>   the bound-refusal code, which surfaces as ANOMALY not REFUSED — D5). Section 5's
+>   `[0x4FC0,0x40)` round cannot exist; a corrected image would end exactly at `0x5000` with a
+>   **shifted final full round at `arg0=0x4EA0`** (0x120 overlap, no over-read) or stop at
+>   `0x4FC0` with the 64-byte residue declared unread.
+> * **The corrected final round list (contingent on a corrected image):** 50 pairs
+>   `arg0 = 0xC60 + k*0x160` for k = 0..48 plus the shifted final round `0x4EA0`, all
+>   `arg1 = 0x160`; union `[0xC60,0x5000)`, overlap `[0x4EA0,0x4FC0)`, no over-read.
+> * **Section 8's expected-result premise narrows:** "as `[0x2C,0xC60)` read" is now
+>   `[0x2C,0x160)` — no sound image has read beyond PA `0x160` (Finding F110's dated note).
+>   The keep-the-range reasons (ii)/(iii) remain static-defensible.
+>
+> **THE OWNER'S DECISION (per this plan's own rule for image changes):** (a) a candidate
+> corrected m4c — the end out of the checksum register; fixed `0x160` or `arg1` honoured; the
+> refusal code fixed to `0xE0` — emulator-only through the full pipeline (the canary FAILING on
+> the pinned image as the negative control) **before any re-pin**, then the gates + an
+> independent validation; (b) a different vehicle; or (c) dropping the tail probe. **Nothing
+> sends until that decision and the go.**

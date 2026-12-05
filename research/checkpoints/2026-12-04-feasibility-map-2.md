@@ -6,6 +6,17 @@
 > derivation. It is written to be read standalone, six months from now, without the runbook,
 > Linear, or any conversation. It summarizes and cites; it re-investigates nothing.
 
+> **CORRECTION NOTE (dated 2026-12-04, evening; X113/XHF-550, per T-324/T-325 @ `12b4563`/`016b77e`).**
+> The m4c continuation image's copy loop is broken (0 words copied per round), so the T-289c
+> rounds 2–9's all-zero captures are the HOST PRE-STATE, not PA-0 content. Affected phrases in
+> this map, read them narrowed: §3's Finding F109 basis line ("PA `[0,0xC60)` reads successfully
+> … then zeros" → the vectors-then-zeros stand for `[0,0x160)` only; `[0x160,0xC60)` is
+> UNREAD); §4's "the C' rounds' PA-0 reads (zeros at runtime, including `0xB34`)" → only
+> round 1's `[0,0x160)` is a real read; §7's boot-ROM row ("~0x2C vector words visible at
+> runtime, zeros elsewhere incl. `0xB34`" → visible at runtime only through `0x160`; beyond
+> that UNREAD). Round 1's 44-byte vector table is REAL (the base m4 image, sound). The static
+> legs everywhere stand; the H13 grade is unaffected.
+
 **Citation conventions (unchanged).** `FNN` are Findings (confirmed) and Failures
 (overturned/corrected) on Linear team `XHF` — the two sequences are independent (`Finding F107`
 = XHF-537 is not `Failure F107` = XHF-521). `TNN` are tasks; evidence lives in
