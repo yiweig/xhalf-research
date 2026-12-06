@@ -1,0 +1,152 @@
+{
+  "checksums": {
+    "domain": "[0x00000000,0x09e1d16a)",
+    "stored_0x1fc": "0x03b263c0",
+    "stored_relation": "stored == -(sum of other words) mod 2^32 == 0x03b263c0",
+    "total_impl_a_struct": "0x00000000",
+    "total_impl_b_array": "0x00000000",
+    "trailer_outside_domain": "[0x9e1d16a,0x9e1d66a) = 0x500"
+  },
+  "cross_checks": {
+    "app": "present, sha256 80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923 == pin",
+    "upd": "present, sha256 4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976 == pin"
+  },
+  "input": {
+    "path": "firmware/original/2.00/FPUPDATE.DAT",
+    "sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+    "sha256sums": "firmware/original/2.00/SHA256SUMS (line verified)",
+    "size": 165795434
+  },
+  "layout": {
+    "drampar3v_len": "0x6fa",
+    "extent": "0x09e1d16a",
+    "fw1_source_len": "0xe38400",
+    "hdr1_fields": {
+      "declared_fw1_len_0xa4": 0,
+      "declared_fw2_len_0xa8": 0,
+      "fw2_flag_0xa0": 0,
+      "readback_flag_0x80": 1,
+      "sentinel_0x40": "0xffffffff",
+      "span_0x7c": "0x04000000",
+      "storage_mode_index": 5,
+      "volume_a_size": "0x07800000",
+      "volume_b_size": "0x00a00000"
+    },
+    "hdr2_records": [
+      {
+        "index": 0,
+        "size": "0x07800000",
+        "src_offset": "0x000a3d20"
+      },
+      {
+        "index": 1,
+        "size": "0x00a00000",
+        "src_offset": "0x078a3d20"
+      }
+    ],
+    "hdr3_count": 21,
+    "rawc_source_len": "0xd40000",
+    "rule": "extent + 0x500 == file size",
+    "trailer": "0x500"
+  },
+  "output": {
+    "byte_compare_first_diff": null,
+    "equals_stock": true,
+    "path": "build/images/T-339-stock-roundtrip-rebuild.dat",
+    "sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+    "size": 165795434
+  },
+  "parts": [
+    {
+      "end": "0x00000200",
+      "name": "P0_container_header",
+      "role": "512-byte SUNP BURN FILE header (control block)",
+      "sha256": "9e3118a4754c020b5ae09d9d818ecd4d0bb34e08e679fbb572a02f563d75c6f3",
+      "size": 512,
+      "start": "0x00000000"
+    },
+    {
+      "end": "0x000a2c00",
+      "name": "P1_updater_code",
+      "role": "UPD updater code, frozen in all four versions",
+      "sha256": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976",
+      "size": 666112,
+      "start": "0x00000200"
+    },
+    {
+      "end": "0x000a3c00",
+      "name": "P2_hdr1",
+      "role": "HDR1 slot: medium geometry + stage-control fields",
+      "sha256": "561cf7699f396b2f369cd50e9f58e823f645412e3ab9f8740f4e875aefcc130b",
+      "size": 4096,
+      "start": "0x000a2c00"
+    },
+    {
+      "end": "0x000a3d20",
+      "name": "P3_hdr2",
+      "role": "HDR2 preamble: 2 XOR-0x7A volume records",
+      "sha256": "69edc5231a0305051c75fe796caafb47f1213fc93ade35b69b0b869cca0444ac",
+      "size": 288,
+      "start": "0x000a3c00"
+    },
+    {
+      "end": "0x078a3d20",
+      "name": "P4_volume_A",
+      "role": "FAT16 volume A (RO_RES resource volume)",
+      "sha256": "2d693dbf7bf96aed2f5455bf3af39381f59071691d879ab364518051f5fcb05f",
+      "size": 125829120,
+      "start": "0x000a3d20"
+    },
+    {
+      "end": "0x082a3d20",
+      "name": "P5_volume_B",
+      "role": "FAT16 volume B (USER_RES user volume)",
+      "sha256": "b8827f21b399642484767a357ba0dfb67403bc6b5eb4ed40aceb73ada65eba89",
+      "size": 10485760,
+      "start": "0x078a3d20"
+    },
+    {
+      "end": "0x08fe3d20",
+      "name": "P6_linux_raw_image",
+      "role": "firstburn geometry + zImage + SquashFS",
+      "sha256": "9207675155ecad52f9167105bdb2cdd9f630e37edee4afdf1a85a34d456f4783",
+      "size": 13893632,
+      "start": "0x082a3d20"
+    },
+    {
+      "end": "0x09e1c120",
+      "name": "P7_app_image",
+      "role": "APP image (Firmware1 source)",
+      "sha256": "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
+      "size": 14910464,
+      "start": "0x08fe3d20"
+    },
+    {
+      "end": "0x09e1ca70",
+      "name": "P8_hdr3",
+      "role": "HDR3: 21 resource paths (backup/verify list)",
+      "sha256": "7cd46e1ea118be690550c095a5f74b2aeb80fa1b1d2465e953fe279ae0442ff3",
+      "size": 2384,
+      "start": "0x09e1c120"
+    },
+    {
+      "end": "0x09e1d16a",
+      "name": "P9_drampar3v",
+      "role": "DRAMPAR3V parameter block",
+      "sha256": "97cc52ee2732967b8d8e4a0ac38ae44e4589120cf716ac39446f73e8e1f8858a",
+      "size": 1786,
+      "start": "0x09e1ca70"
+    },
+    {
+      "end": "0x09e1d66a",
+      "name": "P10_trailer",
+      "role": "0x500 trailer (outside the checksum domain)",
+      "sha256": "5dba09a03aa61629638f6a861da21910d83674777a86dd222c29af6ebb9d69c3",
+      "size": 1280,
+      "start": "0x09e1d16a"
+    }
+  ],
+  "script": "scripts/images/t339_roundtrip.py",
+  "task": "T-339",
+  "verdict": "PASS \u2014 rebuilt image is byte-identical to the stock 2.00 container"
+}
