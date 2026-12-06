@@ -212,7 +212,7 @@ the UART monitor's `boot <file>` (owner hardware decision).
 | **The RawCBoot record writer** | The consumer is confirmed; the rawC setter is ALIVE (six registering callers — T-318 corrected the "unreferenced" reading), so whether the official update rewrites the boot records is OPEN (the registrar-order trace, deferred by the owner as not load-bearing). |
 | **The warm-vs-cold reset class** | The reset primitives are mapped (`[0x1000003C]=1`, the `0x12345678` hook gate, power-off `0x400470CC`); their reset classes are not decidable from held bytes. |
 | **The strap bit-8 meaning** | No consumer at any of the 55 accessor sites (Finding F106, XHF-515). |
-| **`:DEF_FW1` vs `:DEF_FW2` on stock; the FW2 size tie** | The bit-1 read-back (0) disfavours the literal `:DEF_FW2` arm; INCONCLUSIVE; the verbatim-header size tie stands. |
+| **`:DEF_FW1` vs `:DEF_FW2` on stock; the FW2 size tie** | The bit-1 read-back (0) disfavours the literal `:DEF_FW2` arm; INCONCLUSIVE; the verbatim-header size tie stands. | (Dated correction 2026-12-05, Finding F116/T-339 upheld: **the bit-1 read-back argument is UNSOUND as an arm discriminator** — the boot's own `0x4000FB3C` RMW (mask `0x82`) must have set bit 7, yet T-300 reads bit 7 clear with no held code clearing it: an unheld agent cleared the low byte. The literal-FW2 exclusion correctly rests on `[hdr+0x20]=0`; the size tie is RESOLVED by the op-4 verbatim header copy — `:DEF_FW1` size = `[hdr+0x1C]`, `:DEF_FW2` size = `[hdr+0x20]`; and the card-path question no longer uses arm discrimination at all, per Finding F115.) |
 | **The T-279 wedge** | A read-only GetObject probe once wedged the camera; cause UNKNOWN; the drain rule governs. |
 
 ---
