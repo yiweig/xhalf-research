@@ -2588,3 +2588,21 @@ storage path); the committed provenance `research/disassembly/T-326-readback-pro
 does NOT yet say: what the code DOES (the services' bodies await static analysis), and whether the window
 extends past `0x5000` — the extension is a separate owner decision. The `0xB34` service's bytes are now
 HELD (superseding the "unheld" premise of the H13 residue) — its effect is now answerable offline.
+
+## 68 (2026-12-05) — THE T-323 hi EXTENSION SESSION: **THE WHOLE 64-KiB PA-0 PAGE IS NOW HELD** (the owner's go + the no-.brn card attestation; the corrected m4c2 vehicle unchanged, `80f4f0ac…`): all 128 rounds PASS over `[0x5000,0x10000)` — every round state 0x1, count 88, `obs_L1=0`, `L1_post=0`, `n==2`, `sentinels 0/88`, the camera ending stock — and the **census-informed CODE outcome occurred: all 24 census targets decode as valid A32** (the two mid-function continuations at `0x5018/0x5028` landing exactly as Finding F112 predicted; the loaders and dispatchers at `0x5040..0xC500` opening with real prologues), 11,086/11,264 words non-zero, pages `[0x5000,0xD000)` fully populated and the string-pool/device-DB/template tail partially zero. **Recorded; no further extension — `0x10000` is the page boundary** (beyond needs a section descriptor: a different risk class, a separate owner decision).
+
+The go sequence held to the letter again: the plan addendum #3 (`907af3f`) → the T-332 validation
+(`52e6435`) → the owner's explicit go **plus the day-of card-state attestation (no `.brn` of any
+name; `EnablePTPAP.txt` at the root)** → the lead set `SESSION_APPROVED=True` +
+`SESSION_APPROVAL_SCOPE="hi"` (the approved state that flew: `ab9757ba…`) → the guarded 128-round
+read → **both flags restored fail-closed post-session** (the committed driver sha `e42e4499…`).
+No host-side stumbles this time (the venv and capstone were fixed during the low-window session).
+Artifacts (the bytes git-ignored, the provenance committed): the capture
+`firmware/extracted/t326-pa0-tail-hi-2026-12-05.txt` (sha `6a3be980…`); the readback union
+`firmware/extracted/t326-pa0-readback-hi-2026-12-05.bin` — 45,056 B, sha `94aafee6…`; the
+committed provenance `research/disassembly/T-326-readback-hi-provenance.json`. Together with
+round 1 and the low union: **the complete boot window `[0,0x10000)` is held for offline decode.**
+Process note: the Linear MCP dropped again during this package (the namespace vanished before the
+session); the canonical Linear records for this session (the Finding promotion and the T-323
+closure) are DEFERRED per the outage rule and will be reconciled when the server returns — the
+GitHub evidence and the runbook are complete and authoritative.

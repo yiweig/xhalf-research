@@ -102,7 +102,12 @@ BUILDER_SHA256 = "47f8661007541a8c9bdd9b60a46ee34bac71fae4a0aca3aaddc7da60bcc5aa
 # behaviour and the 14,793-command trace are unchanged (Q6/Q7).  The T-329 suite
 # pins the OLD driver/gates shas and is now red AT ITS PIN GATE by design (the
 # historical record; the T-331 validation is the dated re-pin -- no tests/ edit).
-DRIVER_SHA256 = "13b912645b8e711bc4c2217fd5ec5525661c4904e08b77a2a9c7ed74c25b9957"
+# Dated pin update (lead, 2026-12-05, post-hi-session): the sealed T-331 driver was
+# 13b91264...; the hi-approved state that flew the extension session was ab9757ba...
+# (runbook section 68 + the T-326 readback-hi provenance); the driver is now restored
+# to fail-closed (SESSION_APPROVED=False, SESSION_APPROVAL_SCOPE=None) at the sha
+# below -- the standing inter-session state.
+DRIVER_SHA256 = "e42e449906b1cc1ec2eeca6e12bfa2178906c823d5e6b22e78e1fab5bc4da13b"
 CORRECTED_SHA256 = "80f4f0ac341848637ee1f62502af71987f572c07fa19ec0e2cb038c34afd29db"
 CORRECTED_LEN = 420
 CORRECTED_WORDS = 105

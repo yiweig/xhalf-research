@@ -116,6 +116,11 @@ HI_PAGE_LIMIT = 0x10000          # past this the read needs a 1-MiB section desc
 # only then does the lead set `SESSION_APPROVED = True` AND
 # `SESSION_APPROVAL_SCOPE = "hi"`, with a dated comment, and resets BOTH to
 # fail-closed after the session.
+# Fail-closed between sessions (restored by the lead, 2026-12-05, post-session):
+# the hi extension session flew at the APPROVED state sha ab9757bae1247ef0b671c390f8
+# db7af51fbda7968946c13502eb8e8b0a582f16 (the go + the day-of card attestation recorded
+# in the runbook section 68 and the T-326 readback-hi provenance); every future session
+# needs its own plan update + validation + the owner's explicit go.
 SESSION_APPROVED = False
 SESSION_APPROVAL_SCOPE = None
 
