@@ -340,9 +340,11 @@ its own decoders. At most two investigators plus one validator run concurrently.
 | `research-lead` | Coordination, task/finding registries, consolidation |
 | `firmware-container` | Container inventory, headers, entropy, extraction hypotheses |
 | `firmware-diff` | Cross-version comparisons on the validated container map |
-| `chipset-researcher` | FCC photos, IC markings, datasheets, provenance |
+| `chipset-researcher` | FCC photos, IC markings, datasheets, provenance (parked 2026-12-06) |
 | `disassembly-analyst` | Architecture identification and static analysis of approved slices |
-| `independent-validator` | Independent reproduction; `PASS`/`FAIL`/`INCONCLUSIVE` with controls |
+| `independent-validator` | Independent reproduction; `PASS`/`FAIL`/`INCONCLUSIVE` with controls; the flash-readiness review of built artifacts |
+| `patch-engineer` | H12 payloads and APP code patches, emulation-tested; artifacts only, never sent or flashed (added 2026-12-06) |
+| `image-builder` | Byte-identical stock round-trip, then candidate update images; never touches the first stage or header, never deploys (added 2026-12-06) |
 | `evidence-auditor` | Blind adversarial recheck of high-impact claims, before seeing prior interpretations |
 | `calibration-mode-researcher` | Quarantined historical dossier on the legacy `.txt` startup combination |
 
@@ -352,5 +354,8 @@ its own decoders. At most two investigators plus one validator run concurrently.
 
 This repository documents research on firmware for a camera the owner owns, plus public FCC
 exhibits, for interoperability and understanding. It contains no flashing tooling and no
-modified firmware. Approved extracted components are local, git-ignored research inputs, not
+modified firmware. *(Dated note, 2026-12-06: the owner re-aimed the project at modifying his own
+camera. Candidate payloads and update images may now be built for review, but only into the
+git-ignored `build/` trees; built bytes are never committed, and deploying anything to the camera
+remains the owner's own step — see `AGENTS.md`, "Modification artifacts".)* Approved extracted components are local, git-ignored research inputs, not
 redistributable repository content.
