@@ -17,10 +17,9 @@ and remains the *method*; the re-aim states what the method is *for*. Every safe
 evidence rule below is unchanged.)
 
 **If you are an agent catching up, read in this order:** this file →
-[`research/checkpoints/2026-12-04-feasibility-map-2.md`](research/checkpoints/2026-12-04-feasibility-map-2.md)
-(the current phase record; it supersedes the first
-[feasibility map](research/checkpoints/2026-12-04-feasibility-map.md), which is retained as
-history) → [`AGENTS.md`](AGENTS.md). Linear access is **not** required.
+[`research/checkpoints/2026-12-06-checkpoint-3.md`](research/checkpoints/2026-12-06-checkpoint-3.md)
+(the current self-contained phase record; it supersedes the two 2026-12-04 feasibility maps,
+which are retained as history) → [`AGENTS.md`](AGENTS.md). Linear access is **not** required.
 
 ---
 
@@ -104,9 +103,9 @@ the loader would jump into the container at its `0x200` offset as code.
 
 The canonical record is the H13 line issue
 ([XHF-27](https://linear.app/yiwei-gao/issue/XHF-27/h13-regraded-2026-12-04-owner-approved-after-t-315t-318-volatile-card));
-the phase summary is the
-[second feasibility map](research/checkpoints/2026-12-04-feasibility-map-2.md)
-(superseding the first, which is retained as history). (Dated scope notes 2026-12-06, the
+the phase summary is
+[checkpoint 3](research/checkpoints/2026-12-06-checkpoint-3.md)
+(superseding the two 2026-12-04 feasibility maps, retained as history). (Dated scope notes 2026-12-06, the
 Part-1 reconciliation, recorded in full on XHF-27: **S1, the header dependency** — the
 card-loaded APP's gate reads the NAND reserved-block header (`[hdr+0x14]/[hdr+0x1C]`, filled
 by op 0xA); zero or corrupt fields make it bail, so **card recovery assumes that header is
@@ -170,7 +169,7 @@ is not.
 
 | Need | Go to |
 |---|---|
-| The whole result in one standalone document | [`research/checkpoints/2026-12-04-feasibility-map-2.md`](research/checkpoints/2026-12-04-feasibility-map-2.md) (supersedes the first map, retained as history) |
+| The whole result in one standalone document | [`research/checkpoints/2026-12-06-checkpoint-3.md`](research/checkpoints/2026-12-06-checkpoint-3.md) (supersedes the two 2026-12-04 feasibility maps, retained as history) |
 | Rules every agent and human follows | [`AGENTS.md`](AGENTS.md) |
 | Primary narrative record of the LIVE claims (S1–S66) | [`research/runbooks/h12-live-session-log.md`](research/runbooks/h12-live-session-log.md) |
 | A specific investigation | `research/disassembly/T-XXX-*.md` |
