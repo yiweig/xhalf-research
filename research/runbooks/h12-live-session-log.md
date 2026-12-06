@@ -2606,3 +2606,8 @@ Process note: the Linear MCP dropped again during this package (the namespace va
 session); the canonical Linear records for this session (the Finding promotion and the T-323
 closure) are DEFERRED per the outage rule and will be reconciled when the server returns — the
 GitHub evidence and the runbook are complete and authoritative.
+
+**Reconciliation note (dated 2026-12-05, the lead):** the Linear records this section listed as
+DEFERRED during the outage — the **Finding F113 promotion (XHF-561)** and the **T-323 closure
+(XHF-547)** — are now RECONCILED; the server returned and both records are posted. Nothing else
+from this package was deferred.

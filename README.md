@@ -66,9 +66,14 @@ arm of `0x4000F270` with **no magic, length, checksum, signature or entry-field 
 to `0x40000000`, and entered at `0x40000200` in the **same CPU/MMU/IRQ state as a normal
 `:DEF_FW2` boot** — the only difference is `[0x10004054]` bit 1 — and the stock 2.00 APP slice
 (14,910,464 B) **fits the first stage's heap** for every DRAM strap F ≥ 1 on a fresh heap (F ≥ 2
-after one leaked failed-boot set). The `blx 0xB34(base,size)` call before the jump has an UNKNOWN
-effect (its PA `0xB34` bytes are in no held slice) — but it sits on the **shared handoff that
-every normal boot also executes**, so it is no new risk specific to the card path. The failure
+after one leaked failed-boot set). The `blx 0xB34(base,size)` call before the jump —
+**RESOLVED (2026-12-05, Finding F112): a cache-publish routine** — it cleans the D-cache to
+the Point of Unification, then invalidates the I-cache to the PoU with a branch-predictor
+invalidate, over `[addr, addr+len)`; it performs **no TLB access and no store** (the ops
+CONFIRMED from the held boot-code bytes; the intent PROVISIONAL — the reading is "publish the
+bytes this core just wrote for fetch"). It sits on the **shared handoff that
+every normal boot also executes**, so it is no new risk specific to the card path (the ROM also
+keeps `0xB44`, the PoC-clean twin applied to DMA-written pages). The failure
 tail — one pass, then the monitor; no retry loop, no flash write — **cannot reset the clock via
 the time bytes `RTC[0x10..0x15]`**; it does write `RTC[0xD0]/[0xC0]` (and others on the invalid
 arm), whose chip semantics are UNKNOWN. **What this is not:** live-demonstrated. No
@@ -219,7 +224,7 @@ is not proof of a claim the checks do not cover.
 | **The strap meanings** | Bit 8 of `0x10004054` has no consumer and no writer in either held image; strap vs boot-ROM status vs reserved is not decidable from held bytes. |
 | **The `RawCBoot` records** | The device-side 0x1000-B record area has no RAM-resident copy. Dumping it means calling the APP's own NAND driver from a payload — a new risk class, on hold by the owner. |
 | **`:DEF_FW1` vs `:DEF_FW2` on stock** | PROVISIONAL; resolving it needs the static record-consumer trace. |
-| **Whether the card-boot recovery actually boots** | The loader model is validated end-to-end (heap fit, handoff parity, failure tail — T-315/T-317), but the APP's behaviour **when started this way** is unanalysed: it is entered 0x40000000 below its link address and no held stage has ever taken this path. The `0xB34` service's effect and the RTC `0xC0`/`0xD0` chip semantics remain UNKNOWN. |
+| **Whether the card-boot recovery actually boots** | The loader model is validated end-to-end (heap fit, handoff parity, failure tail — T-315/T-317), but the APP's behaviour **when started this way** is unanalysed: it is entered 0x40000000 below its link address and no held stage has ever taken this path. (Dated 2026-12-05, Finding F112: the `0xB34` service's effect is now RESOLVED — a cache-publish routine, no TLB access, no store. The open residue is the RTC `0xC0`/`0xD0` chip semantics and the APP's own behaviour when entered this way.) |
 | **The T-279 wedge** | A read-only GetObject probe once wedged the camera; cause UNKNOWN. The drain rule governs any data-phase op meanwhile. |
 
 ---
