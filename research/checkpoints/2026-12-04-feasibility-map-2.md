@@ -1,5 +1,7 @@
 # The X half (X-HF1) execution & recovery feasibility map — second checkpoint, 2026-12-04 (evening)
 
+> **SUPERSEDED BY CHECKPOINT 3 (dated 2026-12-06):** `research/checkpoints/2026-12-06-checkpoint-3.md` is the current self-contained phase record — the re-aimed goal, the reconciled decodes (the two-case F115 argument), the S1/S2 scope statements, the corrections ledger (incl. this map's bit-1 read-back correction in §5), and the operational state. This map is retained as history; read it only on need.
+>
 > **This map SUPERSEDES `research/checkpoints/2026-12-04-feasibility-map.md`** (the morning
 > map, whose dated correction note remains valid history). It closes the 2026-12-04 phase: the
 > tooling audit and its fixes, the bit-7 adjudication, the H13 regrade, and the DRAM-strap
