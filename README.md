@@ -70,10 +70,11 @@ after one leaked failed-boot set). The `blx 0xB34(base,size)` call before the ju
 **RESOLVED (2026-12-05, Finding F112): a cache-publish routine** — it cleans the D-cache to
 the Point of Unification, then invalidates the I-cache to the PoU with a branch-predictor
 invalidate, over `[addr, addr+len)`; it performs **no TLB access and no store** (the ops
-CONFIRMED from the held boot-code bytes; the intent PROVISIONAL — the reading is "publish the
-bytes this core just wrote for fetch"). It sits on the **shared handoff that
-every normal boot also executes**, so it is no new risk specific to the card path (the ROM also
-keeps `0xB44`, the PoC-clean twin applied to DMA-written pages). The failure
+CONFIRMED from the held boot-code bytes; the intent PROVISIONAL as a generic I-cache-range
+flush — dated 2026-12-05 per T-335 Q6: `0xB44` has **no caller** in the held page, and the
+ROM's only `0xB34` caller is the console's `cachef` command, so the earlier
+"PoU = core-written / PoC = DMA-written" twin reading is refuted). It sits on the **shared handoff that
+every normal boot also executes**, so it is no new risk specific to the card path. The failure
 tail — one pass, then the monitor; no retry loop, no flash write — **cannot reset the clock via
 the time bytes `RTC[0x10..0x15]`**; it does write `RTC[0xD0]/[0xC0]` (and others on the invalid
 arm), whose chip semantics are UNKNOWN. **What this is not:** live-demonstrated. No
@@ -221,7 +222,7 @@ is not proof of a claim the checks do not cover.
 | Unknown | Why it is open |
 |---|---|
 | **The boot ROM** | Unheld. Only the ~0x2C vector window is visible at PA 0 at runtime; its installer is absent from every held input. Static work on the held set is exhausted — a ROM image or a UART boot log needs a hardware, owner-gated step. |
-| **The strap meanings** | Bit 8 of `0x10004054` has no consumer and no writer in either held image; strap vs boot-ROM status vs reserved is not decidable from held bytes. |
+| **The strap meanings** | Bit 8 of `0x10004054` has no consumer and no writer in either held image; strap vs boot-ROM status vs reserved is not decidable from held bytes. (Dated scope note, 2026-12-05, Finding F114: `[0x10004054]` bit 8 IS read by the held boot ROM — four readers at `0x0D1C/0x1060/0x11BC/0x12E4`, a **second-image selector, PROVISIONAL** — and written by nothing held (the ROM writes only bits 0–3 via `0x25E0`). Not to be confused with `[0x10000058]` bit 8, the **media strap**, which forces the USB/Mask-ISP arm.) |
 | **The `RawCBoot` records** | The device-side 0x1000-B record area has no RAM-resident copy. Dumping it means calling the APP's own NAND driver from a payload — a new risk class, on hold by the owner. |
 | **`:DEF_FW1` vs `:DEF_FW2` on stock** | PROVISIONAL; resolving it needs the static record-consumer trace. |
 | **Whether the card-boot recovery actually boots** | The loader model is validated end-to-end (heap fit, handoff parity, failure tail — T-315/T-317), but the APP's behaviour **when started this way** is unanalysed: it is entered 0x40000000 below its link address and no held stage has ever taken this path. (Dated 2026-12-05, Finding F112: the `0xB34` service's effect is now RESOLVED — a cache-publish routine, no TLB access, no store. The open residue is the RTC `0xC0`/`0xD0` chip semantics and the APP's own behaviour when entered this way.) |

@@ -964,24 +964,47 @@ def main() -> int:
     check("Q3.1c no literal 0x10001300/0x10001304 anywhere in the page",
           not lit_1300, f"{len(lit_1300)} hits")
 
-    # exhaustive store-instruction sweep over every aligned word in the code
-    # half [0,0xD000): immediate offsets, independent of reachability.
+    # DATED FIX (lead, 2026-12-05, the owner's records pass, per the T-335 B1
+    # adjudication): the original Q3.2 ran ONE linear capstone sweep over
+    # [0,0xD000), which halts at the first undecodable data word (it covered
+    # ~307 words, about 2%), and it masked displacement with & 0xFFFFFFFF so
+    # abs() could never see a NEGATIVE displacement -- while printing PASS.
+    # The T-335 validator re-derived the negative sign-correctly by hand. This
+    # fix: word-by-word disassembly over EVERY aligned word in [0,0xD000)
+    # (a data word cannot halt the sweep), the raw SIGNED displacement (no
+    # mask), and a planted negative-displacement control that must bite.
     import capstone  # noqa: PLC0415
-    md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_ARM)
-    md.detail = True
-    coarse = []
-    for i in md.disasm(img.buf[0:0xD000], 0):
-        m = i.mnemonic
-        if not m.startswith("str"):
-            continue
-        for op in i.operands:
-            if op.type == capstone.arm.ARM_OP_MEM and op.mem.base != 0:
-                disp = op.mem.disp & 0xFFFFFFFF
-                if 0xB0 <= abs(disp) <= 0xC8:
-                    coarse.append((i.address, m, i.reg_name(op.mem.base), disp))
-    check("Q3.2 exhaustive offset scan: no store with |disp| in [0xB0,0xC8] anywhere in [0,0xD000)",
+    md2 = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_ARM)
+    md2.detail = True
+    def _offset_stores(buf, base=0):
+        hits = []
+        for off in range(0, len(buf), 4):
+            for i in md2.disasm(bytes(buf[off:off + 4]), base + off):
+                if not i.mnemonic.startswith("str"):
+                    continue
+                for op in i.operands:
+                    if op.type == capstone.arm.ARM_OP_MEM and op.mem.base != 0:
+                        disp = op.mem.disp  # raw signed value -- NO 0xFFFFFFFF mask
+                        if 0xB0 <= abs(disp) <= 0xC8:
+                            hits.append((i.address, i.mnemonic,
+                                         i.reg_name(op.mem.base), disp))
+        return hits
+    coarse = _offset_stores(img.buf[0:0xD000])
+    check("Q3.2 exhaustive offset scan (FIXED): no store with |disp| in [0xB0,0xC8] "
+          "anywhere in [0,0xD000) -- word-by-word, sign-correct",
           not coarse,
           "; ".join(f"{a:04x}:{m} {b}+{d:#x}" for a, m, b, d in coarse))
+    # planted controls: a positive- and a NEGATIVE-displacement store in a
+    # synthetic buffer must both be flagged (the negative one is the T-335 B1
+    # case the old code could never see).
+    ctl = ((0xE5800000 | (1 << 16) | (0 << 12) | 0xB4).to_bytes(4, "little")
+           + (0xE5000000 | (1 << 16) | (0 << 12) | 0xB4).to_bytes(4, "little")
+           + bytes(4))
+    ctl_hits = _offset_stores(ctl, 0x9000)
+    check("Q3.2b planted control: str r0,[r1,#0xB4] AND str r0,[r1,#-0xB4] both "
+          "flagged (the negative-displacement bite)",
+          len(ctl_hits) == 2 and ctl_hits[0][3] == 0xB4 and ctl_hits[1][3] == -0xB4,
+          "; ".join(f"{a:04x}:{m} {b}{d:+#x}" for a, m, b, d in ctl_hits))
 
     # resolver results
     st_name = an.stores_to(name_lo, name_hi)
