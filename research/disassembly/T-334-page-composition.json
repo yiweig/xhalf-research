@@ -1,0 +1,37 @@
+{
+ "component": "the complete PA-0 boot-ROM page [0,0x10000)",
+ "composition": {
+  "contiguity": "0x160 + 20128 = 0x5000; 0x5000 + 45056 = 0x10000",
+  "destination": "firmware/extracted/pa0-page-composed-2026-12-05.bin (git-ignored)",
+  "gap": "none",
+  "overlap": "none",
+  "sha256": "772a6128d8e2f1e3e7e7c9987461967ab440209a62032ededf34c8c4f4b13211",
+  "size": 65536
+ },
+ "date": "2026-12-05",
+ "decoder": "explicit A32 field decoders; capstone 5.0.7 cross-check",
+ "sources": [
+  {
+   "bytes": 352,
+   "note": "Finding F102; 22 x 16-B lines at 0x40E4EB40",
+   "pa_range": "[0x0000,0x0160)",
+   "path": "research/captures/cprime-round1-capture-2026-12-02.txt",
+   "sha256": "7ab1fc43c85203e6bfaa8635041285e63150fe5809100aa5a7dc2f4230c87efd"
+  },
+  {
+   "bytes": 20128,
+   "note": "T-326 low union, git-ignored",
+   "pa_range": "[0x0160,0x5000)",
+   "path": "firmware/extracted/t326-pa0-readback-2026-12-05.bin",
+   "sha256": "cc959fe0cc48e2f3786f34b4dd55907d99c9312e8457da747189a257a5992fdf"
+  },
+  {
+   "bytes": 45056,
+   "note": "T-323 addendum #3 hi union, git-ignored",
+   "pa_range": "[0x5000,0x10000)",
+   "path": "firmware/extracted/t326-pa0-readback-hi-2026-12-05.bin",
+   "sha256": "94aafee6f81ee6ac45fb511c29b79da4b2b58ad3411d0937659bdcc3e3e2212e"
+  }
+ ],
+ "task": "T-334 (XHF-562)"
+}
