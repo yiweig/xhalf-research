@@ -28,3 +28,8 @@ __pycache__/
 
 # Live-round evidence logs are primary evidence (owner housekeeping 2026-12-01)
 !research/captures/*.log
+
+# Built modification artifacts (2026-12-06): candidate images and payloads stay out of git;
+# their provenance reports are committed under research/images/ and research/patches/.
+/build/images/
+/build/payloads/

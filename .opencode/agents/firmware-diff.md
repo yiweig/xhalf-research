@@ -71,6 +71,8 @@ Read the assigned Linear task issue (team `XHF`, titled `T-XXX: …`) and the re
 # Mission
 Compare authentic firmware releases for the same camera model to identify stable container fields, changing payloads, and candidate functional areas.
 
+**Modification phase (2026-12-06):** the most useful diffs now are the ones that point at code a modification needs. When the owner's goal names a feature or fix (film simulations, aspect ratios, raw, a bug), use the release notes to form hypotheses about which release changed it, and produce aligned changed-range candidates for the `disassembly-analyst` to confirm. A changed range is a lead, never proof that it implements the feature.
+
 # Inputs and identity checks
 Read `AGENTS.md`, `firmware/original/`, and any container map in `research/firmware-format/`. Require at least two actual files to perform a diff. Record each file's source, SHA-256, size and claimed release version; flag uncertain provenance.
 
