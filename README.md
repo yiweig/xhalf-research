@@ -7,7 +7,14 @@ camera's public FCC internal photographs.
 The goal is **reproducible understanding**, not a fast unverified modification. Every claim
 here carries an evidence grade, an exact source, and a way to re-check it. Nothing in this
 repository flashes a camera, executes unknown firmware, or writes to the original update
-images.
+images. (Dated re-aim, 2026-12-06, the owner: the goal of the understanding is **safe,
+reversible firmware modifications to the owner's own X half** — the examples being raw
+shooting, different aspect ratios, different film simulations, and minor bug fixes to the
+stock firmware. The recovery work exists so there is a **backup plan against an accidental
+brick**. Understanding serves that goal, not the other way round. The sentence above —
+"reproducible understanding, not a fast unverified modification" — is retained as history
+and remains the *method*; the re-aim states what the method is *for*. Every safety and
+evidence rule below is unchanged.)
 
 **If you are an agent catching up, read in this order:** this file →
 [`research/checkpoints/2026-12-04-feasibility-map-2.md`](research/checkpoints/2026-12-04-feasibility-map-2.md)
@@ -66,7 +73,7 @@ arm of `0x4000F270` with **no magic, length, checksum, signature or entry-field 
 to `0x40000000`, and entered at `0x40000200` in the **same CPU/MMU/IRQ state as a normal
 `:DEF_FW2` boot** — the only difference is `[0x10004054]` bit 1 — and the stock 2.00 APP slice
 (14,910,464 B) **fits the first stage's heap** for every DRAM strap F ≥ 1 on a fresh heap (F ≥ 2
-after one leaked failed-boot set). The `blx 0xB34(base,size)` call before the jump —
+after one leaked failed-boot set). (Dated qualification 2026-12-06, the Part-1 reconciliation per Finding F116: the "only difference is bit 1" claim is conditioned — **relative to the most likely working arm** (a `:DEF_FW1`-named or non-token record, which also writes `0x80`), **bit 1 may not differ at all**; only against a FW2-class arm does the bit-1 difference appear. The 16-bit sum at load (the normal arm computes it; the file arm does not) and the descriptor (fd vs `0x02000000`-class) still differ either way. See Finding F115's dated note for the two-case argument.) The `blx 0xB34(base,size)` call before the jump —
 **RESOLVED (2026-12-05, Finding F112): a cache-publish routine** — it cleans the D-cache to
 the Point of Unification, then invalidates the I-cache to the PoU with a branch-predictor
 invalidate, over `[addr, addr+len)`; it performs **no TLB access and no store** (the ops
@@ -99,7 +106,15 @@ The canonical record is the H13 line issue
 ([XHF-27](https://linear.app/yiwei-gao/issue/XHF-27/h13-regraded-2026-12-04-owner-approved-after-t-315t-318-volatile-card));
 the phase summary is the
 [second feasibility map](research/checkpoints/2026-12-04-feasibility-map-2.md)
-(superseding the first, which is retained as history).
+(superseding the first, which is retained as history). (Dated scope notes 2026-12-06, the
+Part-1 reconciliation, recorded in full on XHF-27: **S1, the header dependency** — the
+card-loaded APP's gate reads the NAND reserved-block header (`[hdr+0x14]/[hdr+0x1C]`, filled
+by op 0xA); zero or corrupt fields make it bail, so **card recovery assumes that header is
+intact**; **S2, the coverage boundary** — the card path is reached only on a first-stage LOAD
+failure; the held post-handoff routes each lead elsewhere (the verifier's failure arms → the
+ROM's low `0x31D8` hang; the APP's reset-request sites → a reboot into the same APP, a boot
+loop; the watchdog → the same loop; no first-stage retry exists) — **no held route returns a
+post-handoff APP failure to the card path**, scoped to the held images.)
 
 ---
 
