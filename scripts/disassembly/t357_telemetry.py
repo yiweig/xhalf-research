@@ -30,7 +30,7 @@ BUF_VA = 0x40E4EB00; BUF_OFF = BUF_VA - REC_BASE
 SENTINEL = 0xA5C3C3A5; MAGIC = 0x474F4C53; CAP = 12; REC_LEN = 24; HDR_LEN = 16
 COUNTER_SEED = 0x5A5A0000; OK = 0x2001; SINK0_WORD = 0xE92D4070
 WRITE_SPANS = [(PLACE_OFF, PLACE_OFF + 336, "trampoline"), (OUT_OFF, OUT_OFF + 304, "buffer"),
-               (INST_OFF, INST_OFF + 432, "install (max, block-rounded 2026-12-07: the tail RMW block fits")), (ZP_HOOK_OFF, ZP_HOOK_OFF + 16, "hook")]
+               (INST_OFF, INST_OFF + 432, "install (max, block-rounded 2026-12-07: the tail RMW block fits"), (ZP_HOOK_OFF, ZP_HOOK_OFF + 16, "hook")]
 def _sha(b): return hashlib.sha256(b).hexdigest()
 def _fail(msg, rc):
     print(f"T357 REFUSED/FAILED (fail-closed, rc {rc}): {msg}", flush=True); return rc
