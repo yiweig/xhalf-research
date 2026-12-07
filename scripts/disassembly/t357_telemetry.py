@@ -40,7 +40,11 @@ def _load_module():
 def decode_record(words):
     if len(words) != 6: return None
     if all(w == SENTINEL for w in words): return None
-    if words[0] == COUNTER_SEED + 2 and all(w == SENTINEL for w in words[1:]): return None
+    # D1 fix (T-358, XHF-592): the install counter aliases rec0 W0 at BUF+16 --
+    # pre-fire it reads [SEED+1, SENT...] and must decode as UNWRITTEN, not a hit.
+    # Keep the SEED+2 guard too (the older T-350-era accounting form).
+    if words[0] in (COUNTER_SEED + 1, COUNTER_SEED + 2) and all(w == SENTINEL for w in words[1:]):
+        return None
     return {"seq": words[0] & 0xFF, "sink_id": (words[0] >> 8) & 0xFF, "time_lo": words[1],
             "time_hi": words[2], "lr": words[3], "arg": words[4],
             "plus6": words[5] & 0xFFFF, "plus5e": (words[5] >> 16) & 0xFFFF}
