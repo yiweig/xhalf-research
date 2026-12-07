@@ -30,7 +30,7 @@ BUF_VA = 0x40E4EB00; BUF_OFF = BUF_VA - REC_BASE
 SENTINEL = 0xA5C3C3A5; MAGIC = 0x474F4C53; CAP = 12; REC_LEN = 24; HDR_LEN = 16
 COUNTER_SEED = 0x5A5A0000; OK = 0x2001; SINK0_WORD = 0xE92D4070
 WRITE_SPANS = [(PLACE_OFF, PLACE_OFF + 336, "trampoline"), (OUT_OFF, OUT_OFF + 304, "buffer"),
-               (INST_OFF, INST_OFF + 428, "install (max)"), (ZP_HOOK_OFF, ZP_HOOK_OFF + 16, "hook")]
+               (INST_OFF, INST_OFF + 432, "install (max, block-rounded 2026-12-07: the tail RMW block fits")), (ZP_HOOK_OFF, ZP_HOOK_OFF + 16, "hook")]
 def _sha(b): return hashlib.sha256(b).hexdigest()
 def _fail(msg, rc):
     print(f"T357 REFUSED/FAILED (fail-closed, rc {rc}): {msg}", flush=True); return rc
@@ -67,6 +67,17 @@ def self_test() -> int:
     chk("go strings", GO_STRINGS == {"a": "OWNER-GO-T357A", "b": "OWNER-GO-T357B"})
     chk("offsets above no-write zone", all(o >= RECORD_HI for o in (PLACE_OFF, OUT_OFF, INST_OFF, ZP_HOOK_OFF, BUF_OFF)))
     chk("spans within window", all(lo >= RECORD_HI and hi <= 0x10000 for lo, hi, _ in WRITE_SPANS))
+    # T-358-era gap fix (2026-12-07, the third image-length abort): every round's
+    # install image must fit the block writer's span arithmetic OFFLINE, before any go.
+    import os as _os
+    for name, inst_off in (("t357_install_357a.bin", INST_OFF), ("t354_install_stage2.bin", INST_OFF)):
+        p = _os.path.join(REPO, "build", "payloads", name)
+        if not _os.path.exists(p):
+            chk(f"{name} present for the length check", False); continue
+        L = len(open(p, "rb").read())
+        blk_end = inst_off + 16 * ((L + 15) // 16)
+        hi = next(h for lo, h, _ in WRITE_SPANS if lo == INST_OFF)
+        chk(f"{name} length {L} fits the block-rounded span (end {blk_end:#x} <= hi {hi:#x})", blk_end <= hi)
     chk("BUF_OFF + count offset = 0x40E4EB04 VA", BUF_VA + 4 == 0x40E4EB04)
     d = decode_record(list(struct.unpack("<6I", struct.pack("<6I", 0 | (0 << 8), 0x11111111, 0x22222222, 0x40412345, 0xA1, 0x02008000))))
     chk("record decode", d is not None and d["lr"] == 0x40412345)
@@ -135,10 +146,23 @@ def main() -> int:
             raise RuntimeError(f"refusing write off {off:#x} outside cited spans")
         code, _ = link.write16(off, list(words)); return code == OK
     def wr_blocks(off, data):
-        if len(data) % 16: raise RuntimeError("image length not multiple of 16")
-        for i in range(len(data)//16):
+        # 2026-12-07 round-A fix: the tail partial block is a READ-MODIFY-WRITE
+        # (the validated T-354 session-driver form @ d889d8d, position-preserving):
+        # the image's tail bytes land at the block's start; the block's bytes at
+        # [rem,16) keep their own values; the readback verifies the merged block.
+        nfull = len(data)//16
+        for i in range(nfull):
             words = list(struct.unpack("<4I", data[16*i:16*i+16]))
             if not wr(off+16*i, words) or rd(off+16*i) != words: return False
+        rem = len(data) % 16
+        if rem:
+            tail = off + 16*nfull
+            cur = rd(tail)
+            if cur is None: return False
+            cur_bytes = b"".join(int(w).to_bytes(4, "little") for w in cur)
+            merged = data[16*nfull:] + cur_bytes[rem:16]
+            words = list(struct.unpack("<4I", merged))
+            if not wr(tail, words) or rd(tail) != words: return False
         return True
     def read_blocks(off, nbytes):
         out = b""
