@@ -1,0 +1,18 @@
+reconnect: the T-354 stage 1 sink-logger round: open a session
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/3)
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 17 enumerated card objects (best-effort: the PTP listing is format-filtered)
+WROTE trampoline 336B + readback PASS
+WROTE buffer prestate + readback PASS
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+PUBLISH: merged gadget fired
+WROTE stage1 install + readback PASS
+SEEDED counter 0x5a5a0000 + readback PASS
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8)
+INSTALL stage1: status=0x1 counter=0xe92d4070 hook=['0x4005b8c4', '0x0', '0x0', '0x40e4f3f8']
+SINK VERIFICATION: sink words (0x4043xxxx etc.) are OUTSIDE the 0x1027 window; the host cannot read them. Verification is the payload's verify loop + status.
+OUTCOME: INCONCLUSIVE - counter 0xe92d4070 != seed+2
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
