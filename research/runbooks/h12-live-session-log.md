@@ -2638,3 +2638,17 @@ from this package was deferred.
 - **The wedge signature is diagnostic:** the full-system hang (LED task dead, the switch poll dead) fits the install payload **hanging or abort-looping inside its IRQs-masked (`cpsid if`) window** — with IRQs masked, a fault at the faulting instruction that re-executes becomes an unbreakable abort loop. The camera was responsive through EVERY step before the payload's armed execution — including the seconds of published-trampoline residency (the install write, the seed, the ARM, and their readbacks all completed after the publish pop) — so **the payload's execution is the differentiator**, and the fault point is somewhere between its entry and its tail-call (the verify reads, the patch stores, the per-line DCCMVAU, the hook restore, or the tail-call itself).
 - **The honest limits now visible:** the T-352 gates emulated the payload's code paths to completion, but no offline emulation modeled the live fault environment exactly; the pre-declared outcome applies: **an install fault / INCONCLUSIVE — never evidence** (the buffer was never read; the arc never ran).
 - **Recorded; the next step is the owner's** — the candidate paths: (i) a stepwise live diagnosis (a verify-only probe variant isolating the fault point before any patch), (ii) a redesign with live-instrumented staging, or (iii) pausing route (i) at this boundary. No work without the owner's word.
+
+> **Dated lead correction to S70 (2026-12-07, the owner's record note; also on XHF-585):**
+> the fault is **NOT isolated to the install payload.** The evidence (the trigger's reply
+> never arrived) is equally consistent with the install **completing** and a patched sink
+> then hanging when it fired in USB mode: several instrumented sinks are hot in any UI
+> state — **#11 the generic icon shim (153 callers), #10 `ViewClearMainOSD`, #9
+> `View_Tup_Config`, #8 the 2-in-1 mode drawer**. **The fault location is UNKNOWN,
+> somewhere between the install's execution and the first post-install sink hits.**
+> **Camera recovery (owner-confirmed):** after the battery pull it powers on and behaves
+> normally; a photo was taken and saved on the scratch card.
+> **Option (ii) is WITHDRAWN as framed (the owner):** breadcrumbs in RAM do not survive
+> the battery pull a wedge requires — T-348 proved persistence across *unplugging*, not
+> power loss. Any diagnosis must make each step observable **while the camera is still
+> alive** (the reply arrives, or it doesn't).
