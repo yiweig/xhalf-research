@@ -31,7 +31,7 @@ BUF_VA = 0x40E4EB00; BUF_OFF = BUF_VA - REC_BASE
 SENTINEL = 0xA5C3C3A5; MAGIC = 0x474F4C53; CAP = 12; REC_LEN = 24; HDR_LEN = 16
 COUNTER_SEED = 0x5A5A0000; OK = 0x2001
 WRITE_SPANS = [(PLACE_OFF, PLACE_OFF + 336, "trampoline"), (OUT_OFF, OUT_OFF + 304, "buffer"),
-               (INST_OFF, INST_OFF + 428, "install (max stage)"), (ZP_HOOK_OFF, ZP_HOOK_OFF + 16, "hook")]
+               (INST_OFF, INST_OFF + 432, "install (max stage, block-rounded 2026-12-07 per the T-355 delta: the tail RMW block ends at +432)"), (ZP_HOOK_OFF, ZP_HOOK_OFF + 16, "hook")]
 EXPECT = {
     "t354_trampoline_placement.bin": ("69d9ea0e89fd1286165618efba71c6c7da524c8c62436fded2ed961608db2c97", 336),
     "t354_buffer_prestate.bin": ("ae7e034499480a259f8c7857a8814956936a7db32a3a8c4af22a8d187001affa", 304),
@@ -148,8 +148,10 @@ def main() -> int:
             tail = off + 16*nfull
             cur = rd(tail)
             if cur is None: return False
-            merged = data[16*nfull:] + b"".join(int(w).to_bytes(4, "little") for w in cur)
-            merged = merged[:16]
+            # T-355 delta fix 2: POSITION-PRESERVING merge -- the block's bytes at
+            # [rem,16) keep their own values (cur_bytes[rem:]), not shifted leading bytes.
+            cur_bytes = b"".join(int(w).to_bytes(4, "little") for w in cur)
+            merged = data[16*nfull:] + cur_bytes[rem:16]
             words = list(struct.unpack("<4I", merged))
             if not wr(tail, words) or rd(tail) != words: return False
         return True
