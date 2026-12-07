@@ -59,10 +59,12 @@ def classify_poll(round_, hdr_words, records_words, code_hashes_ok):
     if hits: return "HITS"
     return "LIVE"
 def self_test() -> int:
-    fails = [0]
+    fails = [0, 0]
     def chk(name, ok):
+        # fails[1] counts the total checks (added 2026-12-07: the summary was hardcoded /10)
         print(("PASS " if ok else "FAIL ") + name)
         if not ok: fails[0] += 1
+        fails[1] += 1
     chk("tool hash", _sha(open(TOOL, "rb").read()) == TOOL_SHA)
     chk("go strings", GO_STRINGS == {"a": "OWNER-GO-T357A", "b": "OWNER-GO-T357B"})
     chk("offsets above no-write zone", all(o >= RECORD_HI for o in (PLACE_OFF, OUT_OFF, INST_OFF, ZP_HOOK_OFF, BUF_OFF)))
@@ -87,7 +89,7 @@ def self_test() -> int:
     chk("flush discipline: classify LIVE", classify_poll("b", [MAGIC, 0, CAP, 1], [[SENTINEL]*6]*CAP, True) == "LIVE")
     chk("classify HITS", classify_poll("b", [MAGIC, 1, CAP, 1], [list(struct.unpack("<6I", struct.pack("<6I", 0, 1, 0, 0x40412345, 0xA1, 0))) ] + [[SENTINEL]*6]*11, True) == "HITS")
     chk("classify wedge on read fail", classify_poll("b", None, [], True) == "WEDGE (read failed)")
-    print(f"self-test: {10 - fails[0]}/10 pass")
+    print(f"self-test: {fails[1] - fails[0]}/{fails[1]} pass")
     return 0 if fails[0] == 0 else 1
 def dry_run(round_) -> int:
     print(f"DRY round {round_} (go {GO_STRINGS[round_]}): install -> poll every --interval s for --duration s:")
