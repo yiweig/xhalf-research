@@ -5,6 +5,15 @@
 day-of card attestation, with the owner at the camera. No patch-engineer work on the fix.
 Nothing in this document has been executed against the camera.
 
+> **Dated amendment 2026-12-07 (from T-347, XHF-581 — the validation's prescribed fixes;
+> the pre-amendment document is sealed at commit `9041956`, SHA `5eea3867…`):**
+> (1) §1(b)'s S36 citation now specifies the **card-pop** trigger (the zero-pop's own
+> proofs ran in the idle/connected session states; the (b) joint is correspondingly
+> wider, and the hand-checks remain the tighter test); (2) §5's vehicle table corrects
+> the m4c SHA citation and adds the m4/m4i/m2w rows (all **No** — the STOP conclusion is
+> unchanged and strengthened). The validation's overall verdict on the pre-amendment
+> document: **PASS — sound to hand to the owner for the go/route decision.**
+
 **Inputs:** the owner's direction 2026-12-07 (§A the observations, §B the decision, the
 pre-declared outcomes, the vehicle rule); Finding F118 (XHF-579) and its evidence
 (T-340/T-342/T-343/T-344 sealed reports, T-345 validation); the H12 runbook
@@ -60,8 +69,14 @@ its one untested joint are stated below, and the owner judges whether it suffice
   handle fires the armed hook and payload, with the slot restored and verified every
   round (runbook §39/§40). The trigger chain is static-traced (T-280/T-282): the 0x1008
   request → the PTP file layer → `FileDentry2FileID` → the k=1 slot → the armed hooks.
-  **Nothing in the traced chain reads a UI-mode word.** At least one proven round ran in
-  the shooting-screen state (S36), i.e. a non-USB-screen UI state.
+  **Nothing in the traced chain reads a UI-mode word.** *(Amended 2026-12-07 per T-347:
+  the prior sentence cited S36 here, but S36 proved the **card-pop** trigger in the
+  shooting-screen state — not the `0x1008` zero-pop. The zero-pop's own live proofs ran
+  in the states of those sessions (idle/connected, per the runbook), so the (b) joint is
+  correspondingly wider: no zero-pop round is proven in a non-USB-screen UI state. The
+  S36 card-pop proof still supports (a) — the machinery runs in a normal UI state — and
+  the plan's hand-checks exercise the `0x1008` path in lever review directly, which is
+  the tighter test.)*
 - **The one untested joint:** whether the lever-review state specifically leaves the
   PTP→VFS path serving (and the k=1 pool precondition intact). This cannot be shown
   directly without an armed round in that state — the round being planned IS that test.
@@ -190,7 +205,8 @@ with no new payload code; if new code is truly required, stop and say why.
 | Capability | Constraint (in the image or the op) | Covers the capture list? |
 |---|---|---|
 | Op `0x1027` direct window read/write | the fixed window `[0x40E4DF02, 0x40E5DF11)` only | **No** — the targets are `0x40D65xxx`–`0x40E1xxxx`, below the window |
-| The m4c continuation image (mode 4, SHA `76a9fef7…`/`80f4f0ac…` class) | the read start parameterized but **page-bound to `[0, 0x10000)`** (`mov r0,#0x10000`; cmp/bhi refuse outside) | **No** — the targets are far above `0x10000` |
+| The m4c continuation image (mode 4; the tool's pinned m4c-class words; `80f4f0ac…` is T-326's pinned vehicle per checkpoint 3 §6.2, not the tool's image — citation amended 2026-12-07 per T-347) | the read start parameterized but **page-bound to `[0, 0x10000)`** (`mov r0,#0x10000`; cmp/bhi refuse outside) | **No** — the targets are far above `0x10000` |
+| The m4 / m4i / m2w image classes (T-347's added enumeration) | fixed-recipe rounds (the m2w whitelist loop, the m4/m4i fixed reads — none takes an arbitrary Normal address outside its own bounds) | **No** |
 | The memread-c image (mode 2, T-261) | `--src/--len` within the F88-measured **64-KB page at `0x3F000000`** | **No** |
 | The m2s strap image (mode 2, T-300, SHA `40837405…`) | the **four-entry whitelist baked into the image words** (`0x10004054`/`0x100040B4`/`0x10001300`/`0x10001304`) | **No** |
 | Modes 0/1/3 (CP15 snapshot, L1 dump, l1s sparse) | fixed recipes, no arbitrary address | **No** |
