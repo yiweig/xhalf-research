@@ -157,9 +157,12 @@ def main() -> int:
             except Exception as exc: return _fail(f"cannot read {p}: {exc}", 2)
             if len(b) != size or _sha(b) != sha: return _fail(f"{name} pin mismatch", 2)
             arts[name] = b
-        inst_name = "t357_install_357a.bin" if args.round == "a" else "t354_install_stage2.bin"
-        inst_sha = man357["install357a_sha"] if args.round == "a" else man354["stages"]["2"]["sha"]
-        inst_len = man357["install357a_len"] if args.round == "a" else man354["stages"]["2"]["len"]
+        # T-358-delta2 fix (the validator's catch @ 52a9f61): 'ak' is the ROUND-A REPEAT
+        # and must pin the IDENTICAL-WORD build (0008fb05...), not the stage-2 branch build.
+        _is_a = args.round in ("a", "ak")
+        inst_name = "t357_install_357a.bin" if _is_a else "t354_install_stage2.bin"
+        inst_sha = man357["install357a_sha"] if _is_a else man354["stages"]["2"]["sha"]
+        inst_len = man357["install357a_len"] if _is_a else man354["stages"]["2"]["len"]
         try: inst_b = open(os.path.join(REPO, "build", "payloads", inst_name), "rb").read()
         except Exception as exc: return _fail(f"cannot read {inst_name}: {exc}", 2)
         if len(inst_b) != inst_len or _sha(inst_b) != inst_sha: return _fail(f"{inst_name} pin mismatch", 2)
