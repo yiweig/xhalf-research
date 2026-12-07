@@ -1,0 +1,44 @@
+reconnect: the T-351 sink-logger round: open a session
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/3)
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 14 enumerated card objects (best-effort: the PTP listing is format-filtered)
+WROTE placement 432B at 0x09fe + readback PASS
+WROTE output 416B at 0x0bfe (incl. buffer prestate) + readback PASS
+P0b: JPG handle 0x3; warm-up 0x1008
+ARM 0x124A <- 0x40002740: PASS (dword3 0x40e4f3f8 from the fresh read)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+PUBLISH: merged gadget fired (DCCSW+ICIALLU covers the trampoline lines)
+WROTE install 384B at 0x100e + readback PASS
+SEEDED install counter 0x5a5a0000 at BUF+16 + readback PASS
+ARM 0x124A <- 0x40e4ef10: PASS (dword3 0x40e4f3f8 from the fresh read)
+Traceback (most recent call last):
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/disassembly/t351_sink_logger_session.py", line 424, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/disassembly/t351_sink_logger_session.py", line 355, in main
+    code, _p, _d = io.cmd_data(0x1008, [chosen])
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 4531, in cmd_data
+    return _go_cmd_data(p, op, params, byte_cap)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 2173, in _go_cmd_data
+    pkt = _go_packet(p)
+          ^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 2155, in _go_packet
+    raw = p.ep_in.read(512, timeout).tobytes()
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/core.py", line 431, in read
+    return self.device.read(self, size_or_buffer, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/core.py", line 1043, in read
+    ret = fn(
+          ^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/backend/libusb1.py", line 850, in bulk_read
+    return self.__read(self.lib.libusb_bulk_transfer,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/backend/libusb1.py", line 958, in __read
+    _check(retval)
+  File "/Users/yiweigao/Code/scratch/xhalf-research/.venv/lib/python3.12/site-packages/usb/backend/libusb1.py", line 602, in _check
+    raise USBTimeoutError(_strerror(ret), ret, _libusb_errno[ret])
+usb.core.USBTimeoutError: [Errno 60] Operation timed out
