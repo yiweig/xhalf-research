@@ -63,10 +63,12 @@ def _load_module():
 
 
 def _rd(link, off: int):
-    code, blk = link.read16(off)
-    if code != OK or blk is None or len(blk) != 4:
+    # D1 fix (T-349): the raw Link.read16 returns the 5-word [pad, w0..w3] reply;
+    # the validated adapter (_ZpLinkIO.read16) slices params[1:5] -- this does the same.
+    code, params = link.read16(off)
+    if code != OK or params is None or len(params) < 5:
         return None
-    return [int(w) & 0xFFFFFFFF for w in blk]
+    return [int(w) & 0xFFFFFFFF for w in params[1:5]]
 
 
 def _wr(link, off: int, words) -> bool:

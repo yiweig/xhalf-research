@@ -5,6 +5,18 @@
 day-of card attestation, the owner at the camera. No new payload code; no arming; no hooks;
 no fix work.
 
+> **Dated amendment 2026-12-07 (from T-349, XHF-581's successor check — the validation's
+> prescribed fixes; the pre-amendment package is sealed at commit `ce20015`,
+> plan SHA `5f526771…`, driver SHA `f5ec28e8…`):** (1) the plan's §3 wording now names the
+> `.brn` guard's own validated `0x1007`/`0x1008` sweeps (the earlier "no `0x1008`" was
+> wrong); (2) the placement-era citation corrected (§27 on); (3) the outcome-1 wording
+> disambiguated from the outcome-2 differential; (4) the `0x124A` conflation corrected;
+> (5) the DRIVER's read shape fixed per the validator's D1 demonstration (the raw
+> `Link.read16` returns the 5-word reply; the driver now slices `params[1:5]` exactly as
+> the validated adapter does). The validation verdict on the pre-fix package: NOT READY,
+> safe but unsound (D1 was fail-closed dead-on-arrival); this amendment implements its
+> minimal-fix prescription.
+
 **The trigger for this task (owner hand-checks, 2026-12-07, recorded on XHF-580/XHF-572):**
 Gate 0 (a) of the T-346 plan **FAILED** — attaching the cable puts the camera in USB mode,
 in which it cannot take photos, enter lever review, or do anything else. The T-346 design
@@ -34,8 +46,8 @@ leaving USB mode?**
 | Safety citation | Source |
 |---|---|
 | Chosen and justified by T-236 (4-aligned VA; the whole span inside the window; above the no-write zone) | `tools/h12/sidc-payload.py` lines 120–124 (`PLACE_VA = 0x40E4E900`; `RECORD_HI = 0x400` — the tool refuses any write below 0x400) |
-| **Written safely hundreds of times**: every armed round's P1 writes its payload blocks here via the same 16-byte `0x1027` write this round uses | the runbook's every armed session (S1–S68) |
-| **Read for freshness by every pre-flight** — the camera leaves it alone between rounds: "the placement region read as stable zero-fill" (runbook §22/§24-era); "the placement stable/all-zero" (S36) | the runbook's P0 baselines |
+| **Written safely across the armed sessions**: every armed round's P1 writes its payload blocks here via the same 16-byte `0x1027` write this round uses | the runbook's armed sessions from §27 on (the placement era; amended per T-349) |
+| **Read for freshness by every pre-flight** — the camera leaves it alone between rounds: "the placement region read as stable zero-fill" (runbook §27 era; amended per T-349); "the placement stable/all-zero" (S36) | the runbook's P0 baselines |
 | Values **hold within a session** — a round's end state: "the output region still holding the capture (power-cycle-volatile)" (S29) | runbook §29 |
 | The offset `0x9FE >= 0x400` satisfies the no-write rule | the tool's `need(RO_A_OFF >= RECORD_HI)` class of checks |
 
@@ -80,18 +92,22 @@ this round resolves: the unplug→use→replug arc here involves NO power cycle.
    and verify byte-for-byte; the driver returns to `SESSION_APPROVED=False`.
 
 The driver never sends ops `0x1021–0x1026`; never writes below window offset `0x400`;
-sends no file/trigger requests (no `0x1008`, no card events — the trigger machinery is not
-used at all); and aborts restore-first on any failed gate.
+sends no arming or payload requests and fires no card events — the trigger machinery is not
+used at all. **The only object requests are the `.brn` guard's own validated `0x1007`/
+`0x1008` listing sweeps** (the guard is the standing pre-flight; amended per T-349 — the
+earlier "no `0x1008`" wording was wrong). It aborts restore-first on any failed gate.
 
 ## 4. The pre-declared outcomes (owner, verbatim) — with the next discriminators pre-named
 
-- **M2 intact** (either location whose M2 reads back exactly): RAM persists across
+- **M2 intact** (at the primary location, AND at the auxiliary too if it is kept —
+  any loss moves the reading to outcome 2): RAM persists across
   USB-mode exit → proceed to §2 of the owner's direction (the sink-logger redesign;
   patch-engineer, artifacts only, full gate set, **no work until the owner's go**).
 - **M2 lost or changed, with the control intact: AMBIGUOUS — do NOT conclude "restart".**
   Report it, and propose the next discriminator. Pre-named here (in order of preference):
-  1. **The pool-head boot fingerprints:** the free/in-use head words at window offsets
-     `0x123A`/`0x124A` are per-boot state (S49 recorded the fresh-boot free-head contract
+  1. **The pool-head boot fingerprints:** the free/in-use head words at window offset
+     `0x123A` (the `0x124A` block is the VFS hook-slot baseline, a different object —
+     conflation amended per T-349) are per-boot state (S49 recorded the fresh-boot free-head contract
      at the pool-base value `0x40E62C58`; every session's P0 logs its heads). A restart
      re-seeds them to the boot fingerprint; a mode transition likely does not. Read the
      heads in step 1 (before unplug) and again in step 5 (after replug): heads at fresh
