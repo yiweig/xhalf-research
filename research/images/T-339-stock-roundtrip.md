@@ -1,5 +1,14 @@
 # T-339 — stock round-trip proof and container destination map (2.00 `FPUPDATE.DAT`)
 
+> **Dated lead note 2026-12-07 (owner direction §C.2; history below unchanged):** this
+> report belongs to **T-339 (XHF-571)** — the modification-phase stock round-trip.
+> An earlier, unrelated task shares the number: **T-339 (XHF-569)**, the dual-image-thread
+> validation, report `research/validation/T-339.md`. The collision is a lead dedupe error
+> (a paginated Linear search treated as exhaustive); neither task, report or file is
+> renumbered. **Convention: cite the issue ID alongside every T-339 reference in new
+> prose.**
+
+
 **Task:** T-339 (Linear `XHF-571`) · **Owner:** image-builder · **Date:** 2026-12-06
 **Scope:** one focused pass. Read-only on `firmware/original/`. **No modified image was
 built.** The only built artifact is the byte-identical stock rebuild in the git-ignored
