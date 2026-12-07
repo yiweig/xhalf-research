@@ -5,23 +5,18 @@ Verifies the driver's non-live contract without USB access:
   A. Sealed-file constants: offsets, VA math, go string, 120 s interval,
      markers (distinct, 4 words, ASCII round-trip).
   B. Validator-produced location math: REC_BASE/PLACE math from the tool.
-  C. The read-shape contract: PtpUsb.read16 returns the FULL reply params
-     tuple (the adapter comment pins [pad, w0..w3], 5 words; the block is at
-     params[1:5] -- sidc-payload.py _GoLinkIO, the live-proven slice).
-     The driver's _rd() accepts only len == 4. Demonstrate with a stub Link
-     that a realistic 5-word reply makes _rd() return None (backup fails ->
-     rc 3 before any write: fail-closed but dead-on-arrival), and that the
-     sliced form recovers the block.
+  C. The read-shape contract (FIXED driver, commit 9dfd4f2): _rd() slices
+     params[1:5] like the validated _ZpLinkIO adapter. C1 proves the 5-word
+     reply now yields the block; C2/C3 spot-check M1/backup equality; C5 is
+     the negative control that still bites: a planted broken transport
+     (a wrong-shape reply) must yield None so the verify fails fail-closed.
   D. Forbidden-op scan of the driver source (direct 0x1021..0x1026 / 0x1008 /
      arming tokens) vs the indirect brn_guard path (0x1007/0x1008 via
-     _ZpLinkIO.cmd_data) -- the plan's "no 0x1008" wording vs what runs.
-  E. No write below 0x400 reachable: all write sites + the pre-flight offset
-     assertion.
+     _ZpLinkIO.cmd_data) -- the amended plan names the guard's sweeps; the
+     driver itself still carries no 0x1008- or trigger-weapon literal.
 
-Exit 0 iff the SAFETY properties hold (the _rd defect is expected to be
-demonstrated as a FAIL finding, not a hard exit failure -- it is recorded
-in the report; the script's own assertions cover what must be true for a
-sound package and print MISMATCH lines for the defects).
+Exit 0 iff every check passes. A FAIL here is a re-finding against the
+current sealed driver (nothing is grandfathered from the pre-fix package).
 """
 from __future__ import annotations
 
@@ -92,10 +87,9 @@ chk("B13 _load_writer + _usb_port_reset exist",
 chk("B14 reply block is params[1:5] (adapter comment + code)",
     "The raw 0x1027 reply is [pad, w0, w1, w2, w3]" in tool_src and "params[1:5]" in tool_src)
 
-# --- C. the read-shape demonstration -------------------------------------
+# --- C. the read-shape contract (fixed driver) -----------------------------
 # What PtpUsb.read16 returns: (code, params) with params the full reply.
 # The adapter comment pins Send replies as [pad, w0, w1, w2, w3] (5 words).
-# Simulate exactly that through a stub Link that mimics the real shape.
 class StubLink:
     def __init__(self, params):
         self._params = params
@@ -110,26 +104,15 @@ class StubLink:
 realistic_backup = [0x00000000] * 4
 realistic_reply = [0xDEADBEEF] + realistic_backup  # [pad, w0..w3]
 stub = StubLink(realistic_reply)
-got = drv._rd(stub, drv.MARK_OFF)
-print(f"C1 driver _rd() on a realistic 5-word Send reply -> {got!r} "
-      "(expect the 4-word block if the shape contract held)")
-# The defect: _rd asserts len == 4 and therefore drops a 5-word reply.
-if got is None:
-    print("CDEFECT CONFIRMED: _rd() returns None for the live-proven 5-word reply shape; "
-          "the backup read fails at step 1 and main() returns rc 3 before any write "
-          "(fail-closed, but the round cannot run).")
-else:
-    print("CDEFECT NOT REPRODUCED under the 5-word shape; _rd() returned the block.")
-# The sliced form recovers the block (the adapters' proven contract).
-_, params = stub.read16(drv.MARK_OFF)
-sliced = [int(w) & 0xFFFFFFFF for w in params[1:5]]
-chk("C2 sliced params[1:5] recovers the zero-fill backup", sliced == realistic_backup)
-# And with M1 resident, the sliced read equals M1 (control comparison would pass).
-stub_m1 = StubLink([0x0] + list(drv.M1))
-_, params = stub_m1.read16(drv.MARK_OFF)
-chk("C3 sliced read equals M1 when M1 is resident",
-    [int(w) & 0xFFFFFFFF for w in params[1:5]] == list(drv.M1))
-# restore_all with the broken _rd never verifies even a perfect restore.
+chk("C1 fixed _rd returns the block on a realistic 5-word reply",
+    drv._rd(stub, drv.MARK_OFF) == realistic_backup,
+    repr(drv._rd(stub, drv.MARK_OFF)))
+# The pad/value is ignored: any pad, same block.
+chk("C2 _rd ignores the pad word",
+    drv._rd(StubLink([0x0] + list(drv.M1)), drv.MARK_OFF) == list(drv.M1))
+chk("C3 _rd round-trips M2 as [pad, w0..w3]",
+    drv._rd(StubLink([0xABC] + list(drv.M2)), drv.MARK_OFF) == list(drv.M2))
+# restore_all's verify can now succeed on a good transport.
 class StubBackup:
     def __init__(self):
         self.store = {drv.MARK_OFF: [1, 2, 3, 4]}
@@ -146,8 +129,38 @@ sb = StubBackup()
 backed = [1, 2, 3, 4]
 code, _ = sb.write16(drv.MARK_OFF, backed)  # the restore write itself
 chk("C4 restore write lands (code ok)", code == 0x2001)
-chk("C5 broken _rd verify fails a perfect restore (defect)",
-    drv._rd(sb, drv.MARK_OFF) != backed)
+chk("C4b fixed _rd verifies a perfect restore", drv._rd(sb, drv.MARK_OFF) == backed)
+
+
+# --- C5/NEGATIVE CONTROL: a planted broken transport must fail closed ------
+class BrokenShapeLink:
+    """A wrong-shape reply: only 4 params total (the pre-fix driver's shape)."""
+    def read16(self, off):
+        return 0x2001, [1, 2, 3, 4]
+
+    def write16(self, off, words):
+        return 0x2001, [0]
+
+
+chk("C5a control: broken-shape reply -> _rd is None",
+    drv._rd(BrokenShapeLink(), drv.MARK_OFF) is None)
+
+
+class BrokenCodeLink:
+    """A well-shaped reply carrying a failure code."""
+    def read16(self, off):
+        return 0x200A, [0x0] + list(drv.M2)
+
+    def write16(self, off, words):
+        return 0x2001, [0]
+
+
+chk("C5b control: non-OK code -> _rd is None",
+    drv._rd(BrokenCodeLink(), drv.MARK_OFF) is None)
+# The restore-verify under a broken transport must NOT pass (the driver's
+# verify becomes False -> "FAIL (report immediately)", the loud direction).
+chk("C5c control: restore verify under broken transport fails",
+    drv._rd(BrokenShapeLink(), drv.MARK_OFF) != backed)
 
 # --- D. forbidden-op scan --------------------------------------------------
 forbidden = re.findall(r"0x102[1-6]\b", drv_src)
@@ -175,5 +188,5 @@ chk("E4 restore_all called on every post-write abort path",
     restore_calls == 6, str(restore_calls))
 
 print(f"\nt349 checks: {'' if not fails else fails} "
-      f"({ 'all safety properties hold; the C-defect is demonstrated, not counted as a script failure' if not fails else 'SAFETY FAILURES PRESENT'})")
+      f"({ 'all checks pass (fixed driver)' if not fails else 'CHECK FAILURES PRESENT -- re-findings'})")
 sys.exit(0 if not fails else 1)
