@@ -134,10 +134,24 @@ def main() -> int:
             raise RuntimeError(f"refusing write off {off:#x} outside cited spans")
         code, _ = link.write16(off, list(words)); return code == OK
     def wr_blocks(off, data):
-        if len(data) % 16: raise RuntimeError("image length not multiple of 16")
-        for i in range(len(data)//16):
+        # 2026-12-07 stage-1 live fix (the driver's own fail-closed refusal caught the
+        # 420/376 B staged images not being 16-byte multiples): the tail partial block is
+        # now written read-modify-write -- the block's bytes beyond the image length are
+        # READ first and written back UNCHANGED, so the validated image bytes land
+        # byte-exact and the span's trailing bytes are preserved.
+        nfull = len(data)//16
+        for i in range(nfull):
             words = list(struct.unpack("<4I", data[16*i:16*i+16]))
             if not wr(off+16*i, words) or rd(off+16*i) != words: return False
+        rem = len(data) % 16
+        if rem:
+            tail = off + 16*nfull
+            cur = rd(tail)
+            if cur is None: return False
+            merged = data[16*nfull:] + b"".join(int(w).to_bytes(4, "little") for w in cur)
+            merged = merged[:16]
+            words = list(struct.unpack("<4I", merged))
+            if not wr(tail, words) or rd(tail) != words: return False
         return True
     def read_blocks(off, nbytes):
         out = b""
