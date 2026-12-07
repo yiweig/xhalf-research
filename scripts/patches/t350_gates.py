@@ -454,14 +454,14 @@ def install_setup(corrupt_sink=None, hook_val=None):
     mem.load(BUF_VA, BUF_PRE)
     mem.d[BUF_VA+16]=0x5A5A0000
     # hook block
-    mem.d[0x40E4F14C]=FAMILY[0]; mem.d[0x40E4F150]=INST_VA if hook_val is None else hook_val; mem.d[0x40E4F154]=FAMILY[2]; mem.d[0x40E4F158]=FAMILY[3]
+    mem.d[0x40E4F14C]=INST_VA if hook_val is None else hook_val; mem.d[0x40E4F150]=0; mem.d[0x40E4F154]=0; mem.d[0x40E4F158]=FAMILY[3]
     cpu=Cpu(mem); cpu.r=[0x1111,0x2222,0x3333,0x4444,0xB4,0xB5,0xB6,0xB7,0xB8,0xB9,0xBA,0xBB,0xCC,0x40F00000,0x40412345,0]; cpu.pc=INST_VA; cpu.cpsr=0x6000001F
     return mem,cpu
 mem,cpu=install_setup()
 run_until(cpu, 0x4005B8C4, 5000)
 oks=[mem.w(int(sk['va'],16))==int(sk['patch_word'],16) for sk in man['sinks']]
 check(all(oks), f"install patches all 14 sinks to B (ok={sum(oks)}/14)")
-check(mem.w(0x40E4F150)==0x4005B8C4 and mem.w(0x40E4F14C)==FAMILY[0] and mem.w(0x40E4F154)==FAMILY[2] and mem.w(0x40E4F158)==FAMILY[3], "install restores hook slot dword1 only (16B block byte-compare)")
+check(mem.w(0x40E4F14C)==0x4005B8C4 and mem.w(0x40E4F150)==0 and mem.w(0x40E4F154)==0 and mem.w(0x40E4F158)==FAMILY[3], "install restores hook slot dword0 only (16B block byte-compare)")
 check(mem.w(BUF_VA+12)==1 and mem.w(BUF_VA)==0x474F4C53 and mem.w(BUF_VA+4)==0 and mem.w(BUF_VA+8)==12, "install sets status=1, header magic/count/cap intact")
 check(mem.w(BUF_VA+16)==0x5A5A0001, "install counter == seed+1 after first invocation")
 sent_ok=all(mem.w(BUF_VA+16+24*i+4*(j))==SENT for i in range(12) for j in range(6) if not (i==0 and j==0))
@@ -489,7 +489,7 @@ mem3,cpu3=install_setup(corrupt_sink=0x4043B580)
 run_until(cpu3, 0x4005B8C4, 5000)
 check(mem3.w(BUF_VA+12)==0xE0, "corrupt sink word -> refusal status 0xE0")
 check(all(mem3.w(int(sk['va'],16))==(sw(int(sk['va'],16))^0xFFFF if int(sk['va'],16)==0x4043B580 else sw(int(sk['va'],16))) for sk in man['sinks']), "refusal patches nothing (corrupt sink unchanged, others stock)")
-check(mem3.w(0x40E4F150)==INST_VA, "refusal leaves hook slot armed (host restores)")
+check(mem3.w(0x40E4F14C)==INST_VA, "refusal leaves hook slot armed (host restores)")
 # refusal: wrong hook value
 mem4,cpu4=install_setup(hook_val=0x4005B8C4)
 run_until(cpu4, 0x4005B8C4, 5000)

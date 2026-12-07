@@ -52,13 +52,13 @@ ici_phase:
     dsb sy
     isb sy
     ldr r0, =0x40E4F14C
-    ldr r1, [r0, #4]
+    ldr r1, [r0]
     ldr r2, =0x40E4EF10
     cmp r1, r2
     bne refuse
     ldr r1, =0x4005B8C4
-    str r1, [r0, #4]
-    ldr r1, [r0, #4]
+    str r1, [r0]
+    ldr r1, [r0]
     ldr r2, =0x4005B8C4
     cmp r1, r2
     bne refuse
