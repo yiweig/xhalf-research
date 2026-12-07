@@ -32,3 +32,5 @@ Re-runs: `--self-test` → **13/13 PASS** (`rc 0`); `--dry-run --round a/b/ak/ba
 - *Go-binding note:* `--keepalive` (keepalive required-in-spirit for ak) is an orthogonal flag, not bound to the go string — `--round a --keepalive` under `OWNER-GO-T357A` currently produces the same keepalive behaviour. The lead/owner should bind them (require `--keepalive` for `ak`, forbid or go-scope it for `a`) so the `T357A`/`T357AK` approvals stay distinct.
 
 **Bottom line:** baseline (no writes) and keepalive are sound and `OWNER-GO-T359` may proceed (run **without** `--keepalive`, with `--duration 420`); the ak round must NOT run until the three pin lines are fixed to `("a","ak")` and that fix is re-validated.
+
+> **2026-12-07 re-confirm:** lead fix @ `8201060` verified — `_is_a = args.round in ("a","ak")` with `inst_name/inst_sha/inst_len` all keyed on `_is_a` (`a`/`ak` → `t357_install_357a.bin` `0008fb05…`; only `b` → stage-2), driver diff vs `e70a8ae` is only those 3 lines (+ delta2 note); `--self-test` 13/13 and `--dry-run --round ak` re-run clean → **ak STANDING; whole delta package (baseline + keepalive + ak) STANDING.**
