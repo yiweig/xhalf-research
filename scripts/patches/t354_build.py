@@ -107,8 +107,9 @@ open('build/payloads/t354_trampoline_placement.bin','wb').write(placement)
 open('build/payloads/t354_buffer_prestate.bin','wb').write(bytes(buf))
 
 install_tmpl=open(os.path.join(os.path.dirname(__file__),'t354_install.s')).read()
-report_loop=open('/tmp/report_loop.s').read() if os.path.exists('/tmp/report_loop.s') else None
-assert report_loop, "report loop template missing (/tmp/report_loop.s)"
+_RL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 't354_report_loop.s')
+report_loop=open(_RL).read() if os.path.exists(_RL) else None
+assert report_loop, "report loop template missing (scripts/patches/t354_report_loop.s -- T-355 reproducibility fix: the template is versioned in the repo, not /tmp)"
 def build_install(stage, patch_count):
     global_code=None
     for it in range(3):
