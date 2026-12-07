@@ -148,3 +148,59 @@ the failure-mode statements vs T-350 §7; (3) **the driver** — its sequence vs
 the P0b sweep/the counter seed); the fail-closed gates (the go string, the guards, the
 restore-first paths, the no-write-below-0x400 assertions); `--self-test` and `--dry-run`
 run clean with no USB. Return PASS/FAIL/INCONCLUSIVE per item; do not promote.
+
+---
+
+> **Dated addendum 2026-12-07 (the owner's GO message, two additions; neither changes
+> the validated payload or the session driver — the sealed sections above stand).**
+
+## A. The capacity classification rule (pre-declared, numeric, before the round)
+
+**Trigger:** the buffer header's count == 12 (full).
+
+**The rule.** Sort the records by seq; compute the consecutive CNTPCT tick deltas. The
+arc's ~10 s phase spacing (the owner's unplug→shot→lever→replug gaps) makes the
+phase-boundary gaps the LARGEST gaps in the sequence by construction (the intra-phase
+redraw gaps are sub-second). **The lever-review phase is deemed reached only if the
+records contain a review burst: a maximal run of records that (i) is separated from all
+earlier records by one of the two largest gaps in the sequence, and (ii) contains at
+least one hit at a review-plausible sink — ID 0 (`0x4043B580` the FSIM clamp), ID 2
+(`0x405621D4` the dispatcher), ID 12 (`0x402294D4` the FSIM preview), or ID 11
+(`0x401FF348` the generic shim with an FSIM path in its logged arg).**
+**With count == 12 and no burst satisfying (i)+(ii): the last records fall before the
+lever-review phase → the outcome is INCONCLUSIVE (capacity), never outcome 2.** With
+count == 12, a valid outcome 1 requires an explicitly identified review burst under this
+rule. (The CNTPCT tick frequency is not pinned in the held evidence — stated honestly —
+so the rule is in relative-gap form, which the ~10 s vs sub-second gap scale makes
+frequency-independent; the two-largest-gaps threshold is the numeric commitment.)
+
+**The next step after a capacity-INCONCLUSIVE** (the owner's direction): reduce
+pre-review hits — drop or filter the noisiest sinks (the FILMMODE capture family, IDs
+3–10, is the expected noisiest) or shorten the arc — **not a new sink search**.
+
+The driver's own printed classification is advisory; the final outcome classification
+is the lead's, applying this rule over the driver's decoded records.
+
+## B. The integrity readback (a separate read-only pass; the session driver stays as
+validated)
+
+After Phase C's buffer read and **before the owner's power cycle**, re-read the full
+installed blocks with the existing validated `0x1027` read path — the separate script
+`scripts/disassembly/t351_integrity_readback.py` (read-only by construction: no write
+path exists in it; the `.brn` guard first; fail-closed):
+
+1. the stubs/handler at `0x40E4E900` (432 B, window `0x9FE`) vs the placement image
+   (`e0ac7a1c…`) — byte-for-byte, no exemptions;
+2. the handler C3 + buffer region at `0x40E4EB00` (416 B, window `0xBFE`) vs the output
+   image (`a127305b…`) — **excluding the buffer's written records** (records
+   `[0, count)` at `BUF+16`, `BUF = 0x40E4EB70`) and the header's live words
+   (`[BUF+4]` count, `[BUF+12]` status), with the record-0 install-counter exception
+   (with `count == 0`, the word at `BUF+16` is the install counter, expected
+   `0x5A5A0002`); everything else — the 112 B handler C3, the `SLOG` magic and cap
+   words, the unwritten records' sentinel — must match byte-for-byte;
+3. the install image at `0x40E4EF10` (384 B, window `0x100E`) vs the FIXED install image
+   (`6c4a3df3…`) — byte-for-byte, no exemptions.
+
+**Any mismatch → the outcome is INCONCLUSIVE (integrity), whatever the buffer shows.**
+The pass runs while the camera is still attached post-arc (the owner power-cycles
+after it).
