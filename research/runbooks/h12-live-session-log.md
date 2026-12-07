@@ -2675,3 +2675,16 @@ from this package was deferred.
 - **The owner's observation (the decisive detail): the power switch WAS unresponsive (the battery pull required — a wedge by that criterion) — but the LED was NOT solid red** — the first partial signature: both prior wedges (T-351, stage 2) had the LED solid red; round A's event did not.
 - **The honest tension with the pre-declared rule** ("a wedge → the patching/publish mechanism is at fault"): (i) the identical-word state is logically UNABLE to fault any code — the sink's word is byte-identical, no branch exists, the handler is unreachable; (ii) 149 clean polls preceded the event — a write/publish fault would wedge at the write moment, not ~5 minutes later; (iii) the timing coincides with a USB-mode housekeeping/auto-off boundary class; (iv) the LED difference suggests a different hang state — plausibly a hang DURING the camera's own power-down/housekeeping transition, with the LED already off. **The rule's reading (the mechanism) fits the timing poorly; the leading alternative is a shutdown/poll-traffic boundary interaction.** Stated as: the event is AMBIGUOUS-leaning-boundary, not cleanly the mechanism.
 - **The camera:** the battery pull; the recovery per the standing pattern (RAM-only). The B/B′ preparation is HELD — round B's precondition (357a clearing the mechanism) is NOT cleanly met; the owner's decision follows.
+
+> **Dated timing note to S73 (2026-12-07, the owner's record):** the poll log shows the
+> camera stopped answering on **poll 150 of 150** — ~298 s after the poll start, ~2 s
+> before the 300 s window's end; polls 1–150 identical. A random fault landing in the
+> last poll is ~1-in-150 — **treat the event as a TIMER.** **The hypothesis to test
+> (the owner's):** the camera's USB-mode idle timer (~5 min) is reset only by standard
+> PTP activity, not by `0x1027` reads; round A's last standard op was the install
+> trigger (`0x1008`), so the timer fired ~300 s later and the camera started its
+> idle/sleep path and **hung** (the LED off, unlike the two red-LED wedges). **If true,
+> round A's event says nothing about the patch mechanism.** The test is T-359 (the
+> baseline round: no install, no code — one `0x1008`, then `0x1027` reads for 7+
+> minutes): a hang at ~5 min attributes round A to the boundary; clean 7+ min points
+> at the installed state's interaction with the boundary.
