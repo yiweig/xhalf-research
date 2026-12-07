@@ -1,0 +1,31 @@
+reconnect: the T-348 marker round: open a session
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/3)
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 13 enumerated card objects (best-effort: the PTP listing is format-filtered)
+BACKUP 0x9fe: 00000000 00000000 00000000 00000000  (expected zero-fill per the freshness records)
+BACKUP 0xbfe: 00000000 00000000 00000000 00000000  (expected zero-fill per the freshness records)
+HEADS before (free/in-use/stride/cap): 40e62c70 00000000 00000018 0000003c
+CONTROL: M1 written and read back at 0x9fe; waiting 120s in USB mode...
+  ... 120s
+  ... 110s
+  ... 100s
+  ... 90s
+  ... 80s
+  ... 70s
+  ... 60s
+  ... 50s
+  ... 40s
+  ... 30s
+  ... 20s
+  ... 10s
+CONTROL: PASS - the location holds M1 in USB mode.
+TEST: M2 written and read back at 0x9fe, 0xbfe
+UNPLUG NOW: shoot once (Classic Negative) + one lever review; RE-PLUG; then press Enter here... reconnect: the replug after the owner's arc (a fresh session)
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/3)
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 14 enumerated card objects (best-effort: the PTP listing is format-filtered)
+HEADS after  (free/in-use/stride/cap): 40e62c70 00000000 00000018 0000003c
+READ 0x9fe: 38343354 2d324d2d 544d4152 31545345
+READ 0xbfe: 38343354 2d324d2d 544d4152 31545345
+RESTORE+VERIFY: PASS
+OUTCOME 1: M2 INTACT - RAM persists across USB-mode exit. Proceed to the owner's §2 (the sink-logger redesign; the patch-engineer, artifacts only, full gate set, NO work until the owner's go).
