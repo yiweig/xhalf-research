@@ -78,3 +78,14 @@ fail-closed and pre-arm). The driver needs the two-line follow-up above
 staged go decisions" verdict can stand unmodified. Stages 2/3's transport
 tails would have passed; the sequence never reaches them because stage 1
 stops it.
+
+**2026-12-07 follow-up @ `d889d8d` — both prescribed lines applied verbatim**
+(span `INST_OFF+428→+432`; merge `data[16*nfull:] + cur_bytes[rem:16]`,
+no `[:16]` truncation — lengths sum to 16 exactly; nothing else changed):
+re-simulated `wr_blocks` against the driver's span assertions — stages
+1/2/3 all pass, image bytes land byte-exact, trailing bytes now preserved
+<strong>in position</strong>, and the readback checks that exact block;
+`--self-test` 9/9 and `--dry-run` 1/2/3 clean. **Verdict: STANDING** — the
+T-355 package, delta included, is sound for the owner's stage-1 re-go
+(span end equals the tail block end exactly, `[0x11AE,0x11BE)` within
+`[0x100E,0x11BE)`).
