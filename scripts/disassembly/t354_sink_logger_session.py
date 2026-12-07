@@ -230,7 +230,10 @@ def main() -> int:
         if status != 1:
             print(f"OUTCOME: stage{args.stage} install {'REFUSED' if status==0xE0 else 'INCONCLUSIVE'} (status {status:#x}); restoring and stopping.")
             restore_and_verify(); return 1
-        if counter != COUNTER_SEED + 2:
+        # 2026-12-07 stage-1 live fix (runbook S71): the stage-1 REPORT legitimately lands
+        # its first word on the old counter slot (the report occupies the 10 records' W0),
+        # so the seed+2 expectation applies ONLY to stages 2/3 (no report overwrite there).
+        if args.stage != 1 and counter != COUNTER_SEED + 2:
             print(f"OUTCOME: INCONCLUSIVE - counter {counter:#010x} != seed+2"); restore_and_verify(); return 3
         if slot[0] != ZP_WORKER or slot[1] != 0 or slot[2] != 0:
             print("OUTCOME: hook not restored by payload"); restore_and_verify(); return 1
