@@ -2618,3 +2618,13 @@ from this package was deferred.
 - **The round (one session, ~7 minutes, zero incidents; the log `research/captures/t348-marker-round-2026-12-07.log`, SHA `3de30ff8…`):** the `.brn` guard PASS before and after the replug (13 then 14 card objects — the 14th is the owner's new shot, the arc demonstrably happened); both marker backups zero-fill (`0x9FE` the T-236 placement block, `0xBFE` the T-245 output block); **the M1 control PASS** (written, verified, held through the full stated 120 s in USB mode); **M2 written and verified at both locations**; then the owner's arc — **unplug (the camera to the shooting screen) → one Classic-Negative shot → one film-lever review → replug (USB mode again), NO power cycle**; the driver reconnected on the first attempt, re-ran the guard, and **read M2 back INTACT at BOTH locations** (`38343354 2d324d2d 544d4152 31545345` = `T348-M2-RAMTEST1`); **the pool-head fingerprint UNCHANGED across the arc** (`40e62c70 00000000 00000018 0000003c` before and after — no fresh-boot reseed, no restart); **RESTORE+VERIFY PASS** (both locations back to the backed-up zero-fill, byte-verified); driver exit 0, fail-closed after. **The camera stock; the only lasting change is the owner's photo.**
 - **Scope, stated:** this proves RAM persistence across THIS arc class (one unplug→short-use→replug, minutes, no power cycle) — the class the §2 install-unplug-test pattern needs. Power cycles remain volatile-clearing (S29's "power-cycle-volatile" stands); longer arcs are untested.
 - **The pre-declared outcome routing (owner direction 2026-12-07 §1):** outcome 1 → the owner's §2 decision (the sink-logger redesign: the patch-engineer, artifacts only, full gate set — **no work without the owner's go**). Recorded; the route decision is with the owner.
+
+> **Dated lead correction to S69 (2026-12-07, the owner's record note):** the
+> "pool-head fingerprint unchanged" corroboration is **WEAK and is withdrawn as
+> corroboration** — the in-use head `0x00000000` is also a fresh-boot value, so an
+> unchanged pool state does not discriminate restart from no-restart. **The result
+> rests on the marker alone**: M2 written and verified against a **backed-up,
+> zero-filled baseline** (read before any write), held through the in-USB-mode M1
+> control, and read back **byte-exact at both locations after the no-power-cycle
+> unplug→use→replug arc**. The heads line in S69 is retained as an observation only.
+
