@@ -24,7 +24,7 @@ PLACE_OFF = 0x9FE; OUT_OFF = 0xBFE; INST_OFF = 0x100E
 BUF_VA = 0x40E4EB00; BUF_OFF = BUF_VA - REC_BASE; WTARGET_VA = 0x40E4EC2C
 CAP = 12; COUNTER_SEED = 0x5A5A0000; OK = 0x2001; SINK0 = 0x4043B580; SINK0_WORD = 0xE92D4070
 WRITE_SPANS = [(PLACE_OFF, PLACE_OFF + 336, "trampoline"), (OUT_OFF, OUT_OFF + 304, "buffer"),
-               (INST_OFF, INST_OFF + 428, "install (max)"), (ZP_HOOK_OFF, ZP_HOOK_OFF + 16, "hook")]
+               (INST_OFF, INST_OFF + 432, "install (max, block-rounded: the 420 B S1-long tail block fits"), (ZP_HOOK_OFF, ZP_HOOK_OFF + 16, "hook")]
 def _sha(b): return hashlib.sha256(b).hexdigest()
 def _fail(msg, rc):
     print(f"T361 REFUSED/FAILED (fail-closed, rc {rc}): {msg}", flush=True); return rc
@@ -41,6 +41,17 @@ def self_test() -> int:
     chk("WTARGET addr in output span, last record last word", OUT_OFF <= (WTARGET_VA - REC_BASE) < OUT_OFF + 304 and (WTARGET_VA - REC_BASE) == BUF_OFF + 300)
     chk("WTARGET addr == BUF+300 (record11 W5)", WTARGET_VA == BUF_VA + 300)
     chk("spans within window", all(lo >= RECORD_HI and hi <= 0x10000 for lo, hi, _ in WRITE_SPANS))
+    # T-362 D1: BOTH pinned install image lengths must fit the block-rounded span
+    # offline (the 420 B S1-long image was the fourth image-length bite).
+    import os as _os
+    hi = next(h for lo, h, _ in WRITE_SPANS if lo == INST_OFF)
+    for name in ("t361_install_wtarget.bin", "t354_install_stage1.bin"):
+        p = _os.path.join(REPO, "build", "payloads", name)
+        if not _os.path.exists(p):
+            chk(f"{name} present for the length check", False); continue
+        L = len(open(p, "rb").read())
+        blk_end = INST_OFF + 16 * ((L + 15) // 16)
+        chk(f"{name} length {L} fits the block-rounded span (end {blk_end:#x} <= hi {hi:#x})", blk_end <= hi)
     man354 = json.loads(open(os.path.join(PAYLOAD_DIR, "t354_manifest.json")).read())
     man361 = json.loads(open(os.path.join(PAYLOAD_DIR, "t361_manifest.json")).read())
     chk("W-target SHA pinned in manifest", man361["install_wtarget_sha"] == "864df2c8b073161672ea5df6f43eeeb5c84e6e5ed1ec4fbbe55263dfc3960f26")
@@ -103,10 +114,23 @@ def main() -> int:
             raise RuntimeError(f"refusing write off {off:#x} outside cited spans")
         code, _ = link.write16(off, list(words)); return code == OK
     def wr_blocks(off, data):
-        if len(data) % 16: raise RuntimeError("image length not multiple of 16")
-        for i in range(len(data)//16):
+        # T-362 D1 fix (the fourth image-length bite): the tail partial block is a
+        # READ-MODIFY-WRITE (the validated predecessor form, position-preserving --
+        # t357_telemetry.py:190 / t354_sink_logger_session.py:136). The S1-long pin
+        # is 420 B (mod 16 = 4); the W-target pin is 368 B (aligned).
+        nfull = len(data)//16
+        for i in range(nfull):
             words = list(struct.unpack("<4I", data[16*i:16*i+16]))
             if not wr(off+16*i, words) or rd(off+16*i) != words: return False
+        rem = len(data) % 16
+        if rem:
+            tail = off + 16*nfull
+            cur = rd(tail)
+            if cur is None: return False
+            cur_bytes = b"".join(int(w).to_bytes(4, "little") for w in cur)
+            merged = data[16*nfull:] + cur_bytes[rem:16]
+            words = list(struct.unpack("<4I", merged))
+            if not wr(tail, words) or rd(tail) != words: return False
         return True
     guarded_at = [None]
     def guard(): return mod.brn_guard(io, print)
