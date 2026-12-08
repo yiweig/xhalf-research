@@ -34,7 +34,8 @@ KEEPALIVE_OP = 0x1007
 KEEPALIVE_PARAMS = [0x00010001, 0, 0]
 
 GO_STRINGS = {"a": "OWNER-GO-T357A", "b": "OWNER-GO-T357B",
-              "baseline": "OWNER-GO-T359", "ak": "OWNER-GO-T357AK"}
+              "baseline": "OWNER-GO-T359", "ak": "OWNER-GO-T357AK",
+              "aw": "OWNER-GO-T357AW"}
 TOOL_SHA = "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3"
 REC_BASE = 0x40E4DF02; RECORD_HI = 0x400; ZP_HOOK_OFF = 0x124A; ZP_WORKER = 0x4005B8C4
 MERGED_GADGET = 0x40002740; ZP_JPG = 0x3801
@@ -80,7 +81,8 @@ def self_test() -> int:
         fails[1] += 1
     chk("tool hash", _sha(open(TOOL, "rb").read()) == TOOL_SHA)
     chk("go strings", GO_STRINGS == {"a": "OWNER-GO-T357A", "b": "OWNER-GO-T357B",
-                                     "baseline": "OWNER-GO-T359", "ak": "OWNER-GO-T357AK"})
+                                     "baseline": "OWNER-GO-T359", "ak": "OWNER-GO-T357AK",
+                                     "aw": "OWNER-GO-T357AW"})
     # T-359 keepalive (the owner's direction): the keepalive op must be a PROVEN standard
     # op on THIS camera's dialect. 0x1001 GetDeviceInfo is EXCLUDED (the runbook: it is
     # SILENT and drops the connection on this dialect); 0x1007 GetObjectHandles is the
@@ -115,6 +117,9 @@ def dry_run(round_) -> int:
     if round_ == "baseline":
         print(f"DRY round baseline (go {GO_STRINGS['baseline']}): connect+guard -> ONE 0x1008 on a JPG handle (NO install, NO writes, NO code) -> poll 0x1027 reads every --interval s for >=420s")
         print("  baseline polls: the header/liveness block (BUF) only -- the idle-timer hypothesis test; a hang at ~5min attributes round A to the boundary")
+        return 0
+    if round_ == "aw":
+        print(f"DRY round aw (go {GO_STRINGS['aw']}): the identical-word install (the a-class pins) -> verification -> HOST SILENCE (no polls, no keepalive) -> the owner watches the ~7-minute boundary")
         return 0
     print(f"DRY round {round_} (go {GO_STRINGS[round_]}): install -> poll every --interval s for --duration s:")
     print("  round a/ak polls: report rec0 W0 (BUF+16) + header/liveness block (BUF)" + (" + the 0x1007 keepalive per poll" if round_ == "ak" else ""))
@@ -159,7 +164,7 @@ def main() -> int:
             arts[name] = b
         # T-358-delta2 fix (the validator's catch @ 52a9f61): 'ak' is the ROUND-A REPEAT
         # and must pin the IDENTICAL-WORD build (0008fb05...), not the stage-2 branch build.
-        _is_a = args.round in ("a", "ak")
+        _is_a = args.round in ("a", "ak", "aw")
         inst_name = "t357_install_357a.bin" if _is_a else "t354_install_stage2.bin"
         inst_sha = man357["install357a_sha"] if _is_a else man354["stages"]["2"]["sha"]
         inst_len = man357["install357a_len"] if _is_a else man354["stages"]["2"]["len"]
@@ -287,6 +292,22 @@ def main() -> int:
             if slot[0] != ZP_WORKER or slot[1] != 0 or slot[2] != 0:
                 print("OUTCOME: hook not restored; restoring and stopping."); restore_and_verify(); return 1
             print("VERIFY: hook restored PASS")
+        if args.round == "aw":
+            # T-359 option (a) (the owner's routing after the clean baseline): the
+            # identical-word install is done; the host goes SILENT -- no polls, no
+            # keepalive, nothing sent; the OWNER watches the boundary.
+            print("=" * 68)
+            print("OPTION (a): THE HOST IS SILENT FROM NOW. No polls. No keepalive. The cable")
+            print("stays attached; the camera sits in USB mode with the identical-word state.")
+            print("WATCH the camera for ~7 MINUTES:")
+            print("  (a) it idles/sleeps normally, the power switch responds afterward ->")
+            print("      the installed state is benign without our traffic; round A was the")
+            print("      TRAFFIC-over-installed-state interaction (the ak round is next).")
+            print("  (b) it WEDGES (the switch unresponsive; pull the battery) -> the installed")
+            print("      state ALONE hangs the boundary: the mechanism is indicted far harder.")
+            print("Report what you see. Everything is RAM-only; the battery pull recovers.")
+            print("=" * 68)
+            return 0
         # --- polling engine ---
         print(f"POLL: every {args.interval}s for {args.duration}s; log {log_path} (flush per poll)")
         logf = open(log_path, "a", buffering=1)
@@ -294,7 +315,7 @@ def main() -> int:
             line = f"[{time.strftime('%H:%M:%S')}] {msg}"
             print(line, flush=True); logf.write(line + "\n"); logf.flush(); os.fsync(logf.fileno())
         plog(f"T357{args.round.upper()} poll start interval={args.interval} duration={args.duration}")
-        if args.round in ("a", "ak"):
+        if args.round in ("a", "ak", "aw"):
             rep = rd(BUF_OFF + 16)
             plog(f"report rec0 W0 = {rep[0]:#010x} (expect {SINK0_WORD:#010x})" if rep else "report read FAILED")
             if rep is None or rep[0] != SINK0_WORD:
