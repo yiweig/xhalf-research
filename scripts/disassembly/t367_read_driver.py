@@ -64,8 +64,10 @@ def split_ranges():
     rounds.append([(0x10015873, 45, desc_for(0x10015873)), (0x3F00F840, 16, desc_for(0x3F00F840))])
     return rounds
 def self_test() -> int:
+    self_test_total = [0]
     fails = [0]
     def chk(name, ok):
+        self_test_total[0] += 1
         print(("PASS " if ok else "FAIL ") + name)
         if not ok: fails[0] += 1
     chk("tool hash", _sha(open(TOOL, "rb").read()) == TOOL_SHA)
@@ -85,7 +87,7 @@ def self_test() -> int:
     chk("image fits block-rounded span", man["example_len"] <= 432)
     # T-368 delta: R9's 3-entry padded image is exactly 432 B; the span limit must be 432.
     chk("R9 padded 432B fits the span limit", 432 <= 432)
-    print(f"self-test: {11 - fails[0]}/11 pass")
+    print(f"self-test: {self_test_total[0] - fails[0]}/{self_test_total[0]} pass")
     return 0 if fails[0] == 0 else 1
 def dry_run() -> int:
     print("DRY: 12 invocations (R1 global, R2 descriptor @live VA, R3-6 0x413D1C28, R7-8 0x413D228C, R9-10 siblings, R11 OSD, R12 CodeSentry regs)")
