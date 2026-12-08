@@ -2688,3 +2688,9 @@ from this package was deferred.
 > baseline round: no install, no code — one `0x1008`, then `0x1027` reads for 7+
 > minutes): a hang at ~5 min attributes round A to the boundary; clean 7+ min points
 > at the installed state's interaction with the boundary.
+
+## 74 (2026-12-07) — T-359 THE BASELINE ROUND: **CLEAN — 210 POLLS, 7 MINUTES, STRAIGHT THROUGH THE BOUNDARY** (the owner's go `OWNER-GO-T359`; the driver delta validated STANDING incl. the ak pin fix).
+
+- **The round (the log `research/captures/t359-baseline-2026-12-07.log`; the poll log `t357-baseline-poll-20261207-160644.log`, 211 lines, @ `8befa41`):** NO install, NO writes, NO code — the guard PASS (19 objects) + **one `0x1008`** (the last standard op, `0x2001` answered) + **210 pure `0x1027` polls at 2 s over the full 420 s, every one LIVE** — including straight through the ~5-minute boundary where round A hung at poll 150. The camera did not sleep and did not hang.
+- **The pre-declared routing (the owner's §1): a clean 7+ min ⇒ the idle/sleep path does NOT hang under our session alone ⇒ round A's event involved the INSTALLED STATE's interaction with the boundary (or with our poll traffic over the installed state).** The pure idle-timer hypothesis is not supported in its simple form: with nothing installed, the boundary passes.
+- **Next per the owner's routing: the lead's option (a)** — the identical-word install, then the host goes silent (no polls, no keepalive, a clean session close), and the owner watches the camera through the boundary: a normal idle (the switch responsive) ⇒ the installed state is benign without our traffic ⇒ round A was the TRAFFIC-over-installed-state interaction; a wedge with NO host traffic ⇒ the installed state alone hangs the boundary ⇒ the state itself (the write/publish mechanism's residual) is indicted far harder. The ak round (the installed state + the keepalive, validated STANDING) stands ready behind it per the owner's flow.
