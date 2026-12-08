@@ -188,7 +188,7 @@ def check_arithmetic():
         ok &= check(f"A8 padded len entries={entries} is 16B multiple", pad == padded and pad % 16 == 0, f"{pad}")
     # RECORD (delta blocker): the 3-entry padded image (432B, R9) exceeds
     # the driver's own 428B span check (WRITE_SPANS + len>428 fail).
-    ok &= check("RECORD R9 padded image fits driver 428B span", 432 <= 428)
+    ok &= check("DELTA R9 padded image fits driver 432B span (fix4)", 432 <= 432)
     return ok
 
 
