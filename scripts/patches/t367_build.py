@@ -49,6 +49,7 @@ def table_bytes(entries):
 # example round 1: global pointer 4B, Normal section 0x413 desc 0x41315406
 ent=[(0x413B5B94,4,0x41315406)]
 tb=table_bytes(ent); img=bytes(code)+tb
+img+=b'\x00'*((-len(img))%16)  # pad to 16B multiple; payload walk terminates before padding (inert)
 if len(img)>SPAN: fail(f"example image {len(img)}>{SPAN}")
 open('build/payloads/t367_example_round.bin','wb').write(img)
 manifest={"code_len":code_len,"code_sha":sha(bytes(code)),"code_end_off":syms.get('$d',code_len),

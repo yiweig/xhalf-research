@@ -24,7 +24,7 @@ read_start:
     bhs refuse
     ldr r1, [r0, #8]
     cmp r1, #352
-    bhs refuse
+    bhi refuse
     ldr r2, =0x3F00404A
     ldr r1, =0x3F004000
     ldr r1, [r1]
@@ -44,7 +44,7 @@ walk:
     beq walk_done
     ldr r2, [r0, #4]
     cmp r2, #352
-    bhs refuse
+    bhi refuse
     ldr r2, [r0, #4]
     lsr r2, r1, #20
     lsl r2, r2, #2

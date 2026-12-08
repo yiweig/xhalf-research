@@ -78,3 +78,28 @@ detectable (payload trusts its declared table by design).
 
 *No live work was performed. The lead owns round sequencing and Linear
 integration; nothing here is promoted.*
+
+---
+
+## Addendum — T-368 validation fixes (2026-12-08)
+
+Three plan-blocking bugs found by T-368 validation (all fail-closed,
+none an unsafe read), fixed and re-gated (22/22):
+
+1. **Length bound `bhs` → `bhi`** at both length sites (total +
+   per-entry `cmp #352`): exactly-352 entries now PASS, 353 refuses.
+   Gates extended: 352-B entry PASS (status=1, count=352), 353 refuses.
+2. **Image padding:** per-round images padded to 16-B multiples with
+   inert zeros (payload walk terminates on the zero terminator before
+   the padding; padding is never interpreted — cleaner than the
+   tail-RMW form for a read payload whose trailing bytes don't matter).
+   Driver self-test extended with image-length vs block-rounded span
+   checks (11/11).
+3. **Alias descriptor:** expected word corrected to **`0x3F006401`**
+   (F101 L2 page-table pointer at `L1[0x3F0]`), and `desc_for` in the
+   driver now reads **every** expected descriptor from the held L1 map
+   JSON (not the section formula — the formula is wrong for L2-pointer
+   indices like `0x3F0`).
+
+New SHAs: code `854a8f96…`, example `89a8d43c…` (400 B, padded).
+Driver `cf95165b…` (self-test 11/11). No camera.

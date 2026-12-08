@@ -378,6 +378,13 @@ def mutant_case(entries, desc_mut=None, name=""):
 check(mutant_case([(0x40D7BCE0,4,0x41315406)])==0xE0, "MUTANT cross-section base (desc mismatch) -> refusal E0 (base mutant bites)")
 check(mutant_case([(0x413B5B94,4,0x41315407)])==0xE0, "MUTANT descriptor low-bit -> refusal E0 (base mutant bites)")
 check(mutant_case([(0x413B5B94,400,0x41315406)])==0xE0, "MUTANT length 400 (>352) -> refusal E0 (length mutant bites)")
+check(mutant_case([(0x413B5B94,353,0x41315406)])==0xE0, "BOUNDARY length 353 (>352) -> refusal E0 (bhi boundary bites)")
+# 352 must PASS: build a 352B entry round (fake reads for 352 words)
+mem352,cpu352=read_setup([(0x413B5B94,352,0x41315406)], {0x413B5B94+i:0x41+i for i in range(0)})
+# populate fake words for 352B via byte dict (read_setup fake_reads are word values at exact VAs; byte copy reads bytes - populate bytes)
+for i in range(352): mem352.d[0x413B5B94+i]=(0x41+i)&0xFF
+run_until(cpu352,0x4005B8C4,8000)
+check(mem352.w(0x40E4EB00+0x24)==1 and mem352.w(0x40E4EB00+0x28)==352, "BOUNDARY length 352 (==352) -> PASS status=1 count=352 (bhi boundary holds)")
 # within-section base mutant: indistinguishable by design (table trusted) - prove host-side pin catches it (table SHA differs)
 wt=bytes(open('build/payloads/t367_example_round.bin','rb').read())
 check(sha(wt)==man367['example_sha'], "within-section table integrity is host-side (example image SHA pinned)")

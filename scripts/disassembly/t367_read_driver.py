@@ -34,9 +34,10 @@ def _fail(msg, rc):
 def _load_module():
     spec = importlib.util.spec_from_file_location("sidc_payload_mod", TOOL)
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); return mod
+_L1MAP = json.loads(open(os.path.join(REPO, "research", "captures", "l1-map-complete.json")).read())
 def desc_for(va):
     idx = (va >> 20) & 0xFFF
-    return 0x10010417 if idx == 0x100 else ((idx << 20) | 0x15406)
+    return int(_L1MAP[hex(idx)])
 def split_ranges():
     """Snapshot ranges -> list of per-round entry lists (<=3 entries, <=352B each)."""
     def entries(base, length):
@@ -76,11 +77,13 @@ def self_test() -> int:
     chk("round count 12 (R2 dependent)", len(rounds) == 12)
     chk("total bytes 2465 (MMIO status/hit excluded)", tot_bytes == 2465)
     chk("every round <=3 entries and <=352B", all(len(r) <= 3 and sum(l for _, l, _ in r) <= 352 for r in rounds if r))
-    chk("descriptor classes: Normal 0x15406, MMIO 0x10010417", desc_for(0x413D1C28) == 0x41315406 and desc_for(0x10015873) == 0x10010417)
+    chk("descriptor classes from held L1 map (Normal 0x41315406, MMIO 0x10010417, alias L2-ptr 0x3F006401)", desc_for(0x413D1C28) == 0x41315406 and desc_for(0x10015873) == 0x10010417 and desc_for(0x3F00F840) == 0x3F006401)
     man = json.loads(open(os.path.join(PAYLOAD_DIR, "t367_manifest.json")).read())
     code = open(os.path.join(PAYLOAD_DIR, "t367_read_code.bin"), "rb").read()
     chk("code SHA pinned", _sha(code) == man["code_sha"] and len(code) == man["code_len"])
-    print(f"self-test: {9 - fails[0]}/9 pass")
+    chk("image lengths are 16B multiples (wr_blocks class)", man["example_len"] % 16 == 0)
+    chk("image fits block-rounded span", man["example_len"] <= 432)
+    print(f"self-test: {11 - fails[0]}/11 pass")
     return 0 if fails[0] == 0 else 1
 def dry_run() -> int:
     print("DRY: 12 invocations (R1 global, R2 descriptor @live VA, R3-6 0x413D1C28, R7-8 0x413D228C, R9-10 siblings, R11 OSD, R12 CodeSentry regs)")
@@ -185,6 +188,7 @@ def main() -> int:
             for b, l, d in entries: table += struct.pack("<3I", b, l, d)
             table += struct.pack("<3I", 0, 0, 0)
             img = bytes(code) + b"\x00" * (TABLE_VA - 0x40E4EF10 - len(code)) + table
+            img += b"\x00" * ((-len(img)) % 16)  # pad to 16B multiple (inert tail; walk terminates before it)
             if len(img) > 428: return _fail(f"R{ri} image {len(img)}B exceeds span", 2)
             if not wr_blocks(INST_OFF, img): return _fail(f"R{ri} image write failed", 3)
             print(f"R{ri}: wrote image {len(img)}B (entries {len(entries)}, {total}B) + readback PASS")
