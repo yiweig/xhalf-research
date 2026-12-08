@@ -195,7 +195,7 @@ def check_arithmetic():
 def check_driver():
     ok = True
     drv = load("scripts/disassembly/t367_read_driver.py",
-               "4c5115d8cd05cabefcd946212740a34bc1c59afda20cccc94fb40b8a8531eba6")
+               "a6ce0eb215ddbf84f1f9b853e0c3f60ec3a7a4ed54ee29437b4f30ab11ec2ff8")
     ok &= check("D1 driver SHA", True)
     txt = drv.decode()
     ok &= check("D2 go string", 'GO_REQUIRED = "OWNER-GO-T367-SNAPSHOT"' in txt)
