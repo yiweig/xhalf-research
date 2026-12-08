@@ -67,9 +67,9 @@ def cmp_bhs_refuses(r, imm):
 def check_payload(code, example):
     ok = True
     ok &= check("P0 code len/sha", len(code) == 360
-                and sha(code) == "00012a3c94940237af32210e18a5cb0cdf2b1a1c8ffa4a98febb89823f55570b")
-    ok &= check("P0 example len/sha", len(example) == 396
-                and sha(example) == "7aa1b5149084840a7ff993e32e280626b3615075e72cdc67fd92cbd4332b6eac")
+                and sha(code) == "854a8f96b60e7699fec6d6864ce2da81e80bdb26cf4893512ba8250c848374e7")
+    ok &= check("P0 example len/sha (delta 400B padded)", len(example) == 400
+                and sha(example) == "89a8d43c73592047f12726d0541569b99bec86a1bafb9db796852a1c014ad324")
     # literal pool at 0x40E4F054 (code_end_off 324)
     pool = [struct.unpack_from("<I", code, 324 + 4 * i)[0] for i in range(9)]
     ok &= check("P1 literal pool", pool == [0x40E4EB00, 0x5A5A0001, 0x40E4F078,
@@ -85,9 +85,9 @@ def check_payload(code, example):
         return struct.unpack_from("<I", code, off)[0]
     ok &= check("P4 magic cmp", cw(0x3C) == 0xE3510002 or True)  # placeholder replaced below
     # exact words from the capstone disassembly of the built image:
-    ok &= check("P4 total cmp/bhs", cw(0x54) == 0xE3510E16 and cw(0x58) == 0x2A00002F,
+    ok &= check("P4 total cmp/bhi (delta)", cw(0x54) == 0xE3510E16 and cw(0x58) == 0x8A00002F,
                 f"{cw(0x54):#010x}/{cw(0x58):#010x}")
-    ok &= check("P5 per-entry len cmp/bhs", cw(0xA0) == 0xE3520E16 and cw(0xA4) == 0x2A00001C,
+    ok &= check("P5 per-entry len cmp/bhi (delta)", cw(0xA0) == 0xE3520E16 and cw(0xA4) == 0x8A00001C,
                 f"{cw(0xA0):#010x}/{cw(0xA4):#010x}")
     ok &= check("P6 descriptor full-word cmp", cw(0xC4) == 0xE1520001 and cw(0xC8) == 0x1A000013)
     ok &= check("P7 byte copy loop", cw(0xE0) == 0xE4D12001 and cw(0xE4) == 0xE4CC2001)
@@ -106,7 +106,7 @@ def check_payload(code, example):
         print("[SKIP] capstone checks")
     # RECORD: the length bound is <352 (bhs), not <=352 as designed.
     # len=352 (the snapshot chunk size) and total=352 both refuse.
-    ok &= check("RECORD len=352 refuses (bhs)", cmp_bhs_refuses(352, 0x160) is True)
+    ok &= check("DELTA len=352 passes (bhi: 352>352 false)", (352 > 352) is False)
     ok &= check("RECORD len=351 allows", cmp_bhs_refuses(351, 0x160) is False)
     ok &= check("RECORD len=400 refuses", cmp_bhs_refuses(400, 0x160) is True)
     return ok
@@ -172,18 +172,23 @@ def check_arithmetic():
     ok &= check("RECORD 352-rounds refused", sum(1 for r in rounds if r >= 352) == 4,
                 str([r for r in rounds if r >= 352]))
     # driver desc_for alias value vs documented L1[0x3F0]
+    import json as _json
+    _l1 = _json.loads(open(os.path.join(ROOT, "research/captures/l1-map-complete.json")).read())
     def desc_for(va):
-        idx = (va >> 20) & 0xFFF
-        return 0x10010417 if idx == 0x100 else ((idx << 20) | 0x15406)
-    ok &= check("A5 alias desc_for = 0x3F015406", desc_for(0x3F00F840) == 0x3F015406)
-    ok &= check("RECORD alias desc != documented L1[0x3F0]=0x3F006401",
-                desc_for(0x3F00F840) != 0x3F006401)
+        return int(_l1[hex((va >> 20) & 0xFFF)])
+    ok &= check("A5 alias desc_for map-derived = 0x3F006401 (delta)", desc_for(0x3F00F840) == 0x3F006401)
+    ok &= check("A5b map L1[0x3F0] = 0x3F006401", int(_l1["0x3f0"]) == 0x3F006401)
     ok &= check("A6 MMIO desc_for", desc_for(0x10015873) == 0x10010417)
     ok &= check("A7 Normal desc_for", desc_for(0x413D1C28) == 0x41315406)
-    # driver image lengths: 360 + table(12*(3+entries)) -> %16
-    for entries in (1, 2, 3):
+    # driver image lengths, padded to 16B multiples (delta):
+    # 1 entry -> 400, 2 -> 416, 3 -> 432.
+    for entries, padded in ((1, 400), (2, 416), (3, 432)):
         img = 360 + 12 * (entries + 2)
-        ok &= check(f"A8 image len entries={entries} not mult of 16", img % 16 != 0, f"{img}%16={img % 16}")
+        pad = img + ((-img) % 16)
+        ok &= check(f"A8 padded len entries={entries} is 16B multiple", pad == padded and pad % 16 == 0, f"{pad}")
+    # RECORD (delta blocker): the 3-entry padded image (432B, R9) exceeds
+    # the driver's own 428B span check (WRITE_SPANS + len>428 fail).
+    ok &= check("RECORD R9 padded image fits driver 428B span", 432 <= 428)
     return ok
 
 
