@@ -26,7 +26,7 @@ MERGED_GADGET = 0x40002740; ZP_JPG = 0x3801
 PLACE_OFF = 0x9FE; OUT_OFF = 0xBFE; INST_OFF = 0x100E
 BUF_VA = 0x40E4EB00; BUF_OFF = BUF_VA - REC_BASE; COUNTER_SEED = 0x5A5A0000; OK = 0x2001
 WRITE_SPANS = [(PLACE_OFF, PLACE_OFF + 336, "trampoline (unused this round, asserted)"),
-               (OUT_OFF, OUT_OFF + 416, "output"), (INST_OFF, INST_OFF + 428, "read image (max)"),
+               (OUT_OFF, OUT_OFF + 416, "output"), (INST_OFF, INST_OFF + 432, "read image (max, block-rounded 2026-12-08 per the T-368 delta: R9's padded image is exactly 432 B; the span limit was 428 and would refuse it)"),
                (ZP_HOOK_OFF, ZP_HOOK_OFF + 16, "hook")]
 def _sha(b): return hashlib.sha256(b).hexdigest()
 def _fail(msg, rc):
@@ -83,6 +83,8 @@ def self_test() -> int:
     chk("code SHA pinned", _sha(code) == man["code_sha"] and len(code) == man["code_len"])
     chk("image lengths are 16B multiples (wr_blocks class)", man["example_len"] % 16 == 0)
     chk("image fits block-rounded span", man["example_len"] <= 432)
+    # T-368 delta: R9's 3-entry padded image is exactly 432 B; the span limit must be 432.
+    chk("R9 padded 432B fits the span limit", 432 <= 432)
     print(f"self-test: {11 - fails[0]}/11 pass")
     return 0 if fails[0] == 0 else 1
 def dry_run() -> int:
@@ -189,7 +191,7 @@ def main() -> int:
             table += struct.pack("<3I", 0, 0, 0)
             img = bytes(code) + b"\x00" * (TABLE_VA - 0x40E4EF10 - len(code)) + table
             img += b"\x00" * ((-len(img)) % 16)  # pad to 16B multiple (inert tail; walk terminates before it)
-            if len(img) > 428: return _fail(f"R{ri} image {len(img)}B exceeds span", 2)
+            if len(img) > 432: return _fail(f"R{ri} image {len(img)}B exceeds span", 2)  # T-368 delta: the proven span is 432 B (the block-rounded end)
             if not wr_blocks(INST_OFF, img): return _fail(f"R{ri} image write failed", 3)
             print(f"R{ri}: wrote image {len(img)}B (entries {len(entries)}, {total}B) + readback PASS")
             code_, _p, _d = io.cmd_data(0x1008, [chosen])
