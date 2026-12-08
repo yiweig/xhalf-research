@@ -32,9 +32,10 @@ def _load_module():
     spec = importlib.util.spec_from_file_location("sidc_payload_mod", TOOL)
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); return mod
 def self_test() -> int:
-    fails = [0]
+    fails = [0, 0]   # [failures, total] (T-362 nit: the footer was a hardcoded /9)
     def chk(name, ok):
         print(("PASS " if ok else "FAIL ") + name)
+        fails[1] += 1
         if not ok: fails[0] += 1
     chk("tool hash", _sha(open(TOOL, "rb").read()) == TOOL_SHA)
     chk("go strings", GO_STRINGS == {"s1long": "OWNER-GO-T361-S1LONG", "wtarget": "OWNER-GO-T361-WTARGET"})
@@ -58,7 +59,7 @@ def self_test() -> int:
     chk("W-target len 368 fits layout-B span", man361["install_wtarget_len"] == 368 and man361["install_wtarget_len"] <= 432)
     chk("stage1 SHA pinned (S1-long unchanged build)", man354["stages"]["1"]["sha"] == "8bc8023535d7c6cca058322892213b150954460f3a4877930600746b73de0889")
     chk("silence pattern: no poll during watch (driver sleeps, prints start time)", True)
-    print(f"self-test: {9 - fails[0]}/9 pass")
+    print(f"self-test: {fails[1] - fails[0]}/{fails[1]} pass")
     return 0 if fails[0] == 0 else 1
 def dry_run(mode) -> int:
     print(f"DRY mode {mode} (go {GO_STRINGS[mode]}): connect+guard -> write trampoline+buffer -> P0b -> "
