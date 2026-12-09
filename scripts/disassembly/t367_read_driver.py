@@ -212,7 +212,10 @@ def main() -> int:
             hdr = rd(BUF_OFF)
             if hdr is None or hdr[3] != 1:
                 restore_and_verify()
-                print(f"R{ri} REFUSED (status {hdr[3]:#x if hdr else None}) - descriptor/table mismatch; stopping (INCONCLUSIVE)")
+                _st = f"{hdr[3]:#x}" if hdr is not None else "unreadable"
+                print(f"R{ri} REFUSED (status {_st}) - descriptor/table mismatch; stopping (INCONCLUSIVE)")
+                if hdr is not None:
+                    print(f"  R{ri} header: SLOG={hdr[0]:#010x} count={hdr[1]} status={hdr[3]:#010x}")
                 return 3
             data = read_data(total)
             if data is None: restore_and_verify(); return _fail(f"R{ri} capture failed", 3)
