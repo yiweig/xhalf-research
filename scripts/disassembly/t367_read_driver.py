@@ -209,13 +209,18 @@ def main() -> int:
             if not arm(0x40E4EF10, ZP_WORKER): return _fail(f"R{ri} payload arm failed", 1)
             code_, _p, _d = io.cmd_data(0x1008, [chosen])
             if code_ != OK: restore_and_verify(); return _fail(f"R{ri} payload trigger -> {code_:#06x}", 3)
-            hdr = rd(BUF_OFF)
-            if hdr is None or hdr[3] != 1:
+            # The payload's status is at [0x40E4EB00 + 0x24] = the word at BUF_OFF + 0x24,
+            # which is word index 1 of the 16-B block at BUF_OFF + 0x20.
+            # (The driver was previously reading BUF_OFF's block and indexing [3] — the WRONG
+            # address, reading untouched memory; the payload writes its layout at +0x18..+0x38.)
+            _st_blk = rd(BUF_OFF + 0x20)
+            _status = _st_blk[1] if _st_blk is not None else None
+            if _status is None or _status != 1:
                 restore_and_verify()
-                _st = f"{hdr[3]:#x}" if hdr is not None else "unreadable"
+                _st = f"{_status:#x}" if _status is not None else "unreadable"
                 print(f"R{ri} REFUSED (status {_st}) - descriptor/table mismatch; stopping (INCONCLUSIVE)")
-                if hdr is not None:
-                    print(f"  R{ri} header: SLOG={hdr[0]:#010x} count={hdr[1]} status={hdr[3]:#010x}")
+                if _st_blk is not None:
+                    print(f"  R{ri} block@+0x20: {[f'{w:#010x}' for w in _st_blk]}")
                 return 3
             data = read_data(total)
             if data is None: restore_and_verify(); return _fail(f"R{ri} capture failed", 3)
