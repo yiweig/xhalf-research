@@ -50,3 +50,30 @@ No writes to any target (the W-data round is its own plan/go, decided by THIS ro
 ## 6. For the validator (the plan's check alongside T-368)
 
 (1) The 12-round list vs the T-363 read set and the T-367 arithmetic — nothing missing, nothing extra; (2) the MMIO exclusions carried (the status/ack out; the region registers in with the `FUN_400052D8` citations); (3) the outcomes' routing matches the owner's §2/§3 verbatim; (4) the write targets' inside/outside test is the declared outcome of record; (5) the standing rules restated.
+
+---
+
+> **Dated reading addendum 2026-12-09 (the owner's GO message; a READING change only — no payload or driver change):**
+>
+> **(1) THE MECHANISM TEST added to the outcomes:** classify `0x4043B580` (the address
+> that wedged) against the live configuration read by R12.
+> - **Inside a region whose CPU write mask restricts writes, with the unit enabled:**
+>   the CodeSentry mechanism is **CONFIRMED as the fence** (the hit→hang delivery still
+>   UNKNOWN).
+> - **Outside every region, or a CPU-permissive mask, or the unit disabled: the mechanism
+>   is REFUTED or weakened — STOP AND REPORT before any W-data planning** (the
+>   data-pointer route's safety argument rests on it).
+>
+> **(2) THE CONTROL BYTE `[0x10015860]` — the exclusion is DELIBERATE and answered:**
+> R12's range starts at `0x10015873`, so `[0x10015860]` (the updater's `0x22` set/clear
+> byte) is **not read**. The exclusion follows the MMIO discipline: **the only held-image
+> accessor of `[0x10015860]` is the UPD's read-modify-write** (`0x4006AC8C ldrb / |= 0x22
+> / strb` then `&= 0xdd`) — there is **no held-image pure reader** whose behavior
+> establishes read-safety (the dump handler `FUN_400052D8` reads `+0x873` and
+> `[0x10015880..0x100158A0)`, not `+0x860`), and the register's own semantics (a control
+> byte whose bits the updater sets and clears) make a read-side perturbation plausible.
+> **The "enable" this round reports is `[0x10015873]` — the region enable mask — which
+> IS inside R12's range and IS read.** `[0x10015860]`'s role (a global/unit-level control
+> the updater toggles around flash operations) remains PROVISIONAL from the static bytes;
+> if the fence-line reading needs it, the resolver is a future round with a cited reader
+> or the datasheet.
