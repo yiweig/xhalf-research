@@ -120,3 +120,14 @@ No writes to any target (the W-data round is its own plan/go, decided by THIS ro
 > `[desc+0x20]`, the write targets' inside/outside status) was tested — zero bytes were
 > captured. The mechanism test and the `0x10015860` exclusion statement recorded above
 > stand as static claims, untested live.
+
+---
+
+> **Dated go record 2026-12-09 (THE FRESH GO — the round's authorization):** `OWNER-GO-T367-SNAPSHOT2-F0F7174B`, pinned to:
+> - the payload code SHA-256 `f0f7174be63230cbfe37119d4918079e8e3eca190c0c5fce9cf208e0e6481849` (344 B; table VA `0x40E4F068`);
+> - the example round SHA-256 `0efbf440c42074e2c598c4249c7e3b019af51c5542ad1fd7971f0d737a61ab79` (384 B);
+> - **the driver at the re-pin commit `dc974f3` (driver file SHA-256 `5ee7192a9120f5ebcd3777d2aa246b83691761d4a4c38cbb4b8f760e5bb27721`), stated in the session log before the first round.**
+>
+> The day-of attestation (re-attested 2026-12-09): `EnablePTPAP.txt` at the card root, no `.brn` of any name; the owner at the camera; Image Capture and Photos quit; `icdd` stopped.
+>
+> **The new standing rule applies (AGENTS.md, the S78 process note, XHF-600): any change to the payload or the driver after this go VOIDS it — including host-side-only fixes: stop, fix, validator re-confirmation, fresh go. The re-pin commit `dc974f3` is the last change to either before the round; commits after it touch documentation only. On any payload refusal or driver error: STOP — no patch-and-re-run.** The 12-round list, the declared read set (2465 B), the MMIO INCLUDED/EXCLUDED split and every pre-declared outcome are unchanged.
