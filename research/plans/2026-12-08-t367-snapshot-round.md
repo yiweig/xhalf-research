@@ -77,3 +77,46 @@ No writes to any target (the W-data round is its own plan/go, decided by THIS ro
 > the updater toggles around flash operations) remains PROVISIONAL from the static bytes;
 > if the fence-line reading needs it, the resolver is a future round with a cited reader
 > or the datasheet.
+
+---
+
+> **Dated outcome record 2026-12-09 (ATTEMPT 1): INCONCLUSIVE — the payload refused fail-closed; zero bytes captured; the camera safe throughout. THE GO IS SPENT.**
+>
+> The round ran three times under the go `OWNER-GO-T367-SNAPSHOT`. Run 1 crashed host-side
+> at an invalid f-string in the driver's refusal print (before the status could be
+> reported); run 2 read the status at the wrong window word (untouched memory, reported
+> `0x0`); run 3 read the true payload block `[0x5a5a0002, 0x000000e0, 0, 0]`. Every
+> invocation: R1's image written and read back PASS, the gadget pop and the payload pop
+> fired, the hook slot restored+verified, the camera responsive. The payload ENTERED (its
+> counter consumed), ran its checks, and REFUSED `0xE0` — the fail-closed design held: no
+> read outside the declared table, no wedge, no write outside the output area.
+>
+> **Root cause (the bytes):** the payload's two pre-walk sanity checks compared the CONTENT
+> of `L1[0]` against the TTBR0 register VALUE `0x3F00404A`, and `L1[0x10]` against `0x21` —
+> a category error (register value vs table content). Live, `L1[0]` is a fault entry, so
+> the checks were unsatisfiable and every round refused before the walk. **The validation
+> gap:** the gates harness hand-placed `0x3F00404A`/`0x21` in its fake L1 to satisfy those
+> same checks — 22/22 gates green while the payload could never run on-camera. A harness
+> that synthesizes memory to satisfy the payload's assumptions validates nothing about the
+> camera; the fake L1 is now loaded from the held live dump
+> (`research/captures/l1-map-complete.json`).
+>
+> **The fix (commit `aceb6f5`):** (1) ONE grounded pre-check — `L1[0x3F0] == 0x3F006401`
+> (the F101-validated L2 coarse-table pointer from the held live map); the per-entry
+> descriptor checks (unchanged) remain the walk's safety mechanism. **New payload: code
+> 344 B, SHA `f0f7174be63230cbfe37119d4918079e8e3eca190c0c5fce9cf208e0e6481849`, table VA
+> `0x40E4F068`, example round 384 B, SHA
+> `0efbf440c42074e2c598c4249c7e3b019af51c5542ad1fd7971f0d737a61ab79`.** (2) Gates 22/22
+> with the new payload against the held-map emulator. (3) The driver's per-round seed now
+> CLEARS the status/count words and acceptance requires the counter advanced past the
+> seed AND status==1 AND the payload's own count == the declared total (the stale-success
+> hole closed). Self-test 12/12.
+>
+> **The sealed package's payload hash changed (`854a8f96…` → `f0f7174b…`), so
+> `OWNER-GO-T367-SNAPSHOT` no longer covers the exact artifact. No further live
+> invocation without (a) the scoped re-validation of the changed payload (T-369,
+> independent) and (b) a FRESH owner go naming the new hashes.** None of the pre-declared
+> outcomes (the fence-line classification of `0x4043B580`, the rank decision at
+> `[desc+0x20]`, the write targets' inside/outside status) was tested — zero bytes were
+> captured. The mechanism test and the `0x10015860` exclusion statement recorded above
+> stand as static claims, untested live.
