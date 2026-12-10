@@ -107,8 +107,8 @@ replaces it with the node's `+0x14` link.** The same node layout is what
 `ARG/undef` sites install a node supplied in a register (a *push*); at least
 one of them (`FUN_4020F23C` @`0x4020F354`, `str r5,[r3]` with `r5=0`) is a
 second **clear-to-zero** on a "return/reset" path, so the class is
-heterogeneous and is not needed to resolve Q1. The single confirmed clear is
-`FUN_40469B18`, whose literal-pool string is **`PBMainMenuReturnToMain`**.
+heterogeneous and is not needed to resolve Q1. The site the classifier marks
+`CLEAR` is `FUN_40469B18`, whose literal-pool string is **`PBMainMenuReturnToMain`**.
 
 **Population context (PROVISIONAL):** every sampled writer's caller set lies
 in view/menu code — `ViewMenu…` (`0x4020xxxx`), playback/menu handlers
@@ -286,10 +286,10 @@ not how to arm it.
   `0x40E65930`, `0x413DA2D4` are not in the image; only their *writers* and the
   *static pointer initialisers* (`0x40D65418`, `0x40E0F51C`) are visible here.
   The T-367 capture supplies one runtime value (`0x413B5B94 = 0`).
-* **`0x413CB274` (the default node):** its own fields are not written by any
-  store in the searched classes, so its `+0x20` (draw callback) is **UNKNOWN**;
-  it is BSS, so it is 0 unless written by a mechanism outside the classes. Do
-  not assume it is a drawable node.
+* **`0x413CB274` (the default node):** its `+0x20` (draw-callback) slot is not
+  written by any store in the searched classes (I scanned the node base and
+  `0x413CB294`), so it is **UNKNOWN**; it is BSS, so it is 0 unless written by a
+  mechanism outside the classes. Do not assume it is a drawable node.
 * **`0x402294D4` index mapping:** index 0 = `FIC\FSIM\PRO.PNG` (Provia) is
   confirmed here by the `cmp r4,#0` chain and the resource load at `0x402295CC`;
   what matters for Q2 is that the **index passed is a constant**, so the drawn
