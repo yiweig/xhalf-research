@@ -2,7 +2,7 @@
 """T-367 (XHF-600): the generalized-read snapshot driver - FAIL-CLOSED.
 
 One session, 12 sequential one-shot read invocations under ONE go string
-(OWNER-GO-T367-SNAPSHOT). Every invocation: write per-round image (code +
+(OWNER-GO-T367-SNAPSHOT2-F0F7174B; the owner's go 2026-12-09, pinned to the payload code/example SHAs and this driver's re-pin commit). Every invocation: write per-round image (code +
 declared table) via 0x1027 + readback-verify -> merged-gadget pop ->
 payload pop -> capture output -> restore. The payload reads NOTHING outside
 its declared table (descriptor full-word checked per entry; refusal on
@@ -10,7 +10,7 @@ mismatch). Round 2's descriptor VA comes from round 1's read (sequential).
 
     python3 -I scripts/disassembly/t367_read_driver.py --self-test
     python3 -I scripts/disassembly/t367_read_driver.py --dry-run
-    python3 -I scripts/disassembly/t367_read_driver.py --run --go OWNER-GO-T367-SNAPSHOT
+    python3 -I scripts/disassembly/t367_read_driver.py --run --go OWNER-GO-T367-SNAPSHOT2-F0F7174B
 """
 from __future__ import annotations
 import argparse, hashlib, importlib.util, json, os, struct, sys, time
@@ -19,7 +19,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 TOOL = os.path.join(REPO, "tools", "h12", "sidc-payload.py")
 PAYLOAD_DIR = os.path.join(REPO, "build", "payloads")
 SESSION_APPROVED = False
-GO_REQUIRED = "OWNER-GO-T367-SNAPSHOT"
+GO_REQUIRED = "OWNER-GO-T367-SNAPSHOT2-F0F7174B"  # the owner's go 2026-12-09: pinned to code f0f7174b... + example 0efbf440... + this re-pin commit
 TOOL_SHA = "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3"
 REC_BASE = 0x40E4DF02; RECORD_HI = 0x400; ZP_HOOK_OFF = 0x124A; ZP_WORKER = 0x4005B8C4
 MERGED_GADGET = 0x40002740; ZP_JPG = 0x3801
@@ -71,7 +71,7 @@ def self_test() -> int:
         print(("PASS " if ok else "FAIL ") + name)
         if not ok: fails[0] += 1
     chk("tool hash", _sha(open(TOOL, "rb").read()) == TOOL_SHA)
-    chk("go string", GO_REQUIRED == "OWNER-GO-T367-SNAPSHOT")
+    chk("go string", GO_REQUIRED == "OWNER-GO-T367-SNAPSHOT2-F0F7174B")
     chk("offsets above no-write zone", all(o >= RECORD_HI for o in (PLACE_OFF, OUT_OFF, INST_OFF, ZP_HOOK_OFF, BUF_OFF)))
     chk("spans within window", all(lo >= RECORD_HI and hi <= 0x10000 for lo, hi, _ in WRITE_SPANS))
     rounds = split_ranges()
