@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
-"""T-367 (XHF-600): the generalized-read snapshot driver - FAIL-CLOSED.
+"""T-371 (XHF-605): the R12-ONLY generalized-read snapshot driver - FAIL-CLOSED.
 
-One session, 12 sequential one-shot read invocations under ONE go string
-(OWNER-GO-T367-SNAPSHOT2-F0F7174B; the owner's go 2026-12-09, pinned to the payload code/example SHAs and this driver's re-pin commit). Every invocation: write per-round image (code +
-declared table) via 0x1027 + readback-verify -> merged-gadget pop ->
-payload pop -> capture output -> restore. The payload reads NOTHING outside
-its declared table (descriptor full-word checked per entry; refusal on
-mismatch). Round 2's descriptor VA comes from round 1's read (sequential).
+One session, ONE one-shot read invocation under ONE go string
+(OWNER-GO-T371-R12; the owner's fresh go for the R12-only CodeSentry config
+read, pinned to the UNCHANGED T-367 payload code/example SHAs and this
+driver's re-pin commit). The invocation: write the image (code + declared
+table) via 0x1027 + readback-verify -> merged-gadget pop -> payload pop ->
+capture output -> restore. The payload reads NOTHING outside its declared
+table (descriptor full-word checked per entry; refusal on mismatch). This
+round has no deref and no sequential dependency: its two entries are the
+CodeSentry config [0x10015873, 0x100158A0) 45 B + alias [0x3F00F840,
+0x3F00F850) 16 B (total 61 B). Table construction is NULL-hardened (the
+T-367 R2 crash class): a VA whose L1 section is absent from the held map
+refuses fail-closed before any camera traffic, never as a KeyError.
 
     python3 -I scripts/disassembly/t367_read_driver.py --self-test
     python3 -I scripts/disassembly/t367_read_driver.py --dry-run
-    python3 -I scripts/disassembly/t367_read_driver.py --run --go OWNER-GO-T367-SNAPSHOT2-F0F7174B
+    python3 -I scripts/disassembly/t367_read_driver.py --run --go OWNER-GO-T371-R12
 """
 from __future__ import annotations
 import argparse, hashlib, importlib.util, json, os, struct, sys, time
@@ -19,7 +25,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 TOOL = os.path.join(REPO, "tools", "h12", "sidc-payload.py")
 PAYLOAD_DIR = os.path.join(REPO, "build", "payloads")
 SESSION_APPROVED = False
-GO_REQUIRED = "OWNER-GO-T367-SNAPSHOT2-F0F7174B"  # the owner's go 2026-12-09: pinned to code f0f7174b... + example 0efbf440... + this re-pin commit
+GO_REQUIRED = "OWNER-GO-T371-R12"  # T-371 R12-only: the owner's fresh go, pinned to the UNCHANGED payload code f0f7174b... + example 0efbf440... + this re-pin commit
 TOOL_SHA = "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3"
 REC_BASE = 0x40E4DF02; RECORD_HI = 0x400; ZP_HOOK_OFF = 0x124A; ZP_WORKER = 0x4005B8C4
 MERGED_GADGET = 0x40002740; ZP_JPG = 0x3801
@@ -35,34 +41,61 @@ def _load_module():
     spec = importlib.util.spec_from_file_location("sidc_payload_mod", TOOL)
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); return mod
 _L1MAP = json.loads(open(os.path.join(REPO, "research", "captures", "l1-map-complete.json")).read())
+class TableConstructionRefused(ValueError):
+    """Fail-closed refusal: no table entry is built from an unmapped VA.
+    Raised instead of KeyError so a NULL/invalid VA is reported as a readable
+    refusal before any camera traffic, never as a host-side crash.
+    """
 def desc_for(va):
+    if not isinstance(va, int) or isinstance(va, bool) or va < 0 or va > 0xFFFFFFFF:
+        raise TableConstructionRefused(f"REFUSED table construction: VA {va!r} is not a 32-bit integer VA; no table entry built (fail-closed, before any camera traffic)")
+    if va == 0:
+        raise TableConstructionRefused("REFUSED table construction: NULL VA 0x00000000 has no L1 section (section index 0x0 absent from the held map research/captures/l1-map-complete.json); no table entry built (fail-closed, before any camera traffic)")
     idx = (va >> 20) & 0xFFF
-    return int(_L1MAP[hex(idx)])
+    key = hex(idx)
+    if key not in _L1MAP:
+        raise TableConstructionRefused(f"REFUSED table construction: VA 0x{va:08X} section index {key} absent from the held L1 map research/captures/l1-map-complete.json; no table entry built (fail-closed, before any camera traffic)")
+    return int(_L1MAP[key])
+def make_table(entries):
+    """Pack the payload table (header + entries + terminator), validating every VA.
+    Every entry VA must be mapped in the held L1 map and its stored descriptor
+    must equal desc_for(VA) (full-word checked); otherwise raise
+    TableConstructionRefused. A NULL/invalid/unmapped VA is a readable
+    fail-closed refusal, never a KeyError.
+    """
+    if not entries:
+        raise TableConstructionRefused("REFUSED table construction: no entries (fail-closed, before any camera traffic)")
+    if len(entries) > 3:
+        raise TableConstructionRefused(f"REFUSED table construction: {len(entries)} entries exceed the payload 3-entry maximum (fail-closed, before any camera traffic)")
+    total = 0
+    for b, l, d in entries:
+        expected = desc_for(b)
+        if not isinstance(l, int) or isinstance(l, bool) or l <= 0:
+            raise TableConstructionRefused(f"REFUSED table construction: entry VA 0x{b:08X} has invalid length {l!r} (fail-closed, before any camera traffic)")
+        if not isinstance(d, int) or isinstance(d, bool) or expected != d:
+            raise TableConstructionRefused(f"REFUSED table construction: descriptor mismatch for VA 0x{b:08X} (stored {d!r} != held 0x{expected:08X}); no table entry built (fail-closed, before any camera traffic)")
+        total += l
+    if total > 352:
+        raise TableConstructionRefused(f"REFUSED table construction: {total}B exceeds the 352B per-round budget (fail-closed, before any camera traffic)")
+    table = struct.pack("<3I", 0x52475431, len(entries), total)
+    for b, l, d in entries: table += struct.pack("<3I", b, l, d)
+    table += struct.pack("<3I", 0, 0, 0)
+    return table, total
+def make_image(code, table, table_va):
+    """Pack code + gap + table at table_va and pad to a 16-B multiple.
+    Refuses fail-closed if table_va overlaps the code or is not a 32-bit VA.
+    """
+    if not isinstance(table_va, int) or isinstance(table_va, bool) or table_va < 0 or table_va > 0xFFFFFFFF:
+        raise TableConstructionRefused(f"REFUSED image construction: table_va {table_va!r} is not a 32-bit integer VA (fail-closed, before any camera traffic)")
+    gap = table_va - 0x40E4EF10 - len(code)
+    if gap < 0:
+        raise TableConstructionRefused(f"REFUSED image construction: table_va 0x{table_va:08X} overlaps the code (gap {gap}) (fail-closed, before any camera traffic)")
+    img = bytes(code) + b"\x00" * gap + bytes(table)
+    img += b"\x00" * ((-len(img)) % 16)
+    return img
 def split_ranges():
-    """Snapshot ranges -> list of per-round entry lists (<=3 entries, <=352B each)."""
-    def entries(base, length):
-        out = []; off = 0
-        while off < length:
-            n = min(352 - sum(l for _, l, _ in out), length - off) if out else min(352, length - off)
-            # one entry per round chunk for big ranges (keep entries<=3)
-            take = min(352, length - off)
-            out.append((base + off, take, desc_for(base + off))); off += take
-            if len(out) == 3: break
-        return out
-    rounds = []
-    rounds.append([(0x413B5B94, 4, desc_for(0x413B5B94))])            # R1 global (placeholder desc round)
-    rounds.append(None)                                              # R2 descriptor (VA from R1)
-    for base, length in [(0x413D1C28, 0x560), (0x413D228C, 0x240)]:
-        off = 0
-        while off < length:
-            take = min(352, length - off)
-            rounds.append([(base + off, take, desc_for(base + off))]); off += take
-    sibs = [(0x413D2504, 0x40), (0x413D2550, 0x40), (0x413D259C, 0x40), (0x413D2640, 0x40), (0x413D21F4, 0x40)]
-    rounds.append([(b, l, desc_for(b)) for b, l in sibs[:3]])
-    rounds.append([(b, l, desc_for(b)) for b, l in sibs[3:]])
-    rounds.append([(0x40D7BCE0, 0x40, desc_for(0x40D7BCE0))])
-    rounds.append([(0x10015873, 45, desc_for(0x10015873)), (0x3F00F840, 16, desc_for(0x3F00F840))])
-    return rounds
+    """R12-ONLY rounds -> list of per-round entry lists (<=3 entries, <=352B each)."""
+    return [[(0x10015873, 45, desc_for(0x10015873)), (0x3F00F840, 16, desc_for(0x3F00F840))]]
 def self_test() -> int:
     self_test_total = [0]
     fails = [0]
@@ -71,29 +104,52 @@ def self_test() -> int:
         print(("PASS " if ok else "FAIL ") + name)
         if not ok: fails[0] += 1
     chk("tool hash", _sha(open(TOOL, "rb").read()) == TOOL_SHA)
-    chk("go string", GO_REQUIRED == "OWNER-GO-T367-SNAPSHOT2-F0F7174B")
+    chk("go string", GO_REQUIRED == "OWNER-GO-T371-R12")
     chk("offsets above no-write zone", all(o >= RECORD_HI for o in (PLACE_OFF, OUT_OFF, INST_OFF, ZP_HOOK_OFF, BUF_OFF)))
     chk("spans within window", all(lo >= RECORD_HI and hi <= 0x10000 for lo, hi, _ in WRITE_SPANS))
     rounds = split_ranges()
-    tot_bytes = 4 + 64 + 0x560 + 0x240 + 5*0x40 + 0x40 + 45 + 16
-    chk("round count 12 (R2 dependent)", len(rounds) == 12)
-    chk("total bytes 2465 (MMIO status/hit excluded)", tot_bytes == 2465)
+    tot_bytes = sum(l for r in rounds for _, l, _ in r)
+    chk("round count 1 (R12-only, no deref)", len(rounds) == 1)
+    chk("total bytes 61 (MMIO status/hit excluded)", tot_bytes == 61)
     chk("every round <=3 entries and <=352B", all(len(r) <= 3 and sum(l for _, l, _ in r) <= 352 for r in rounds if r))
-    chk("descriptor classes from held L1 map (Normal 0x41315406, MMIO 0x10010417, alias L2-ptr 0x3F006401)", desc_for(0x413D1C28) == 0x41315406 and desc_for(0x10015873) == 0x10010417 and desc_for(0x3F00F840) == 0x3F006401)
+    chk("R12 entries exact (CodeSentry 45B + alias 16B)", rounds == [[(0x10015873, 45, desc_for(0x10015873)), (0x3F00F840, 16, desc_for(0x3F00F840))]])
+    chk("descriptor classes from held L1 map (MMIO 0x10010417, alias L2-ptr 0x3F006401)", desc_for(0x10015873) == 0x10010417 and desc_for(0x3F00F840) == 0x3F006401)
+    def _refuses_cleanly(fn, *args):
+        try:
+            fn(*args)
+        except TableConstructionRefused as e:
+            msg = str(e)
+            return "REFUSED" in msg and "fail-closed" in msg and "before any camera traffic" in msg and len(msg) > 40
+        except KeyError:
+            return False
+        except Exception:
+            return False
+        return False
+    chk("desc_for(NULL 0x0) refuses fail-closed (never KeyError)", _refuses_cleanly(desc_for, 0))
+    chk("desc_for(unmapped VA 0x20000000) refuses fail-closed (never KeyError)", _refuses_cleanly(desc_for, 0x20000000))
+    chk("make_table refuses NULL entry fail-closed (never KeyError)", _refuses_cleanly(make_table, [(0, 4, 0)]))
     man = json.loads(open(os.path.join(PAYLOAD_DIR, "t367_manifest.json")).read())
     code = open(os.path.join(PAYLOAD_DIR, "t367_read_code.bin"), "rb").read()
     chk("code SHA pinned", _sha(code) == man["code_sha"] and len(code) == man["code_len"])
     chk("image lengths are 16B multiples (wr_blocks class)", man["example_len"] % 16 == 0)
     chk("image fits block-rounded span", man["example_len"] <= 432)
-    # T-368 delta: R9's 3-entry padded image is exactly 432 B; the span limit must be 432.
-    chk("R9 padded 432B fits the span limit", 432 <= 432)
+    table, total = make_table(rounds[0])
+    chk("table 48B (12 + 2*12 + 12) and total 61B", len(table) == 48 and total == 61)
+    chk("table terminator is zero word", table[36:] == b"\x00" * 12)
+    TABLE_VA = int(man["table_va"], 16)
+    chk("code tail == table_va (no gap/overlap, table @ 0x40e4f068)", TABLE_VA == 0x40E4EF10 + len(code) and len(code) == 344)
+    img = make_image(code, table, TABLE_VA)
+    chk("single-round image 400B (344 code + 48 table = 392, pad -> 400)", len(img) == 400)
+    chk("single-round image is 16B multiple and <=432 span", len(img) % 16 == 0 and len(img) <= 432)
+    chk("image layout: code prefix + table at table_va", img[:len(code)] == bytes(code) and img[TABLE_VA - 0x40E4EF10:TABLE_VA - 0x40E4EF10 + len(table)] == table)
     print(f"self-test: {self_test_total[0] - fails[0]}/{self_test_total[0]} pass")
     return 0 if fails[0] == 0 else 1
 def dry_run() -> int:
-    print("DRY: 12 invocations (R1 global, R2 descriptor @live VA, R3-6 0x413D1C28, R7-8 0x413D228C, R9-10 siblings, R11 OSD, R12 CodeSentry regs)")
-    print("     each: write image+table -> gadget pop -> payload pop -> capture -> restore")
+    print("DRY: 1 invocation (R12 CodeSentry config: [0x10015873,0x100158A0) 45B + alias [0x3F00F840,0x3F00F850) 16B)")
+    print("     single: write image+table (400B: 344 code + 48 table @ table_va) -> gadget pop -> payload pop -> capture -> restore")
     print("     MMIO INCLUDED (cited firmware readers): region base/size/masks/enable [0x10015873,0x100158A0) + alias [0x3F00F840,0x3F00F850)")
     print("     MMIO EXCLUDED: status/ack [0x10015800] + companion + hit addr/info (no side-effect-free citation; fence needs regions only)")
+    print("     table construction is NULL-hardened: desc_for refuses fail-closed before any camera traffic if a VA's L1 section is absent (never KeyError)")
     return 0
 def main() -> int:
     global SESSION_APPROVED
@@ -112,6 +168,18 @@ def main() -> int:
     code = open(os.path.join(PAYLOAD_DIR, "t367_read_code.bin"), "rb").read()
     if _sha(code) != man["code_sha"]: return _fail("read code SHA pin mismatch; nothing sent", 2)
     TABLE_VA = int(man["table_va"], 16)
+    # Build the single round BEFORE any camera traffic: a NULL/unmapped VA must
+    # refuse here, host-side, never as a KeyError crash after reconnect.
+    try:
+        rounds = split_ranges()
+    except TableConstructionRefused as e:
+        return _fail(f"table construction refused before any camera traffic (nothing sent): {e}", 2)
+    if len(rounds) != 1:
+        return _fail(f"expected 1 R12-only round, got {len(rounds)}; nothing sent", 2)
+    try:
+        make_table(rounds[0])
+    except TableConstructionRefused as e:
+        return _fail(f"table construction refused before any camera traffic (nothing sent): {e}", 2)
     writer = mod._load_writer()
     link = mod.Link(factory=writer.PtpUsb, port_reset=mod._usb_port_reset, log_fn=print)
     SESSION_APPROVED = True
@@ -177,22 +245,16 @@ def main() -> int:
         if not guard(): return _fail("the .brn guard refused; nothing written", 1)
         chosen = jpg_handle()
         if chosen is None: return _fail("no JPG handle", 3)
-        rounds = split_ranges()
         snap = open(snap_path, "wb")
         for ri, entries in enumerate(rounds, 1):
-            if entries is None:
-                # R2: descriptor VA from R1's read (first word of snapshot so far = global value)
-                if not prov["rounds"] or prov["rounds"][0]["status"] != 1:
-                    return _fail("R1 failed; cannot build R2 (INCONCLUSIVE)", 3)
-                live_desc = struct.unpack("<I", open(snap_path, "rb").read(4))[0]
-                entries = [(live_desc, 64, desc_for(live_desc))]
-                print(f"R2 descriptor VA from R1: {live_desc:#010x}")
-            total = sum(l for _, l, _ in entries)
-            table = struct.pack("<3I", 0x52475431, len(entries), total)
-            for b, l, d in entries: table += struct.pack("<3I", b, l, d)
-            table += struct.pack("<3I", 0, 0, 0)
-            img = bytes(code) + b"\x00" * (TABLE_VA - 0x40E4EF10 - len(code)) + table
-            img += b"\x00" * ((-len(img)) % 16)  # pad to 16B multiple (inert tail; walk terminates before it)
+            # R12-only: no deref, no None placeholder. Table/image construction
+            # is NULL-hardened (make_table -> desc_for): an unmapped VA refuses
+            # here, host-side, before any write for this round (never KeyError).
+            try:
+                table, total = make_table(entries)
+                img = make_image(code, table, TABLE_VA)
+            except TableConstructionRefused as e:
+                return _fail(f"R{ri} table construction refused before any write: {e}", 2)
             if len(img) > 432: return _fail(f"R{ri} image {len(img)}B exceeds span", 2)  # T-368 delta: the proven span is 432 B (the block-rounded end)
             if not wr_blocks(INST_OFF, img): return _fail(f"R{ri} image write failed", 3)
             print(f"R{ri}: wrote image {len(img)}B (entries {len(entries)}, {total}B) + readback PASS")
