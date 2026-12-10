@@ -327,12 +327,16 @@ def read_setup(table_entries, fake_reads=None, ttb_words=None):
     img+=b'\x00'*(TABLE_VA-0x40E4EF10-len(img)); img+=table
     mem.load(0x40E4EF10, bytes(img))
     mem.d[0x40E4EB00+0x20]=0x5A5A0000  # payload counter seed (OUT+0x20)
-    # TTBR0 table fake: L1 entries for idx 0x413 (normal) and 0x100 (device)
+    # The fake L1 is GROUNDED IN THE HELD LIVE DUMP (the F99 map,
+    # research/captures/l1-map-complete.json), NOT synthesized to satisfy the payload's
+    # own checks. The 2026-12-09 lesson (attempt-1 on-camera refusal, status 0xE0): the
+    # previous model hand-placed 0x3F00404A at L1[0] and 0x21 at L1[0x10] to satisfy the
+    # payload's old pre-checks -- the same TTBR0-register-vs-L1[0]-content category error --
+    # so 22/22 gates passed while the payload refused on-camera (L1[0] is a fault entry
+    # live). Absent map entries stay 0 (fault), matching the live table.
     TTB=0x3F004000
-    desc={0x413:0x41315406,0x100:0x10010417,0x40D:0x40D15406,0x40B:0x40B15406}
-    for idx,word in desc.items(): mem.d[TTB+idx*4]=word
-    mem.d[TTB+0x40]=0x21  # TTBCR word? payload reads [TTB+0x40] as TTBCR? It reads TTB base word at [TTB]?? payload: ldr r1,[TTB] cmp TTBR0 full; ldr [TTB+0x40] cmp 0x21
-    mem.d[TTB]=0x3F00404A
+    _L1HELD=json.loads(open('research/captures/l1-map-complete.json').read())
+    for k,word in _L1HELD.items(): mem.d[TTB+int(k,16)*4]=int(word)
     if fake_reads:
         for va,w in fake_reads.items():
             for i in range(4): mem.d[va+i]=(w>>(8*i))&0xFF if i<4 else 0

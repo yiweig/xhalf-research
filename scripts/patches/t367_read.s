@@ -25,15 +25,11 @@ read_start:
     ldr r1, [r0, #8]
     cmp r1, #352
     bhi refuse
-    ldr r2, =0x3F00404A
+    ldr r2, =0x3F006401
     ldr r1, =0x3F004000
+    add r1, r1, #0xFC0
     ldr r1, [r1]
     cmp r1, r2
-    bne refuse
-    ldr r1, =0x3F004000
-    add r1, r1, #0x40
-    ldr r1, [r1]
-    cmp r1, #0x21
     bne refuse
     ldr r0, =__TABLE_VA__
     add r0, r0, #12
