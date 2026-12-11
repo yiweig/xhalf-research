@@ -1,22 +1,38 @@
 #!/usr/bin/env python3
-"""T-371 (XHF-605): the R12-ONLY generalized-read snapshot driver - FAIL-CLOSED.
+"""T-380 (XHF-616): the lever-identity dependent-read driver - FAIL-CLOSED.
 
-One session, ONE one-shot read invocation under ONE go string
-(OWNER-GO-T371-R12; the owner's fresh go for the R12-only CodeSentry config
-read, pinned to the UNCHANGED T-367 payload code/example SHAs and this
-driver's re-pin commit). The invocation: write the image (code + declared
-table) via 0x1027 + readback-verify -> merged-gadget pop -> payload pop ->
-capture output -> restore. The payload reads NOTHING outside its declared
-table (descriptor full-word checked per entry; refusal on mismatch). This
-round has no deref and no sequential dependency: its two entries are the
-CodeSentry config [0x10015873, 0x100158A0) 45 B + alias [0x3F00F840,
-0x3F00F850) 16 B (total 61 B). Table construction is NULL-hardened (the
-T-367 R2 crash class): a VA whose L1 section is absent from the held map
-refuses fail-closed before any camera traffic, never as a KeyError.
+One driver invocation = ONE sitting under ONE go string
+(OWNER-GO-T380-IDENTITY, the proposed go string; pinned to the UNCHANGED
+T-367 payload code/example SHAs and this driver commit). The session plan
+covers TWO sittings (control, then lever) under one go; the driver is
+invoked once per sitting with the same go string and a per-sitting log tag
+(--sitting control|lever) that affects ONLY the log header and the output
+filename (build/t380-<sitting>.bin). Nothing camera-facing differs between
+sittings.
+
+Each sitting runs TWO dependent one-shot read invocations: write the image
+(code + declared table) via 0x1027 + readback-verify -> merged-gadget pop
+-> payload pop -> capture output -> restore. The payload reads NOTHING
+outside its declared table (descriptor full-word checked per entry; refusal
+on mismatch). Round 1 is the static slot read: entry (0x40D65428, 4, ...)
+-- the held-L1-map full-word descriptor check as always. Round 2 is the
+dependent key-block read: P = round 1 captured slot word (the first 4 bytes
+of the capture, little-endian); the entry is (P+0x60, 16, ...) built AFTER
+round 1 capture and BEFORE any round-2 camera traffic (no image write, no
+arm, no trigger is sent for round 2 until the entry is built). Table
+construction is NULL-hardened (the T-367 R2 / T-371 crash class): if P is
+0, not 4-aligned, or its L1 section is absent from the held map, the driver
+REFUSES round 2 fail-closed with a readable diagnostic (rc INCONCLUSIVE,
+nothing sent for round 2, the slot restored, the session closed cleanly) --
+never a KeyError, never a crash, never a wild deref. The driver prints the
+raw captured values (the slot word P and the 16 key-block bytes, whose byte
+at +0x0C is [P+0x6C]); interpretation of those raw values (the source->key
+table mapping) is offline work, not the driver.
 
     python3 -I scripts/disassembly/t367_read_driver.py --self-test
-    python3 -I scripts/disassembly/t367_read_driver.py --dry-run
-    python3 -I scripts/disassembly/t367_read_driver.py --run --go OWNER-GO-T371-R12
+    python3 -I scripts/disassembly/t367_read_driver.py --dry-run --sitting control
+    python3 -I scripts/disassembly/t367_read_driver.py --run --go OWNER-GO-T380-IDENTITY --sitting control
+    python3 -I scripts/disassembly/t367_read_driver.py --run --go OWNER-GO-T380-IDENTITY --sitting lever
 """
 from __future__ import annotations
 import argparse, hashlib, importlib.util, json, os, struct, sys, time
@@ -25,7 +41,9 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 TOOL = os.path.join(REPO, "tools", "h12", "sidc-payload.py")
 PAYLOAD_DIR = os.path.join(REPO, "build", "payloads")
 SESSION_APPROVED = False
-GO_REQUIRED = "OWNER-GO-T371-R12"  # T-371 R12-only: the owner's fresh go, pinned to the UNCHANGED payload code f0f7174b... + example 0efbf440... + this re-pin commit
+GO_REQUIRED = "OWNER-GO-T380-IDENTITY"  # T-380 lever-identity dependent read: the proposed go, pinned to the UNCHANGED payload code f0f7174b... + example 0efbf440... + this commit's driver (re-pin on any owner substitution, per the go-pinning rule)
+SLOT_VA = 0x40D65428; KEY_OFF = 0x60; KEY_LEN = 16; KEY_BYTE_OFF = 0x6C
+SITTINGS = ("control", "lever")  # per-sitting log tag: log header + output filename only, nothing camera-facing
 TOOL_SHA = "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3"
 REC_BASE = 0x40E4DF02; RECORD_HI = 0x400; ZP_HOOK_OFF = 0x124A; ZP_WORKER = 0x4005B8C4
 MERGED_GADGET = 0x40002740; ZP_JPG = 0x3801
@@ -93,9 +111,54 @@ def make_image(code, table, table_va):
     img = bytes(code) + b"\x00" * gap + bytes(table)
     img += b"\x00" * ((-len(img)) % 16)
     return img
+def parse_slot_word(data):
+    """Round-1 capture -> P: the first 4 bytes, little-endian (refuses if short)."""
+    if data is None or len(data) < 4:
+        raise TableConstructionRefused("REFUSED dependent table construction: round-1 capture is missing or shorter than 4B, so no slot word P can be read (fail-closed, before any camera traffic)")
+    return struct.unpack("<I", bytes(data[:4]))[0]
+def dependent_entry(p):
+    """Round-2 entry from the runtime slot word P: (P+0x60, 16, desc_for(P+0x60)).
+
+    P is validated before any deref is even declared: NULL, non-integer, not
+    4-aligned, out of 32-bit range, a section absent from the held L1 map
+    (for P or for P+0x60), a 16-B block that would run past 2**32 or cross a
+    1-MB L1 section boundary all raise TableConstructionRefused (fail-closed,
+    before any camera traffic) -- never a KeyError, never a wild deref.
+    P+0x60 keeps P 4-alignment, so the key-block base is 4-aligned whenever
+    P is. The key byte [P+0x6C] is block offset 0x0C.
+    """
+    if not isinstance(p, int) or isinstance(p, bool) or p < 0 or p > 0xFFFFFFFF:
+        raise TableConstructionRefused(f"REFUSED dependent table construction: slot word P {p!r} is not a 32-bit integer VA; no round-2 entry built (fail-closed, before any camera traffic)")
+    if p == 0:
+        raise TableConstructionRefused("REFUSED dependent table construction: NULL slot word P 0x00000000; no round-2 entry built (fail-closed, before any camera traffic)")
+    if p % 4 != 0:
+        raise TableConstructionRefused(f"REFUSED dependent table construction: slot word P 0x{p:08X} is not 4-aligned; no round-2 entry built (fail-closed, before any camera traffic)")
+    desc_for(p)  # P own L1 section must be present in the held map (raises if absent)
+    va = p + KEY_OFF
+    if va > 0xFFFFFFFF or va + KEY_LEN > 0x100000000:
+        raise TableConstructionRefused(f"REFUSED dependent table construction: key-block VA 0x{va:08X} (P+0x60) runs past the 32-bit address space; no round-2 entry built (fail-closed, before any camera traffic)")
+    if (va >> 20) != ((va + KEY_LEN - 1) >> 20):
+        raise TableConstructionRefused(f"REFUSED dependent table construction: key block [0x{va:08X}, +{KEY_LEN}) crosses a 1-MB L1 section boundary; no round-2 entry built (fail-closed, before any camera traffic)")
+    return (va, KEY_LEN, desc_for(va))
+def sitting_output_path(sitting):
+    """build/t380-<sitting>.bin for a valid sitting tag; refuses otherwise."""
+    if sitting not in SITTINGS:
+        raise ValueError(f"REFUSED sitting tag {sitting!r}: must be one of {SITTINGS} (log header + output filename only; fail-closed, before any camera traffic)")
+    return os.path.join(REPO, "build", f"t380-{sitting}.bin")
+def sitting_provenance_path(sitting):
+    """build/t380-<sitting>-provenance.json for a valid sitting tag."""
+    if sitting not in SITTINGS:
+        raise ValueError(f"REFUSED sitting tag {sitting!r}: must be one of {SITTINGS} (log header + output filename only; fail-closed, before any camera traffic)")
+    return os.path.join(REPO, "build", f"t380-{sitting}-provenance.json")
 def split_ranges():
-    """R12-ONLY rounds -> list of per-round entry lists (<=3 entries, <=352B each)."""
-    return [[(0x10015873, 45, desc_for(0x10015873)), (0x3F00F840, 16, desc_for(0x3F00F840))]]
+    """T-380 dependent rounds -> [round-1 entry list, None].
+
+    Round 1 is static: the slot read (SLOT_VA, 4). Round 2 is a None
+    placeholder: its entry is built from round 1 captured slot word P
+    (dependent_entry) after round 1 capture, before any round-2 camera
+    traffic -- it cannot be built here, before the capture exists.
+    """
+    return [[(SLOT_VA, 4, desc_for(SLOT_VA))], None]
 def self_test() -> int:
     self_test_total = [0]
     fails = [0]
@@ -104,16 +167,15 @@ def self_test() -> int:
         print(("PASS " if ok else "FAIL ") + name)
         if not ok: fails[0] += 1
     chk("tool hash", _sha(open(TOOL, "rb").read()) == TOOL_SHA)
-    chk("go string", GO_REQUIRED == "OWNER-GO-T371-R12")
+    chk("go string", GO_REQUIRED == "OWNER-GO-T380-IDENTITY")
     chk("offsets above no-write zone", all(o >= RECORD_HI for o in (PLACE_OFF, OUT_OFF, INST_OFF, ZP_HOOK_OFF, BUF_OFF)))
     chk("spans within window", all(lo >= RECORD_HI and hi <= 0x10000 for lo, hi, _ in WRITE_SPANS))
     rounds = split_ranges()
-    tot_bytes = sum(l for r in rounds for _, l, _ in r)
-    chk("round count 1 (R12-only, no deref)", len(rounds) == 1)
-    chk("total bytes 61 (MMIO status/hit excluded)", tot_bytes == 61)
-    chk("every round <=3 entries and <=352B", all(len(r) <= 3 and sum(l for _, l, _ in r) <= 352 for r in rounds if r))
-    chk("R12 entries exact (CodeSentry 45B + alias 16B)", rounds == [[(0x10015873, 45, desc_for(0x10015873)), (0x3F00F840, 16, desc_for(0x3F00F840))]])
-    chk("descriptor classes from held L1 map (MMIO 0x10010417, alias L2-ptr 0x3F006401)", desc_for(0x10015873) == 0x10010417 and desc_for(0x3F00F840) == 0x3F006401)
+    chk("round count 2 (dependent: R1 static + R2 None placeholder)", len(rounds) == 2)
+    chk("R1 static slot entry exact (0x40D65428, 4)", rounds[0] == [(SLOT_VA, 4, desc_for(SLOT_VA))] and SLOT_VA == 0x40D65428)
+    chk("R2 is the dependent placeholder (built from R1 capture, not here)", rounds[1] is None)
+    chk("descriptor for slot VA from held L1 map (Normal 0x40D15406)", desc_for(SLOT_VA) == 0x40D15406)
+    chk("every static round <=3 entries and <=352B", all(len(r) <= 3 and sum(l for _, l, _ in r) <= 352 for r in rounds if r))
     def _refuses_cleanly(fn, *args):
         try:
             fn(*args)
@@ -128,54 +190,89 @@ def self_test() -> int:
     chk("desc_for(NULL 0x0) refuses fail-closed (never KeyError)", _refuses_cleanly(desc_for, 0))
     chk("desc_for(unmapped VA 0x20000000) refuses fail-closed (never KeyError)", _refuses_cleanly(desc_for, 0x20000000))
     chk("make_table refuses NULL entry fail-closed (never KeyError)", _refuses_cleanly(make_table, [(0, 4, 0)]))
+    chk("parse_slot_word reads the first 4 bytes little-endian", parse_slot_word(struct.pack("<I", 0x40E10000)) == 0x40E10000)
+    chk("dependent_entry P+0x60 arithmetic (0x40E10000 -> 0x40E10060, 16B)", dependent_entry(0x40E10000) == (0x40E10060, 16, desc_for(0x40E10060)))
+    chk("dependent_entry key byte is block offset 0x0C ([P+0x6C] in [P+0x60,16))", KEY_OFF == 0x60 and KEY_LEN == 16 and KEY_BYTE_OFF - KEY_OFF == 0x0C)
+    chk("dependent_entry(NULL P) refuses fail-closed (never KeyError)", _refuses_cleanly(dependent_entry, 0))
+    chk("dependent_entry(unmapped P 0x20000000, section absent) refuses fail-closed", _refuses_cleanly(dependent_entry, 0x20000000))
+    chk("dependent_entry(aligned P with absent section 0x20000004) refuses fail-closed", _refuses_cleanly(dependent_entry, 0x20000004))
+    chk("dependent_entry(misaligned P 0x40E10001, mapped section) refuses fail-closed", _refuses_cleanly(dependent_entry, 0x40E10001))
+    chk("dependent_entry(block crossing a section boundary) refuses fail-closed", _refuses_cleanly(dependent_entry, 0x40EFFF98))
+    chk("sitting tags are control|lever", SITTINGS == ("control", "lever"))
+    chk("sitting output paths build/t380-<sitting>.bin", sitting_output_path("control").endswith(os.path.join("build", "t380-control.bin")) and sitting_output_path("lever").endswith(os.path.join("build", "t380-lever.bin")))
+    def _bad_sitting_refuses():
+        try:
+            sitting_output_path("bogus")
+        except ValueError as e:
+            return "REFUSED" in str(e) and "fail-closed" in str(e)
+        except KeyError:
+            return False
+        return False
+    chk("invalid sitting tag refuses fail-closed (never KeyError)", _bad_sitting_refuses())
     man = json.loads(open(os.path.join(PAYLOAD_DIR, "t367_manifest.json")).read())
     code = open(os.path.join(PAYLOAD_DIR, "t367_read_code.bin"), "rb").read()
     chk("code SHA pinned", _sha(code) == man["code_sha"] and len(code) == man["code_len"])
     chk("image lengths are 16B multiples (wr_blocks class)", man["example_len"] % 16 == 0)
     chk("image fits block-rounded span", man["example_len"] <= 432)
     table, total = make_table(rounds[0])
-    chk("table 48B (12 + 2*12 + 12) and total 61B", len(table) == 48 and total == 61)
-    chk("table terminator is zero word", table[36:] == b"\x00" * 12)
+    chk("R1 table 36B (12 + 1*12 + 12) and total 4B", len(table) == 36 and total == 4)
+    chk("R1 table terminator is zero word", table[24:] == b"\x00" * 12)
+    table2, total2 = make_table([dependent_entry(0x40E10000)])
+    chk("R2 table 36B (12 + 1*12 + 12) and total 16B", len(table2) == 36 and total2 == 16)
+    chk("R2 table terminator is zero word", table2[24:] == b"\x00" * 12)
     TABLE_VA = int(man["table_va"], 16)
     chk("code tail == table_va (no gap/overlap, table @ 0x40e4f068)", TABLE_VA == 0x40E4EF10 + len(code) and len(code) == 344)
     img = make_image(code, table, TABLE_VA)
-    chk("single-round image 400B (344 code + 48 table = 392, pad -> 400)", len(img) == 400)
-    chk("single-round image is 16B multiple and <=432 span", len(img) % 16 == 0 and len(img) <= 432)
+    chk("R1 image 384B (344 code + 36 table = 380, pad -> 384)", len(img) == 384)
+    img2 = make_image(code, table2, TABLE_VA)
+    chk("R2 image 384B (344 code + 36 table = 380, pad -> 384)", len(img2) == 384)
+    chk("both round images are 16B multiples and <=432 span", len(img) % 16 == 0 and len(img) <= 432 and len(img2) % 16 == 0 and len(img2) <= 432)
     chk("image layout: code prefix + table at table_va", img[:len(code)] == bytes(code) and img[TABLE_VA - 0x40E4EF10:TABLE_VA - 0x40E4EF10 + len(table)] == table)
+    chk("R2 image layout: code prefix + dependent table at table_va", img2[:len(code)] == bytes(code) and img2[TABLE_VA - 0x40E4EF10:TABLE_VA - 0x40E4EF10 + len(table2)] == table2)
     print(f"self-test: {self_test_total[0] - fails[0]}/{self_test_total[0]} pass")
     return 0 if fails[0] == 0 else 1
-def dry_run() -> int:
-    print("DRY: 1 invocation (R12 CodeSentry config: [0x10015873,0x100158A0) 45B + alias [0x3F00F840,0x3F00F850) 16B)")
-    print("     single: write image+table (400B: 344 code + 48 table @ table_va) -> gadget pop -> payload pop -> capture -> restore")
-    print("     MMIO INCLUDED (cited firmware readers): region base/size/masks/enable [0x10015873,0x100158A0) + alias [0x3F00F840,0x3F00F850)")
-    print("     MMIO EXCLUDED: status/ack [0x10015800] + companion + hit addr/info (no side-effect-free citation; fence needs regions only)")
-    print("     table construction is NULL-hardened: desc_for refuses fail-closed before any camera traffic if a VA's L1 section is absent (never KeyError)")
+def dry_run(sitting=None) -> int:
+    tag = sitting if sitting in SITTINGS else "control|lever"
+    print(f"DRY (T-380 sitting={tag}): 1 sitting = 2 dependent invocations (R1 static slot read + R2 dependent key-block read)")
+    print("     per sitting: reconnect -> .brn guard -> R1 -> R2 (dependent) -> capture both -> restore+verify -> close")
+    print("     R1: entry (0x40D65428, 4, desc_for(0x40D65428)); image 384B (344 code + 36 table @ table_va 0x40e4f068)")
+    print("     R2: P = R1 captured slot word (first 4B LE); entry (P+0x60, 16, desc_for(P+0x60)); image 384B (same shape)")
+    print("     R2 construction is after R1 capture, before any R2 camera traffic; NULL/misaligned/unmapped P refuses fail-closed (rc INCONCLUSIVE, nothing sent for R2, slot restored, session closed cleanly)")
+    print("     the driver prints the raw slot word P and the 16 key-block bytes (key byte at block +0x0C = [P+0x6C]); interpretation is offline")
+    print("     the --sitting tag affects only this log header and build/t380-<sitting>.bin; nothing camera-facing differs between sittings")
+    print("     table construction is NULL-hardened: desc_for refuses fail-closed before any camera traffic if a VA L1 section is absent (never KeyError)")
     return 0
 def main() -> int:
     global SESSION_APPROVED
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run", action="store_true"); ap.add_argument("--go", default="")
+    ap.add_argument("--sitting", default=None, help="per-sitting log tag: control|lever (log header + output filename only)")
     ap.add_argument("--self-test", action="store_true"); ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     if args.self_test: return self_test()
-    if args.dry_run: return dry_run()
+    if args.dry_run: return dry_run(args.sitting)
     if not args.run:
         print(__doc__); print("PLAN ONLY - no live run."); return 0
     if args.go != GO_REQUIRED: return _fail("--go does not match the snapshot go string; nothing sent", 2)
+    if args.sitting not in SITTINGS:
+        return _fail(f"--sitting must be one of {SITTINGS} (log tag + output filename only); nothing sent", 2)
+    print(f"T380 sitting={args.sitting} (log tag only; nothing camera-facing differs between sittings)")
     mod = _load_module()
     if _sha(open(TOOL, "rb").read()) != TOOL_SHA: return _fail("tool hash mismatch; nothing sent", 2)
     man = json.loads(open(os.path.join(PAYLOAD_DIR, "t367_manifest.json")).read())
     code = open(os.path.join(PAYLOAD_DIR, "t367_read_code.bin"), "rb").read()
     if _sha(code) != man["code_sha"]: return _fail("read code SHA pin mismatch; nothing sent", 2)
     TABLE_VA = int(man["table_va"], 16)
-    # Build the single round BEFORE any camera traffic: a NULL/unmapped VA must
-    # refuse here, host-side, never as a KeyError crash after reconnect.
+    # Build round 1 BEFORE any camera traffic: a NULL/unmapped VA must refuse
+    # here, host-side, never as a KeyError crash after reconnect. Round 2 is
+    # NOT built here -- its entry depends on round 1 captured slot word and is
+    # built after that capture, before any round-2 camera traffic.
     try:
         rounds = split_ranges()
     except TableConstructionRefused as e:
         return _fail(f"table construction refused before any camera traffic (nothing sent): {e}", 2)
-    if len(rounds) != 1:
-        return _fail(f"expected 1 R12-only round, got {len(rounds)}; nothing sent", 2)
+    if len(rounds) != 2 or rounds[1] is not None:
+        return _fail(f"expected 2 dependent rounds (R1 static + R2 placeholder), got {len(rounds)}; nothing sent", 2)
     try:
         make_table(rounds[0])
     except TableConstructionRefused as e:
@@ -237,19 +334,48 @@ def main() -> int:
     def restore_and_verify():
         ok, back = mod._zp_restore(io, print)
         print("RESTORE+VERIFY: " + ("PASS" if ok else "FAIL")); return ok
-    snap_path = os.path.join(REPO, "build", "t367-snapshot.bin")
-    prov = {"rounds": [], "ranges": []}
+    snap_path = sitting_output_path(args.sitting)
+    prov_path = sitting_provenance_path(args.sitting)
+    prov = {"sitting": args.sitting, "rounds": [], "ranges": []}
+    captures = []
     try:
-        link.reconnect("the T-367 snapshot round: open a session")
+        link.reconnect(f"the T-380 lever-identity sitting={args.sitting}: open a session")
         guarded_at[0] = io.generation()
         if not guard(): return _fail("the .brn guard refused; nothing written", 1)
         chosen = jpg_handle()
         if chosen is None: return _fail("no JPG handle", 3)
         snap = open(snap_path, "wb")
         for ri, entries in enumerate(rounds, 1):
-            # R12-only: no deref, no None placeholder. Table/image construction
-            # is NULL-hardened (make_table -> desc_for): an unmapped VA refuses
-            # here, host-side, before any write for this round (never KeyError).
+            if entries is None:
+                # R2 (dependent): build the key-block entry from round 1
+                # captured slot word P -- AFTER round 1 capture, BEFORE any
+                # round-2 camera traffic (nothing is written/armed/triggered
+                # for round 2 until this construction succeeds).
+                if len(captures) < 1:
+                    restore_and_verify()
+                    try: snap.close()
+                    except Exception: pass
+                    json.dump(prov, open(prov_path, "w"), indent=1)
+                    print("R2 REFUSED (INCONCLUSIVE, fail-closed): no round-1 capture to build the dependent entry from; nothing sent for round 2; slot restored, session closed cleanly")
+                    return 3
+                p = None
+                try:
+                    p = parse_slot_word(captures[0])
+                    entries = [dependent_entry(p)]
+                except TableConstructionRefused as e:
+                    print(f"R2 REFUSED (INCONCLUSIVE, fail-closed): {e}")
+                    print("R2: slot word P = " + (f"0x{p:08X}" if p is not None else "unreadable") + "; nothing sent for round 2 (no image write, no arm, no trigger)")
+                    restore_and_verify()
+                    try: snap.close()
+                    except Exception: pass
+                    json.dump(prov, open(prov_path, "w"), indent=1)
+                    print(f"SNAPSHOT INCONCLUSIVE: 1/2 rounds captured, snapshot at {snap_path}")
+                    return 3
+                print(f"R2: slot word P from R1 capture = 0x{p:08X} (raw R1 bytes {captures[0].hex()})")
+                print(f"R2: dependent key-block entry [0x{entries[0][0]:08X}, +{KEY_LEN}) desc 0x{entries[0][2]:08X} (= P+0x60)")
+            # Table/image construction is NULL-hardened (make_table ->
+            # desc_for): an unmapped VA refuses here, host-side, before any
+            # write for this round (never KeyError).
             try:
                 table, total = make_table(entries)
                 img = make_image(code, table, TABLE_VA)
@@ -298,13 +424,18 @@ def main() -> int:
                 return 3
             data = read_data(total)
             if data is None: restore_and_verify(); return _fail(f"R{ri} capture failed", 3)
-            snap.write(data); snap.flush()
+            snap.write(data); snap.flush(); captures.append(data)
             if not restore_and_verify(): return _fail(f"R{ri} restore failed", 1)
             prov["rounds"].append({"round": ri, "entries": [[hex(b), l, hex(d)] for b, l, d in entries], "status": 1, "sha": _sha(data)})
             print(f"R{ri}: CAPTURED {total}B status=1 sha={_sha(data)[:16]}...")
+            if ri == 1:
+                print(f"R1: slot word P (raw {total}B) = {data.hex()} -> P = 0x{parse_slot_word(data):08X}")
+            if ri == 2:
+                print(f"R2: key block (raw {total}B) = {data.hex()}")
+                print(f"R2: key byte at [P+0x6C] (block +0x0C) = 0x{data[KEY_BYTE_OFF - KEY_OFF]:02X} (raw, uninterpreted)")
         snap.close()
-        json.dump(prov, open(os.path.join(REPO, "build", "t367-snapshot-provenance.json"), "w"), indent=1)
-        print(f"SNAPSHOT COMPLETE: {prov['rounds'].__len__()} rounds, snapshot at {snap_path}")
+        json.dump(prov, open(prov_path, "w"), indent=1)
+        print(f"SNAPSHOT COMPLETE (sitting={args.sitting}): {prov['rounds'].__len__()} rounds, snapshot at {snap_path}")
         print("REMINDER: power-cycle to clear. Nothing stays armed (hook restored each round).")
         return 0
     finally:
