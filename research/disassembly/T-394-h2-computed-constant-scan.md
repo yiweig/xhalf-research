@@ -174,7 +174,9 @@ then pairs them; the intermediate counts are deterministic and pinned in
 `movw #0x15`, 9 `movw #0x1B` and 23 `movt #0xF000` sites are in `.data`,
 `.rodata`, `.symtab`, `.rel.debug_info`, `.debug_info`, `.debug_loc`, raw
 firmware blobs, or the `Image` data area; **none is in `.text`**. The full list
-is in §A.
+is in §A. The four final pattern hits (all `0x8201` sites) are printed by the
+script with 32-byte context excerpts; the 46 exact-immediate sites are the
+intermediate instruction census, listed in Appendix A with their sections.
 
 ### 3.2 Pairs, `sub #6`, and the `0x1B` literal form — zero
 
