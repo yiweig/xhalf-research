@@ -241,15 +241,17 @@ function plus `(+N more)`; JSON `matched_strings` carries up to the index's
    `BX`/`BLX Rn` and tail-call (`B`) edges are absent. `halusbBulkDataRx` has
    0 recorded callers because its address is loaded from a literal pool.
    **"No callers" is not "never called."**
-2. **38.5% byte coverage.** 5,736,433 of 14,910,464 bytes are inside an
-   indexed extent; 125,216 `BL`-shaped sites lie outside every record and are
+2. **50.35% byte coverage.** 7,506,725 of 14,910,464 bytes are inside an
+   indexed extent (all ranges of every body; the entry ranges alone are
+   38.47%); 75,745 `BL`-shaped sites lie outside every record and are
    unattributed. A `string` hit labelled `no indexed function` is normal in
-   data/rodata regions, not an error.
+   data/rodata regions, not an error. A site can also be *inside a function*
+   yet outside its entry range: use `record["ranges"]` (T-376).
 3. **String attribution is literal-pool-only.** `string_ref` needs an
    `LDR rX, [pc, #imm]` inside the extent whose pool word equals the string
    start VA. `MOVW/MOVT`, computed addresses and strings loaded by other
-   registers are missed. The index caps at **8 strings per record**; 4,508
-   strings were dropped across 564 truncated records, so a record showing
+   registers are missed. The index caps at **8 strings per record**; 9,260
+   strings were dropped across 799 records holding 8, so a record showing
    exactly 8 may reference more.
 4. **String census floor is 4 printable bytes.** Shorter standalone runs are
    not enumerated (terms shorter than 4 still match inside longer runs).

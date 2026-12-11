@@ -464,6 +464,12 @@ def _print_func_record(rec: dict, matched_va: int) -> None:
             _fmt_off(rec["file_offset"] if rec["file_offset"] is not None else 0),
         )
     )
+    ranges = rec.get("ranges") or [[rec["va"], rec["end_va"]]]
+    if len(ranges) > 1:
+        print("  ranges      %d (va/end_va above describe the entry range)"
+              % len(ranges))
+        for start, end in ranges:
+            print("    [%s, %s)" % (_fmt_va(start), _fmt_va(end)))
     print("  name        %s" % (rec.get("name") or ""))
     print("  layer       %s  subsystem=%s" % (rec.get("source"), rec.get("subsystem")))
     if rec.get("name_source"):
@@ -484,9 +490,18 @@ def _print_func_record(rec: dict, matched_va: int) -> None:
     else:
         print("  limitation  none recorded")
     if matched_va != rec["va"]:
+        inside = None
+        for position, (start, end) in enumerate(
+            rec.get("ranges") or [[rec["va"], rec["end_va"]]]
+        ):
+            if start <= matched_va < end:
+                inside = position
+                break
         print(
-            "  note        requested VA %s is +0x%X inside the record entry"
-            % (_fmt_va(matched_va), matched_va - rec["va"])
+            "  note        requested VA %s is +0x%X inside the record entry "
+            "(range %s)"
+            % (_fmt_va(matched_va), matched_va - rec["va"],
+               inside if inside is not None else "?")
         )
 
 
@@ -511,11 +526,18 @@ def cmd_func(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
         matched_va = _parse_va(target, parser)
         record = index.by_addr(matched_va)
         if record is None:
+            cov_meta = (index.meta.get("header") or {}).get("coverage") or {}
+            fraction = cov_meta.get("code_fraction")
+            coverage_text = (
+                "%.2f%% of the image" % (100.0 * fraction)
+                if isinstance(fraction, float)
+                else "an unstated fraction of the image"
+            )
             raise CliFailure(
                 "no indexed function contains VA %s in %s (the VA is inside the "
-                "slice but outside every indexed extent; coverage is 38.5%% of "
-                "the image -- try 'locate' or 'refs')"
-                % (_fmt_va(matched_va), index.relpath)
+                "slice but outside every indexed extent; coverage is %s -- try "
+                "'locate' or 'refs')"
+                % (_fmt_va(matched_va), index.relpath, coverage_text)
             )
         total = 1
         shown = [record]
@@ -530,6 +552,7 @@ def cmd_func(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
         "file_offset": None,
         "end_va": None,
         "size": None,
+        "ranges": [],
         "name": None,
         "name_source": None,
         "source": None,
@@ -554,6 +577,7 @@ def cmd_func(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
                 "file_offset": rec["file_offset"],
                 "end_va": rec["end_va"],
                 "size": rec["size"],
+                "ranges": [list(r) for r in (rec.get("ranges") or [])],
                 "name": rec.get("name") or "",
                 "name_source": rec.get("name_source"),
                 "source": rec.get("source"),

@@ -964,6 +964,19 @@ class FunctionIndex:
                 )
         self._records = normalized
         self._starts = [rec["va"] for rec in normalized]
+        # T-376: containment is over every range of every record, not only the
+        # entry-containing range.  (start, end, record index), sorted.
+        self._ranges = []
+        for position, rec in enumerate(normalized):
+            for range_start, range_end in rec["ranges"]:
+                self._ranges.append((range_start, range_end, position))
+        self._ranges.sort()
+        self._range_starts = [item[0] for item in self._ranges]
+        running = 0
+        self._range_prefix_max_end = []
+        for _start, end, _position in self._ranges:
+            running = max(running, end)
+            self._range_prefix_max_end.append(running)
         running = 0
         self._prefix_max_end = []
         for rec in normalized:
@@ -1014,10 +1027,71 @@ class FunctionIndex:
         else:
             file_offset = _as_int(file_offset, where + ".file_offset")
 
+        # T-376 optional multi-range extent list.  Absent in schema-1 indexes,
+        # where the single [va, end_va) extent is the whole body.
+        raw_ranges = record.get("ranges")
+        if raw_ranges is None:
+            ranges = [(va, end)]
+        else:
+            if not isinstance(raw_ranges, (list, tuple)):
+                raise ArtifactError(
+                    "function index %s: %s.ranges must be a list"
+                    % (self.path, where)
+                )
+            ranges = []
+            for position, item in enumerate(raw_ranges):
+                label = "%s.ranges[%d]" % (where, position)
+                if not isinstance(item, (list, tuple)) or len(item) != 2:
+                    raise ArtifactError(
+                        "function index %s: %s must be a two-element list"
+                        % (self.path, label)
+                    )
+                range_start = _as_int(item[0], label + "[0]")
+                range_end = _as_int(item[1], label + "[1]")
+                if not (0 <= range_start <= 0xFFFFFFFF):
+                    raise ArtifactError(
+                        "function index %s: %s start is not 32-bit"
+                        % (self.path, label)
+                    )
+                if not (0 < range_end <= 0x100000000):
+                    raise ArtifactError(
+                        "function index %s: %s end is out of range"
+                        % (self.path, label)
+                    )
+                if range_end <= range_start:
+                    raise ArtifactError(
+                        "function index %s: %s has end <= start" % (self.path, label)
+                    )
+                ranges.append((range_start, range_end))
+            if not ranges:
+                raise ArtifactError(
+                    "function index %s: %s.ranges is empty" % (self.path, where)
+                )
+            ranges.sort()
+            for (s1, e1), (s2, _e2) in zip(ranges, ranges[1:]):
+                if s2 < e1:
+                    raise ArtifactError(
+                        "function index %s: %s.ranges overlap at 0x%X"
+                        % (self.path, where, s2)
+                    )
+            if not any(s <= va < e for s, e in ranges):
+                raise ArtifactError(
+                    "function index %s: %s.ranges has no range containing the "
+                    "entry VA 0x%X" % (self.path, where, va)
+                )
+            entry_end = next(e for s, e in ranges if s <= va < e)
+            if entry_end != end:
+                raise ArtifactError(
+                    "function index %s: %s end_va 0x%X is not the end of the "
+                    "entry-containing range (0x%X)"
+                    % (self.path, where, end, entry_end)
+                )
+
         out = dict(record)
         out["va"] = va
         out["end_va"] = end
         out["size"] = end - va
+        out["ranges"] = [[s, e] for s, e in ranges]
         out["file_offset"] = file_offset
         out["name"] = str(record.get("name") or "")
         out["name_source"] = record.get("name_source")
@@ -1071,16 +1145,17 @@ class FunctionIndex:
     def by_addr(self, va: int) -> dict[str, Any] | None:
         """The innermost indexed function containing ``va`` (end-exclusive).
 
-        Returns ``None`` when the VA is outside every record.  Overlapping
-        records are resolved to the one with the greatest start <= ``va``.
+        Returns ``None`` when the VA is outside every record.  Containment is
+        over every range in ``record["ranges"]``; overlapping ranges are
+        resolved to the one with the greatest start <= ``va``.
         """
         addr = _as_int(va, "va")
-        i = bisect.bisect_right(self._starts, addr) - 1
+        i = bisect.bisect_right(self._range_starts, addr) - 1
         while i >= 0:
-            record = self._records[i]
-            if record["va"] <= addr < record["_end"]:
-                return self._public(record)
-            if self._prefix_max_end[i] <= addr:
+            range_start, range_end, position = self._ranges[i]
+            if range_start <= addr < range_end:
+                return self._public(self._records[position])
+            if self._range_prefix_max_end[i] <= addr:
                 break
             i -= 1
         return None

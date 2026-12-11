@@ -458,6 +458,7 @@ public class ExportFunctions extends GhidraScript {
             Address entry = f.getEntryPoint();
             long rangeStart = -1, rangeEnd = -1;
             int ranges = 0;
+            StringBuilder rangeLines = new StringBuilder();
             AddressRangeIterator it = body.getAddressRanges();
             while (it.hasNext()) {
                 AddressRange r = it.next();
@@ -467,6 +468,11 @@ public class ExportFunctions extends GhidraScript {
                     rangeStart = r.getMinAddress().getOffset();
                     rangeEnd = r.getMaxAddress().getOffset() + 1;
                 }
+                // T-376: record EVERY address range, not only the entry range.
+                rangeLines.append("R\t").append(Long.toHexString(entry.getOffset()))
+                        .append("\t").append(Long.toHexString(r.getMinAddress().getOffset()))
+                        .append("\t").append(Long.toHexString(r.getMaxAddress().getOffset() + 1))
+                        .append("\t").append(ranges - 1).append("\n");
             }
             if (rangeStart < 0) { rangeStart = entry.getOffset(); rangeEnd = entry.getOffset() + 1; }
             String flags = "";
@@ -474,6 +480,7 @@ public class ExportFunctions extends GhidraScript {
             if (f.isExternal()) flags += "X";
             if (ranges > 1) flags += "N";
             if (entry.getOffset() % 4 != 0) flags += "M";
+            pw.print(rangeLines.toString());
             pw.println("F\t" + Long.toHexString(body.getMinAddress().getOffset())
                     + "\t" + Long.toHexString(body.getMaxAddress().getOffset() + 1)
                     + "\t" + Long.toHexString(entry.getOffset())
@@ -615,6 +622,28 @@ def strings_for_extent(extent_start, extent_end, lit_sites, string_starts):
     return strings, truncated
 
 
+def strings_for_ranges(ranges, lit_sites, string_starts):
+    """Strings referenced by literal pools inside ANY of a record's ranges."""
+    site_vas = [entry[0] for entry in lit_sites]
+    seen = set()
+    for extent_start, extent_end in ranges:
+        position = bisect.bisect_left(site_vas, extent_start)
+        while position < len(lit_sites):
+            site_va, value = lit_sites[position]
+            if site_va >= extent_end:
+                break
+            text = string_starts.get(value) if value is not None else None
+            if text is not None:
+                seen.add(text)
+            position += 1
+    strings = sorted(seen)
+    truncated = 0
+    if len(strings) > MAX_STRINGS_PER_FUNCTION:
+        truncated = len(strings) - MAX_STRINGS_PER_FUNCTION
+        strings = strings[:MAX_STRINGS_PER_FUNCTION]
+    return strings, truncated
+
+
 def call_targets(sites, intervals):
     """Resolve direct-call sites to indexed function entries.
 
@@ -660,6 +689,7 @@ def _maybe_int(value):
 def parse_ghidra_export(path):
     meta = {}
     functions = []
+    range_map = {}
     with open(path, "r", encoding="utf-8") as handle:
         for raw in handle:
             line = raw.rstrip("\n")
@@ -668,6 +698,12 @@ def parse_ghidra_export(path):
             parts = line.split("\t")
             if parts[0] == "META" and len(parts) >= 3:
                 meta[parts[1]] = parts[2]
+                continue
+            if parts[0] == "R" and len(parts) >= 4:
+                # T-376: "R\t<entry>\t<range_start>\t<range_end>\t<index>"
+                range_map.setdefault(int(parts[1], 16), []).append(
+                    (int(parts[2], 16), int(parts[3], 16))
+                )
                 continue
             if parts[0] != "F" or len(parts) < 10:
                 continue
@@ -686,6 +722,11 @@ def parse_ghidra_export(path):
             )
     if not functions:
         raise SystemExit("Ghidra export %s contains no function records" % path)
+    for rec in functions:
+        rec["ranges"] = sorted(range_map.get(rec["va"], []))
+        if not rec["ranges"]:
+            # An older export without R lines still parses: one entry range.
+            rec["ranges"] = [(rec["range_start"], rec["range_end"])]
     functions.sort(key=lambda rec: (rec["va"], rec["range_start"]))
     return meta, functions
 
@@ -832,17 +873,16 @@ def build_index(*, slice_name, version, ghidra_export, ghidra_home, run_ghidra_f
     misaligned_records = 0
     for fn in ghidra_functions:
         va = fn["va"]
-        start = fn["range_start"]
-        end = fn["range_end"]
         if "M" in fn["flags"]:
             misaligned_records += 1
         # The blanket caveat for every disassembler record is stated once in the
         # header; per-record limitations carry only what is specific to that body.
         limitations = []
-        if fn["range_count"] > 1:
+        if len(fn["ranges"]) > 1:
             limitations.append(
-                "Ghidra body has %d address ranges; extent is the range containing "
-                "the entry" % fn["range_count"]
+                "Ghidra body has %d address ranges; record.ranges lists every range "
+                "and va/end_va/size describe the entry-containing range"
+                % len(fn["ranges"])
             )
         if fn["body_min"] < va:
             limitations.append(
@@ -856,19 +896,36 @@ def build_index(*, slice_name, version, ghidra_export, ghidra_home, run_ghidra_f
             )
         # A Ghidra range that swallows another function entry is over-extended:
         # truncate at that entry and keep the original end in the limitation.
-        position = bisect.bisect_right(entries_sorted, va)
-        if position < len(entries_sorted) and entries_sorted[position] < end:
-            limitations.append(
-                "Ghidra range extends to 0x%X; extent truncated at the next "
-                "function entry 0x%X" % (end, entries_sorted[position])
-            )
-            end = entries_sorted[position]
-            truncated_records += 1
-        if end <= va:
+        ranges = []
+        for range_start, range_end in fn["ranges"]:
+            end = range_end
+            position = bisect.bisect_right(entries_sorted, range_start)
+            while position < len(entries_sorted):
+                candidate = entries_sorted[position]
+                if candidate == va or candidate <= range_start:
+                    position += 1
+                    continue
+                if candidate >= end:
+                    break
+                limitations.append(
+                    "Ghidra range [0x%X,0x%X) truncated at the next function "
+                    "entry 0x%X" % (range_start, end, candidate)
+                )
+                end = candidate
+                truncated_records += 1
+                break
+            if end <= range_start:
+                continue
+            ranges.append((range_start, end))
+        if not ranges:
             continue
+        entry_range = next(
+            ((s, e) for s, e in ranges if s <= va < e), ranges[0]
+        )
         records[va] = {
             "va": va,
-            "end_va": end,
+            "end_va": entry_range[1],
+            "ranges": ranges,
             "name": fn["name"],
             "name_source": "Ghidra 12.1.4 auto-analysis function name",
             "subsystem": None,
@@ -876,7 +933,7 @@ def build_index(*, slice_name, version, ghidra_export, ghidra_home, run_ghidra_f
             "confidence": "disassembler",
             "limitations": sorted(set(limitations)),
         }
-        ghidra_intervals.append((start, end, va))
+        ghidra_intervals.extend((s, e, va) for s, e in ranges)
 
     ghidra_index = IntervalIndex(ghidra_intervals) if ghidra_intervals else None
     seed_unresolved = []
@@ -898,7 +955,15 @@ def build_index(*, slice_name, version, ghidra_export, ghidra_home, run_ghidra_f
             record["confidence"] = "validated"
             record["limitations"] = sorted(set(record["limitations"]) | set(limitations))
             if end_va is not None and end_va > va:
+                if len(record.get("ranges", ())) > 1:
+                    record["limitations"] = sorted(
+                        set(record["limitations"])
+                        | {"validated extent [0x%X,0x%X) overrides the Ghidra "
+                           "multi-range body; record.ranges is the validated extent"
+                           % (va, end_va)}
+                    )
                 record["end_va"] = end_va
+                record["ranges"] = [(va, end_va)]
             seed_matched += 1
             continue
 
@@ -922,6 +987,7 @@ def build_index(*, slice_name, version, ghidra_export, ghidra_home, run_ghidra_f
         records[va] = {
             "va": va,
             "end_va": extent_end,
+            "ranges": [(va, extent_end)],
             "name": name,
             "name_source": name_source,
             "subsystem": subsystem,
@@ -947,6 +1013,7 @@ def build_index(*, slice_name, version, ghidra_export, ghidra_home, run_ghidra_f
             records[va] = {
                 "va": va,
                 "end_va": end_va,
+                "ranges": [(va, end_va)],
                 "name": "prologue_%08X" % va,
                 "name_source": "prologue-shaped word (push {..., lr}); heuristic only",
                 "subsystem": None,
@@ -963,7 +1030,11 @@ def build_index(*, slice_name, version, ghidra_export, ghidra_home, run_ghidra_f
     # ---- Phase B: derive strings + direct call edges from raw bytes --------
     ordered = sorted(records.values(), key=lambda rec: rec["va"])
     intervals = IntervalIndex(
-        [(rec["va"], rec["end_va"], rec["va"]) for rec in ordered]
+        [
+            (range_start, range_end, rec["va"])
+            for rec in ordered
+            for range_start, range_end in rec["ranges"]
+        ]
     )
     lit_sites = ldr_literal_sites(blob)
     string_starts = {blob.va_base + off: text for off, text in slice_.strings(4)}
@@ -982,8 +1053,8 @@ def build_index(*, slice_name, version, ghidra_export, ghidra_home, run_ghidra_f
         for callee_va in callee_set:
             edge_pairs.add((rec["va"], callee_va))
             callers.setdefault(callee_va, set()).add(rec["va"])
-        strings, truncated = strings_for_extent(
-            rec["va"], rec["end_va"], lit_sites, string_starts
+        strings, truncated = strings_for_ranges(
+            rec["ranges"], lit_sites, string_starts
         )
         rec["strings"] = strings
         strings_truncated_total += truncated
@@ -1006,6 +1077,7 @@ def build_index(*, slice_name, version, ghidra_export, ghidra_home, run_ghidra_f
                 "file_offset": rec["va"] - blob.va_base,
                 "end_va": end,
                 "size": end - rec["va"],
+                "ranges": [[s, e] for s, e in rec["ranges"]],
                 "name": rec["name"],
                 "name_source": rec["name_source"],
                 "strings": sorted(set(rec["strings"])),
@@ -1035,7 +1107,21 @@ def build_index(*, slice_name, version, ghidra_export, ghidra_home, run_ghidra_f
             total += current_end - current_start
         return total
 
-    body_bytes = union_bytes([(rec["va"], rec["end_va"]) for rec in out_records])
+    body_bytes = union_bytes(
+        [(s, e) for rec in out_records for s, e in rec["ranges"]]
+    )
+    entry_range_bytes = union_bytes(
+        [(rec["va"], rec["end_va"]) for rec in out_records]
+    )
+    multi_range_records = sum(1 for rec in out_records if len(rec["ranges"]) > 1)
+    non_entry_range_sites = 0
+    for site_va, _target in edges:
+        owner = intervals.find(site_va)
+        if owner is None:
+            continue
+        owner_record = records[owner[2]]
+        if not (owner_record["va"] <= site_va < owner_record["end_va"]):
+            non_entry_range_sites += 1
     source_counts = {}
     for rec in out_records:
         source_counts[rec["source"]] = source_counts.get(rec["source"], 0) + 1
@@ -1102,9 +1188,10 @@ def build_index(*, slice_name, version, ghidra_export, ghidra_home, run_ghidra_f
                 "seed_entries_failed": _maybe_int(ghidra_meta.get("seed_failed")),
                 "records_truncated_at_next_entry": truncated_records,
                 "extent_rule": (
-                    "extent is the single Ghidra address range containing the "
-                    "entry point, truncated at the next Ghidra function entry if "
-                    "one lies inside that range"
+                    "record.ranges lists every Ghidra address range (each truncated "
+                    "at the next Ghidra function entry inside it); va/end_va/size "
+                    "describe the range containing the entry point. Callers, "
+                    "callees, strings and byte coverage are derived over all ranges."
                 ),
             },
             "heuristic": {
@@ -1122,7 +1209,11 @@ def build_index(*, slice_name, version, ghidra_export, ghidra_home, run_ghidra_f
             "functions": len(out_records),
             "slice_bytes": slice_.size,
             "code_bytes_union": body_bytes,
+            "code_bytes_entry_ranges_union": entry_range_bytes,
+            "code_bytes_non_entry_ranges": body_bytes - entry_range_bytes,
             "code_fraction": round(body_bytes / slice_.size, 6),
+            "multi_range_functions": multi_range_records,
+            "bl_sites_in_non_entry_ranges": non_entry_range_sites,
             "functions_with_strings": sum(1 for rec in out_records if rec["strings"]),
             "functions_with_callers": sum(1 for rec in out_records if rec["callers"]),
             "direct_call_edges": len(edge_pairs),
@@ -1146,8 +1237,10 @@ def build_index(*, slice_name, version, ghidra_export, ghidra_home, run_ghidra_f
             "that equal an ASCII string start VA (>=4 printable bytes). MOVW/MOVT "
             "and computed string addresses are not covered.",
             "Record extents are Ghidra bodies, validated report ranges, or "
-            "prologue-to-next-prologue spans; non-contiguous bodies are noted per "
-            "record but stored as one [va,end_va) extent.",
+            "prologue-to-next-prologue spans. A Ghidra body with several address "
+            "ranges keeps all of them in record.ranges; va/end_va/size describe the "
+            "entry-containing range only, so use record.ranges for containment. A "
+            "validated seed that pins an explicit end stores that single extent.",
             "subsystem is a coarse report-derived area label from the seed list "
             "only; it is NOT module ownership and is null for disassembler and "
             "heuristic records.",
@@ -1217,10 +1310,18 @@ def check_index(path, sample_size=20):
         if rec["file_offset"] < 0 or rec["end_va"] > blob.va_base + blob.size:
             failures.append("%s extent leaves the slice" % where)
             continue
-        sites = [(s, t) for s, t in edges if rec["va"] <= s < rec["end_va"]]
+        ranges = [(s, e) for s, e in rec.get("ranges", [(rec["va"], rec["end_va"])])]
+        if not any(s <= rec["va"] < e for s, e in ranges):
+            failures.append("%s has no range containing its entry" % where)
+        if not ranges:
+            failures.append("%s has an empty range list" % where)
+        entry_end = next((e for s, e in ranges if s <= rec["va"] < e), None)
+        if entry_end is not None and entry_end != rec["end_va"]:
+            failures.append("%s end_va is not the entry-range end" % where)
+        sites = [(s, t) for s, t in edges if any(a <= s < b for a, b in ranges)]
         callee_set, _non_entry = call_targets(sites, intervals)
-        strings, _truncated = strings_for_extent(
-            rec["va"], rec["end_va"], lit_sites, string_starts
+        strings, _truncated = strings_for_ranges(
+            ranges, lit_sites, string_starts
         )
         if set(callee_set) != set(rec["callees"]):
             failures.append("%s callees differ: index=%s recomputed=%s"
