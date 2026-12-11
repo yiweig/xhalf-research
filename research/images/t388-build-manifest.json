@@ -1,0 +1,266 @@
+{
+  "app_slice_equals_container_p7": true,
+  "builder": {
+    "path": "scripts/images/t388_build_candidate.py",
+    "sha256": "477ebdeaea3af8023c75326add594986dcb2ead791d542f7b3c7d55d20b5a59a"
+  },
+  "correction_word": {
+    "new_value": "0x03b26176",
+    "old_value": "0x03b263c0",
+    "range": [
+      "0x000001fc",
+      "0x00000200"
+    ],
+    "sum_after_recompute_impl_a": "0x00000000",
+    "sum_after_recompute_impl_b": "0x00000000"
+  },
+  "diff_map": [
+    {
+      "candidate_bytes": "7661",
+      "class": "container correction word (P0 sanctioned exception)",
+      "declared_field": [
+        "0x000001fc",
+        "0x00000200"
+      ],
+      "end": "0x000001fe",
+      "size": 2,
+      "start": "0x000001fc",
+      "stock_bytes": "c063"
+    },
+    {
+      "candidate_bytes": "6903",
+      "class": "the 2-byte AUTO POWER OFF ID edit (APP part P7)",
+      "declared_field": [
+        "0x09bc0a94",
+        "0x09bc0a96"
+      ],
+      "end": "0x09bc0a96",
+      "size": 2,
+      "start": "0x09bc0a94",
+      "stock_bytes": "1f01"
+    }
+  ],
+  "edit": {
+    "app_file_offset": "0x00bdcd74",
+    "app_va": "0x40bdcd74",
+    "container_range": [
+      "0x09bc0a94",
+      "0x09bc0a96"
+    ],
+    "new_bytes": "6903",
+    "new_u16": 873,
+    "old_bytes": "1f01",
+    "old_u16": 287
+  },
+  "f117_roundtrip": {
+    "fresh_subprocess": {
+      "last_line": [
+        "PASS rebuilt image build/images/T-339-stock-roundtrip-rebuild.dat sha256=3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68"
+      ],
+      "path": "scripts/images/t339_roundtrip.py",
+      "returncode": 0,
+      "status": "PASS"
+    },
+    "in_memory": {
+      "equals_stock": true,
+      "parts": [
+        {
+          "end": "0x00000200",
+          "name": "P0_container_header",
+          "role": "512-byte SUNP BURN FILE header (control block)",
+          "sha256": "9e3118a4754c020b5ae09d9d818ecd4d0bb34e08e679fbb572a02f563d75c6f3",
+          "size": 512,
+          "start": "0x00000000"
+        },
+        {
+          "end": "0x000a2c00",
+          "name": "P1_updater_code",
+          "role": "UPD updater code, frozen in all four versions",
+          "sha256": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976",
+          "size": 666112,
+          "start": "0x00000200"
+        },
+        {
+          "end": "0x000a3c00",
+          "name": "P2_hdr1",
+          "role": "HDR1 slot: medium geometry + stage-control fields",
+          "sha256": "561cf7699f396b2f369cd50e9f58e823f645412e3ab9f8740f4e875aefcc130b",
+          "size": 4096,
+          "start": "0x000a2c00"
+        },
+        {
+          "end": "0x000a3d20",
+          "name": "P3_hdr2",
+          "role": "HDR2 preamble: 2 XOR-0x7A volume records",
+          "sha256": "69edc5231a0305051c75fe796caafb47f1213fc93ade35b69b0b869cca0444ac",
+          "size": 288,
+          "start": "0x000a3c00"
+        },
+        {
+          "end": "0x078a3d20",
+          "name": "P4_volume_A",
+          "role": "FAT16 volume A (RO_RES resource volume)",
+          "sha256": "2d693dbf7bf96aed2f5455bf3af39381f59071691d879ab364518051f5fcb05f",
+          "size": 125829120,
+          "start": "0x000a3d20"
+        },
+        {
+          "end": "0x082a3d20",
+          "name": "P5_volume_B",
+          "role": "FAT16 volume B (USER_RES user volume)",
+          "sha256": "b8827f21b399642484767a357ba0dfb67403bc6b5eb4ed40aceb73ada65eba89",
+          "size": 10485760,
+          "start": "0x078a3d20"
+        },
+        {
+          "end": "0x08fe3d20",
+          "name": "P6_linux_raw_image",
+          "role": "firstburn geometry + zImage + SquashFS",
+          "sha256": "9207675155ecad52f9167105bdb2cdd9f630e37edee4afdf1a85a34d456f4783",
+          "size": 13893632,
+          "start": "0x082a3d20"
+        },
+        {
+          "end": "0x09e1c120",
+          "name": "P7_app_image",
+          "role": "APP image (Firmware1 source)",
+          "sha256": "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
+          "size": 14910464,
+          "start": "0x08fe3d20"
+        },
+        {
+          "end": "0x09e1ca70",
+          "name": "P8_hdr3",
+          "role": "HDR3: 21 resource paths (backup/verify list)",
+          "sha256": "7cd46e1ea118be690550c095a5f74b2aeb80fa1b1d2465e953fe279ae0442ff3",
+          "size": 2384,
+          "start": "0x09e1c120"
+        },
+        {
+          "end": "0x09e1d16a",
+          "name": "P9_drampar3v",
+          "role": "DRAMPAR3V parameter block",
+          "sha256": "97cc52ee2732967b8d8e4a0ac38ae44e4589120cf716ac39446f73e8e1f8858a",
+          "size": 1786,
+          "start": "0x09e1ca70"
+        },
+        {
+          "end": "0x09e1d66a",
+          "name": "P10_trailer",
+          "role": "0x500 trailer (outside the checksum domain)",
+          "sha256": "5dba09a03aa61629638f6a861da21910d83674777a86dd222c29af6ebb9d69c3",
+          "size": 1280,
+          "start": "0x09e1d16a"
+        }
+      ],
+      "reassembled_sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68"
+    }
+  },
+  "input_container": {
+    "path": "firmware/original/2.00/FPUPDATE.DAT",
+    "sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+    "sha256sums": "firmware/original/2.00/SHA256SUMS (line verified)",
+    "size": 165795434
+  },
+  "input_slices": {
+    "app": {
+      "path": "firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin",
+      "pinned": "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
+      "sha256": "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
+      "size": 14910464,
+      "status": "present, matches pin"
+    },
+    "upd": {
+      "path": "firmware/extracted/2.00/updater_0x000200-0x0A2C00.bin",
+      "pinned": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976",
+      "sha256": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976",
+      "size": 666112,
+      "status": "present, matches pin"
+    }
+  },
+  "linear": "XHF-624",
+  "output": {
+    "deployable_name": false,
+    "git_ignored": true,
+    "path": "build/images/T-388-auto-power-off-on-candidate.dat",
+    "sha256": "4f99be999d861cbad15020d79832c06233d72bd52a57c817580e6189bce71907",
+    "size": 165795434
+  },
+  "protected_regions": {
+    "P0_header_except_correction_word": {
+      "identical": true,
+      "range": [
+        "0x0",
+        "0x1fc"
+      ],
+      "size": 508
+    },
+    "P10_trailer": {
+      "identical": true,
+      "range": [
+        "0x9e1d16a",
+        "0x9e1d66a"
+      ],
+      "size": 1280
+    },
+    "P1_updater_code_UPD": {
+      "identical": true,
+      "range": [
+        "0x200",
+        "0xa2c00"
+      ],
+      "size": 666112
+    },
+    "P2_hdr1": {
+      "identical": true,
+      "range": [
+        "0xa2c00",
+        "0xa3c00"
+      ],
+      "size": 4096
+    },
+    "P3_hdr2": {
+      "identical": true,
+      "range": [
+        "0xa3c00",
+        "0xa3d20"
+      ],
+      "size": 288
+    },
+    "P8_hdr3": {
+      "identical": true,
+      "range": [
+        "0x9e1c120",
+        "0x9e1ca70"
+      ],
+      "size": 2384
+    }
+  },
+  "task": "T-388",
+  "title": "first candidate modified image: AUTO POWER OFF option 6 OFF -> ON",
+  "verdict": "PASS \u2014 candidate built; diff is exactly the declared 3-class set",
+  "verifier": {
+    "checksum_loop": "0x40000474..0x4000049C (ldrb byte sum over sectors bounded by AD8)",
+    "consequence_for_this_edit": "No image-side verifier field is recomputed for this 2-byte APP edit. The only recomputed container field is 0x1FC. The validator must drive the ACTUAL check at 0x40000338 over stock and candidate (with the captured header state and a byte-flip negative control inside a summed region) and confirm the edit yields the same verdict as stock.",
+    "container_checksum": "the 32-bit additive sum over [0, u32@0x10), correction word 0x1FC (recomputed here)",
+    "coverage_note": "Static emulation of 0x40000338 with the captured NAND-header state (bit1=0; +0x0C=0x40000, +0x14=0x31B, +0x1C=0xE38400 -> AD8=0x200) shows the byte-sum loop is not entered (its sector-index condition is never met), and the fixed regions the record attributes to the in-image sum are [0x40E37C00,0x40E38274) (the 0x674-byte bootstrap blob) and [0x1F0,0x200). The edit at 0xBDCD74 is outside all of them.",
+    "entry_point": "0x40000338",
+    "entry_point_note": "The APP's in-slice 'backdoor image' verifier, entered on every handoff from the +0x200 trampoline at 0x4000022C (checkpoint 3 \u00a73.5; T-336 \u00a73.2).",
+    "first_stage_load_sum": "the :DEF_FW2 arm's 16-bit sum over the loaded APP vs the op-4-supplied expected value (checkpoint 3 \u00a73.5); device-side, not a container-image field.",
+    "gate": "0x4000081C",
+    "gate_note": "Derives AD0/AD4/AD8/ADC from the NAND reserved-header words at 0x3F00000C/0x14/0x1C (bit 1 of [0x10004054] selects the +0x14/+0x1C vs +0x18/+0x20 pair) and stores them to RUNTIME RAM 0x40000AD0..0x40000ADC. These are not image bytes.",
+    "image_side_candidate_stored_checksum": {
+      "compared_word_file_offset": "0x00000B94",
+      "compared_word_va": "0x40000B94",
+      "note": "Reached only on the non-sentinel path at 0x40000580..0x4000059C (computed uxth(r7) vs this table word). The table is recorded by T-119 \u00a77 as RUNTIME-INITIALISED, and its consumer hook table 0x40000BC0 is all zero in the image.",
+      "stock_value": "0x00008e05",
+      "table_base_file_offset": "0x00000B00",
+      "table_base_va": "0x40000B00"
+    },
+    "installed_image_checksum": "the updater computes a per-chunk 16-bit sum and stores checksum/metadata in the NAND reserved-block header at flash time (op 3; T-339 \u00a74.1). Device-side, recomputed by the updater, not a container-image field.",
+    "runtime_accumulator": {
+      "note": "AD0/AD4/AD8/ADC, written by the gate 0x4000081C; ADC is the checksum accumulator. RAM, not image.",
+      "range": "0x40000AD0..0x40000ADC"
+    }
+  }
+}
