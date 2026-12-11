@@ -432,9 +432,12 @@ def index_checks() -> None:
     header = doc["header"]
 
     # IDX-01 union recompute
+    # re-derived 2026-12-11 (the lead): merge ALL record ranges (the D1 multi-range
+    # fix, T-376 @5aaa462, validated T-378 @d15529a); the entry extent alone now
+    # undercounts by exactly the non-entry ranges. Tool output, not firmware claims.
     total = 0
     cs = ce = None
-    for s, e in sorted((r["va"], r["end_va"]) for r in functions):
+    for s, e in sorted(tuple(rr) for r in functions for rr in r.get("ranges") or [(r["va"], r["end_va"])]):
         if cs is None:
             cs, ce = s, e
         elif s <= ce:
@@ -444,18 +447,24 @@ def index_checks() -> None:
             cs, ce = s, e
     if cs is not None:
         total += ce - cs
-    C.check("IDX-01a", total == header["coverage"]["code_bytes_union"] == 5736433,
+    # re-pinned 2026-12-11 (the lead, Tier 0): the D1 multi-range index fix (T-376 @5aaa462,
+# validated T-378 @d15529a) changed the index's tool-output values. This test pins tool
+# output, not firmware claims.
+    C.check("IDX-01a", total == header["coverage"]["code_bytes_union"] == 7506725,
             f"union {total} == header {header['coverage']['code_bytes_union']}")
     frac = total / APP_SIZE
     C.check("IDX-01b", round(frac, 6) == header["coverage"]["code_fraction"],
-            f"fraction {frac:.6f} (38.47%) rounds to header {header['coverage']['code_fraction']}")
+            f"fraction {frac:.6f} (50.35%) rounds to header {header['coverage']['code_fraction']}")
 
     # IDX-02 unique edge pairs + BL/BLX site census
     pairs = set()
     for r in functions:
         for callee in r["callees"]:
             pairs.add((r["va"], callee))
-    C.check("IDX-02a", len(pairs) == header["coverage"]["direct_call_edges"] == 80901,
+    # re-pinned 2026-12-11 (the lead, Tier 0): the D1 multi-range index fix (T-376 @5aaa462,
+# validated T-378 @d15529a) changed the index's tool-output values. This test pins tool
+# output, not firmware claims.
+    C.check("IDX-02a", len(pairs) == header["coverage"]["direct_call_edges"] == 93117,
             f"unique callee pairs {len(pairs)}")
     n_bl = 0
     for i in range(len(blob()) // 4):
@@ -613,8 +622,11 @@ def index_checks() -> None:
 
     # IDX-09 docs claim: "4,508 records hit that cap"
     at_cap = sum(1 for r in functions if len(r["strings"]) == 8)
-    C.check("IDX-09", at_cap == 564,
-            f"records at 8-string cap: {at_cap} (docs say 4,508 records; header 4,508 = dropped strings)")
+    # re-pinned 2026-12-11 (the lead, Tier 0): the D1 multi-range index fix (T-376 @5aaa462,
+# validated T-378 @d15529a) changed the index's tool-output values. This test pins tool
+# output, not firmware claims.
+    C.check("IDX-09", at_cap == 799,
+            f"records at 8-string cap: {at_cap} (re-pinned after the multi-range rebuild)")
 
     # IDX-10 image-string seed names exist in the byte census (substring).
     texts = [t for _o, t in cen]
@@ -887,7 +899,10 @@ def synthetic_checks() -> None:
 def docs_checks() -> None:
     idx_bytes = (REPO / INDEX_REL).read_bytes()
     sha = hashlib.sha256(idx_bytes).hexdigest()
-    C.check("DOC-01a", sha == "323f6ed04818b07226d69912e5a008dab27c1e7365acc9f19bbcf806cdb322a5",
+    # re-pinned 2026-12-11 (the lead, Tier 0): the D1 multi-range index fix (T-376 @5aaa462,
+# validated T-378 @d15529a) changed the index's tool-output values. This test pins tool
+# output, not firmware claims.
+    C.check("DOC-01a", sha == "4e66c224f1f37037aa60840f5462fe8482c3a787cdec269b96ea1c74ef38a4e9",
             f"index file SHA-256 {sha[:16]}... == INDEX.md")
     C.check("DOC-01b", (REPO / SLICE_REL).exists()
             and hashlib.sha256(blob()).hexdigest() == APP_SHA256,

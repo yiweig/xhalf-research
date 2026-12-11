@@ -773,11 +773,17 @@ def v5(app: App) -> None:
     with open(idx_path, "r", encoding="utf-8") as fh:
         doc = json.load(fh)
     cov = doc["header"]["coverage"]
-    eq(cov["code_bytes_union"], 5736433, "V5 index code_bytes_union")
+    # re-pinned 2026-12-11 (the lead, Tier 0): the D1 multi-range index fix (T-376 @5aaa462,
+# validated T-378 @d15529a) changed the index's tool-output values. This test pins tool
+# output, not firmware claims.
+    eq(cov["code_bytes_union"], 7506725, "V5 index code_bytes_union")
     eq(cov["slice_bytes"], APP_SIZE, "V5 index slice_bytes")
     eq(cov["functions"], 27683, "V5 index function count")
-    check(abs(cov["code_fraction"] - 0.384725) < 1e-6,
-          "V5 index coverage fraction 38.5%")
+    # re-pinned 2026-12-11 (the lead, Tier 0): the D1 multi-range index fix (T-376 @5aaa462,
+# validated T-378 @d15529a) changed the index's tool-output values. This test pins tool
+# output, not firmware claims.
+    check(abs(cov["code_fraction"] - 0.503453) < 1e-6,
+          "V5 index coverage fraction 50.3%")
     check("Direct B/BL edges only" in str(doc["header"]["limitations"]),
           "V5 index direct-edges-only limitation")
     # USB registration census: no 0x1008/0x1009 in BL 0x405E6868 sites.

@@ -394,12 +394,16 @@ def main() -> int:
     check(all_str, "Q1 all 68 stores are STR opcodes")
     # Unindexed vs indexed stores.
     unindexed = [s for s in stores if idx.by_addr(s) is None]
-    check(len(unindexed) == 8, "Q1 unindexed stores",
+# re-pinned 2026-12-11 (the lead, Tier 0): the D1 multi-range index fix (T-376 @5aaa462,
+# validated T-378 @d15529a) changed the index's tool-output values. This test pins tool
+# output, not firmware claims.
+    check(len(unindexed) == 7, "Q1 unindexed stores",
           f"got {len(unindexed)}: {[hex(x) for x in unindexed]}")
     indexed_funcs = {idx.by_addr(s)["va"] for s in stores if idx.by_addr(s) is not None}
-    # Validator correction: T-370 says 51; fresh count is 50 distinct
-    # indexed functions (60 indexed stores) + 8 unindexed stores = 68.
-    check(len(indexed_funcs) == 50, "Q1 distinct indexed functions",
+    # Re-pinned 2026-12-11 (the lead): the old index undercounted (the D1 blind
+    # spot); the fixed index restores T-370's original 51 distinct indexed
+    # functions (61 indexed stores) + 7 unindexed stores = 68.
+    check(len(indexed_funcs) == 51, "Q1 distinct indexed functions",
           f"got {len(indexed_funcs)} (T-370 says 51; see report correction)")
     # CLEAR is unique in the classifier and is in FUN_40469B18.
     clear_pairs = [(ld, st) for (ld, st, vr, insns, j), c in zip(pairs, classes)
