@@ -459,3 +459,211 @@ manual discriminator (T-344 §6(ii)) remains the next step; a live read is not n
 test the L2 mechanism.
 
 *Offline, read-only. The lead owns canonical grades and the Linear record.*
+
+---
+
+# 6. Follow-up (2026-12-11, after the STEP-3 diff landed): the SNAP2 closure, the "table" lead, and the complete candidate set
+
+**Task continuation under XHF-611.** Same slice, index and tooling as §1–§5; new script
+`tests/t376-followup_candidates.py` (exit 0, 0 failures; every cited word re-read).
+Reproduce with `.venv/bin/python3 tests/t376-followup_candidates.py`. The diff agent's
+report `research/disassembly/T-376-diff-side-angle.md` @ `131ed42` is the input for Q2;
+its claims are cited, not assumed.
+
+## 6.0 Verdicts
+
+| Q | Answer | Grade |
+|---|---|---|
+| **1. Does the SNAP2 candidate reach the SAME draw?** | **No, in the direct branch graph.** Depth-8 closure from `0x4044520C` (`DrawPreviewInfo`) = 31 functions; from the SNAP2 arm roots = 264; from each of the five `[node+0x20]` callbacks = 297–325; from `SnapOneHold_Create` = 471. **None contains `PB_DrawFilmSimuFilter 0x405621D4`, `FUN_40561F64`, the FSIM drawer `0x402294D4`, `FilmFilterSubLcdDrawer 0x4022AAFC`, or the sub-LCD selector `0x4022A5A4`.** The L2 arm reaches `PB_DrawFilmSimuFilter` only because it calls it **directly** (`BL` @`0x4041CD7C`), not through a BFS. | **CONFIRMED-scoped** (direct B/BL/BLX-imm/Bcond to exact entries, depth 8; indirect/computed/data-installed callbacks are blind spots) |
+| **2. Is `0x4020F100…` a 4-word-stride pointer table, and is `0x4020F168` the registration?** | **The region is not a table — it is `FUN_4020E240`'s literal pool.** 104 `LDR`-literal sites inside `[0x4020E240,0x4020F0F8)` read slots in `[0x4020F0F8,0x4020F238)`; no word anywhere equals `0x4020F100`, no `ADR` targets the region, and `0x4020F168` is loaded by `ldr r2,[pc,#0x990]` @`0x4020E7D0`. **But the registration is real**: the loaded pointer is stored into a fixed BSS view node at `str r2,[r4,#0x5DC]` @`0x4020E7D8` (node base `0x412C3708`, field `0x412C3728`). | **CONFIRMED bytes** |
+| **2b. Does the chain reach the FSIM draw, and from which value source?** | **Yes, the same FSIM drawer — from a different value source.** `FUN_4022AAFC` → `FUN_4022A5A4` reads `psViewEffect` (`0x40D65418`): `[+9]` (`nMenuFilmFilter`) = 0 → `[+6]` (`nFilmSimulationSelect`) switch 0..9 → tail `0x402294D4` (FSIM); `[+9]` = 1 → `[+7]` (`nXFilterSelect`) map `0x10..0x23` → tail `0x402298E0` (FT1); else → `0x4022A338`. **No `FUN_40561F64`, no `[buf+0x1A0]` gate, no zeroed local buffer.** Selector index 0 → FSIM index 0 = `PRO.PNG` (Provia). | **CONFIRMED bytes; "this is the review's draw" UNKNOWN** |
+| **3. The complete candidate set** | Five candidates can produce a Provia sub-LCD icon on some path; only one (A) is evidenced on a review-style path, and its lever identity remains UNKNOWN. Two are the same live-config drawer installed at `[node+0x20]` of film-menu nodes. See §6.3. | per-row |
+
+## 6.1 Q1 — the SNAP2 and `[node+0x20]` closures (depth 8)
+
+**Method.** Direct branch graph over the whole slice: every A32 `B`/`BL`/`BLX(imm)`/
+conditional-branch word (`xhalf.branch_target`) whose target is an **exact** indexed entry,
+attributed to the containing record (`by_addr`), then BFS depth 8. This is stronger than
+the index's `callees` field (which is BL/BLX only) and is stated as such. 23,288 functions
+have ≥1 such edge.
+
+| Root(s) | Visited | Any of the five targets? |
+|---|---|---|
+| `0x4044520C` (`DrawPreviewInfo`, the SNAP2 arm's call) | 31 | **none** |
+| SNAP2 arm roots (`0x4000CC48`, `0x4015BBB0`, `0x4023226C`, `0x4043C4D4`, `0x4049F690`, `0x4044520C`) | 264 | **none** |
+| `SnapOneHold_Create 0x404A04F8` | 471 | **none** |
+| `0x4059F110` | 325 | **none** |
+| `0x405A5454` | 297 | **none** |
+| `0x405A5878` | 297 | **none** |
+| `0x405A7E98` | 297 | **none** |
+| `0x4059F178` | 325 | **none** |
+
+Targets: `0x405621D4` (`PB_DrawFilmSimuFilter`), `0x40561F64` (converter), `0x402294D4`
+(FSIM drawer), `0x4022AAFC` (`FilmFilterSubLcdDrawer`), `0x4022A5A4` (sub-LCD selector).
+The SNAP2 arm does call `DrawPreviewInfo` (`BL 0x4044520C` @`0x404204CC`), but that
+function's closure is a preview-info/OSD path, not the film drawers.
+
+**Interpretation.** If the physical lever produces `MSG_KEY_SNAP2`, the held bytes give no
+direct path from that arm to the same film-sim draw as the L2 arm. The L2 arm's draw is a
+**direct call inside the arm**, so a BFS from the arm's *roots* would also miss it — the
+result above is about the SNAP2 side, not a claim that the two arms are identical.
+**Scoped negative:** no direct branch path at depth 8; a data-installed callback inside the
+SNAP2 view (the very mechanism §6.2 finds for the menu nodes) would not appear. This is
+exactly why Q2 matters.
+
+## 6.2 Q2 — the diff lead: literal pool vs node registration
+
+### 6.2.1 The region `0x4020F0F8..0x4020F238` is a literal pool
+
+| Test | Result |
+|---|---|
+| raw 4-byte word equal to `0x4020F100` anywhere in the slice | **0** |
+| `ADR` (`add/sub rX,pc,#imm`) targeting `[0x4020F0F8,0x4020F238)` | **0** |
+| `LDR`-literal sites (inside `FUN_4020E240`) whose pool address is in the region | **104** |
+| the specific word `0x4020F168` | loaded by `ldr r2,[pc,#0x990]` @`0x4020E7D0` |
+| previous function's end | `pop {r4-r8,sb,sl,fp,pc}` @`0x4020F0F4`; next function starts `0x4020F23C` |
+
+So the diff report's "4-word-strided table of code pointers" is not a table: it is the
+**literal pool of `FUN_4020E240`**, consumed slot by slot. This is the same pattern as
+T-370 §3.1 (`0x404E40A8` was `FUN_404E3C80`'s literal pool, not a table). **DETECTED
+(region contents) / CONFIRMED (mechanism).**
+
+### 6.2.2 The registration is a node constructor's stores into fixed BSS
+
+`FUN_4020E240` loads `r4 = 0x412C314C` (pool `0x4020F0FC`; a BSS UI object) and builds a
+**view node** at `0x412C3708` (`r4+0x5BC`):
+
+| Field | Address | Value | Source |
+|---|---|---|---|
+| node ID `+0` | `0x412C3708` (`r4+0x5BC`) | `0x200E` | `movw r3,#0x200e` @`0x4020E798` |
+| `+4` | `0x412C370C` | 3 | `0x4020E7A0` |
+| `+8` | `0x412C3710` | `psViewEffect->[+9]` | `0x4020E7AC-…` |
+| `+0x14` | `0x412C371C` | `0x412C3158` (object+0xC) | `0x4020E7F0` |
+| `+0x18` | `0x412C3720` | `0x412C3708` (self) | `0x4020E7EC` |
+| `+0x1C` | `0x412C3724` | **`0x402121E4`** | `0x4020E7CC` |
+| **`+0x20`** | **`0x412C3728`** | **`0x4022AAFC` (FilmFilterSubLcdDrawer)** | **`str r2,[r4,#0x5DC]` @`0x4020E7D8`** |
+| `+0x24` | `0x412C372C` | **`0x4021C8F0`** (`ViewMenuHandlerIQFilmSimulationFilter`) | `0x4020E7E4` |
+
+`FUN_40211F40` (`[0x40211F40,0x4021214C)`) builds a second node at `0x412C3D8C`
+(`r4+0xC40`, ID `0x20AA`), with `[node+0x1C] = 0x40211EC0`, **`[node+0x20] = 0x40208CB0`**
+(`str r3,[r4,#0xC60]` @`0x40211FAC`, loaded from pool `0x40212160` @`0x40211FA4`), and
+`[node+0x24] = 0x4021A654`; a second element block follows at `object+0xC8C..` with a
+`0x20AB` ID at `+0xC98` (its own fields were not mapped here).
+`FUN_4021218C` (`EnterViewMenuFilmSimuFilter`) calls the view pusher `FUN_40451438`
+(`0x402121BC`), which writes `*0x413B5B94` (`str r0,[r3,#8]` with `r3 = 0x413B5B8C`
+@`0x40451440`) — i.e. the film-menu node is pushed as the current view.
+
+**This is the `[node+0x20]` registration the hunt predicted, in concrete form:** a
+constructor writes a static code pointer into a fixed BSS node's `+0x20`, the node is
+pushed into `0x413B5B94` on menu entry, and `FUN_404E3BAC` dispatches `[node+0x20]` with
+`blx`. It is *not* runtime-computed; it is a constructor + BSS store. The node-layout
+mapping (`+0x5BC` = node+0, `+0x5DC` = node+0x20) is **PROVISIONAL**; the store addresses
+and values are **CONFIRMED**. Only two film-drawer addresses are installed as data words
+anywhere in the image — `0x4022AAFC` @`0x4020F168` and `0x40208CB0` @`0x40212160` — so
+this census is complete for the drawer set.
+
+### 6.2.3 The drawer chain and its value source
+
+`FUN_40208CB0` (`ViewMenuFilmSimuFilterDrawer`) reads `[[0x413B5B94]+0x28]` and calls `FUN_4022AAFC`
+(`0x40208D20`); `FUN_4022AAFC` sets OSD layer `0x14` (`0x4022AB14` → `0x401FF9D4`) and
+calls `FUN_4022A5A4` (`0x4022AB30`). `FUN_4022A5A4` reads `psViewEffect` (`0x40D65418`,
+`0x4022A5A8`) and branches on `[+9]` (`nMenuFilmFilter`):
+
+| `[+9]` | Field read | Mapping | Tail call |
+|---|---|---|---|
+| 0 | `[+6]` `nFilmSimulationSelect` | jump table `0x4022A5EC` (0..9); index 0 → `r1=0`; 1..7 → `r1=1..7`; 8 → nested `[+3]` switch; 9 → `r1=0xC` | `b 0x402294D4` (FSIM) @`0x4022A634` |
+| 1 | `[+7]` `nXFilterSelect` | `0x10..0x23` → `0x4022A7E8` jump table (18 entries) | `b 0x402298E0` (FT1) @`0x4022A9EC` |
+| other | — | — | `b 0x4022A338` @`0x4022AAC8` |
+
+So the chain reaches the **same FSIM icon drawer** as the L2 arm (§2) for
+`nFilmSimulationSelect` 0..9, and index 0 draws `PRO.PNG` (Provia). **The value source is
+the live configuration (`psViewEffect`), not the photo's PB info** (`*(0x40E0F51C)+0x5E`);
+it does **not** run `FUN_40561F64`, does **not** use a local buffer, and has **no
+`[+0x1A0] == 0x29` gate**. The L2 mechanism and this chain can both produce Provia, for
+different reasons: a failed/unset photo-derived conversion (A) vs a live config of 0 (B/C).
+
+### 6.2.4 `FUN_402297E0` and the diff's "no indexed caller"
+
+With the fixed index, `FUN_402297E0` (`ViewMenuOsdSubFilmMenuDraw2`) has **one indexed
+direct caller, `FUN_402111C0`** (`View_PreviewInfoFilmSimulationFilter2`,
+`0x40445250 → 0x402111C0`), and `FUN_402111C0` is called by `FUN_40445250`
+(`DrawPreviewInfoSimple`, `0x403FFD54`). The diff report's "no indexed direct caller" was
+true for the old index only (another D1-class gap). The function itself is an **OSD menu
+icon draw** on layer `0x14` (`0x401FA4E8`/`0x401FA5F4`, `0x41317ADC`), using no
+FSIM/FT1 resource; it is not the film-sim icon draw.
+
+## 6.3 Q3 — the complete candidate set for the lever-review sub-LCD draw
+
+Every held-byte path that can put a film-sim/filter icon on the sub-LCD, with what is
+proven, whether it can show Provia, where a fix would sit, and whether that site meets the
+owner's standing requirements (**executes only on the review path; never at boot or in the
+update menu**).
+
+| # | Path (call site) | Value source | Can show Provia? | Grade | Fix site | Owner requirement |
+|---|---|---|---|---|---|---|
+| **A** | **L2 arm direct** `BL 0x405621D4` @`0x4041CD7C` (local 0x1AC-byte context) | photo PB info `*(0x40E0F51C)+0x5E` via `FUN_40561F64`; gate `[buf+0x1A0]==0x29` **fails** (buffer 0) | **YES, unconditionally** (index 0 → PRO) | **CONFIRMED bytes**; lever identity **UNKNOWN** | the arm's context at `0x4041CD7C`: set `[sp+0x2EC]=0x29` or pass a real PB context | **boot: PASS** (message-triggered arm; no boot caller of the dispatcher was found). **update: no link found (PROVISIONAL — the APP update-menu path was not traced). review-only: UNKNOWN** (depends on L2=review) |
+| **B** | **IQ film-simulation filter node** `[0x412C3728] = 0x4022AAFC`, installed by `FUN_4020E240` @`0x4020E7D8`; dispatch `[0x413B5B94]→[+0x20]` | live `psViewEffect[+9]/[+6]` | **YES if live config = 0** (index 0 → PRO) | installation **CONFIRMED**; review reachability **UNKNOWN** | the node's `+0x20` or `FUN_4022A5A4`'s field read | boot/update: **no boot/update entry found** (entered by the IQ menu handler `0x4021C8F0`); review-only: **FAIL** — a shared menu node; a fix here affects the IQ film menu |
+| **C** | **Film-sim menu node** `[0x412C3D8C+0x20] = 0x40208CB0`, installed by `FUN_40211F40` @`0x40211FAC`; pushed by `EnterViewMenuFilmSimuFilter` @`0x402121BC` | live `psViewEffect` via `0x4022AAFC→0x4022A5A4` | **YES if live config = 0** | installation + push **CONFIRMED**; review reachability **UNKNOWN** | node `+0x20` (0x40208CB0) or the selector | boot/update: **no boot/update entry found** (entered by `EnterViewMenuFilmSimuFilter`); review-only: **FAIL** — the ViewMenu film-sim menu |
+| **D** | **FilmCamModeDrawer** `FUN_404B25B0` → `FUN_4022A5A4` (callers `0x404B2A04…`) | live `psViewEffect` | **YES if live config = 0** | call **CONFIRMED** (index + T-343); review reachability **UNKNOWN** | `FUN_4022A5A4` or the FilmCamMode call | boot/update: no boot entry found; review-only: **FAIL** — FilmCamMode screen |
+| **E** | **Normal playback** `PB_DrawFilmSimuFilter` callers `FUN_4046017C` (`PbMenuRatingOsdPhotoInfoDisp`), `FUN_40562460` (`PB_UpdatePhotoInfoDisp`) | real PB info; converter defaults to 0 if `[+6] != 0x8000` or `[+0x5E]` unmatched | **YES if the photo field is 0/unmatched** | callers **CONFIRMED**; not review | inside those functions | review-only: **FAIL** (playback/menu) |
+| **F** | **BT pairing menu** fixed callbacks `0x404E05DC`/`0x404E014C` → `0x402294D4` index 0 | constant 0 | **YES (fixed PRO)** | **CONFIRMED** (T-370 §2.3) | n/a | review-only: **FAIL** (BT menu only) |
+| **G** | **`dosd` debug sink** `0x4043B580` (`ViewOsdSubDrawFilmSimulatio`) | constant `r1=9` | no (index 9) | call **CONFIRMED**, debug-only (T-343/T-356b) | n/a | review-only: **FAIL** (debug command) |
+| **H** | **OSD sub-film-menu icon** `FUN_402297E0` (`ViewMenuOsdSubFilmMenuDraw2`) | OSD rect/icon object `0x41317ADC`, layer 0x14 | not the FSIM icon (OSD draw) | **CONFIRMED bytes**; role PROVISIONAL | n/a | review-only: **FAIL** (menu OSD) |
+
+**Reading of the set.** The only candidate with a *review-style* draw proven in the held
+bytes is **A** — the L2 arm's direct `PB_DrawFilmSimuFilter`, where the photo-derived
+conversion is skipped because the local context lacks the `0x29` sentinel. The
+menu/FilmCamMode candidates **B–D** use the same icon family but read the **live config**;
+they would show Provia only if the live config is 0 (the owner's T-344 discriminator:
+set a non-Provia current sim; if the review follows it, the path is live-config; if it
+still shows Provia, it is A-like). **E–H** are Provia-capable or adjacent but are not
+review paths. No held-byte path names the lever review's own node; the registration
+mechanism is now CONFIRMED for the film-menu nodes, but the review node's identity is not.
+
+**Fix-site implication.** A fix on any of B–D is **not review-only**: those sites are
+shared menu/FilmCamMode draws and fail the owner's standing requirement unless gated on
+the review node/mode (whose identity is the open question). A fix on A is naturally scoped
+to the L2 message path (not boot, not the updater), and is review-only **iff** L2 is the
+review's message. That is why the L2-vs-SNAP2 lever identity is the decisive unknown.
+
+## 6.4 Follow-up self-check and handoff
+
+1. **Bytes/operands/ranges.** All cited words are re-read by
+   `tests/t376-followup_candidates.py` (`0xE59F2990`, `0xE58425DC`, `0xE5843C60`,
+   `0xE59F31B4`, `0xE5D34009`, `0xE5D32006`, `0xE3520009`, `0x979FF102`, `0xE3A01000`,
+   `0xEAFFFBA6`, `0xE5D33007`, `0xEAFFFBBB`, `0xEAFFFE1A`), and the branch targets are
+   recomputed. Ranges are `[start,end)`; `FUN_4020E240`'s pool is outside its body
+   (`[0x4020E274,0x4020F0F8)` vs pool `0x4020F0F8..`), which is why the literal-pool
+   reading is testable.
+2. **Branch/CFG.** Q1 uses every direct branch (B/BL/BLX/Bcond) to exact entries, depth 8;
+   the five callbacks' roots are explicit. Q2's chain is straight-line with branch-target
+   checks at `0x4022AB30`, `0x4022A634`, `0x4022A9EC`, `0x4022AAC8`.
+3. **Value/length flow.** The selector's fields are `psViewEffect` offsets `+6/+7/+9`
+   (byte loads); the photo path's source remains `*(0x40E0F51C)+0x5E`. The node stores are
+   4-byte fixed-address writes; the node-to-slot push is `FUN_40451438`'s `str r0,[r3,#8]`
+   with `r3 = 0x413B5B8C`.
+4. **Alternative interpretation.** (i) the `+0x5BC` ID is not node+0 (then the `+0x20`
+   mapping is PROVISIONAL, but the store addresses/values are confirmed); (ii) the
+   film-menu node is not the lever review's node (stated as UNKNOWN); (iii) a fix on the
+   live-config selector could be gated by the caller (not designed here).
+5. **Label fit.** CONFIRMED for re-read bytes/edges/installations; PROVISIONAL for the
+   node-layout mapping and the OSD role; UNKNOWN for the lever identity and every
+   review-reachability link.
+
+**Grades proposed:** C376-9 (SNAP2/view-callback closures reach none of the film draws at
+depth 8, direct edges) **CONFIRMED-scoped**; C376-10 (`0x4020F0F8..` is FUN_4020E240's
+literal pool, not a table) **CONFIRMED**; C376-11 (the `[node+0x20]` installations of
+`0x4022AAFC` and `0x40208CB0` at `0x412C3728`/`0x412C3D8C+0x20`, by `0x4020E7D8` /
+`0x40211FAC`) **CONFIRMED**; C376-12 (the chain reads live `psViewEffect` and reaches the
+FSIM/FT1/third drawers; no `FUN_40561F64`/`+0x1A0` gate) **CONFIRMED**; C376-13
+(`FUN_402297E0`'s one indexed caller) **CONFIRMED**; C376-14 (the complete candidate set,
+§6.3) **PROVISIONAL** as a set (each row's bytes are graded in the table).
+
+**Single best remaining unknown:** **which UI message the physical film lever produces**
+(`MSG_KEY_L2` vs `MSG_KEY_SNAP2`). It decides whether candidate A (the L2 arm's direct,
+photo-derived draw) is the review's draw; every other candidate is a shared menu/FilmCamMode
+path that fails the "review-only" fix requirement. The free manual discriminator (T-344
+§6(ii)) resolves the *value-source* half (live config vs photo); the message identity needs
+the Silego source→key map or one owner-gated key/mode observation.
+
+*End of the follow-up. Offline, read-only; the lead owns canonical grades and Linear.*
