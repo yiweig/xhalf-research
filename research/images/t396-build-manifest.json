@@ -1,0 +1,838 @@
+{
+  "builder": {
+    "path": "scripts/images/t396_build_both.py",
+    "sha256": "06475b5d35a9f393051b1cfa48a1c016702f5e652b3ad106488f2c8fc0555a8e"
+  },
+  "date": "2026-12-11",
+  "f117_roundtrip": {
+    "fresh_subprocess": {
+      "last_line": [
+        "PASS rebuilt image build/images/T-339-stock-roundtrip-rebuild.dat sha256=3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68"
+      ],
+      "path": "scripts/images/t339_roundtrip.py",
+      "returncode": 0,
+      "script_sha256": "b63c85329f7f9b9839ab280bfbe29d460e1477626fbe76d9b3ecd05c28d64826",
+      "status": "PASS"
+    },
+    "in_memory": {
+      "equals_stock": true,
+      "parts": [
+        {
+          "end": "0x00000200",
+          "name": "P0_container_header",
+          "role": "512-byte SUNP BURN FILE header (control block)",
+          "sha256": "9e3118a4754c020b5ae09d9d818ecd4d0bb34e08e679fbb572a02f563d75c6f3",
+          "size": 512,
+          "start": "0x00000000"
+        },
+        {
+          "end": "0x000a2c00",
+          "name": "P1_updater_code",
+          "role": "UPD updater code, frozen in all four versions",
+          "sha256": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976",
+          "size": 666112,
+          "start": "0x00000200"
+        },
+        {
+          "end": "0x000a3c00",
+          "name": "P2_hdr1",
+          "role": "HDR1 slot: medium geometry + stage-control fields",
+          "sha256": "561cf7699f396b2f369cd50e9f58e823f645412e3ab9f8740f4e875aefcc130b",
+          "size": 4096,
+          "start": "0x000a2c00"
+        },
+        {
+          "end": "0x000a3d20",
+          "name": "P3_hdr2",
+          "role": "HDR2 preamble: 2 XOR-0x7A volume records",
+          "sha256": "69edc5231a0305051c75fe796caafb47f1213fc93ade35b69b0b869cca0444ac",
+          "size": 288,
+          "start": "0x000a3c00"
+        },
+        {
+          "end": "0x078a3d20",
+          "name": "P4_volume_A",
+          "role": "FAT16 volume A (RO_RES resource volume)",
+          "sha256": "2d693dbf7bf96aed2f5455bf3af39381f59071691d879ab364518051f5fcb05f",
+          "size": 125829120,
+          "start": "0x000a3d20"
+        },
+        {
+          "end": "0x082a3d20",
+          "name": "P5_volume_B",
+          "role": "FAT16 volume B (USER_RES user volume)",
+          "sha256": "b8827f21b399642484767a357ba0dfb67403bc6b5eb4ed40aceb73ada65eba89",
+          "size": 10485760,
+          "start": "0x078a3d20"
+        },
+        {
+          "end": "0x08fe3d20",
+          "name": "P6_linux_raw_image",
+          "role": "firstburn geometry + zImage + SquashFS",
+          "sha256": "9207675155ecad52f9167105bdb2cdd9f630e37edee4afdf1a85a34d456f4783",
+          "size": 13893632,
+          "start": "0x082a3d20"
+        },
+        {
+          "end": "0x09e1c120",
+          "name": "P7_app_image",
+          "role": "APP image (Firmware1 source)",
+          "sha256": "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
+          "size": 14910464,
+          "start": "0x08fe3d20"
+        },
+        {
+          "end": "0x09e1ca70",
+          "name": "P8_hdr3",
+          "role": "HDR3: 21 resource paths (backup/verify list)",
+          "sha256": "7cd46e1ea118be690550c095a5f74b2aeb80fa1b1d2465e953fe279ae0442ff3",
+          "size": 2384,
+          "start": "0x09e1c120"
+        },
+        {
+          "end": "0x09e1d16a",
+          "name": "P9_drampar3v",
+          "role": "DRAMPAR3V parameter block",
+          "sha256": "97cc52ee2732967b8d8e4a0ac38ae44e4589120cf716ac39446f73e8e1f8858a",
+          "size": 1786,
+          "start": "0x09e1ca70"
+        },
+        {
+          "end": "0x09e1d66a",
+          "name": "P10_trailer",
+          "role": "0x500 trailer (outside the checksum domain)",
+          "sha256": "5dba09a03aa61629638f6a861da21910d83674777a86dd222c29af6ebb9d69c3",
+          "size": 1280,
+          "start": "0x09e1d16a"
+        }
+      ],
+      "reassembled_sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68"
+    }
+  },
+  "images": {
+    "mod": {
+      "app_slice_equals_container_p7": true,
+      "checksum_site_guard": {
+        "regions": [
+          {
+            "app_range": [
+              "0x00e37c00",
+              "0x00e38274"
+            ],
+            "citation": "T-336/T-338; T-388 \u00a77; T-340 \u00a75.0",
+            "name": "bootstrap blob [0x40E37C00,0x40E38274) = APP file [0xE37C00,0xE38274)"
+          },
+          {
+            "app_range": [
+              "0x00e37c00",
+              "0x00e38400"
+            ],
+            "citation": "T-267/T-291; the 0x674-byte copy source",
+            "name": "bootstrap copy window [0x40E37C00,0x40E38400) = APP file [0xE37C00,0xE38400)"
+          },
+          {
+            "app_range": [
+              "0x000001f0",
+              "0x00000200"
+            ],
+            "citation": "T-336 \u00a72; T-340 \u00a75.0",
+            "name": "entry padding [0x400001F0,0x40000200) = APP file [0x1F0,0x200)"
+          }
+        ],
+        "sites_checked": [
+          {
+            "app_range": [
+              "0x000009a0",
+              "0x000009a1"
+            ],
+            "label": "V1 FFSD_BRN revision digit"
+          },
+          {
+            "app_range": [
+              "0x00486094",
+              "0x00486095"
+            ],
+            "label": "V2 CurrVer struct immediate"
+          },
+          {
+            "app_range": [
+              "0x00486228",
+              "0x00486229"
+            ],
+            "label": "V3 CurrVer compare immediate"
+          },
+          {
+            "app_range": [
+              "0x00bdcd74",
+              "0x00bdcd76"
+            ],
+            "label": "T-388 OFF->ON edit"
+          }
+        ],
+        "status": "PASS: every declared site lies outside the in-image verifier sum regions"
+      },
+      "correction_word": {
+        "new_value": "0x03b26173",
+        "old_value": "0x03b263c0",
+        "range": [
+          "0x000001fc",
+          "0x00000200"
+        ],
+        "sum_after_recompute_impl_a": "0x00000000",
+        "sum_after_recompute_impl_b": "0x00000000"
+      },
+      "currver_readback_inmemory": {
+        "compare_word": "0xe3530007",
+        "compare_word_container_offset": "0x09469f48",
+        "compare_word_va": "0x40486228",
+        "major": 2,
+        "major_word": "0xe3a03002 (unchanged)",
+        "minor": 0,
+        "minor_word": "0xe3a06000 (unchanged)",
+        "rev": 7,
+        "struct_word": "0xe3a02007",
+        "struct_word_container_offset": "0x09469db4",
+        "struct_word_va": "0x40486094",
+        "version": "2.00.07"
+      },
+      "diff_map": [
+        {
+          "candidate_bytes": "7361",
+          "class": "container correction word (P0 sanctioned exception; 0x1FC field)",
+          "declared_field": [
+            "0x000001fc",
+            "0x00000200"
+          ],
+          "end": "0x000001fe",
+          "size": 2,
+          "start": "0x000001fc",
+          "stock_bytes": "c063"
+        },
+        {
+          "candidate_bytes": "37",
+          "class": "container FFSD_BRN version revision digit (APP part P7; VA 0x400009A0)",
+          "declared_field": [
+            "0x08fe46c0",
+            "0x08fe46c1"
+          ],
+          "end": "0x08fe46c1",
+          "size": 1,
+          "start": "0x08fe46c0",
+          "stock_bytes": "36"
+        },
+        {
+          "candidate_bytes": "07",
+          "class": "APP CurrVer build constant, struct/rev immediate (VA 0x40486094)",
+          "declared_field": [
+            "0x09469db4",
+            "0x09469db5"
+          ],
+          "end": "0x09469db5",
+          "size": 1,
+          "start": "0x09469db4",
+          "stock_bytes": "06"
+        },
+        {
+          "candidate_bytes": "07",
+          "class": "APP CurrVer build constant, compare immediate (VA 0x40486228)",
+          "declared_field": [
+            "0x09469f48",
+            "0x09469f49"
+          ],
+          "end": "0x09469f49",
+          "size": 1,
+          "start": "0x09469f48",
+          "stock_bytes": "06"
+        },
+        {
+          "candidate_bytes": "6903",
+          "class": "the AUTO POWER OFF ID edit (APP part P7)",
+          "declared_field": [
+            "0x09bc0a94",
+            "0x09bc0a96"
+          ],
+          "end": "0x09bc0a96",
+          "size": 2,
+          "start": "0x09bc0a94",
+          "stock_bytes": "1f01"
+        }
+      ],
+      "edit": {
+        "app_file_offset": "0x00bdcd74",
+        "app_va": "0x40bdcd74",
+        "container_range": [
+          "0x09bc0a94",
+          "0x09bc0a96"
+        ],
+        "new_bytes": "6903",
+        "new_u16": 873,
+        "old_bytes": "1f01",
+        "old_u16": 287
+      },
+      "ffsd_readback_inmemory": {
+        "major": 2,
+        "minor": 0,
+        "parse_methods": "string regex + code nibble indices (agree)",
+        "rev": 7,
+        "rev_digit_container_offset": "0x08fe46c0",
+        "rev_digit_va": "0x400009a0",
+        "string": "v2.0x00.0x07",
+        "string_container_range": [
+          "0x08fe46b5",
+          "0x08fe46c1"
+        ],
+        "version": "2.00.07"
+      },
+      "label": "2.00.07",
+      "output": {
+        "additive_sum_ondisk": "0x00000000 (impl A and impl B)",
+        "currver_readback_ondisk": {
+          "compare_word": "0xe3530007",
+          "compare_word_container_offset": "0x09469f48",
+          "compare_word_va": "0x40486228",
+          "major": 2,
+          "major_word": "0xe3a03002 (unchanged)",
+          "minor": 0,
+          "minor_word": "0xe3a06000 (unchanged)",
+          "rev": 7,
+          "struct_word": "0xe3a02007",
+          "struct_word_container_offset": "0x09469db4",
+          "struct_word_va": "0x40486094",
+          "version": "2.00.07"
+        },
+        "deployable_name": false,
+        "ffsd_readback_ondisk": {
+          "major": 2,
+          "minor": 0,
+          "parse_methods": "string regex + code nibble indices (agree)",
+          "rev": 7,
+          "rev_digit_container_offset": "0x08fe46c0",
+          "rev_digit_va": "0x400009a0",
+          "string": "v2.0x00.0x07",
+          "string_container_range": [
+            "0x08fe46b5",
+            "0x08fe46c1"
+          ],
+          "version": "2.00.07"
+        },
+        "git_ignored": true,
+        "path": "build/images/t396-auto-power-off-on-v207-candidate.dat",
+        "sha256": "55528d6ff1acd4625d14ba7a471b7430d3decd5f0dc74b17c661b23683e98bca",
+        "size": 165795434
+      },
+      "protected_regions": {
+        "P0_header_except_correction_word": {
+          "identical": true,
+          "range": [
+            "0x00000000",
+            "0x000001fc"
+          ],
+          "size": 508
+        },
+        "P10_trailer": {
+          "identical": true,
+          "range": [
+            "0x09e1d16a",
+            "0x09e1d66a"
+          ],
+          "size": 1280
+        },
+        "P1_updater_code_UPD": {
+          "identical": true,
+          "range": [
+            "0x00000200",
+            "0x000a2c00"
+          ],
+          "size": 666112
+        },
+        "P2_hdr1": {
+          "identical": true,
+          "range": [
+            "0x000a2c00",
+            "0x000a3c00"
+          ],
+          "size": 4096
+        },
+        "P3_hdr2": {
+          "identical": true,
+          "range": [
+            "0x000a3c00",
+            "0x000a3d20"
+          ],
+          "size": 288
+        },
+        "P8_hdr3": {
+          "identical": true,
+          "range": [
+            "0x09e1c120",
+            "0x09e1ca70"
+          ],
+          "size": 2384
+        }
+      },
+      "target_rev": 7,
+      "version_sites": {
+        "V1_ffsd_brn_version": {
+          "app_file_offset": "0x000009a0",
+          "citation": "T-392 \u00a73.2/\u00a76; T-393 \u00a71",
+          "container_range": [
+            "0x08fe46c0",
+            "0x08fe46c1"
+          ],
+          "new_byte": "0x37 ('7')",
+          "old_byte": "0x36 ('6')",
+          "role": "the container's FFSD_BRN revision digit the menu gate parses (= the APP's embedded FFSD_BRN; APP part P7, not the P0 header)",
+          "va": "0x400009a0"
+        },
+        "V2_currver_struct_rev": {
+          "app_file_offset": "0x00486094",
+          "changed_byte": [
+            "0x09469db4",
+            "0x09469db5"
+          ],
+          "citation": "T-392 \u00a73.1; T-393 \u00a71 (words at 0x40486090/94/98)",
+          "container_range": [
+            "0x09469db4",
+            "0x09469db8"
+          ],
+          "new_word": "0xe3a02007 (mov r2,#7)",
+          "old_word": "0xe3a02006 (mov r2,#6)",
+          "role": "APP hard-coded CurrVer.rev stored to the version struct / log arg",
+          "va": "0x40486094"
+        },
+        "V3_currver_compare_rev": {
+          "app_file_offset": "0x00486228",
+          "changed_byte": [
+            "0x09469f48",
+            "0x09469f49"
+          ],
+          "citation": "T-392 \u00a73.3; T-393 \u00a72 (the value mutant site)",
+          "container_range": [
+            "0x09469f48",
+            "0x09469f4c"
+          ],
+          "new_word": "0xe3530007 (cmp r3,#7)",
+          "old_word": "0xe3530006 (cmp r3,#6)",
+          "role": "the compared rev datum in SetupMenuVersionUpCheck's branch tree",
+          "va": "0x40486228"
+        }
+      }
+    },
+    "revert": {
+      "app_slice_equals_container_p7": true,
+      "checksum_site_guard": {
+        "regions": [
+          {
+            "app_range": [
+              "0x00e37c00",
+              "0x00e38274"
+            ],
+            "citation": "T-336/T-338; T-388 \u00a77; T-340 \u00a75.0",
+            "name": "bootstrap blob [0x40E37C00,0x40E38274) = APP file [0xE37C00,0xE38274)"
+          },
+          {
+            "app_range": [
+              "0x00e37c00",
+              "0x00e38400"
+            ],
+            "citation": "T-267/T-291; the 0x674-byte copy source",
+            "name": "bootstrap copy window [0x40E37C00,0x40E38400) = APP file [0xE37C00,0xE38400)"
+          },
+          {
+            "app_range": [
+              "0x000001f0",
+              "0x00000200"
+            ],
+            "citation": "T-336 \u00a72; T-340 \u00a75.0",
+            "name": "entry padding [0x400001F0,0x40000200) = APP file [0x1F0,0x200)"
+          }
+        ],
+        "sites_checked": [
+          {
+            "app_range": [
+              "0x000009a0",
+              "0x000009a1"
+            ],
+            "label": "V1 FFSD_BRN revision digit"
+          },
+          {
+            "app_range": [
+              "0x00486094",
+              "0x00486095"
+            ],
+            "label": "V2 CurrVer struct immediate"
+          },
+          {
+            "app_range": [
+              "0x00486228",
+              "0x00486229"
+            ],
+            "label": "V3 CurrVer compare immediate"
+          }
+        ],
+        "status": "PASS: every declared site lies outside the in-image verifier sum regions"
+      },
+      "correction_word": {
+        "new_value": "0x03b263ba",
+        "old_value": "0x03b263c0",
+        "range": [
+          "0x000001fc",
+          "0x00000200"
+        ],
+        "sum_after_recompute_impl_a": "0x00000000",
+        "sum_after_recompute_impl_b": "0x00000000"
+      },
+      "currver_readback_inmemory": {
+        "compare_word": "0xe3530008",
+        "compare_word_container_offset": "0x09469f48",
+        "compare_word_va": "0x40486228",
+        "major": 2,
+        "major_word": "0xe3a03002 (unchanged)",
+        "minor": 0,
+        "minor_word": "0xe3a06000 (unchanged)",
+        "rev": 8,
+        "struct_word": "0xe3a02008",
+        "struct_word_container_offset": "0x09469db4",
+        "struct_word_va": "0x40486094",
+        "version": "2.00.08"
+      },
+      "diff_map": [
+        {
+          "candidate_bytes": "ba",
+          "class": "container correction word (P0 sanctioned exception; 0x1FC field)",
+          "declared_field": [
+            "0x000001fc",
+            "0x00000200"
+          ],
+          "end": "0x000001fd",
+          "size": 1,
+          "start": "0x000001fc",
+          "stock_bytes": "c0"
+        },
+        {
+          "candidate_bytes": "38",
+          "class": "container FFSD_BRN version revision digit (APP part P7; VA 0x400009A0)",
+          "declared_field": [
+            "0x08fe46c0",
+            "0x08fe46c1"
+          ],
+          "end": "0x08fe46c1",
+          "size": 1,
+          "start": "0x08fe46c0",
+          "stock_bytes": "36"
+        },
+        {
+          "candidate_bytes": "08",
+          "class": "APP CurrVer build constant, struct/rev immediate (VA 0x40486094)",
+          "declared_field": [
+            "0x09469db4",
+            "0x09469db5"
+          ],
+          "end": "0x09469db5",
+          "size": 1,
+          "start": "0x09469db4",
+          "stock_bytes": "06"
+        },
+        {
+          "candidate_bytes": "08",
+          "class": "APP CurrVer build constant, compare immediate (VA 0x40486228)",
+          "declared_field": [
+            "0x09469f48",
+            "0x09469f49"
+          ],
+          "end": "0x09469f49",
+          "size": 1,
+          "start": "0x09469f48",
+          "stock_bytes": "06"
+        }
+      ],
+      "edit": null,
+      "ffsd_readback_inmemory": {
+        "major": 2,
+        "minor": 0,
+        "parse_methods": "string regex + code nibble indices (agree)",
+        "rev": 8,
+        "rev_digit_container_offset": "0x08fe46c0",
+        "rev_digit_va": "0x400009a0",
+        "string": "v2.0x00.0x08",
+        "string_container_range": [
+          "0x08fe46b5",
+          "0x08fe46c1"
+        ],
+        "version": "2.00.08"
+      },
+      "label": "2.00.08",
+      "output": {
+        "additive_sum_ondisk": "0x00000000 (impl A and impl B)",
+        "currver_readback_ondisk": {
+          "compare_word": "0xe3530008",
+          "compare_word_container_offset": "0x09469f48",
+          "compare_word_va": "0x40486228",
+          "major": 2,
+          "major_word": "0xe3a03002 (unchanged)",
+          "minor": 0,
+          "minor_word": "0xe3a06000 (unchanged)",
+          "rev": 8,
+          "struct_word": "0xe3a02008",
+          "struct_word_container_offset": "0x09469db4",
+          "struct_word_va": "0x40486094",
+          "version": "2.00.08"
+        },
+        "deployable_name": false,
+        "ffsd_readback_ondisk": {
+          "major": 2,
+          "minor": 0,
+          "parse_methods": "string regex + code nibble indices (agree)",
+          "rev": 8,
+          "rev_digit_container_offset": "0x08fe46c0",
+          "rev_digit_va": "0x400009a0",
+          "string": "v2.0x00.0x08",
+          "string_container_range": [
+            "0x08fe46b5",
+            "0x08fe46c1"
+          ],
+          "version": "2.00.08"
+        },
+        "git_ignored": true,
+        "path": "build/images/t396-revert-stock-v208-candidate.dat",
+        "sha256": "2e6e6d6cabd95537de7306659b840d2d162cc8e8ef95300f4c3347621499f469",
+        "size": 165795434
+      },
+      "protected_regions": {
+        "P0_header_except_correction_word": {
+          "identical": true,
+          "range": [
+            "0x00000000",
+            "0x000001fc"
+          ],
+          "size": 508
+        },
+        "P10_trailer": {
+          "identical": true,
+          "range": [
+            "0x09e1d16a",
+            "0x09e1d66a"
+          ],
+          "size": 1280
+        },
+        "P1_updater_code_UPD": {
+          "identical": true,
+          "range": [
+            "0x00000200",
+            "0x000a2c00"
+          ],
+          "size": 666112
+        },
+        "P2_hdr1": {
+          "identical": true,
+          "range": [
+            "0x000a2c00",
+            "0x000a3c00"
+          ],
+          "size": 4096
+        },
+        "P3_hdr2": {
+          "identical": true,
+          "range": [
+            "0x000a3c00",
+            "0x000a3d20"
+          ],
+          "size": 288
+        },
+        "P8_hdr3": {
+          "identical": true,
+          "range": [
+            "0x09e1c120",
+            "0x09e1ca70"
+          ],
+          "size": 2384
+        }
+      },
+      "target_rev": 8,
+      "version_sites": {
+        "V1_ffsd_brn_version": {
+          "app_file_offset": "0x000009a0",
+          "citation": "T-392 \u00a73.2/\u00a76; T-393 \u00a71",
+          "container_range": [
+            "0x08fe46c0",
+            "0x08fe46c1"
+          ],
+          "new_byte": "0x38 ('8')",
+          "old_byte": "0x36 ('6')",
+          "role": "the container's FFSD_BRN revision digit the menu gate parses (= the APP's embedded FFSD_BRN; APP part P7, not the P0 header)",
+          "va": "0x400009a0"
+        },
+        "V2_currver_struct_rev": {
+          "app_file_offset": "0x00486094",
+          "changed_byte": [
+            "0x09469db4",
+            "0x09469db5"
+          ],
+          "citation": "T-392 \u00a73.1; T-393 \u00a71 (words at 0x40486090/94/98)",
+          "container_range": [
+            "0x09469db4",
+            "0x09469db8"
+          ],
+          "new_word": "0xe3a02008 (mov r2,#8)",
+          "old_word": "0xe3a02006 (mov r2,#6)",
+          "role": "APP hard-coded CurrVer.rev stored to the version struct / log arg",
+          "va": "0x40486094"
+        },
+        "V3_currver_compare_rev": {
+          "app_file_offset": "0x00486228",
+          "changed_byte": [
+            "0x09469f48",
+            "0x09469f49"
+          ],
+          "citation": "T-392 \u00a73.3; T-393 \u00a72 (the value mutant site)",
+          "container_range": [
+            "0x09469f48",
+            "0x09469f4c"
+          ],
+          "new_word": "0xe3530008 (cmp r3,#8)",
+          "old_word": "0xe3530006 (cmp r3,#6)",
+          "role": "the compared rev datum in SetupMenuVersionUpCheck's branch tree",
+          "va": "0x40486228"
+        }
+      }
+    }
+  },
+  "input_container": {
+    "path": "firmware/original/2.00/FPUPDATE.DAT",
+    "rehashed_after_run": true,
+    "sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+    "sha256sums": "firmware/original/2.00/SHA256SUMS (line verified)",
+    "size": 165795434
+  },
+  "input_slices": {
+    "app": {
+      "path": "firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin",
+      "pinned": "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
+      "sha256": "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
+      "size": 14910464,
+      "status": "present, matches pin"
+    },
+    "upd": {
+      "path": "firmware/extracted/2.00/updater_0x000200-0x0A2C00.bin",
+      "pinned": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976",
+      "sha256": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976",
+      "size": 666112,
+      "status": "present, matches pin"
+    }
+  },
+  "linear": "XHF-632",
+  "stock_version_fields": {
+    "currver": {
+      "compare_word": "0xe3530006",
+      "compare_word_container_offset": "0x09469f48",
+      "compare_word_va": "0x40486228",
+      "major": 2,
+      "major_word": "0xe3a03002 (unchanged)",
+      "minor": 0,
+      "minor_word": "0xe3a06000 (unchanged)",
+      "rev": 6,
+      "struct_word": "0xe3a02006",
+      "struct_word_container_offset": "0x09469db4",
+      "struct_word_va": "0x40486094",
+      "version": "2.00.06"
+    },
+    "ffsd_brn": {
+      "major": 2,
+      "minor": 0,
+      "parse_methods": "string regex + code nibble indices (agree)",
+      "rev": 6,
+      "rev_digit_container_offset": "0x08fe46c0",
+      "rev_digit_va": "0x400009a0",
+      "string": "v2.0x00.0x06",
+      "string_container_range": [
+        "0x08fe46b5",
+        "0x08fe46c1"
+      ],
+      "version": "2.00.06"
+    }
+  },
+  "task": "T-396",
+  "title": "both candidate images under the owner's version space: the mod at 2.00.07 and the revert (stock content) at 2.00.08",
+  "verdict": "PASS \u2014 both images built; each diff map is exactly its declared class set",
+  "verifier": {
+    "consequence_for_these_edits": "No image-side verifier field is recomputed for these edits. The only recomputed container field is 0x1FC. The validator must drive the ACTUAL check at 0x40000338 over stock and each candidate (with the captured header state and a byte-flip negative control inside a summed region) and confirm each edit yields the same verdict as stock.",
+    "container_checksum": "the 32-bit additive sum over [0, u32@0x10), correction word 0x1FC (recomputed here)",
+    "coverage_note": "Static emulation of 0x40000338 with the captured NAND-header state (bit1=0; +0x0C=0x40000, +0x14=0x31B, +0x1C=0xE38400 -> AD8=0x200) shows the byte-sum loop is not entered; the fixed in-image regions are [0x40E37C00,0x40E38274) and [0x1F0,0x200). Every changed byte in both images (0x1FC; APP file 0x9A0, 0x486094, 0x486228, and for the mod 0xBDCD74) lies outside both.",
+    "entry_point": "0x40000338",
+    "entry_point_note": "The APP's in-slice 'backdoor image' verifier, entered on every handoff from the +0x200 trampoline at 0x4000022C (checkpoint 3 \u00a73.5; T-336 \u00a73.2).",
+    "first_stage_load_sum": "the :DEF_FW2 arm's 16-bit sum over the loaded APP vs the op-4-supplied expected value (checkpoint 3 \u00a73.5); device-side, not a container-image field.",
+    "gate": "0x4000081C",
+    "gate_note": "Derives AD0/AD4/AD8/ADC from the NAND reserved-header words at 0x3F00000C/0x14/0x1C (bit 1 of [0x10004054] selects the +0x14/+0x1C vs +0x18/+0x20 pair) and stores them to RUNTIME RAM 0x40000AD0..0x40000ADC. These are not image bytes.",
+    "in_image_sum_regions": [
+      "[0x40E37C00,0x40E38274) (the 0x674-byte bootstrap blob; T-336/T-338; T-388 \u00a77)",
+      "[0x1F0,0x200) (entry padding; T-336 \u00a72; T-340 \u00a75.0)",
+      "the [0x10004054,0x10004056) register (not image bytes)"
+    ],
+    "installed_image_checksum": "the updater computes a per-chunk 16-bit sum and stores checksum/metadata in the NAND reserved-block header at flash time (op 3; T-339 \u00a74.1). Device-side, recomputed by the updater, not a container-image field."
+  },
+  "version_matrix": [
+    {
+      "candidate_container": "stock_2.00.06",
+      "candidate_version": "2.00.06",
+      "decision": "OlderVer",
+      "installed_app": "stock_2.00.06"
+    },
+    {
+      "candidate_container": "mod_2.00.07",
+      "candidate_version": "2.00.07",
+      "decision": "OK",
+      "installed_app": "stock_2.00.06"
+    },
+    {
+      "candidate_container": "revert_2.00.08",
+      "candidate_version": "2.00.08",
+      "decision": "OK",
+      "installed_app": "stock_2.00.06"
+    },
+    {
+      "candidate_container": "stock_2.00.06",
+      "candidate_version": "2.00.06",
+      "decision": "OlderVer",
+      "installed_app": "mod_2.00.07"
+    },
+    {
+      "candidate_container": "mod_2.00.07",
+      "candidate_version": "2.00.07",
+      "decision": "OlderVer",
+      "installed_app": "mod_2.00.07"
+    },
+    {
+      "candidate_container": "revert_2.00.08",
+      "candidate_version": "2.00.08",
+      "decision": "OK",
+      "installed_app": "mod_2.00.07"
+    },
+    {
+      "candidate_container": "stock_2.00.06",
+      "candidate_version": "2.00.06",
+      "decision": "OlderVer",
+      "installed_app": "revert_2.00.08"
+    },
+    {
+      "candidate_container": "mod_2.00.07",
+      "candidate_version": "2.00.07",
+      "decision": "OlderVer",
+      "installed_app": "revert_2.00.08"
+    },
+    {
+      "candidate_container": "revert_2.00.08",
+      "candidate_version": "2.00.08",
+      "decision": "OlderVer",
+      "installed_app": "revert_2.00.08"
+    }
+  ],
+  "version_space": {
+    "citations": [
+      "research/disassembly/T-392-version-comparison.md",
+      "research/validation/T-393.md"
+    ],
+    "gate": "SetupMenuVersionUpCheck (0x40485F08) accepts only NewVer strictly greater than the running APP's CurrVer (T-392/T-393)",
+    "mod": "2.00.07 (stock content + the T-388 OFF->ON edit + the version bumps)",
+    "revert": "2.00.08 (stock content + the version bumps only; NO OFF->ON edit)"
+  }
+}
