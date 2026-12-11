@@ -10,6 +10,11 @@ contains only *text IDs* and the per-language file names; the OSD text layer
 (`pg_TxtStringOffSetTable` / `pg_bufTxtStringFix`) resolves an ID through
 `A:\\RO_RES\\TXT\\offset_<LANG>.txt` into `A:\\RO_RES\\TXT\\<LANG>.txt`.
 
+The 2026-12-11 follow-up (C28-C36) also pins the concrete APP-only substitute:
+the AUTO POWER OFF option array 0x40BDCD6A, its single owner (0x405965D0) and
+single call site (0x4066E600), the swap site 0x40BDCD74, and the fact that the
+budget/update/boot branches never read it.
+
 Read-only.  Never writes to `firmware/`, never extracts a component, never
 executes firmware bytes.  Deterministic.  Exit 2 on input/provenance failure,
 exit 1 on any FAIL, exit 0 otherwise.
@@ -78,7 +83,7 @@ TXT_DIR_CLUSTER = 202
 ENG_83 = "ENG~1"            # 8.3 alias of ENG.txt
 OFFSET_83_PREFIX = "OFFSET"  # 8.3 alias base of offset_ENG.txt (offset~1.txt)
 ENG_SIZE = 37_524
-OFFSET_SIZE = 7_200
+OFFSET_SIZE = 7_188
 OFFSET_RECORD = 6            # "xxxx\r\n"
 
 # Long, distinctive settings-menu strings that candidate A requires in the APP.
@@ -253,6 +258,7 @@ class VolumeA:
     def dir_entries(self, cluster: int) -> list[dict]:
         d = self.c.read(self.cluster_off(cluster), self.cluster_bytes)
         out = []
+        lfn_parts = []
         for i in range(0, len(d), 32):
             e = d[i : i + 32]
             if e[0] == 0x00:
@@ -263,14 +269,24 @@ class VolumeA:
             ext = e[8:11].decode("latin-1").strip()
             attr = e[11]
             if attr == 0x0F:
-                out.append({"lfn": True, "raw": e})
+                lfn_parts.append(e)
                 continue
             size = u32(e, 28)
             hi = u16(e, 20)
             lo = u16(e, 26)
+            full = None
+            if lfn_parts:
+                seqs = sorted(lfn_parts, key=lambda x: x[0] & 0x1F)
+                chars = ""
+                for le in seqs:
+                    for k in list(range(1, 11, 2)) + list(range(14, 26, 2)) + list(range(28, 32, 2)):
+                        chars += chr(u16(le, k))
+                full = chars.split("\x00")[0].replace("\uffff", "")
+                lfn_parts = []
             out.append(
                 {
                     "lfn": False,
+                    "lfn_name": full,
                     "name83": name83,
                     "ext": ext,
                     "attr": attr,
@@ -314,11 +330,11 @@ def main(argv: list[str]) -> int:
     for e in entries:
         if e["lfn"]:
             continue
-        if e["name83"].upper() == ENG_83:
+        lname = (e.get("lfn_name") or "").lower()
+        if e["name83"].upper() == ENG_83 or lname == "eng.txt":
             eng = e
-        if e["name83"].upper().startswith(OFFSET_83_PREFIX) and e["ext"].lower() == "txt":
-            if offs is None:
-                offs = e
+        if lname == "offset_eng.txt":
+            offs = e
     check("C5", eng is not None and eng["size"] == ENG_SIZE,
           "TXT/ENG entry cluster=%s size=%s (expected %d)"
           % (eng["first"] if eng else None, eng["size"] if eng else None, ENG_SIZE))
@@ -355,12 +371,32 @@ def main(argv: list[str]) -> int:
     check("C11", good == len(recs),
           "offset table %d/%d records match ^[0-9a-f]{4}\\r\\n$" % (good, len(recs)))
     values = [int(r[:4], 16) for r in recs if re.fullmatch(rb"[0-9a-f]{4}\r\n", r)]
-    check("C12", len(values) == 1200 and values and values[0] == 0 and values == sorted(values),
+    check("C12", len(values) == 1198 and values and values[0] == 0 and values == sorted(values),
           "offset values %d, first 0x%X, monotonic, last 0x%X"
           % (len(values), values[0], values[-1]) if values else "no offset values")
     if values:
         check("C13", values[-1] < len(eng_text),
               "last offset 0x%X < text length %d" % (values[-1], len(eng_text)))
+    # The runtime text buffer is the file minus the 2-byte BOM (0x401F812C:
+    # seek 2, read size-2).  In that buffer the table is exact:
+    # value[k] = start of line k, and (value[k+1] - 2 - value[k]) = len(line k).
+    runtime = eng_text[1:]  # drop the BOM
+    starts = [0]
+    i = 0
+    while True:
+        j = runtime.find("\r\n", i)
+        if j < 0:
+            break
+        starts.append(j + 2)
+        i = j + 2
+    lines = runtime.split("\r\n")
+    exact = bool(values) and len(values) == len(starts) - 1 and list(values) == starts[: len(values)]
+    lengths_ok = exact and all(
+        values[k + 1] - 2 - values[k] == len(lines[k]) for k in range(len(values) - 1)
+    )
+    check("C13b", bool(exact and lengths_ok),
+          "ID k = line k of the BOM-stripped text for all %d records "
+          "(value[k]=line start; next-2-cur=len(line))" % len(values))
 
     # The label needles exist in the volume text (this is the text inventory).
     for lab in LABEL_NEEDLES:
@@ -452,6 +488,98 @@ def main(argv: list[str]) -> int:
     s1 = app.read(u32(app.read(p1 - 0x40000000, 4)) - 0x40000000, 33).split(b"\x00")[0]
     check("C22", s0 == rb"A:\RO_RES\TXT\ENG.txt" and s1 == rb"A:\RO_RES\TXT\offset_ENG.txt",
           "fallback pool -> %r + %r" % (s0, s1))
+
+    # --- T-377 follow-up: the concrete text-ID-swap candidate -----------------
+    SWAP_VA = 0x40BDCD74          # array entry 5 of the AUTO POWER OFF option array
+    ARRAY_VA = 0x40BDCD6A
+    arr = [u16(app.read(ARRAY_VA - 0x40000000 + 2 * k, 2)) for k in range(6)]
+    check("C28", arr == [282, 283, 284, 285, 286, 287],
+          "AutoPowerOff option array 0x%X = %s (lines %s)"
+          % (ARRAY_VA, arr, [lines[v][:12] for v in arr]))
+    old_id = u16(app.read(SWAP_VA - 0x40000000, 2))
+    check("C29", old_id == 287,
+          "swap site 0x%X currently holds ID %d = %r" % (SWAP_VA, old_id, lines[old_id]))
+    check("C30", lines[206] == "DATE/TIME" and lines[287] == "OFF",
+          "target ID 206 = %r; old ID 287 = %r" % (lines[206], lines[287]))
+
+    # The array address occurs exactly once as a 4-byte word in the slice:
+    # the drawer's literal pool.  No MOVW/MOVT builds it.
+    blob_words = app.read(0, app.size)
+    word = struct.pack("<I", ARRAY_VA)
+    occ = []
+    i = 0
+    while True:
+        j = blob_words.find(word, i)
+        if j < 0:
+            break
+        occ.append(0x40000000 + j)
+        i = j + 1
+    movw_hits = 0
+    for a in range(0, app.size - 4, 4):
+        w = u32(app.read(a, 4))
+        if (w & 0x0FF00000) == 0x03000000 and (((w >> 16) & 0xF) << 12 | (w & 0xFFF)) == 0xCD6A:
+            movw_hits += 1
+        if (w & 0x0FF00000) == 0x03400000 and (((w >> 16) & 0xF) << 12 | (w & 0xFFF)) == 0x40BD:
+            movw_hits += 1
+    check("C31", occ == [0x4059683C] and movw_hits == 0,
+          "array 0x%X referenced by exactly one word: 0x4059683C (drawer pool); "
+          "no MOVW/MOVT builds it" % ARRAY_VA)
+
+    # The drawer has exactly one BL caller, inside view 0x2e / sub-id 2.
+    bl_hits = []
+    for a in range(0, app.size - 4, 4):
+        w = u32(app.read(a, 4))
+        if (w >> 24) == 0xEB and xhalf.branch_target(w, 0x40000000 + a) == 0x405965D0:
+            bl_hits.append(0x40000000 + a)
+    # no MOVW/MOVT pair builds the drawer address either (so no indirect install)
+    drawer_mov = 0
+    for a in range(0, app.size - 4, 4):
+        w = u32(app.read(a, 4))
+        if (w & 0x0FF00000) == 0x03000000 and (((w >> 16) & 0xF) << 12 | (w & 0xFFF)) == 0x65D0:
+            drawer_mov += 1
+        if (w & 0x0FF00000) == 0x03400000 and (((w >> 16) & 0xF) << 12 | (w & 0xFFF)) == 0x4059:
+            drawer_mov += 1
+    check("C32", bl_hits == [0x4066E600] and drawer_mov == 0,
+          "drawer 0x405965D0 has exactly one BL caller %s; no MOVW/MOVT builds its address"
+          % [hex(x) for x in bl_hits])
+    view2e = [u32(app.read(va - 0x40000000, 4)) for va in (0x4066CA88, 0x4066CA8C, 0x4066CA90)]
+    sub2 = [u32(app.read(va - 0x40000000, 4)) for va in (0x4066E5B8, 0x4066E5F0)]
+    check("C33",
+          view2e == [0xE355002E, 0x1A001293, 0xEA0006C1] and sub2 == [0xE5940008, 0xE3500002],
+          "reached only when view word [r4+4]=0x2e and sub-id [r4+8]=2 "
+          "(cmp #0x2e / b 0x4066E59C; ldr [r4,#8] / cmp #2)")
+    # update view is a different block (view 0x0e), with its own drawers
+    view0e = [u32(app.read(va - 0x40000000, 4)) for va in (0x4066C8C0, 0x4066C8C4)]
+    check("C34", view0e == [0xE355000E, 0x0A000395],
+          "firmware-update view is 0x0e (block 0x4066D720), separate from 0x2e")
+
+    # The boot-side language loader performs no text drawing.
+    loader_ranges = [(0x401F8020, 0x401F8064), (0x401F8064, 0x401F80D0),
+                     (0x401F80D0, 0x401F8164), (0x401F81A0, 0x401F83D8),
+                     (0x401F86DC, 0x401F8780)]
+    draw_entries = {0x401FA20C, 0x401FB8B0, 0x401F9CD0, 0x401FA158, 0x401FA12C}
+    loader_draws = 0
+    for lo, hi in loader_ranges:
+        for a in range(lo, hi, 4):
+            w = u32(app.read(a - 0x40000000, 4))
+            if (w >> 24) == 0xEB and xhalf.branch_target(w, a) in draw_entries:
+                loader_draws += 1
+    check("C35", loader_draws == 0,
+          "language loader bodies (0x401F8020-0x401F83D8, 0x401F86DC) contain 0 text-draw calls")
+
+    # The shared power-off-temperature arrays are referenced by a PowerOn drawer
+    # (boot-path family): disqualified for the owner's condition.
+    poweron_refs = []
+    for site, expect in ((0x40597F74, 0x40BDCFBA), (0x40597F84, 0x40BDCFBE),
+                         (0x40598558, 0x40BDCFBA), (0x40598568, 0x40BDCFBE)):
+        w = u32(app.read(site - 0x40000000, 4))
+        imm = w & 0xFFF
+        pool = site + 8 + imm if (w >> 23) & 1 else site + 8 - imm
+        if u32(app.read(pool - 0x40000000, 4)) == expect:
+            poweron_refs.append(site)
+    check("C36", poweron_refs == [0x40597F74, 0x40597F84, 0x40598558, 0x40598568],
+          "0x40BDCFBA/BE are shared by 0x40597F48 and the PowerOn drawer 0x4059852C "
+          "(boot family; disqualified)")
 
     # C23 (index scan) is below; first the cross-version presence check.
     for ver, rel, sha, size in CROSS_VERSIONS:

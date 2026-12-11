@@ -3,9 +3,9 @@
 **Task:** T-377 (Linear `XHF-612`) · **Owner:** disassembly-analyst · **Date:** 2026-12-11
 **Mode:** offline, read-only. No camera, USB, live session, extraction, build, flash,
 or Linear/Notion write. No firmware byte was executed.
-**Script:** `python3 -I scripts/disassembly/t377_string_census.py` → **49 checks, 49 PASS, 0 FAIL**,
+**Script:** `python3 -I scripts/disassembly/t377_string_census.py` → **59 checks, 59 PASS, 0 FAIL**,
 exit 0 (exit 2 on slice/container hash or size mismatch, exit 1 on any FAIL). Two runs are
-byte-identical. Script SHA-256 `050a9af55c900627d5acff6d3fe4cdb63e3f9d733207e09bef5feb7cba1ab9d4`.
+byte-identical. Script SHA-256 `5b89ae68da554ceb69ed8d5004fca19b778a0616b2b307d80d9f03e3722d4516`.
 
 > **Path deviation (permission, not preference).** The task prompt asked for
 > `tests/t377-*.py`. This role's edit permission covers only `research/disassembly/*` and
@@ -22,7 +22,7 @@ the 2.00 APP image at all. It lives in the update container's **resource volume 
 
 ```
 A:\RO_RES\TXT\ENG.txt           37,524 B, UTF-16LE, 1,199 label entries
-A:\RO_RES\TXT\offset_ENG.txt     7,200 B, 1,200 × "xxxx\r\n" offset records
+A:\RO_RES\TXT\offset_ENG.txt     7,188 B, 1,198 × "xxxx\r\n" offset records
 ```
 
 with one such pair per UI language (`JAP`, `FRE`, `GER`, … `KAZ`, 34 files + the English
@@ -41,7 +41,7 @@ exist at all) and proposes the smallest APP-only substitute.
 | 2 | Where is the label text? | `A:\RO_RES\TXT\<LANG>.txt`, resolved by ID through `offset_<LANG>.txt` | **PASS** (byte-exact) | §2.1–2.3 |
 | 3 | How does a menu screen obtain its label? | drawer → `BL 0x401FA20C` → `0x401FA158` → `0x401F9C08` (id→offset) + `0x401F9E6C` (copy from `pg_bufTxtStringFix`) | **PASS** (instruction chain) | §2.3–2.4 |
 | 4 | Is the text also on the boot/update path? | the *file pair* is loaded at boot (`Setup_SetLanguage_Thr` → `OSDLib_SetLanguage`) and the update screens draw through the **same** text entries | **PASS** (mechanism); draw-time sharing per entry is per-ID | §2.5 |
-| 5 | Can candidate A be re-scoped inside the APP? | no APP-rodata **text**; a 2-byte APP-rodata **text-ID swap** is the nearest APP-only substitute | **PROVISIONAL** (needs its own census) | §7 |
+| 5 | Can candidate A be re-scoped inside the APP? | no APP-rodata **text**; a 2-byte APP-rodata **text-ID swap** is the nearest APP-only substitute — one clean candidate now fully specified | **PASS** (census); flash risk remains the owner's call | §7, §12 |
 
 ---
 
@@ -181,23 +181,25 @@ APP edit spec is produced, because the premise is false.
 
 ---
 
-## 4. A second, separate finding: the offset table's numeric space is not the raw file's
+## 4. Correction (2026-12-11, follow-up): the ID→text mapping IS exact
 
-The ID→text mapping is *not* a plain character offset into the raw file. Measurements (2.00):
+An earlier draft of this section reported an "offset-table anomaly" (offsets not landing on
+line starts, a drifting delta). **That was a file-pairing error in the first pass, now
+corrected.** The TXT directory's 8.3 aliases are not in LFN order: `offset~1.txt` is
+`offset_ARB.txt` (7,200 B), while `offset_ENG.txt` is `offset~6.txt` (7,188 B). The first pass
+read `offset_ARB.txt` against `ENG.txt`.
 
-* the offset table has 1,200 records, `0x0000 … 0x48C7` (18,631);
-* `ENG.txt` has 18,762 code units;
-* only **98 / 1,200** offsets coincide with a raw CRLF line start (8.2%);
-* consecutive deltas are plausible string lengths (11, 5, 7, 12, …) but the values drift by
-  ±30 code units relative to raw line starts;
-* the parser subtracts 2 per entry (`next − 2 − cur`), so CRLF is inside its address space.
+With the correctly paired `offset_ENG.txt` (cluster 56191, 7,188 B, 1,198 records):
 
-So the loader's exact projection (CRLF handling, token/zero-width treatment, or a table built
-from a slightly different text revision) is **UNRESOLVED**. It does not affect the domain
-answer (the text is in the volume either way), but it does mean a volume text edit is **not**
-a drop-in same-length swap until one entry's true boundaries are established. This is also
-evidence against the earlier assumption that a label's byte range is trivially "the line in
-ENG.txt".
+* the runtime text buffer is consistent with the file minus its 2-byte BOM (the loader seeks 2 and
+  reads `size−2` at `0x401F812C`–`0x401F8148`);
+* in that buffer, **value[k] is exactly the start of line k**, for all 1,198 records;
+* `next − 2 − cur` therefore equals `len(line k)` exactly, for all 1,197 gaps;
+* so **text ID k = line k of the current language's text file**, with no projection or drift.
+
+Verified for every record by C13b. The correction removes the earlier caution about volume-edit
+boundaries: a label's byte range is precisely its line in the text file (2 bytes per UTF-16
+code unit), and a same-code-unit-count replacement preserves every offset.
 
 ---
 
@@ -239,7 +241,6 @@ If the owner ever reconsiders the volume path, the mechanics are:
 * P4 is installed as a **whole 125,829,120-byte volume image** by the updater (T-339 §3.3, §5),
   so a byte change inside it is structurally the same pipeline as an APP change, but it is a
   resource-volume rebuild, not an APP in-place edit;
-* the entry's true boundaries must first be resolved (§4).
 
 None of this is a recommendation; it is recorded so the decision is informed.
 
@@ -289,7 +290,7 @@ smallest visible APP-resident change consistent with the pipeline-proof goal.
 | T377-6 | Settings drawers and firmware-update drawers both call the same text entries | **PASS**, DIRECT (`BL` sites inside named function bodies) |
 | T377-7 | The English text pair is loaded at UI init (`Setup_SetLanguage_Thr` → `OSDLib_SetLanguage` → selector) | **PASS**, DIRECT (call chain); on-device timing inherited from T-232 |
 | T377-8 | No indexed function passes a literal printable rodata pointer to the text entries | **PASS**, scoped (422 functions; 8-word look-back; direct `BL` only) |
-| T377-9 | The offset table's numeric space is not raw-file character space; the exact projection is unresolved | **INCONCLUSIVE** (§4 numbers) |
+| T377-9 | The offset table is exact: text ID k = line k of the runtime (BOM-stripped) text file; `next−2−cur` equals the line length | **PASS**, DIRECT (all 1,198 records, C13b) |
 | T377-10 | Candidate A (an APP-rodata settings label) exists | **FAIL** (directly contradicted by T377-1) |
 
 ---
@@ -302,7 +303,7 @@ smallest visible APP-resident change consistent with the pipeline-proof goal.
 | N2 | No literal-string draw path | 422 functions that call 4 text entries; `ldr r0,[pc]` look-back 8 words; direct `BL` only. Computed calls, `BLX`, Thumb, and a callee receiving a string pointer from its own caller are not excluded |
 | N3 | The 34 language arms load 34 languages + English fallback | Direct decode of the jump table and each arm's two pool words. Language ids 1..34 map in the same order as T-232's enum; English is the out-of-range arm |
 | N4 | Update/boot screens use the same text files | Callee/`BL` evidence only: it shows *where the glyphs come from*, not which ID each screen displays |
-| N5 | The offset-table projection | Unresolved; measured but not explained (§4). Affects any volume-edit mechanics |
+| N5 | The ID→line mapping | Exact for the 2.00 ENG pair (C13b). Not re-derived for every language; the same generator produced the other 33 pairs (sizes differ), but only ENG was checked record-by-record |
 | N6 | On-device rendering of a given ID | Not observed; static only. The ID→text map is not asserted beyond the mechanism |
 
 ---
@@ -314,8 +315,8 @@ settings drawer:
 
 1. pick the drawer (candidate: `SetupOsdMainDrawAutoPowerOffTemperature` `0x40597F48`, whose ID
    arrays are at `0x40BDCFBA` / `0x40BDCFBE`);
-2. resolve what IDs `445/446` and `437..440` actually display — this requires settling §4's
-   projection or reading the same IDs from a screen the owner can open;
+2. resolve what IDs `445/446` and `437..440` actually display — now exact (ID k = ENG line k), and
+   their PowerOn sharing disqualifies this array anyway (see §12);
 3. prove the array is read by that one screen family only (today: 2 drawers share it, so
    either accept the two-screen scope or choose a different drawer's array);
 4. specify the 2-byte edit and the substitute label, with a width check.
@@ -333,18 +334,20 @@ but reopens the declined path. The lead/owner should choose.
 
 ```sh
 cd /Users/yiweigao/Code/scratch/xhalf-research
-python3 -I scripts/disassembly/t377_string_census.py           # 49 checks
+python3 -I scripts/disassembly/t377_string_census.py           # 59 checks
 python3 -I scripts/disassembly/t377_string_census.py --check   # failures + result only
 ```
 
 Check classes: slice/container identity (C1–C2); volume-A BPB geometry and range (C3–C4); TXT
-directory entries for `ENG.txt` and `offset_ENG.txt` (C5–C8); UTF-16LE decode and 1,200-record
-offset table (C9–C13); label entries with container ranges (C14); the two files inside P4
+directory entries for `ENG.txt` and `offset_ENG.txt` (C5–C8); UTF-16LE decode and the 1,198-record
+offset table with the exact ID→line mapping (C9–C13b); label entries with container ranges (C14); the two files inside P4
 (C15); the APP byte-search negatives with the two named near-misses (C16–C17); 35 pinned
 instruction words and two recomputed branch targets (C18–C20); the 34-arm language table and
 the English fallback (C21–C22); the 1.20/1.30 cross-version presence (C24); settings and
 update drawers calling the text entries (C25); the APP-rodata ID arrays and their four
-references (C26–C27); and the "no literal-string draw" scan (C23).
+references (C26–C27); the "no literal-string draw" scan (C23); and the follow-up swap census
+(C28–C36): array contents, single word reference, single `BL` caller, view/sub-id gates, the
+separate update view, the non-drawing boot loader, and the disqualified PowerOn-shared arrays.
 
 Pre-handoff self-check: (1) every word, byte range and label range above is re-derived by the
 script from the hash-verified slice/container, end-exclusive; (2) the drawer→text-entry edge is
@@ -354,4 +357,112 @@ global (`pg_bufTxtStringFix`) is distinguished from its loader; (4) the best alt
 reading — that the APP holds the text somewhere unindexed — is addressed by a whole-slice
 byte search in both encodings and by the single-source text layer, and is not excluded for
 compressed/fragmented text; (5) the PASS/FAIL/INCONCLUSIVE labels match what was demonstrated,
-and the offset-table projection is left explicitly unresolved rather than rounded up.
+and the offset-table correction (§4) is explicitly dated rather than silently rewritten.
+
+---
+
+## 12. Follow-up (2026-12-11): the text-ID-swap substitute — concrete facts
+
+**Purpose.** The lead recorded the route decision as the owner's; this section supplies the
+facts for the APP-only substitute named in §7, so the owner can weigh it against reopening the
+resource-volume path. Bounded: one candidate fully specified, three others classified.
+
+**What the substitute is.** Screen text is drawn from text IDs; ID *k* is exactly line *k* of
+the current language's text file (now proven, C13b). A drawer keeps its IDs in ordinary APP
+rodata. Changing one `u16` therefore changes *which existing stock label* that one drawer draws,
+with a 2-byte, in-place value change — no new text, no volume rebuild, no offset arithmetic.
+
+### 12.1 Candidate census
+
+The scanner looked for u16 ID arrays in the literal pools of the settings drawers, then resolved
+every reference to each array in the whole slice. Four arrays are settings-relevant:
+
+| Array VA | IDs → displayed labels (ENG) | Owner drawer | Screens that read it | Refs | Verdict |
+|---|---|---|---|---|---|
+| **`0x40BDCD6A`** | `282` 5 MIN · `283` 2 MIN · `284` 1 MIN · `285` 30 SEC · `286` 15 SEC · `287` OFF | `SetupOsdMainDrawAutoPowerOff` `0x405965D0` | AUTO POWER OFF option panel (view `0x2e`, sub-id 2) | **1** word (`0x4059683C`), **1** `BL` (`0x4066E600`) | **RECOMMENDED** — single owner, settings-only |
+| `0x40BDCFBA` / `0x40BDCFBE` | `445` STANDARD · `446` HIGH · `437..440` four body lines | `SetupOsdMainDrawAutoPowerOffTemperature` `0x40597F48` | AUTO POWER OFF TEMP. settings **and** `SetupMenuPowerOnAutoPowerOffTempDrawer` (`0x4059852C`) | 4 words (`0x40597F74/F84`, `0x40598558/F68`) | **DISQUALIFIED — boot family** (see §12.3) |
+| `0x40BDC9F8` | `873` ON · `874` OFF | `SetupOsdMainDrawDateStamp` `0x405934D0` | DATE STAMP (image) and DATE STAMP (video) drawers | 2 settings screens | acceptable but two screens |
+| `0x40BDC92A` / `0x40BDC930` | `811` COLOR · `812` WIDTH · `813` TYPE · `868` NARROW · `867` REGULAR · `866` BOLD | `SetupOsdMainDrawXhalfEdge` `0x40592B00` | EDGE PATTERN / EDGE LINE / EDGE COLOR drawers | 3 settings screens | acceptable but three screens |
+
+Every array sits in APP rodata immediately after its drawer's debug-name string (e.g.
+`"SetupOsdMainDrawAutoPowerOff\0\0"` at `0x40BDCD4C`, array at `0x40BDCD6A`).
+
+### 12.2 The recommended swap
+
+**Screen:** SET UP → POWER MANAGEMENT → **AUTO POWER OFF** (the six-option value panel).
+**Currently:** the 6th of the six option cells (coordinate pair `(199, 282)` in the row table
+at `0x40BDCD76`) shows **`OFF`** (text ID **287**).
+**After the swap:** that cell shows **`DATE/TIME`** (text ID **206**).
+
+So: *the AUTO POWER OFF settings selector would list "DATE/TIME" in its last option cell where
+stock shows "OFF".* If the camera's AUTO POWER OFF value is OFF, the same screen's current-value
+field (if it redraws from the same array) may also read DATE/TIME; either way the change is on
+that one screen only. The six IDs are drawn by a loop `r4 = 0..5` at `0x405967E4..0x40596824`
+with width `0xA6` (166 px) and height `0x1E` (30 px). "DATE/TIME" is 9 characters against the
+stock maximum of 6 (`30 SEC`), so it needs ~50 % more advance width; whether it clips inside
+the 166 px box is **unverified without rendering** — it is the swap's one open layout risk
+(§12.5) and the on-camera falsifier covers it.
+
+### 12.3 Exclusivity (the owner's condition)
+
+| Test | Result | Evidence |
+|---|---|---|
+| Only the intended drawer reads the array | **PASS** | The value `0x40BDCD6A` occurs **exactly once** as a 32-bit word in the whole slice, at `0x4059683C` (the drawer's literal pool); no `MOVW/MOVT` pair builds it (C31) |
+| Only the intended screen invokes the drawer | **PASS** | Exactly **one** `BL 0x405965D0` in the whole slice, at `0x4066E600` (and no `MOVW/MOVT` builds its address), inside the dispatch block entered only when `[r4+4] == 0x2e` (`cmp #0x2e` at `0x4066CA88`, `b 0x4066E59C` at `0x4066CA90`) and `[r4+8] == 2` (`0x4066E5B8`, `0x4066E5F0`); C32–C33 |
+| Never drawn at boot | **PASS** (scoped) | The boot-side language loader bodies (`0x401F8020`–`0x401F83D8`, `0x401F86DC`) contain **0** calls to any text-draw entry (C35) — loading text is not drawing it. The boot overlays are the separate `SetupMenuPowerOn*` drawer family, which does not reference this drawer or array (one `BL` site total, C32). View `0x2e` is a setup-menu value panel: its sibling sub-ids are the support-website, LCD-brightness, LCD-vividness, colour-chart and shutter-count drawers (C33 context) |
+| Never on the firmware-update path | **PASS** | The update menu is view `0x0e`, block `0x4066D720` (`cmp #0xe; beq 0x4066D720` at `0x4066C8C0/C4`), with the `SetupMenuVerUp*Drawer` family (`BL` from `0x4066D7E4`/`0x4066D7F8`); C34. Neither that block nor those drawers references `0x405965D0` or the array |
+| Not shared with the PowerOn family | **PASS** | The *other* power-off-temperature arrays (`0x40BDCFBA/BE`) **are** shared with `SetupMenuPowerOnAutoPowerOffTempDrawer` (`0x4059852C`), which is why that candidate is disqualified; the recommended array has no such reader (C36) |
+
+Scoped caveat: view `0x2e` is identified as a setup value panel by its sibling sub-pages, not by
+a decoded view-registry name. If that view were reused by a non-setup mode, the row could appear
+there; the single call site and the sibling drawers make that unlikely but it is not proven
+absent.
+
+### 12.4 The exact edit
+
+| Item | Value |
+|---|---|
+| Array | `0x40BDCD6A`, six little-endian `u16`, stride 2, 12 bytes; copied to the drawer's stack as 0xC bytes at `0x405965F8` |
+| Element | index 5 (the `OFF` cell) |
+| VA | **`0x40BDCD74`** |
+| Byte range | **`[0x40BDCD74, 0x40BDCD76)`** (end-exclusive) |
+| Old bytes | `1F 01` (little-endian `0x011F` = 287) |
+| New bytes | `CE 00` (little-endian `0x00CE` = 206) |
+| APP file offset | `[0x00BDCD74, 0x00BDCD76)` |
+| Container offset (P7 base `0x8FE3D20`) | `[0x9AC0A94, 0x9AC0A96)` |
+| Other bytes changed | **none** — no length field, no offset table, no row-coordinate table (`0x40BDCD76`) touched |
+| Verifier | the APP backdoor verifier must be recomputed over the APP image by the builder, exactly as for any APP byte change |
+
+### 12.5 Risks, honestly
+
+* **Two-screen sharing:** not for this array. The *target string* `DATE/TIME` is also drawn by
+  the DATE/TIME settings screen, but that screen's pixels do not change — the edit changes an
+  array cell, not text ID 206's text.
+* **Boot / update:** ruled out by the reference census above (one reader, one call site, separate
+  update view, boot loader draws nothing). Residual: view `0x2e`'s name is inferred, not decoded.
+* **Layout:** the row box is 166 × 30 px; `DATE/TIME` is 9 characters against the stock maximum
+  of 6 (`30 SEC`). Whether the longer label clips or overlaps the adjacent cell is **not
+  verified** (no rendering was done). If it does, use a shorter marker such as `HIGH` (ID 446,
+  4 characters) or `ON` (ID 873, 2 characters) — same edit shape, same exclusivity.
+* **Semantics:** the selection handler does not read this array (only the drawer does), so the
+  setting's behaviour and stored value are unchanged; only the label is wrong.
+* **Reversibility:** 2 bytes. Reflash stock, or apply the reverse 2-byte edit; no other state is
+  touched and nothing persists outside the image.
+* **Language:** the substituted label is ID 206, so it appears as the current language's
+  DATE/TIME string (e.g. `DATA/HORA` in Portuguese) — still unmistakable, still one screen.
+
+### 12.6 What the owner would see, and the checks that would falsify this section
+
+* Expected: opening SET UP → POWER MANAGEMENT → AUTO POWER OFF shows `DATE/TIME` in the last
+  option cell where stock shows `OFF`; every other screen is unchanged.
+* Falsifiers: the row does not change; the row appears on a second screen; or the label is
+  clipped. Any of these would mean the view/array attribution is wrong and the swap must not be
+  used.
+
+**Pre-handoff check for this section:** (1) all words and byte ranges re-derived from the
+hash-verified slice, end-exclusive; (2) the array's single reference and the drawer's single
+`BL` caller are whole-slice scans, with the view/sub-id gates re-decoded; (3) the ID→label
+mapping is exact (C13b), not inherited from the earlier mis-paired table; (4) the alternative
+readings (array shared with a boot/update drawer; view `0x2e` reused elsewhere) are stated with
+the evidence that rules them out and the residual that does not; (5) the recommendation is the
+one swap that survives all four tests, and the disqualified candidate is named.
