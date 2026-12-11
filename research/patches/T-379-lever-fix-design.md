@@ -1,9 +1,11 @@
 # T-379 — DESIGN ONLY: the conditional film-lever fix (XHF-615)
 
+> **Edit pass 2026-12-11** per the plan-critic's review `research/critiques/2026-12-11-t379-fix-design-critique.md` @ `2a819ef` (PROCEED WITH CHANGES) and T-381's validation: statement corrections only (advanced-combo scope, recovery conditioning, stage gate, verification requirements, writer domain, count hygiene). **No semantic changes to the validated patch design; no re-validation required.** The validated bytes (one-word trampoline, 28-word patch body, cave) are unchanged.
+
 **Status: DESIGN ONLY — NO BUILD. Nothing has been created under `build/`, no
 APP byte has been changed, no payload exists from this task, no camera/USB/live
 work, no Linear writes.** The owner's stop is explicit: the design exists, but
-nothing builds until the lever-identity question (L2 vs SNAP2) closes. This
+nothing builds until the lever-identity question (L2 vs SNAP2) closes. No flash is authorised until **both** the lever identity (OQ-2) and the update-menu trace (OQ-3, §4.3) close. The identity closes the build gate; the update trace closes the flash gate (owner requirement (i)). This
 document is the design the lead asked for under that condition; it is **not**
 presented as working. The patch it describes is a byte-level proposal whose
 offline emulation is green (`tests/t379-lever-fix-design.py`, 109 checks) and
@@ -40,10 +42,10 @@ All ranges are `[start, end)`, end-exclusive. **Offline evidence:**
 |---|---|---|
 | **Slot reconciliation (critic F6)** | The converter and the still parser read/write the **same** struct, `*(0x40E0F51C)`. T-342 §4's three-slot split is **refuted by its own cited addresses** (the dump reloads `r4=0x40E0F51C` before its `+0x5C/+0x5E` reads). The fix reads `pb = *(0x40E0F51C)` — the converter's slot. §1. | **CONFIRMED (bytes)**; T-342 §4 split **REFUTED** |
 | **Patch semantics** | One marker store `[buf+0x1A0]=0x29`, gated on `pb!=0`, L1-section, and `[pb+6]` family. **No copy of `+6/+0x5E` is needed** — the converter never reads them from the buffer; it reads `pb` directly. The brief's copy premise is corrected on the bytes (§2). | **CONFIRMED (bytes + emulation)** |
-| **Code-space mechanics** | The window `[0x4041CD50,0x4041CD7C)` (11 words) has **no slack**. A **trampoline** at `0x4041CD50` to a cave at `0x40E38274` (396 B of trailing zero padding, outside every indexed range) holds the relocated word + 29-word patch + branch back. §3. | **CONFIRMED (bytes)**; cave safety **CONFIRMED-scoped** (scanned classes) |
+| **Code-space mechanics** | The window `[0x4041CD50,0x4041CD7C)` (11 words) has **no slack**. A **trampoline** at `0x4041CD50` to a cave at `0x40E38274` (396 B of trailing zero padding, outside every indexed range) holds the relocated word + 28-word patch + branch back (30 words total). §3. | **CONFIRMED (bytes)**; cave safety **CONFIRMED-scoped** (scanned classes) |
 | **Path exclusivity** | Boot: **CONFIRMED-scoped** (boot chain never dispatches UI messages; no boot caller of the dispatcher). Update menu: **PROVISIONAL** (FPUPDATE functions do not call the dispatcher/PB_Draw in the indexed graph; the menu path itself was not fully traced — critic F3). §4. | boot CONFIRMED-scoped / update PROVISIONAL |
 | **Verifier + delivery** | Backdoor additive sum + first-stage load sum must be recomputed by the image-builder over the built image; UPD and NAND header untouched; F117 byte-exact pipeline with stock round-trip proof first. §5. | standing rules (distilled) |
-| **Failure modes** | Corrupted arm → camera still boots, reflash stock from menu; PB race → parse precedes draw in the arm's own sequence; wild pb → section gate refuses; verifier miscomputed → rejected at APP load (reboot/assert, no APP init); cave risk → discipline stated. §6. | — |
+| **Failure modes** | Corrupted arm → camera still boots, reflash stock from menu; PB race → parse precedes draw in the arm's own sequence; wild pb → section gate refuses; verifier miscomputed → rejected at APP load, no APP init, recovery H13 (menu unreachable); cave risk → discipline stated. §6. | — |
 | **Emulation** | Stock Provia reproduced; patched follows all 7 bitfield pairs + 5 early-arm values; fallbacks (pb=0, wrong family, wild, unmatched) leave stock; register write-set = `{r0,r1,r2,ip}`; 6 mutants bite. §7. | **109/109** |
 
 **One sentence for the lead:** conditional on L2, the cheapest correct fix is a
@@ -209,11 +211,14 @@ Provia, today's behaviour.
   never on `+0x5C`) as the converter's full non-advanced family set, with
   `0x8000` as the primary arm. The validator should attack this first (§8).
 - The advanced path (`[pb+0x48] != 0`, `[pb+0x4C]` code → indices
-  `0xD..0x28`) is **deliberately out of scope**: such photos keep the stock
-  Provia fallback under this patch. The converter alone can decode them
-  (emulation: converter-only → `0xD`); including them would widen the gate
-  to `[pb+0x48]!=0` and is a one-line variant if the owner wants it. Stated,
-  not hidden.
+  `0xD..0x28`) is not separately gated by this patch. A photo with
+  `fam ∈ set ∧ [pb+0x48]≠0` passes the patch gate and the converter draws
+  the advanced index (converter-faithful, e.g. `0x100000 → 0xD`); a photo
+  with `fam ∉ set` keeps the stock Provia fallback regardless of
+  `[pb+0x48]`. Whether advanced photos are in scope is OQ-5; the built
+  gate's advanced behaviour is "decodes iff `fam ∈ set`". (Corrected
+  2026-12-11 per T-381 §2 / critic P1-1: the previous text claimed all
+  advanced photos keep stock, which is false for the intersecting set.)
 - `+0x5C` is never read by the patch. The still parser always writes
   `+0x5C = 0` (`strb r8,[r6,#0x5C]` @`0x4055D8EC`, `r8=0`) — a `+0x5C`
   gate is dead for stills (mutant M1b).
@@ -222,6 +227,7 @@ Provia, today's behaviour.
   to stock. This includes the `0x0000` ambiguity (writer-emitted for
   index 1, parser default when the tag is absent): both give Provia, as in
   normal playback today.
+
 
 ### 2.4 Why `[buf+0xC0]` needs no copy
 
@@ -234,8 +240,8 @@ proves neutrality for families `{0,0x310,0x8000,0x1234}` with `buf+0xC0`
 
 ### 2.5 The patch body (cave, §3) and its cost
 
-29 patch instructions (plus the relocated word and branch-back; 30 words,
-120 B total). Worst-case (pass) path executes all 29; fallback paths exit
+28 patch instructions (plus the relocated word and branch-back; 30 words,
+120 B total). Worst-case (pass) path executes all 28; fallback paths exit
 after 4–10. Straight-line loads/compares/stores only — **no `BL`**, so `lr`
 is never written. Register write-set `{r0,r1,r2,ip}` (proven from the
 assembled decode, §7); `r3` (the relocated load's destination, live for the
@@ -259,6 +265,42 @@ reflashing.** It is a flashed APP change, not a card-gated behaviour. The
 mitigations are the gate (stock fallback), the boot/update separation (§4),
 and reflashing stock from the update menu (§6.1). Stated plainly per the
 method's preference rule.
+
+### 2.6 Writer domain for the early families (P2-2 — bounded check, 2026-12-11)
+
+The converter-faithful gate (§2.3) is only a verification plan once the
+early families are turned into sims. The writer chain, from the bytes:
+
+- **Tag `0x1003` writer `FUN_4053768C`:** `sub r2,r2,#1; cmp r2,#8;
+  ldrls pc,[pc,r2,lsl#2]` @`0x40537690..0x4053769C` with its 9-entry jump
+  table at `[0x405376A4,0x405376C8)`: inputs **1–7 → `mov r3,#0x8000`**
+  (@`0x405376D0`, the film-sim family); input 8 → `0x405376E0` (sub-selector
+  `r3`: `==2 → 0x501` @`0x40537700`, `==3 → 0x503` @`0x40537710`,
+  `==1 → 0x502` via `0x40537708`, else `0x500` @`0x405376F4`); input 9 →
+  `mov r3,#0x310` (@`0x405376D8`); then `strh` + tag write
+  `movw r3,#0x1003` @`0x40537730`.
+- **Tag `0x1401` writer `FUN_40537770`:** `cmp r2,#7; ldrls pc,...`
+  @`0x40537778..0x4053777C`, table at `[0x40537784,0x405377A4)`:
+  input 0 → `0`, 1 → `0x200`, 2 → `0x120`, 3 → `0x600`, 4 → `0xB00`,
+  5 → `0x800`, 6 → `0xA00`, 7 → `0x700`; `movw r3,#0x1401` @`0x40537814`.
+- **Icon naming (FSIM drawer `FUN_402294D4`):** index → PNG pool strings:
+  0 `PRO`, 1 `VE`, 2 `AT`, 3 `CC`, 4 `RE`, 5 `CNEG`, 6 `NNEG`, 7 `ER`,
+  8 `AR_S`, 9 `AR_Y`, 10 `AR_R`, 11 `AR_G`, 12 `SE`
+  (pools `0x402296B0..0x402296DC`, e.g. index 12 → `SE.PNG` @`0x402295C0`).
+
+Chained, the early families name the **art-filter / sepia** sims —
+`0x310→SE`, `0x500→AR_S`, `0x501→AR_R`, `0x502→AR_Y`, `0x503→AR_G`
+(note the `501/502` order swap: `0x501→10 (AR_R)`, `0x502→9 (AR_Y)` in
+the converter) — while the main film sims (`AT/VE/CC/RE/CNEG/NNEG/ER`)
+produce `0x8000` + a bitfield. **Grade: writer mapping + icon naming
+CONFIRMED (bytes);** what UI mode the writer inputs 8/9 correspond to is
+**PROVISIONAL** (inferred from the AR/SE names, not from a UI label).
+Consequence: Tier-3 verification photos for the early arms must be shot
+in the **art-filter / sepia** modes, not the film-sim modes (§9). If no
+writer output in stills produces the early values, verification covers
+the `0x8000` families primarily and the early arms remain
+emulation-proven only — the Tier-3 proposal must state which.
+
 
 ---
 
@@ -299,7 +341,7 @@ needs a trampoline (or a wholesale tail relocation, rejected below).
 - **Cave:** `[0x40E38274, 0x40E38400)`, 396 B — the trailing zero padding
   after the last indexed function `FUN_40E3824C`, which ends exactly at
   `0x40E38274`. Cave layout: the relocated `ldr r3,[r4]` (same word),
-  the 29-word patch body (§2.5), then `B 0x4041CD54`. Total 120 B;
+  the 28-word patch body (§2.5), then `B 0x4041CD54`. Total 120 B;
   276 B of zero padding remain after it.
 - **Why this cave (discipline):** (i) outside every indexed range
   (start and end asserted); (ii) all-zero in stock (asserted, 396 B);
@@ -384,7 +426,7 @@ The patch executes **only** when the `MSG_KEY_L2` arm runs. Three links:
 Net: a bad patch can misbehave **only on a lever/key message in normal UI
 operation** — it cannot prevent boot, and (provisionally) cannot affect
 the update menu. That is exactly the owner's requirement (i) shape; its
-update half remains open.
+update half remains open. No flash is authorised until **both** the lever identity (OQ-2) and the update-menu trace (OQ-3, §4.3) close. The identity closes the build gate; the update trace closes the flash gate (owner requirement (i)).
 
 ---
 
@@ -424,47 +466,51 @@ update half remains open.
 
 | # | Failure | What happens | Recovery |
 |---|---|---|---|
-| (a) | **Corrupted arm** (bad trampoline, bad cave, wrong branch) | The L2 key misbehaves or the camera hangs **on the lever press**. The camera **still boots**: the arm is UI-message code reached only after dispatch (§4.2), and the boot chain (`+0x200 → 0x40000338 → reset`) never enters it. USB/PTP (booted long before any key dispatch) is unaffected. | **Reflash stock `FPUPDATE.DAT` from the update menu.** H13 (card recovery) is the never-expected backup: it covers a first-stage *load* failure, which this failure is not. A power cycle does **not** fix a flashed patch (it is persistent) — stated plainly. |
-| (b) | **PB race** (values for the wrong photo) | Shown impossible *for the parse-vs-draw order* from the arm's own sequence: `BL 0x404470BC` (open/parse, @`0x4041C984`) precedes `memset/memcpy` and the draw `BL` (@`0x4041CD7C`); the parse populates `pb` before the patch reads it. If a review of some photo somehow failed to parse (tag absent → `+6/+0x5E` zeroed by the parser's `strh r8,[r3,#6]!`/`#0x5E]!`), the family gate fails → **stock Provia**, never a wrong icon. Stale-pb from a previous photo is the residual class the bytes cannot exclude (the slot is a single global); §8 names it. | Stock fallback by construction; reflash if the fallback itself is doubted. |
+| (a) | **Corrupted arm** (bad trampoline, bad cave, wrong branch) | The L2 key misbehaves or the camera hangs **on the lever press**. The camera **still boots**: the arm is UI-message code reached only after dispatch (§4.2), and the boot chain (`+0x200 → 0x40000338 → reset`) never enters it. USB/PTP (booted long before any key dispatch) is unaffected. | **Reflash stock `FPUPDATE.DAT` from the update menu — conditional on §4.3 closing.** Until the update-menu trace closes, the recovery for a patch that misbehaves on that path is **H13** (first-stage load-failure class). A power cycle does **not** fix a flashed patch (it is persistent) — stated plainly. |
+| (b1) | **PB race — parse failure** | Shown impossible *for the parse-vs-draw order* from the arm's own sequence: `BL 0x404470BC` (open/parse, @`0x4041C984`) precedes `memset/memcpy` and the draw `BL` (@`0x4041CD7C`); the parse populates `pb` before the patch reads it. If a review of some photo somehow failed to parse (tag absent → `+6/+0x5E` zeroed by the parser's `strh r8,[r3,#6]!`/`#0x5E]!`), the family gate fails → **stock Provia**, never a wrong icon. | None needed — stock fallback by construction. |
+| (b2) | **PB race — stale-passing** (split out 2026-12-11, P2-1) | The single global `pb` slot holds a **previous** photo's values that still pass the family gate. The patch then draws the **previous photo's sim — the WRONG sim, not stock Provia**. Trigger: the arm's parse did not refresh the slot for *this* photo (or refreshed a different open) while the stale family still passes. The bytes cannot exclude this (OQ-4). | **Reflash stock** (the fallback cannot detect it). Detection: the two-photo sequence in §9 (different sims back-to-back) — a single-photo own-sim observation cannot separate (b2) from SUCCESS. Pre-declared reading: wrong sim shown → (b2), report (§9 reading (iv)). |
 | (c) | **Wild pb** | pb null → gate refuses before any deref. pb outside L1 section `0x413` → section check refuses before any `[pb+...]` deref. pb inside the section but garbage → family check fails → stock. No patch path dereferences an unvalidated pointer; the converter's own derefs are reached only after the gate passes. | Stock fallback; no recovery action needed. |
-| (d) | **Verifier miscomputed** (builder error) | The update is **rejected at APP load**: the backdoor verifier's failure arms print "reboot" → `[0x1000003C]=1` reset request (`0x400005B8`), or "can't recovery" → assert (`0x400005D4`); **no APP init this boot** (T-336 §5). The camera does not run the broken APP. | Rebuild with the recomputed sum (builder); if a bad image were ever flashed, the same rejection applies on next boot — reflash stock from the menu while the first stage still loads. H13 covers the load-failure case. |
+| (d) | **Verifier miscomputed** (builder error) | The update is **rejected at APP load**: the backdoor verifier's failure arms print "reboot" → `[0x1000003C]=1` reset request (`0x400005B8`), or "can't recovery" → assert (`0x400005D4`); **no APP init this boot** (T-336 §5). The camera does not run the broken APP. | Rebuild with the recomputed sum (builder). **If a bad image were ever flashed, the update menu is unreachable (no APP init) — recovery is H13, not menu reflash.** H13 covers this load-failure case. |
 | (e) | **Trampoline/cave risk** | A badly placed cave could corrupt other code/data. Discipline: cave selection per §3.2 (zero-filled, unreferenced in the scanned classes, outside every indexed range, after the boot blob, size unchanged); builder fail-closed on stock cave bytes; validator re-runs the §3.2 scans over the *built* image and diffs **every** changed byte against the declared ranges (site 1 word + cave 30 words — any other diff is a build defect). | Rebuild; reflash stock if flashed. |
-| (f) | **Wrong-site risk (L2 ≠ lever)** | If the physical lever produces SNAP2, this patch changes a draw the lever never triggers — the bug remains, and the patch is inert-but-flashed. | The NOBUILD condition: nothing builds until identity closes. If identity closes against L2, the design is dead and must be re-sited, not patched over. |
+| (f) | **Wrong-site risk (L2 ≠ lever)** | If the physical lever produces SNAP2, this patch changes a draw the lever never triggers — the bug remains, and the patch is inert-but-flashed. | The stage gate (§4): nothing builds until identity closes; no flash until identity **and** the update-menu trace close. If identity closes against L2, the design is dead and must be re-sited, not patched over. |
 
 ---
 
 ## 7. The emulation proof (offline, no build)
 
-`tests/t379-lever-fix-design.py` — **109 PASS, 0 FAIL**. What it proves,
-in groups:
+`tests/t379-lever-fix-design.py` — **109 PASS, 0 FAIL** (total from the
+test's own PASS counter; per-group counts corrected 2026-12-11, P3-1 — the
+previous grouping summed to 97). What it proves, in groups:
 
-- **Provenance & slot reconciliation (28 checks):** slice SHA/size pins;
+- **Provenance & slot reconciliation:** slice SHA/size pins;
   converter pool/slot chain (`0x40E0F514+8 = 0x40E0F51C`), all six
   converter read offsets, the *absence* of buffer reads at `+6/+0x5E/+0x48/
   +0x4C`, PB_Draw's single buffer read (`+0x1A0`); still-parser pool and
   tag writes (`0x1003→+6`, `0x1401→+0x5E`, `+0x5C=0`); video-parser same
   slot; dump reload refuting T-342 §4; initial slot values.
-- **Site & cave (19 checks):** all 11 window words (10 checked by value,
+- **Site & cave:** all 11 window words (10 checked by value,
   2 `BL`s by target), parse/memcpy/draw `BL` targets, dispatcher
   `pool−6 = MSG_KEY_L2`; cave outside indexed ranges, last function ends
   at the cave start, 396 zero bytes, no literal refs, no code-scoped
   branches into window or cave.
-- **Assembly & decode (13 checks):** clang-assembled patch is 30 words;
+- **Assembly & decode:** clang-assembled patch is 30 words (28 patch words + relocated word + branch-back);
   capstone (second decoder) decodes all 30 with the designed mnemonics;
   the first 29 words match the expected encodings exactly; the relocated
   word equals the stock word; write-set `{r0,r1,r2,ip}`; no `BL`;
   branch-back and site-`B` encodings land on `0x4041CD54`/cave;
   L1 section `0x413` descriptor is a mapped section.
-- **Emulation — stock vs patched (31 checks):** stock draw is Provia (0)
+- **Emulation — stock vs patched:** stock draw is Provia (0)
   in every case; patched follows the bitfield for all 7 pairs
   (`0x120→2, 0x200→1, 0x600→3, 0x700→7, 0x800→5, 0xA00→6, 0xB00→4`) and
   all 5 early-arm values (`0x310→0xC, 0x500→8, 0x501→0xA, 0x502→9,
   0x503→0xB`); fallbacks leave stock for pb=0, wrong families
   (`0,0x1234,0x8001,0xFFFF`), wild pb outside the section, and unmatched
-  bitfields; the advanced family is refused by the patch (scope limit)
-  while the converter alone decodes it (`→0xD`); `buf+0xC0` neutrality
-  for 4 families.
-- **Mutants that bite (6 checks):** M1b (dead `+0x5C` gate — stills always
+  bitfields; the advanced case with `fam ∉ set` is refused (scope limit),
+  while the advanced case with `fam ∈ set` decodes via the converter
+  (validated in prose by T-381 §2; add one emulation case
+  `make_pb(0x8000, 0x120, p48=1, p4c=0x100000)` → `0xD` to the build-phase
+  test — corrected 2026-12-11, P1-1); `buf+0xC0` neutrality for 4 families.
+- **Mutants that bite:** M1b (dead `+0x5C` gate — stills always
   have `+0x5C=0`), M2 (wrong slot `0x40E0F520` — valid case fails), M3
   (converter offset `0x1A0→0x1A1` — gate reads 0), M4 (converter value
   `0x29→0x2A`), M5 (patch section base `0x413→0x414` — valid pb refused),
@@ -484,11 +530,11 @@ values are not relied on.
 
 | # | Question | Why it matters | Resolver |
 |---|---|---|---|
-| **OQ-1 (attack first)** | **Is the widened family gate (§2.3) the right gate — i.e. should the early-arm families be in scope at all, and is `[pb+6]` (tag `0x1003`) the right tag-content signal, given the brief's literal `0x8000`-only gate?** | It decides which photos the patch fixes. If the early-arm values never occur in stills from this camera, the widened gate is harmless dead code; if they do, the literal gate would leave them Provia. Either way the *stated* gate must match the *built* gate. | Validator: check what values tag `0x1003` takes in stills (writer domain) and attack §2.3's family set against the converter bytes; owner: whether advanced-filter photos are in scope. |
+| **OQ-1 (attack first)** | **Is the widened family gate (§2.3) the right gate — i.e. should the early-arm families be in scope at all, and is `[pb+6]` (tag `0x1003`) the right tag-content signal, given the brief's literal `0x8000`-only gate?** | It decides which photos the patch fixes. If the early-arm values never occur in stills from this camera, the widened gate is harmless dead code; if they do, the literal gate would leave them Provia. Either way the *stated* gate must match the *built* gate. | Writer domain derived 2026-12-11 (§2.6): the early families name the art-filter/sepia sims (AR_S/AR_R/AR_Y/AR_G/SE). Validator: attack §2.3's family set against the converter bytes; owner: whether advanced photos are in scope (OQ-5 — gate already decodes advanced iff `fam ∈ set`). |
 | OQ-2 | Make/identity: does the physical lever produce `MSG_KEY_L2`? | Decides whether this site is the fix at all (the NOBUILD condition). | Silego source→key map or one owner-gated observation. |
 | OQ-3 | Update-menu separation (§4.3, PROVISIONAL). | Requirement (i)'s second half is unproven. | Trace the update-menu view/message chain to `FUN_4041AB6C`. |
 | OQ-4 | PB staleness: can `pb` hold a previous photo's values at the review moment (the parse in the arm is for *this* open, but the slot is a single global)? | A stale pass would draw the previous photo's sim. | The arm's parse-before-draw order bounds this for the L2 path; a live observation would settle it. |
-| OQ-5 | Advanced family in scope? (§2.3) | One-line gate widening (`[pb+0x48]!=0`) if wanted. | Owner decision. |
+| OQ-5 | Advanced family in scope? (§2.3, corrected) | The built gate already decodes advanced iff `fam ∈ set`; the owner is noting, not choosing, that behaviour. | Owner decision. |
 | OQ-6 | The full advanced mapping's pool-relative entries (`0x4056207C/0x405620FC` pools) were transcribed, not exhaustively emulated. | Only matters if OQ-5 widens the gate. | Resolve the two pool words and extend the emulation. |
 
 **Grades proposed (lead promotes):** slot reconciliation (converter +
@@ -505,5 +551,37 @@ its own citations) and §3 (the cave choice is the cleanest slack in the
 image). Weakest: §4.3 (update menu still PROVISIONAL) and the gate-shape
 deviation in §2.3 (attack first, OQ-1). **No build has been performed and
 none is authorised by this document.**
+
+
+---
+
+## 9. On-camera verification requirements (design-time, P1-4 — not a protocol)
+
+This subsection states **requirements** for any Tier-3 flash proposal;
+the protocol itself (exact photo/sim selection, go, session plan) belongs
+to that proposal. The requirements exist so the Tier-3 author cannot
+invent a weak single-photo check.
+
+**Protocol shape (required):** a **two-photo sequence** with different
+sims back-to-back (separates intended success from stale-passing, §6(b2)),
+**including a live-config-mismatch photo** (current live sim ≠ photo sim;
+separates the fix from the B/C/D live-config family — the 2026-12-07
+discriminator's structure). Verification photos must have their
+MakerNote families (`[pb+6]`/`[pb+0x5E]`, §2.6) confirmed **in-scope**
+before the go; the exact photo/sim selection belongs to the Tier-3
+proposal.
+
+**Pre-declared readings:**
+
+| # | Observation | Reading |
+|---|---|---|
+| (i) | In-scope photo, own sim shown | **The fix works** (in that case). |
+| (ii) | In-scope photo, still Provia | The lever is not L2, or the patch failed — **report, do not conclude** (INCONCLUSIVE for the mechanism). |
+| (iii) | Out-of-scope photo family (`fam ∉ set`, incl. unmatched bitfield), still Provia | **Expected per the scope statement, not a failure.** |
+| (iv) | The **wrong** sim shown | The stale-passing case (§6(b2)) — **report**; it is not SUCCESS and not stock. |
+
+A single-photo own-sim observation is **INCONCLUSIVE by construction**
+(stale-pb and live-config coincidence remain open).
+
 
 *Offline, design-only. The lead owns canonical grades and the Linear record.*
