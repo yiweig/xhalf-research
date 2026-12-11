@@ -26,8 +26,11 @@ Work primarily offline. Favor verified progress over speculative explanations, b
 ### The camera and live sessions
 
 - **Standing `.brn` rule (owner, 2026-12-03):** the camera's SD card must **never** hold a `.brn`/`*.brn` file, or any `firmware*` file. The first stage's card path defaults to `D:\firmware.brn`. With a **blank strap name** (this unit, T-300), that file is handed to the generic boot loader `0x4000F270`: a **volatile boot whose effects are UNKNOWN** (Failure F107, XHF-521). With a **strap-supplied name and a `.brn` extension**, it is routed to the card ISP (`0x40001048 → 0x4000FC70 → 0x400172AC`), which **writes flash**, and can reject a container after writing (Failure F108). Either is unacceptable. Any boot that lands on the card path (a key gate tripped by accident, a `:DEF_FW2` failure, the `0x10004054` bit-7 force) would boot it or flash it. Every live-session driver must carry a pre-flight `.brn` guard (the PTP card-store enumeration + a GetObjectInfo sweep, fail-closed) before arming anything; the session plan records the owner's card-state attestation, since the camera's PTP listing is format-filtered and may not expose non-media files.
-- **Live rounds run only on the owner's explicit go plus the day-of card-state attestation** (no `.brn` of any name; `EnablePTPAP.txt` at the root), with the owner at the camera. Every session has its own plan update and validation; drivers return to fail-closed (`SESSION_APPROVED=False`) afterwards.
-- **A go is pinned to exact artifact hashes (owner, 2026-12-09):** every go names — or the session log states before the first round — the payload and driver hashes (and the driver's commit) it covers. **Any change to either after the go voids it, including host-side-only fixes:** stop, fix, have the change re-confirmed by the validator, and ask the owner for a fresh go. (Recorded deviation, T-367 attempt 1, 2026-12-09: runs 2 and 3 ran after two unvalidated host-side driver fixes under the original go — no safety consequence; dated on S78 in the runbook and on XHF-600.)
+- **Live rounds run only on the owner's explicit go plus the day-of card-state attestation** (no `.brn` of any name; `EnablePTPAP.txt` at the root), with the owner at the camera. Every session has its own plan update and validation; drivers return to fail-closed (`SESSION_APPROVED=False`) afterwards. One go may cover every round of a validated session plan (see "Autonomy tiers", Tier 2).
+- **A go is pinned to exact artifact hashes (owner, 2026-12-09; adjusted 2026-12-11):** every go names — or the session log states before the first round — the payload and driver hashes (and the driver's commit) it covers.
+  - **A camera-side change voids the go:** any change to a payload image, a read/write table, an address, a length, or the sequence or count of operations sent to the camera. Stop, fix, re-validate, and ask the owner for a fresh go.
+  - **A host-side-only driver fix does not need a fresh go** (parsing, printing, logging, decoding, a host crash), provided that before the next round: (1) the validator re-confirms the delta, and (2) a dry run shows the camera-facing operation transcript is byte-identical to the validated driver's. Record the fix, both checks and the new driver SHA in the session log, then continue. If either check can't be shown, treat the fix as camera-side.
+  - (Recorded deviation, T-367 attempt 1, 2026-12-09: runs 2 and 3 ran after two unvalidated host-side driver fixes under the original go, with no safety consequence; dated on S78 in the runbook and on XHF-600. The 2026-12-11 adjustment keeps the validator check that was missing then.)
 - **No vendor ops `0x1021–0x1026` are ever sent.**
 - **No writes to window offsets `[0x000, 0x400)`** of the 0x1027 hook window (the COLDDATA record).
 - **Quit Image Capture and Photos, and stop `icdd`, during any live session.**
@@ -35,10 +38,54 @@ Work primarily offline. Favor verified progress over speculative explanations, b
 
 ### Modification artifacts (2026-12-06)
 
-- **Building is allowed; deploying is the owner's.** Agents may build candidate payloads and candidate update images for review, only into the git-ignored `build/images/` and `build/payloads/` trees. Copying an image to a card, starting an update, or sending a payload to the camera is an owner action, each time, after the review below.
+- **Building is allowed; deploying is the owner's.** Agents may build candidate payloads and candidate update images for review, only into the git-ignored `build/images/` and `build/payloads/` trees. Copying an image to a card or starting an update is an owner action, each time, after the review below. Sending a payload to the camera happens only under the owner's go for the session plan that contains it (see "Autonomy tiers").
 - **Never change the first-stage (UPD) bytes or the NAND reserved-block header in a built image.** The first stage is what makes the H13 recovery path possible; the header is what the card-loaded APP checks itself against (checkpoint 3 §3.3).
 - **Prove the pipeline before changing anything:** a builder must first reproduce the stock `FPUPDATE.DAT` byte-for-byte from extracted parts, and record that proof, before it emits any modified image.
 - **Flash-readiness review:** nothing is deployed without an independent-validator flash-readiness report on the exact image or payload hash (the checklist lives in the validator's role). An evidence-auditor blind recheck is added when the owner asks for it.
+
+## Autonomy tiers: what needs the owner (owner, 2026-12-11)
+
+The owner wants to start a direction and hear back only when a question, a camera session, or a real decision needs him. The gates sit where the risk is, not at every step. **Nothing in this section relaxes a safety rule above**; it changes when the lead stops to ask.
+
+| Tier | Work | Who decides |
+|---|---|---|
+| **0** | Offline analysis, validation, plan-critic reviews, fixing what a validator or critic caught, tooling fixes, records, plans, checkpoints | **The lead proceeds on its own**, chaining tasks within the owner's current direction |
+| **1** | Building payloads and images into `build/payloads/` or `build/images/` (never deployed) | **The lead**, with the validator's sign-off |
+| **2** | Live rounds in an **already-proven class**: a validated vehicle and payload class used before without incident, writes only to proven-safe targets, nothing left armed after the session | **The owner approves the session plan once** (one go, plus the day-of attestation, with him at the camera); the lead runs every round in it |
+| **3** | **New risk classes:** the first live use of any new payload class; anything armed during normal camera use; any write outside a proven-safe target; any interaction with CodeSentry (Finding F119); any flash or update; anything that needs opening the camera | **The owner decides**, after a design, a validation and a plan-critic review |
+
+**Strategy belongs to the owner too:** dropping or adding a route, changing the phase goal or success criterion, or declining an owner direction. Ask, with options.
+
+**When unsure of the tier, use the higher one.**
+
+### Stop conditions (any tier)
+
+Stop and report; don't improvise a workaround:
+- any wedge, hang or unresponsive camera, any payload refusal, any failed readback or verification;
+- **two consecutive failed attempts** at the same task or approach (a failed validation counts as an attempt);
+- a result that contradicts a CONFIRMED finding;
+- the next step would be Tier 3, or a strategy change;
+- the owner asked for a checkpoint on that task.
+
+### Plan-critic gate
+
+The `plan-critic` reviews, with fresh context and the relevant record:
+- every live-session plan before it reaches the owner;
+- every finding promotion;
+- every Tier-3 proposal.
+
+The lead answers each point in writing (accepted and fixed, or rejected with the reason). Unresolved points go to the owner with the plan. The critic does not replace the validator: the validator checks that the work is right; the critic checks that the plan asks the right question, rests on checked premises, and can't misread its own outcome.
+
+### Batching and digests
+
+- **Batch camera time:** prepare live work as one session plan covering several rounds, so one sitting covers them.
+- **Digest at milestones:** when a direction's chain of tasks completes, a finding is promoted, a stop condition fires, or at least once per working session, post a short digest on the orientation page and in the reply to the owner:
+  - what changed;
+  - which decisions the lead took on its own (Tier 0–1) and why;
+  - what's next;
+  - what, if anything, needs the owner.
+
+  The owner may redirect at any point.
 
 ## Blind audit and quarantined legacy-mode research
 
@@ -82,7 +129,9 @@ By default, run **at most two investigative or building subagents concurrently**
 
 A delegated agent cannot assume context from another agent's session. Supply explicit links and paths. The lead integrates findings, resolves contradictions, and allocates the next task rather than redoing specialists' work.
 
-**Cross-task consistency before promotion (2026-12-06).** Before promoting a finding or changing a hypothesis grade, the lead checks the new result against every finding, hypothesis and in-flight task it touches, and records the check on the issue. Tasks run in parallel can each assume something the other undercuts (T-336 vs T-337); a validator only checks its own task, so this step is the lead's.
+**Cross-task consistency before promotion (2026-12-06).** Before promoting a finding or changing a hypothesis grade, the lead checks the new result against every finding, hypothesis and in-flight task it touches, and records the check on the issue. Tasks run in parallel can each assume something the other undercuts (T-336 vs T-337); a validator only checks its own task, so this step is the lead's. The plan-critic's review of a promotion (see "Autonomy tiers") is in addition to this check, not a substitute.
+
+**Carry the owner's corrections forward (2026-12-11).** When delegating, include every owner correction and owner-reported observation that bears on the task (for example, the 2026-12-07 lever test on Finding F118). A subagent cannot know what isn't in its prompt.
 
 ## Evidence grades and claims
 
