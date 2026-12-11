@@ -344,6 +344,7 @@ its own decoders. At most two investigators plus one validator run concurrently.
 | `independent-validator` | Independent reproduction; `PASS`/`FAIL`/`INCONCLUSIVE` with controls; the flash-readiness review of built artifacts |
 | `patch-engineer` | H12 payloads and APP code patches, emulation-tested; artifacts only, never sent or flashed (added 2026-12-06) |
 | `image-builder` | Byte-identical stock round-trip, then candidate update images; never touches the first stage or header, never deploys (added 2026-12-06) |
+| `plan-critic` | Adversarial review of live-session plans, finding promotions and Tier-3 proposals against the record, before they reach the owner; critiques only (added 2026-12-11) |
 | `evidence-auditor` | Blind adversarial recheck of high-impact claims, before seeing prior interpretations |
 | `calibration-mode-researcher` | Quarantined historical dossier on the legacy `.txt` startup combination |
 
