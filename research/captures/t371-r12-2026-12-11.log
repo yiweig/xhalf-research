@@ -1,0 +1,25 @@
+T-371 R12-ONLY ROUND -- 2026-12-11 -- the go OWNER-GO-T371-R12 (the owner's go + the day-of attestation re-confirmed today)
+SESSION PIN (stated before the round, per the go-pinning standing rule):
+  go: OWNER-GO-T371-R12
+  payload code SHA-256: f0f7174be63230cbfe37119d4918079e8e3eca190c0c5fce9cf208e0e6481849 (344 B, table VA 0x40E4F068) -- UNCHANGED from the live-proven package
+  example round SHA-256: 0efbf440c42074e2c598c4249c7e3b019af51c5542ad1fd7971f0d737a61ab79 (384 B) -- UNCHANGED
+  driver: commit 2703f56 (validated by T-372/XHF-606); driver file SHA-256 b69ad59725fd4e8d17b28922353644bc26dd1226da3c69a34fea3aa091de39fe (lead-verified pre-run)
+  tool SHA-256 (driver-pinned): 5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3
+  self-test pre-run: 21/21 pass
+  attestation (owner, 2026-12-11): EnablePTPAP.txt at the card root; no .brn of any name; the owner at the camera; Image Capture and Photos quit; icdd stopped
+  pre-declared outcomes (the owner's, unchanged): the fence line for the window wrapper / 0x413D2014 / 0x413D2180; 0x4043B580's mechanism classification (inside a CPU-write-restricted region with the unit enabled => CONFIRMED; otherwise REFUTED or weakened, then STOP); the [0x10015873] enable statement
+  standing rules in force: any change to the payload or driver after this go voids it; on any payload refusal or driver error: STOP, no patch-and-re-run
+=== ROUND START ===
+reconnect: the T-367 snapshot round: open a session
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/3)
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 19 enumerated card objects (best-effort: the PTP listing is format-filtered)
+R1: wrote image 400B (entries 2, 61B) + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R1: CAPTURED 61B status=1 sha=c28db3a0619ba2d2...
+SNAPSHOT COMPLETE: 1 rounds, snapshot at /Users/yiweigao/Code/scratch/xhalf-research/build/t367-snapshot.bin
+REMINDER: power-cycle to clear. Nothing stays armed (hook restored each round).
+=== T-371 EXIT 0 ===
