@@ -736,3 +736,155 @@ and does the executed harness differentiate them (§6)?**
 ```
 
 *Offline, design-only. The lead owns canonical grades and the Linear record.*
+
+---
+
+## Addendum (2026-12-13) — T-403: the scheme update (XHF-639 / XHF-612)
+
+> **Status: DESIGN DELTA ONLY — NO BUILD.** This dated addendum is the
+> only change made by T-403. It creates nothing under `build/`, changes no
+> APP byte, performs no camera/USB/live work, and makes no Linear write
+> (the lead records). It does **not** rewrite §§0–7 above; it supersedes
+> only the points named in §A.6. **The owner's scheme change (2026-12-13,
+> recorded on XHF-612 — the T-377 scheme record)** is: **the fix image
+> carries the container `FFSD_BRN` = 2.00.07 with the APP `CurrVer` =
+> 2.00.00; the revert is the genuine, byte-identical stock 2.00.06
+> `FPUPDATE.DAT`; no version ladder — every future fix reuses 2.00.07.**
+> Rationale (XHF-612): the gate compares the candidate's container version
+> against the *running* APP's `CurrVer`; with the fix's `CurrVer` =
+> (2,0,0), the genuine stock (2,0,6) installs over it — the true stock
+> rollback — and the fix (2,0,7) installs over both the stock (2,0,6) and
+> its own running (2,0,0).
+
+### A.1 — The fix image's version ranges: V1 = `37`, V2/V3 = `00`
+
+The validated L2-arm patch itself is **unchanged** (the trampoline, the
+cave body, the gate, the single store — T-400 §§1–4 carry over). Only the
+version values change, from the T-400 original's consistent 2.00.09
+(V1 = `'9'`, V2/V3 = `#9`) to the scheme's split fields:
+
+| Site | Container `[start,end)` | APP VA / file | Stock → New | Meaning |
+|---|---|---|---|---|
+| **V1** (container `FFSD_BRN` rev digit) | `[0x08FE46C0,0x08FE46C1)` | VA `0x400009A0` / file `0x9A0` | `'6'` (`0x36`) → `'7'` (`0x37`) — candidate byte **`37`** | the **candidate's** version, the one the gate parses: (2,0,7), string `v2.0x00.0x07` |
+| **V2** (`CurrVer` struct immediate) | `[0x09469DB4,0x09469DB5)` (changed byte 0 of the word `[0x09469DB4,0x09469DB8)`) | VA `0x40486094` / file `0x486094` | `E3A02006` (`mov r2,#6`) → `E3A02000` (`mov r2,#0`) — candidate byte **`00`** | the fix APP's self-reported `CurrVer` = (2,0,0), **not** 07 |
+| **V3** (`CurrVer` compare immediate) | `[0x09469F48,0x09469F49)` (changed byte 0 of the word `[0x09469F48,0x09469F4C)`) | VA `0x40486228` / file `0x486228` | `E3530006` (`cmp r3,#6`) → `E3530000` (`cmp r3,#0`) — candidate byte **`00`** | while the fix runs, the gate's `CurrVer` side **is** (2,0,0) |
+
+**Fix diff-map shape (6 ranges, the T-396/T-402 manifest conventions —
+`diff_map` / `correction_word` / `currver_readback` / `ffsd_readback` /
+`version_sites` / `checksum_site_guard` / `protected_regions`):**
+
+| # | Container `[start,end)` | Class (manifest `class`) | Stock → New |
+|---|---|---|---|
+| F0 | `[0x000001FC,0x00000200)` | correction word (P0 sanctioned exception) | stock word `0x03B263C0` → recomputed (32-bit additive sum over `[0, u32@0x10)` == 0, two implementations; builder computes, validator re-sums) |
+| F1 | `[0x08FE46C0,0x08FE46C1)` | V1 FFSD rev digit | `0x36` → `0x37` |
+| F2 | `[0x09469DB4,0x09469DB5)` | V2 CurrVer struct imm | `0x06` → `0x00` |
+| F3 | `[0x09469F48,0x09469F49)` | V3 CurrVer compare imm | `0x06` → `0x00` |
+| F4 | `[0x09400A70,0x09400A74)` | trampoline (1 word) | `E5943000` (`ldr r3,[r4]`) → `0xEA286D47` (`B` cave) |
+| F5 | `[0x09E1BF94,0x09E1C00C)` | cave body (30 words, 120 B) | all-zero → 29 T-379 encodings + branch-back `0xEAD79299`; the remaining 276 B of the cave stay zero |
+
+Read-back identities the eventual builder/validator assert (T-396 manifest
+shape): `ffsd_readback` = (2,0,7) via both the string and the nibble parse
+(`rev_digit_container_offset 0x08fe46c0`, `string_container_range
+[0x08fe46b5,0x08fe46c1)`); `currver_readback` = (2,0,0) with
+`struct_word 0xe3a02000 @ container 0x09469db4, VA 0x40486094` and
+`compare_word 0xe3530000 @ container 0x09469f48, VA 0x40486228` —
+**the two read-backs deliberately disagree (7 vs 0)**; that is the scheme,
+not a defect (XHF-612: no consumer compares them). Every other byte is
+byte-identical to stock: the T-388 OFF→ON range
+`[0x09BC0A94,0x09BC0A96)` stays `1F 01`, P1 UPD / P2 HDR1 / P3 HDR2 /
+P8 HDR3 / P10 trailer / P0 `[0,0x1FC)` are untouched, image size
+unchanged. The rev-10 encoding of T-400 §1.1 (`'A'`/`#10`) is **retired**
+with the ladder: no range in this scheme carries rev 10.
+
+### A.2 — The revert redefined: the genuine stock file, no revert build
+
+**There is no revert image to build.** The revert step of any future flash
+plan is the **genuine, byte-identical stock** `FPUPDATE.DAT` — 165,795,434 B,
+SHA-256 `3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68`
+(path `firmware/original/2.00/FPUPDATE.DAT`, the T-396 pin) — hash-verified
+on the card before use, exactly as the stock hand-check file is verified.
+Stock carries its own valid correction word and its own `FFSD_BRN` 2.00.06;
+no recomputation, no new hash, no manifest entry. **The previously designed
+"revert 2.00.10" — and the T-400 original's 2.00.09/2.00.10 ladder
+(§§1.1, 1.2 R0–R3, 1.3, 4.3, 5) — is RETIRED.** The T-396 bumped revert
+2.00.08 is likewise retired (XHF-612).
+
+### A.3 — The ladder logic replaced: a two-file cycle
+
+Gate (unchanged): `SetupMenuVersionUpCheck` (`0x40485F08`) takes the
+`OlderVer` branch iff `NewVer <= CurrVer`, where `NewVer` is parsed from
+the **candidate container's** `FFSD_BRN` and `CurrVer` is the **running
+APP's** V3 immediate (T-392/T-393). On the actual values of this scheme
+(candidate fix (2,0,7) / candidate stock (2,0,6); running stock (2,0,6) /
+running fix (2,0,0)):
+
+| Running → Candidate | Verdict |
+|---|---|
+| stock (2,0,6) → fix (2,0,7) | **OK** (7 > 6) ✓ |
+| stock (2,0,6) → stock (2,0,6) | OlderVer (refused — equal; the expected hand-check refusal, not an install path) |
+| fix (2,0,0) → fix (2,0,7) | **OK** (7 > 0) ✓ — a reflash of the fix over itself |
+| fix (2,0,0) → stock (2,0,6) | **OK** (6 > 0) ✓ — the true stock rollback |
+| post-revert (stock 2,0,6) → fix (2,0,7) | **OK** ✓ — the cycle repeats with no version escalation |
+
+So the fix installs over every state the camera can be in (stock, its own
+running state, post-revert), the stock installs over the fix, and **every
+future fix reuses container 2.00.07** — no escalating version numbers, no
+re-copy refusal. (Version reuse does not waive the standing discipline:
+each future fix still needs its own build, executed-verifier review, and a
+go pinned to its hash.)
+
+### A.4 — The outcome space unchanged, with the deliberate cost stated
+
+The three outcomes of T-400 §3 stand verbatim — §2's boot/update-path
+exclusion and §4's failure-mode classes are unaffected (the version bytes
+are outside the L2 arm; the patch bytes are identical):
+
+1. **(i)** the lever shows the photo's correct film sim ⇒ L2 live **and**
+   the fix works;
+2. **(ii)** the lever still shows Provia ⇒ **L2 dead OR the patch's gate
+   never passed** (pre-declared ambiguous; the MakerNote pre-flight
+   resolver of §3.2 still applies);
+3. **(iii)** a fault on the lever press ⇒ L2 live and the patch faulty,
+   confined to the lever press, recovered by the menu reflash — **now the
+   genuine stock revert (§A.2)**, installed over the running (2,0,0) per
+   §A.3. The wrong-sim fourth observation (§3.3) is likewise unchanged.
+
+**One effect note added (XHF-612, Requirement 2 — the owner's accepted
+effects).** While the fix runs, its `CurrVer` = (2,0,0) means the
+**anti-downgrade protection is disabled for anything ≥ (2,0,1)**: any
+candidate newer than (2,0,0) installs, not only the two files of the
+cycle. This is the scheme's deliberate cost; it is **restored on the stock
+revert** (`CurrVer` back to (2,0,6)). Carried alongside: the update screen
+still shows major.minor only (`2.00`, unchanged in appearance); the offer
+line reads the candidate (offering stock: `2.0006`; offering the fix:
+`2.0007`); the EXIF/BT/boot-log `COLDDATA` copies stay at their untouched
+(2,0,6) constants (T-395 census: report-only, none compared with the
+gate); and the numeric compare is lexicographic on (major, minor, rev),
+so a hypothetical 1.x-line candidate (major 1 < 2) would still refuse even
+while modded — no realistic case affected (XHF-612).
+
+### A.5 — The standing no-build stop is unchanged
+
+**Nothing builds until the first flash (the T-402 mod) has succeeded.**
+This addendum authorises no build: no artifact hash exists for the
+discriminator fix under this scheme, and none is claimed. When the stop
+lifts, the eventual build is the *single* fix image of §A.1 (one image,
+not a fix/revert pair), followed by the executed-verifier review on its
+hash, the plan-critic critique, and the Tier-3 request naming that hash
+and the genuine stock SHA of §A.2.
+
+### A.6 — What this addendum supersedes (and what it does not)
+
+*Superseded/retired:* the 2.00.09/2.00.10 version values (§§0, 1.1–1.3,
+7); the revert manifest (R0–R3, §1.2); the one-way ladder and the
+"re-copying refuses" rule (§§1.3, 5); every "revert 2.00.10" recovery
+reference (§§3(iii), 4.3, 5); the rev-10 encoding check (§6, second item —
+replaced by the (2,0,7) vs (2,0,0) dual read-back of §A.1).
+*Unchanged:* the L2-arm patch and its confinement (§§2, 4.1–4.2), the
+outcome readings (§3), Class B (build/verifier fault, §4.3), the
+verifier-coverage question (§6, first item), and §5's ordering
+(build → executed-verifier review → critique → Tier-3) with the single
+image of §A.5 in place of the pair.
+
+*Offline, design-only. The lead owns canonical grades and the Linear
+record. Task T-403 (Linear XHF-639); scheme record XHF-612 (2026-12-13).*
