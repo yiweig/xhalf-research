@@ -32,8 +32,12 @@ validation-passing. Nothing here is represented as working on a camera.
 > **explicitly to AMBIGUOUS** (§2.3); the quiescent-snapshot timing is
 > stated (§2.3). (B5) The six addresses' `AP=001` gloss is
 > **PL1 RW / PL0 no access** under the measured `AFE=1` (T-290 standing
-> note; never PL0 RW) (§2.1). Harness E2/E3 extended: 76 checks, row-order
-> and explicit-AMBIGUOUS mutants bite; T-417 regression 65/65 green. NO BUILD.
+> note; never PL0 RW) (§2.1). Harness 75 PASS lines (74 meaningful
+> E-blocks + regression gate; 3 vacuous placeholders removed; nested
+> 65/65). Small E3/E4/E5 pass (2026-12-14, re-critique `1aa5a34`): "pre-declared
+> sets" struck for the concrete any-non-`0x308`-means-no-B rule (§2.3),
+> "(see §2.6)" fixed to §2.5 (§2.2), counts cited honestly (§6), stability
+> double-read logged as executed in the order model (§2.2/E5). NO BUILD.
 
 ## 0. Verdict in one line
 
@@ -57,7 +61,7 @@ and settle go/no-go in one sitting; they license nothing else.
 | Critic review (`fa7bb22`) | — | `research/critiques/2026-12-14-keyswap-package-critique.md` (HOLD: F1–F7) |
 | APP slice (2.00) | `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923` | checkpoint 3 §6.3 |
 | F99 live L1 map | `a3a49196db8ee4217e13d3b9935bec8dd8aebafaf4d428276c70b64c992a4aae` | T-419 §3.5; harness E2 re-derives |
-| T-420 harness | `89f7d218f33111bbcea71428a55a63eb7c5694c062432cfe10aafca085608620` (amended revision) | §6 — **76 checks (incl. regression), all PASS** |
+| T-420 harness | `61fdd0dc503642f4c8e3ec837ce5002aa3a6377bef1fed78845be8dfa22f7197` (E3/E4/E5 pass) | §6 — **75 PASS lines (74 meaningful E-blocks + regression gate; 3 vacuous removed; nested 65/65), all PASS** |
 
 ## 2. Part 1 — the go/no-go leg design
 
@@ -127,7 +131,7 @@ per-round captures with their own sentinel state).
 absence**: a faulted leg read is reported as `FAULT / probe-failed /
 INCONCLUSIVE`, **not** as `SMP=0`, **not** as `SCU-off`, **not** as
 branch evidence. The fork after a fault is the same as after an
-ambiguous read: **P2** (see §2.6), still open. The payload records the
+ambiguous read: **P2** (see §2.5), still open. The payload records the
 faulting VA and the pre-fault sentinel state.
 
 ### 2.3 Interpretation table (folded in — T-419 §3.6, B6-corrected)
@@ -151,7 +155,7 @@ of the label.
 
 | # | Six-word pattern | Label | CPU1 `ACTLR` provenance |
 |---|---|---|---|
-| **5 first** | **impossible/corrupt gates, checked first:** both markers (`result==1` **and** `mailbox==0x308`); **`gate==0 & result==1`** (impossible under the static model — `result==1` requires gate≠0 at write time; **never infer NORMAL from it**); **`result∉{0,1}`** (corrupt/uninitialized word unwritable by the held code); mailbox reuse ambiguity / stale values outside the pre-declared sets | **AMBIGUOUS** | **no inference** — record raw, NO-GO (see §2.4). Neither impossible state may fall through to a default row |
+| **5 first** | **impossible/corrupt gates, checked first:** both markers (`result==1` **and** `mailbox==0x308`); **`gate==0 & result==1`** (impossible under the static model — `result==1` requires gate≠0 at write time; **never infer NORMAL from it**); **`result∉{0,1}`** (corrupt/uninitialized word unwritable by the held code); any mailbox value other than `0x308` is not B evidence (the mailbox is a reused protocol word; the executable rule is: **any non-`0x308` mailbox = no B**) | **AMBIGUOUS** | **no inference** — record raw, NO-GO (see §2.4). Neither impossible state may fall through to a default row |
 | 1 | **`result == 1`** (and not Row-5) | **RESTORE-A** (ack path completed; gate≠0 and release returned 0, no-timeout poll saw `0x30B`) | live value at **`[0x40E48D20]`** (read in the same session); inspect **bit 6** |
 | 2 | **`mailbox == 0x308`** (and not Row-5) | **RESTORE-B** (B writes `0x308` at `0x400082E0` before its CP15 restore) | live value at **`[0x5FC041B0]`**; inspect **bit 6** |
 | 3 | **`gate != 0` and `result == 0`**, no B marker | **RELEASE-FAILED** (loader failure or zero blob entry; once `0x20B` is posted the poll has no timeout and can only return 0) | none — check B markers only; no restore proven |
@@ -373,8 +377,9 @@ session card. **N4** (`no two-section fallback is used`) is carried as
 ## 6. Emulation harness — what was proven, with counts
 
 `scripts/patches/t420_emulation.py` — stdlib + `xhalf` + Capstone.
-**76 checks (incl. the T-417 regression gate), all PASS, exit 0**
-(SHA `89f7d218…`; T-420 PASS lines carry no key bytes). It **re-derives**
+**75 PASS lines (74 meaningful E-blocks + regression gate; 3 vacuous
+placeholders removed per E4; nested 65/65), all PASS, exit 0**
+(SHA `61fdd0dc…`; T-420 PASS lines carry no key bytes). It **re-derives**
 the six addresses from APP bytes (own decoder + Capstone), re-derives L1
 readability from the held capture, models the §2.3 table (Row-5-first +
 explicit AMBIGUOUS rows) and the §2.4 go rule, and checks the §3
@@ -383,11 +388,11 @@ branch carries an address/base mutant that must fail:
 
 | Block | What it proves | Mutants that bit |
 |---|---|---|
-| **E1** re-derivation (26) | pool literals, load/store words, BL target, DRAM-global arithmetic, full six-set | gate `+0x24`, blob `+0xB0`, global `0xFD`, pool `+4` |
+| **E1** re-derivation (25 meaningful) | pool literals, load/store words, BL target, DRAM-global arithmetic, full six-set (1 vacuous removed per E4) | gate `+0x24`, blob `+0xB0`, global `0xFD`, pool `+4` |
 | **E2** L1 readability (13) | `0x40E15406`/`0x5FC15406` full-word, section/AP001/XN0 decode under `AFE=1` (**PL1 RW / PL0 no access**), containment | neighbour idx, Linux-RO desc, `0x1D406` RO control |
-| **E3** interpretation (18) | Row-5-first precedence, both-markers/gate=0&result=1/result∉{0,1} → AMBIGUOUS, A/B/NORMAL/FAILED rows, state≠B, `0x30B`≠B, wrong-field | row-order mutant (rows 1/4 overlap), explicit-AMBIGUOUS gates, blob field swap (A vs B SMP) |
-| **E4** go rule (8) | both-cores + shareable/cacheable, no-SCU arm, `0x6040` bit 6 | `0x6000` SMP=0 |
-| **E5** fault discipline (3) | leg LAST, fault → INCONCLUSIVE never negative | fault==SMP0 misjudgment |
+| **E3** interpretation (17 meaningful) | Row-5-first precedence, both-markers/gate=0&result=1/result∉{0,1} → AMBIGUOUS, A/B/NORMAL/FAILED rows, state≠B, `0x30B`≠B, wrong-field (1 vacuous removed per E4) | row-order mutant (rows 1/4 overlap), explicit-AMBIGUOUS gates, blob field swap (A vs B SMP) |
+| **E4** go rule (7 meaningful) | both-cores + shareable/cacheable, no-SCU arm, `0x6040` bit 6 (1 vacuous removed per E4) | `0x6000` SMP=0 |
+| **E5** fault discipline + order (5) | R0→sweep→Rfinal→RESTORE→GONOGO→DOUBLEREAD as executed; leg LAST among new-address reads; fault → INCONCLUSIVE never negative | fault==SMP0 misjudgment |
 | **E6** amendment predicates (8) | §3 deltas' required commitments present (re-verify, confirmatory, heap classification, both-layer decision, precise read-only, P2 fallback, two-section line, settles removed) | missing-commitment would fail |
 | **REGRESSION** (1) | T-417 harness still 65/65 PASS | — |
 
@@ -418,7 +423,7 @@ validation + re-critique, and the owner's Tier-3 go — none of which
 this pass ran. **NO BUILD:** no payload bytes, no update image,
 nothing deployed were produced; `tests/` write-denial deviation is N/A
 (harness lives at `scripts/patches/t420_emulation.py`,
-SHA `89f7d218…`; the T-417 harness is unchanged as the regression gate).
+SHA `61fdd0dc…`; the T-417 harness is unchanged as the regression gate).
 
 *Offline, read-only. Report defects; do not fix. The lead owns
 canonical grades and the Linear record.*

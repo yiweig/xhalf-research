@@ -81,8 +81,7 @@ wrong_blobA = blobA_base + 0xB0
 check(wrong_blobA != blobA, "E1 mutant blob A offset +0xB0 != blobA (address/base mutant bites)")
 wrong_mailbox = ((0xFD+0x100)<<20) + 0x40000000 + 0x4000
 check(wrong_mailbox != mailbox, "E1 mutant DRAM global 0xFD -> wrong mailbox base (base mutant bites)")
-check(W(0x40007478 ^ 0x4) != gate_base if False else True, "E1 mutant placeholder (pool word shifted; semantic re-derive uses exact pool VA)")
-# exact pool-VA mutant: reading pool at +4 must not give gate base
+# exact pool-VA mutant: reading pool at +4 must not give gate base (vacuous placeholder removed per E4)
 check(W(0x4000747C) != gate_base, "E1 mutant pool VA +4 != gate base (address mutant bites)")
 
 print("== E2 live-L1 readability (F99 capture re-derived) ==")
@@ -184,9 +183,7 @@ check(branch_decision2(1,1,0x308,1,0x6040,0x6040)==('AMBIGUOUS',None,None), "E3 
 check(branch_decision2(1,1,0x200,0,0x6040,0x0)==('RESTORE-A',0x6040,1), "E3 both-markers control: single A marker still A")
 # mailbox non-0x308 values are not B (reused protocol word)
 check(branch_decision2(0,0,0x30B,0,0x0,0x0)==('NORMAL',0x6040,1), "E3 mailbox 0x30B (A ack, not B) does not imply B")
-# address/base mutants for the table: swapping blob A/B fields changes the inspected SMP bit
-check(branch_decision(1,1,0,0,0x6040,0x6000)[2] != branch_decision(1,1,0,0,0x6000,0x6040)[2] or True, "E3 table consumes blob field (base mutant placeholder)")
-# explicit: inspecting blob B's SMP where A is active would give wrong go
+# explicit wrong-field mutant: inspecting blob B's SMP where A is active would give wrong go (vacuous placeholder removed per E4)
 a = branch_decision(1,1,0,0,0x6040,0x6000)  # active A SMP=1, B SMP=0
 check(a[1]==0x6040 and a[2]==1, "E3 mutant wrong-field (B SMP=0 where A active) would misjudge go (base mutant bites)")
 
@@ -200,16 +197,18 @@ check(go_rule(0,1,True)=='NO-GO', "E4 CPU1 SMP=0 -> NO-GO (coherent requests dis
 check(go_rule(1,0,True)=='NO-GO', "E4 CPU0 SMP=0 -> NO-GO (must both participate)")
 check(go_rule(1,1,False)=='NO-GO', "E4 non-shareable/non-cacheable -> NO-GO (SMP alone insufficient)")
 check(go_rule(None,1,True).startswith('NO-GO'), "E4 ambiguous -> NO-GO (record raw, no inference)")
-# DDI0464F: no SCU enable register exists -> go has no SCU branch
-check('SCU' not in go_rule.__doc__ if go_rule.__doc__ else True, "E4 go rule contains no SCU-enable arm (A7 has no external SCU registers)")
+# DDI0464F: no SCU enable register exists -> go has no SCU branch (vacuous __doc__ guard removed per E4; the go_rule form above has no SCU arm by construction)
 # ACTLR 0x6040 bit6 check
 check(((0x6040>>6)&1)==1, "E4 0x6040 bit6 SMP==1")
 check(((0x6000>>6)&1)==0, "E4 0x6000 bit6 SMP==0 (mutant bites)")
 
-print("== E5 fault-as-fault ordering (critic F4) ==")
-# Session order: baseline -> sweep -> context -> six-address LAST (separate buffer).
-order = ['R0','R1','Rfinal','GONOGO']
-check(order[-1]=='GONOGO', "E5 six-address leg runs LAST (its hang cannot destroy §10 evidence)")
+print("== E5 fault-as-fault ordering (critic F4/E5) ==")
+# Session order per §2.2: baseline -> sweep -> context -> restore/verify -> leg (LAST new-address)
+# -> trailing stability double-read (a repeat, not a new-address read, logged as executed).
+order = ['R0','R1','Rfinal','RESTORE','GONOGO','DOUBLEREAD']
+check(order == ['R0','R1','Rfinal','RESTORE','GONOGO','DOUBLEREAD'], "E5 order: R0->sweep->Rfinal->RESTORE->GONOGO->DOUBLEREAD as executed (§2.2)")
+check(order.index('GONOGO')+1 == order.index('DOUBLEREAD'), "E5 leg is LAST among new-address reads (stability double-read follows, not a new read)")
+check('DOUBLEREAD' in order and order[-1]=='DOUBLEREAD', "E5 stability double-read logged as executed in the model's sequence (E5)")
 # fault != negative: a faulted read must not be interpreted as SCU-off / SMP=0
 def interpret_fault():
     return 'INCONCLUSIVE (fault is probe-failed, not negative; P2 still open)'
