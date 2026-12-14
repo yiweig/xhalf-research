@@ -178,6 +178,7 @@ Scripts should be deterministic, bounded, read-only by default, and explicit abo
 - `scripts/analysis/locate.py` answers `locate` / `func` / `callers` / `callees` / `refs` over the hash-verified 2.00 APP slice and persisted index; it fails closed on a bad slice hash or missing index.
 - New analysis scripts `import xhalf` (`scripts/analysis/xhalf.py`) for slice verification, address translation, A32 decoders and `FunctionIndex` — not copied loaders/decoders, hardcoded paths or `SITES` lists.
 - The index `research/tooling/firmware-2.00-app-index.json` covers **38.5% of slice bytes** and records **direct `BL`/`BLX(imm)` edges only**. "0 callers" is never proof of "never called".
+- The index is **APP-only**, and the UPD and APP share the `0x40000000` link base: an index hit for a UPD address is a FALSE LEAD (the validated `0x4000FCAC` → the APP bitfield helper `0x4000FC5C` confusion, T-415/F2) — never use index callers for a UPD entry.
 - Trust order: **validated** > **disassembler** (Ghidra boundary only) > **heuristic**. Never present a lower layer as validated. `build_index.py --check` samples 20 records and does not hash the index; verify its SHA-256 against `INDEX.md`.
 - Ghidra is pinned to 12.1.4; it misdecodes banked `MSR`/`MRS`, so cross-check those with capstone.
 
