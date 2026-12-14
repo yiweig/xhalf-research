@@ -457,6 +457,8 @@ distinct from a fault):**
 | **KEY-NOT-RESIDENT** | sweep completes, **zero PAGE/FRAGMENT hits** (HEAP-only counts here) | **no address captured ⇒ the swap session cannot proceed on this sitting's facts**; the outcome is recorded; the swap decision waits (no write, no power cycle needed) |
 | **FAULT/ANOMALY** | refusal / `NOTHING-COPIED` / hang / ceiling breach | probe failed; no data; **not** NOT-RESIDENT |
 
+Qualifier ( §3.2(b) wording) — **RESIDENT requires ≤4 total hits; `>4 total hits or any OTHER hit with no PAGE+FRAGMENT pair → abort (ambiguous)` (OTHER-abort class), not RESIDENT**.
+
 ## 5. Critic F1–F7 — point-by-point answers
 
 | Critic | Answer |
