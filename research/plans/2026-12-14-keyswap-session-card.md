@@ -1,0 +1,102 @@
+# The key-swap session card — the decision request (2026-12-14)
+
+**For:** the owner's Tier-3 decision. **Status:** every component validated; two critiques
+passed (the second with these edits applied); the critic pre-authorized the package once
+this card carried them. **Nothing is requested beyond the one session named below.**
+
+---
+
+## The ask
+
+**Approve ONE read-only Tier-3 session at the camera — or decline.** No swap, no build,
+nothing armed, nothing persistent. The session captures the scan facts and settles the
+go/no-go; every later step remains its own owner-gated decision.
+
+## The session (one sitting)
+
+The proven H12 one-shot read vehicle delivers, in this order
+(`R0 → sweep → Rfinal → RESTORE → GONOGO → DOUBLEREAD` — the go/no-go leg last among
+new-address reads; the double-read the stability repeat):
+
+1. **The §10 scan** (the validated T-417 design's proposal): the key page's physical
+   address / L1 index / residency, the fragment-cache entry-0 state, and the
+   neighboring structures the swap design needs.
+2. **The go/no-go leg** (the designed + validated T-420): the six-address read — the
+   gate `0x40E48C2C`, the result `0x40E48C30`, blob A's ACTLR `0x40E48D20`, the state
+   byte `0x40E48D58`, the mailbox `0x5FC04000`, blob B's ACTLR `0x5FC041B0`.
+
+**Writes: the hook slot and the output buffer only** — the proven H12 mechanics.
+**Nothing stays armed afterward**; the driver returns fail-closed as always.
+
+## What it settles
+
+- **The go/no-go**, per the validated Row-5-first interpretation table:
+  - result==1 ⇒ RESTORE-A ran ⇒ CPU1's live ACTLR = the blob-A field — read its bit 6;
+  - the mailbox == `0x308` ⇒ RESTORE-B ran ⇒ the blob-B field — read its bit 6;
+  - the clean triple (gate==0, result==0, no B marker) ⇒ **the NORMAL path ran — the
+    static `ACTLR=0x6040` chain (SMP=1) holds**;
+  - gate≠0 & result==0 ⇒ RELEASE-FAILED; any other combination (`gate==0&result==1`,
+    `result∉{0,1}`, both markers) ⇒ **AMBIGUOUS — the raw values recorded, no inference**.
+  - **The go rule (per the Cortex-A7's own TRM, DDI0464F): GO iff live CPU1 SMP=1 AND
+    CPU0 SMP=1 AND the target mapping shareable/cacheable. No SCU bit exists to read.**
+  - The one bounded limit, named plainly: **"GO = no evidence of SMP-off"** — a missed
+    restore-B marker could read as NORMAL; a false GO would make the eventual swap
+    *refuse* (the verify fails), never make it unsafe.
+- **The scan facts:** the key page's address and residency for the swap design's
+  payload leg.
+
+## What it does NOT license
+
+The swap itself (a separate Tier-3 go, only after you read the go/no-go evidence this
+session captures); any build; any write beyond the proven hook/output mechanics;
+anything persistent. This card's go, if given, names the exact driver + payload hashes;
+any camera-side change voids it.
+
+## The honest bounds (the critic's edits, applied on this card)
+
+- **The operative wording (E1):** the swap session — whenever it is later proposed —
+  **re-verifies its own per-boot-volatile addresses in-session**. The frozen T-417
+  design correctly keeps its earlier historical text as a record; this card's wording
+  is the operative one.
+- **The honest counts (E4):** the T-420 harness runs **75 PASS = 74 meaningful E-blocks
+  + the regression gate (the nested T-417 65/65)**; three vacuous placeholder checks
+  were removed in the final edit (`ec1f923`).
+- **The supersessions (E6):** T-420 §2.4 **supersedes** T-417 §3's refuted SCU
+  requirement (Failure X118 — the A7 has no external SCU registers; the A9-lineage
+  probe was withdrawn); T-419 §3.5's AP gloss is **superseded** by its validation's B5
+  and the standing AGENTS.md decoder note (`AP=001` under AFE=1 = PL1 RW / PL0 no
+  access).
+
+## The risk profile
+
+- **No remap for the go/no-go leg:** all six addresses are PL1 RW identity-mapped on
+  CPU0's live L1 — no faulting read is expected.
+- **The fault discipline anyway:** the leg runs last, in its own buffer; **a fault is
+  INCONCLUSIVE, never negative**; the hang class (a repeated fault spins) is
+  power-cycle recoverable per the validated fault map.
+- **The H12 vehicle's standing gates:** the counter guard, the MMU pins, the full-word
+  L1 checks, the COLDDATA safety `[0x000,0x400)`, the hook RMW restore verified; the
+  watchdog/auto-off wall-clock bounds on the sitting; CodeSentry's fence respected
+  (these are data reads, outside the code fence).
+- **The standing rules restated:** the `.brn` ban; the no-opening rule; the day-of
+  card-state attestation; nothing runs without your explicit go for this exact session.
+
+## The evidence trail (every load-bearing claim validated)
+
+| Component | Status | Evidence |
+|---|---|---|
+| The key-swap payload design (the both-layer swap; the C'-style remap; the signing pipeline; the flash leg with the boot-loop headline first and the power-cycle-before-revert ordering) | validated PASS | T-417 @ `67888a8`; the validation + re-validation @ `6f8161d` |
+| The key's life facts (the fragment-only file; the 65-sharer fragment; the read path; the not-durable page cache) | validated PASS | T-416 @ `afd1d34`; the validation @ `12481d3` |
+| The verifier-side byte facts (the ACTLR static chain; the fastboot branch; the boot-ROM censuses) | CONFIRMED | T-418 @ `3e2c79d`; the validation @ `44da578` (the P1 sketch refuted — Failure X118) |
+| The go/no-go facts (the six addresses; the interpretation table; the no-remap finding; the A7 SMP rule) | validated PASS | T-419 @ `de3a56d`; the validation @ `f1f1f1b` |
+| The go/no-go leg's design + the §10 scan composition + the T-417 delta | validated PASS | T-420 @ `ec1f923`; the validation @ `d6fab4a` |
+| The gate trail | two critiques passed | `fa7bb22` (HOLD, 12 findings) → the fix chain → `1aa5a34` (PRESENT WITH EDITS, the dispositions verified) |
+
+The three validation catches of the whole route honestly in the ledger: X116, X117,
+X118 — each caught offline, before a single camera minute was spent on it.
+
+---
+
+*The camera remains untouched stock. Nothing on this card runs without your explicit go
+for this exact session; the driver + payload hashes will be pinned in the session log
+before the first round, per the go-pinning rule.*
