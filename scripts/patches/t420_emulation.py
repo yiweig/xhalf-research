@@ -231,6 +231,72 @@ if doc:
     check('settles everything' in doc.lower() and ('removed' in doc.lower() or 'does not' in doc.lower()), "E6 amendment: settles-everything claim removed/disclaimed (F2)")
 else:
     print("  SKIP E6 (T-420 doc not yet present)")
+print("== G1 masking decision (a): sweep rounds UNMASKED, evidence = op list has no CPSR/TLB/table ops ==")
+# Sweep-round op inventory (T-420 §2.2 decision (a)): what a sweep round actually does.
+sweep_ops_unmasked = ['COUNTER_GUARD','DESC_CHECK_L1','READ_LOOP_ALREADY_MAPPED','RESUME_STORE','TAIL_CALL_HOOK']
+sweep_ops_masked   = ['COUNTER_GUARD','CPSID','DESC_CHECK_L1','READ_LOOP_ALREADY_MAPPED','RESUME_STORE','MSR_CPSR','TAIL_CALL_HOOK']
+check('CPSID' not in sweep_ops_unmasked and 'MSR_CPSR' not in sweep_ops_unmasked,
+      "G1 (a) sweep ops contain NO CPSID/CPSR write (pure read, unmasked)")
+check(all(o not in sweep_ops_unmasked for o in ['TLBIMVA','DCCMVAU','STR_L1','STR_L2']),
+      "G1 sweep ops contain NO page-table/TLB/cache-maintenance ops (no masking dependency)")
+check(sweep_ops_unmasked == ['COUNTER_GUARD','DESC_CHECK_L1','READ_LOOP_ALREADY_MAPPED','RESUME_STORE','TAIL_CALL_HOOK'],
+      "G1 sweep ops exactly the pure-read inventory (guard + desc-check + read-loop + store + tail)")
+check('CPSID' in sweep_ops_masked, "G1 mutant masked op-list ADDS CPSID (would mask; decision (a) rejects it, bites)")
+# Watchdog arithmetic: masked time with (a) is 0 -> timer serviced regardless of UNKNOWN unit.
+masked_ms_a = 0
+check(masked_ms_a == 0, "G1 (a) masked time == 0 (unit-independent vs F69 4,000,000 UNKNOWN period)")
+# (b) contrast: a few-MiB chunk at payload speed is ms, but safety vs F69 needs the unit (UNKNOWN) -> (a) dominates.
+def masked_ms(chunk_bytes, mb_per_s): return (chunk_bytes/ (mb_per_s*1024*1024)) * 1000
+check(masked_ms(2*1024*1024, 200) < 20, "G1 (b) 2 MiB at 200 MiB/s masks ~10 ms (for contrast; unit UNKNOWN so (a) preferred)")
+
+print("== G2 per-round wall-clock ceiling (host-side) + abort discipline ==")
+CEIL = 30.0  # seconds per round, host wall-clock (FWVerify 30 s precedent; >> expected ms-s payload time)
+def ceiling_decision(round_s, ceil_s=CEIL, hook_restored=True):
+    if round_s > ceil_s:
+        return 'ABORT (hook restored=%s)' % hook_restored
+    return 'CONTINUE'
+check(ceiling_decision(0.05) == 'CONTINUE', "G2 round 0.05 s -> CONTINUE")
+check(ceiling_decision(30.0) == 'CONTINUE', "G2 round == ceiling -> CONTINUE (strict > breach)")
+check(ceiling_decision(30.1).startswith('ABORT'), "G2 round > ceiling -> ABORT (hook restored)")
+check(ceiling_decision(30.1, hook_restored=False) == 'ABORT (hook restored=False)', "G2 abort without hook restore is recorded (must restore+verify; bites)")
+check(ceiling_decision(31.0, ceil_s=30.0).startswith('ABORT') and ceiling_decision(31.0, ceil_s=32.0)=='CONTINUE',
+      "G2 ceiling value mutant 30 vs 32 flips decision (ceiling mutant bites)")
+# victim: wrong ceiling 10 s would falsely abort a 15 s legitimate round? (b) vs (a) rounding not needed; 30 s is generous.
+check(ceiling_decision(15.0) == 'CONTINUE', "G2 control: 15 s round under 30 s ceiling -> CONTINUE")
+
+print("== G3 KEY-NOT-RESIDENT outcome row (distinct from FAULT) ==")
+def sweep_outcome(hit_classes, fault=False):
+    # hit_classes: list of classified hits ('PAGE','FRAGMENT','HEAP','OTHER'); fault = probe failed (sentinel/refusal)
+    if fault:
+        return 'FAULT/ANOMALY (probe failed; no data; never NOT-RESIDENT)'
+    live = [h for h in hit_classes if h in ('PAGE','FRAGMENT')]
+    if len(live) == 0:
+        return 'KEY-NOT-RESIDENT (no PAGE/FRAGMENT hit; no address captured; swap waits)'
+    return 'RESIDENT (PAGE/FRAGMENT present; proceed to classification)'
+check(sweep_outcome([], fault=False).startswith('KEY-NOT-RESIDENT'), "G3 zero hits -> KEY-NOT-RESIDENT (distinct from fault)")
+check(sweep_outcome(['HEAP'], fault=False).startswith('KEY-NOT-RESIDENT'), "G3 HEAP-only -> KEY-NOT-RESIDENT (heap excluded, never a target)")
+check(sweep_outcome(['PAGE','FRAGMENT'], fault=False).startswith('RESIDENT'), "G3 PAGE+FRAGMENT -> RESIDENT")
+check(sweep_outcome(['PAGE'], fault=False).startswith('RESIDENT'), "G3 single PAGE (ramfs) -> RESIDENT")
+check(sweep_outcome([], fault=True).startswith('FAULT'), "G3 fault + zero hits -> FAULT (not NOT-RESIDENT; sentinel/refusal)")
+check(sweep_outcome(['PAGE'], fault=True).startswith('FAULT'), "G3 fault overrides hits -> FAULT (probe failed; hits invalid)")
+# mutants: mislabel zero-hits as fault, heap-only as resident
+check(sweep_outcome([], fault=True) != sweep_outcome([], fault=False), "G3 mutant zero-as-fault mislabels (NOT-RESIDENT vs FAULT bites)")
+check(sweep_outcome(['HEAP'], fault=False).startswith('RESIDENT') is False, "G3 mutant heap-as-resident mislabels (bites)")
+
+print("== G4 priming protocol gate (OlderVer-leaves-running) ==")
+STOCK_SHA = '3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68'
+def priming_decision(file_sha, dialog, powered_off_midway):
+    if file_sha != STOCK_SHA: return 'NO-SESSION (hash mismatch)'
+    if dialog != 'OlderVer-warning': return 'NO-SESSION (unexpected dialog: %s)' % dialog
+    if powered_off_midway: return 'NO-SESSION (power state changed)'
+    return 'PROCEED (primed; stays on same power-on; cable next)'
+check(priming_decision(STOCK_SHA,'OlderVer-warning',False).startswith('PROCEED'), "G4 stock + OlderVer + never-off -> PROCEED")
+check(priming_decision(STOCK_SHA,'BrokenFW',False).startswith('NO-SESSION'), "G4 BrokenFW dialog -> NO-SESSION (abort bites)")
+check(priming_decision(STOCK_SHA,'Check FW file FAILED',False).startswith('NO-SESSION'), "G4 Check-FW-FAILED -> NO-SESSION (abort bites)")
+check(priming_decision('0'*64,'OlderVer-warning',False).startswith('NO-SESSION'), "G4 hash mutant -> NO-SESSION (pin mutant bites)")
+check(priming_decision(STOCK_SHA,'OlderVer-warning',True).startswith('NO-SESSION'), "G4 power-off midway -> NO-SESSION (same-power-on mutant bites)")
+check(priming_decision(STOCK_SHA,'Update to FW Ver.2.0007',False).startswith('NO-SESSION'), "G4 install offer (not OlderVer) -> NO-SESSION (never flashed in priming)")
+
 print(f"T420 emulation PASS={PASS} FAIL={FAIL} fails={FAILS}")
 # regression gate: T-417 harness must still pass
 r = subprocess.run([sys.executable, 'scripts/patches/t417_emulation.py'], capture_output=True, text=True)

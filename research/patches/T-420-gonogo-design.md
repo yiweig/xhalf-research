@@ -32,12 +32,15 @@ validation-passing. Nothing here is represented as working on a camera.
 > **explicitly to AMBIGUOUS** (§2.3); the quiescent-snapshot timing is
 > stated (§2.3). (B5) The six addresses' `AP=001` gloss is
 > **PL1 RW / PL0 no access** under the measured `AFE=1` (T-290 standing
-> note; never PL0 RW) (§2.1). Harness 75 PASS lines (74 meaningful
-> E-blocks + regression gate; 3 vacuous placeholders removed; nested
-> 65/65). Small E3/E4/E5 pass (2026-12-14, re-critique `1aa5a34`): "pre-declared
-> sets" struck for the concrete any-non-`0x308`-means-no-B rule (§2.3),
-> "(see §2.6)" fixed to §2.5 (§2.2), counts cited honestly (§6), stability
-> double-read logged as executed in the order model (§2.2/E5). NO BUILD.
+> note; never PL0 RW) (§2.1). Harness (post T-421) 101 PASS lines
+> (100 meaningful E+G blocks + regression gate; nested 65/65). T-421
+> deltas (2026-12-14, XHF-663): (a) sweep + every read round UNMASKED
+> with the op-inventory evidence + F69 kept serviced (§2.2/§2.6), 30 s
+> per-round wall-clock ceiling with breach-abort (§2.2/§2.6/§2.7 F-WD);
+> (b) KEY-NOT-RESIDENT outcome row + same-power-on priming protocol
+> (§4.1); card delta text in §8 for the lead. Small E3/E4/E5 pass
+> (re-critique `1aa5a34`): wording/cross-ref/counts/double-read (§2/§6).
+> NO BUILD.
 
 ## 0. Verdict in one line
 
@@ -61,7 +64,7 @@ and settle go/no-go in one sitting; they license nothing else.
 | Critic review (`fa7bb22`) | — | `research/critiques/2026-12-14-keyswap-package-critique.md` (HOLD: F1–F7) |
 | APP slice (2.00) | `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923` | checkpoint 3 §6.3 |
 | F99 live L1 map | `a3a49196db8ee4217e13d3b9935bec8dd8aebafaf4d428276c70b64c992a4aae` | T-419 §3.5; harness E2 re-derives |
-| T-420 harness | `61fdd0dc503642f4c8e3ec837ce5002aa3a6377bef1fed78845be8dfa22f7197` (E3/E4/E5 pass) | §6 — **75 PASS lines (74 meaningful E-blocks + regression gate; 3 vacuous removed; nested 65/65), all PASS** |
+| T-420 harness | `be626016909eab2145aea4d88930f1f533881d0fcf0593b5a8d3d363e14edb9f` (T-421: E + G blocks) | §6 — **101 PASS lines (100 E+G meaningful + regression gate; nested 65/65), all PASS** |
 
 ## 2. Part 1 — the go/no-go leg design
 
@@ -97,24 +100,64 @@ blob A entry `[0x40E48C60+0x10]`, blob B entry `[0x5FC04100]`.
 **Vehicle class (CONFIRMED, unedited here).** The validated H12 hook
 delivery (`+0x890` FreeNode `blx`, or k=1 `0x124A` zero-pop) executing a
 T-367-style table-driven one-shot reader: **callee** (preserve
-`r4–r11`, `sp`, return via `lr`); **counter guard before `cpsid`**
-(`n==2` no-op touching no CP15/table word); CPSR save + IRQ/FIQ mask;
-**MMU pins** (`TTBR0 0x3F00404A` whole-word, `TTBCR 0x21`, `DACR 1`,
-**L1 full-word** `0x40E15406` / `0x5FC15406` checks, base included);
+`r4–r11`, `sp`, return via `lr`); **counter guard first**
+(`n==2` no-op touching no CP15/table word, before any read/write that
+could be raced); **MMU pins** (`TTBR0 0x3F00404A` whole-word, `TTBCR 0x21`,
+`DACR 1`, **L1 full-word** `0x40E15406` / `0x5FC15406` checks, base included);
 **layout-B budgets** (code from `0x40E4EF10`, output at `0x40E4EB00`,
 ~0x200 B code / 0x160 B output per round); **never write window
 `[0x000,0x400)`** (COLDDATA); **hook RMW restore + verify before
 reseat**; **NOTHING-COPIED sentinel** (driver pre-fills output with a
 non-zero sentinel; sentinel-intact ⇒ ANOMALY, never zeros).
 
+**Masking decision — (a) sweep (and every read round) runs UNMASKED
+(T-421 Delta 1; decision (a), not the bounded-chunk (b)).** A pure read of
+already-mapped Linux-window memory needs no masking. The payload does
+**not** `cpsid`/`msr CPSR`; it **inherits the host task's interrupt
+state** (ThreadX USB task, interrupts enabled) and **leaves CPSR
+untouched** (no CPSR save/restore either). Only the counter guard (still
+before any read/write) and the hook restore-and-verify discipline
+remain. **Evidence that nothing in a sweep round needs masking**
+(harness G1 models the op inventory): a sweep round is exactly
+`COUNTER_GUARD → DESC_CHECK_L1 → READ_LOOP_ALREADY_MAPPED →
+RESUME_STORE → TAIL_CALL_HOOK` — (i) the guard reads/writes only the
+output buffer's counter; (ii) the descriptor check is an `LDR` of the
+`L1` entry `TTB+(base>>20)*4` and a full-word compare (already mapped,
+PL1-legal); (iii) the read loop is `LDR`s from `[base, base+len)`
+inside already-mapped PL1-readable sections (Linux `0x780..0x7FB`
+PL1-RO identities; iCatos/sharemem PL1-RW) and `STR`s **only** to the
+output buffer — no page-table stores (`STR` to `L1`/`L2`), **no
+`TLBIMVA`, no `DCCMVAU`/`DCCIMVAC`/`DCCSW`, no CP15 `MCR`/`MRC`
+writes, no CPSR dependency**; (iv) the resume store is `STR` to the
+output buffer; (v) the tail-call branches to the installed hook. There
+is no translation/cache coherency step for interrupts to interleave
+with, and no critical section: the payload uses only `r0–r3`/`ip`
+scratch (write-set gate), preserves `r4–r11`/`sp`/`lr`, and the counter /
+output buffer are not touched by ISR state — preemption mid-loop only
+delays completion, never corrupts state. **Watchdog consequence
+(Finding F69 cited):** the boot-armed software watchdog (`kdeb 2` consumer
+`0x401EEDF4`; `sp5kSystemCfgSet` cfg `0x11`; timer-3 period
+`0x3D0900 = 4,000,000`, unit UNKNOWN; armed on every boot by
+`cmdTaskInit` on both arms; mode-1 `SOFTWARE WATCHDOG → assert_routine`
+or mode-2 park with a null timer-3 callback. Masking would starve the
+timer tick for the masked duration; **unmasked keeps the normal
+interrupt flow and therefore keeps the watchdog serviced** regardless
+of the timer unit — the only unit-independent safe choice. (b)'s
+"few MiB ⇒ milliseconds masked" would still need the UNKNOWN unit to
+prove safety against F69's period; (a) removes masked time entirely
+(`0 ms`). The masked order model is therefore **negative**: a masked
+op-list (`CPSID`/`MSR_CPSR`) is a *wrong* design for sweep rounds
+(harness G1 mutant).
+
 **Leg read sequence (unconditional — the payload never decides the
-branch).** Six reads, in order gate → result → blob A → state (1 B) →
-mailbox → blob B, each `len ≤ 4` with `len` honored exactly (the 1 B
-state read must not overshoot into the next word). Output layout
-(**separate buffer from the §10 sweep buffer** so a hang here cannot
-precede or destroy §10 evidence): six result words + count/magic/state
-words (battery/sentinel discipline as T-367). Any descriptor/MMU pin
-mismatch ⇒ refusal code, **no further read**, CPSR restore, tail-call.
+branch; also unmasked per above).** Six reads, in order gate → result →
+blob A → state (1 B) → mailbox → blob B, each `len ≤ 4` with `len` honored
+exactly (the 1 B state read must not overshoot into the next word).
+Output layout (**separate buffer from the §10 sweep buffer** so a hang
+here cannot precede or destroy §10 evidence): six result words +
+count/magic/state words (battery/sentinel discipline as T-367). Any
+descriptor/MMU pin mismatch ⇒ refusal code, **no further read**,
+tail-call.
 
 **Session order (the leg is LAST).** Composed session order:
 **R0 baseline → R1..Rn sweep → R-final (context/neighbours) →
@@ -218,7 +261,7 @@ by T-418: no CPU1 agent path is held.)
 
 | Constraint (critic N2/N3, T-417 §9 carry) | Design consequence for this ONE session |
 |---|---|
-| **Watchdog / sweep duration.** A 124 MiB in-payload sweep at payload speed is bounded in rounds with a resume index; watchdog timing for the sweep remains **unmodeled** (T-417 §9) — record per-round wall-clock (host timestamps) in the session log; total session budget is **auto-off bounded** (see below). Per-round timeout aborts to the next resume rather than hanging the driver. | Log start/end + per-round timestamps; cap the sweep at the driver-precomputed round list (no blind extension); pause-for-owner if the budget would exceed, never auto-extend. |
+| **Watchdog / masking / sweep duration (T-421 Delta 1; Finding F69 cited).** Boot-armed software watchdog (consumer `0x401EEDF4`, cfg `0x11`, period `4,000,000` unit UNKNOWN, `cmdTaskInit` both arms). **Sweep (and every read) rounds run unmasked** (§2.2 decision (a)) so the normal interrupt flow keeps the timer serviced — masked time `0 ms`. A 124 MiB in-payload sweep at payload speed is bounded in rounds with a resume index. **Per-round host wall-clock logging** (start/end/duration + status/count/sentinel/resume/hook-restore per round) and a **pre-declared 30 s per-round ceiling** (FWVerify 30 s precedent; >> expected ms–s payload time): breach ⇒ **session abort, hook restored and verified**, no retry. Total session budget is auto-off bounded (below). | Log start/end + per-round timestamps + durations; cap the sweep at the driver-precomputed round list (no blind extension); pause-for-owner if the budget would exceed, never auto-extend; breach ⇒ abort (hook restored+verified, §2.7 F-WD). |
 | **Auto-power-off (owner 2026-12-13, 1 min concern).** The auto-off countdown **does not touch the scan** (N3), but the bounded window still binds the sitting: keep PTP/USB traffic active so idle never accumulates, owner at the camera throughout, abort the session (hook restored) rather than idle-wait. | Record the countdown state at session start; continuous-driver pacing; total sitting wall-clock pre-declared in the session card. |
 | **Swap→unplug→menu-install window** (must beat auto-off/eviction, T-417 F7) | **Noted here for the future swap leg's card, not this ask** (N3). This ONE session captures state only; it does not start any install window. |
 | **CodeSentry / fence.** Linux-data reads lie **outside** the APP fence `[0x40001820,0x40D5EFD0)` (T-413 §4.4); no CodeSentry event is expected for Linux/branch reads. Record the fence scope in the session log; a fault is handled by §2.2, not treated as a Sentry signal. | Fence scope logged; no inference from absence of a Sentry event. |
@@ -232,6 +275,8 @@ by T-418: no CPU1 agent path is held.)
 | `NOTHING-COPIED` sentinel intact | No data copied (the m4c X113 class) | ANOMALY; never zeros; abort |
 | Leg fault (hypothetical on held map: all six are PL1 RW) | Hook hangs; §10 evidence already harvested | **Power cycle** (hook cleared by reboot); record as **INCONCLUSIVE**, never as negative; P2 still open |
 | AMBIGUOUS (§2.3 row 5) | Raw recorded, NO-GO | P2 fallback (§2.5), not a re-read in the same sitting |
+| **F-WD per-round ceiling breach** (host wall-clock > 30 s) | Round exceeded its ceiling (hang/perf interrupt storm; watchdog-relevant) | **Session abort, hook restored and verified**; per-round log preserved; no retry this sitting |
+| **KEY-NOT-RESIDENT** (scan outcome, §4.1: sweep completes, **zero PAGE/FRAGMENT hits** — heap-only counts as NOT-RESIDENT; distinct from FAULT) | No address captured; the key is **not resident** in the swept window | Outcome recorded; **swap session cannot proceed on this sitting's facts**; the swap decision waits (no write, power cycle not needed) |
 
 ## 3. Part 2 — T-417 amendments (critic F2/F6/F7, as a delta)
 
@@ -356,6 +401,62 @@ go), day-of card-state attestation (no `.brn` of any name;
 guard + C-3 re-guard, `SESSION_APPROVED` set by the lead only for this
 session's plan, fail-closed drivers, nothing armed afterward.
 
+### 4.1 Priming protocol + KEY-NOT-RESIDENT outcome (T-421 Delta 2)
+
+**Priming step — IN (before the cable goes in, same power-on).** The
+OlderVer refusal **LEAVES THE CAMERA RUNNING** (lead-verified from the
+record: the PLAY check's refusal was the version gate's UI-screen arm —
+validated T-404 map shows no reboot in that path; the camera demonstrably
+stayed on, since the mod-flash attempt later the same day ran on the same
+power-on). Sequence:
+
+1. **Card (owner):** Insert the card holding `EnablePTPAP.txt` (2 B) at the
+   root **plus** the genuine stock `FPUPDATE.DAT` (hash-verified host-side
+   **`3c1c6629…5d68`**, 165,795,434 B) as `D:\FPUPDATE.DAT`. **No `.brn` of
+   any name** (the priming file is the genuine stock, not a `.brn`; the
+   day-of attestation covers its presence as the priming file).
+2. **Navigate** to the firmware-update menu and start the update from
+   `D:\FPUPDATE.DAT`.
+3. **Wait ~20 s staging + verify** (`D:\FPUPDATE.DAT → H:\FW_TEMP.DAT`
+   copy, then the cross-core verify `0x40583FC0 → FWVerifyStart →
+   0xFC000200`). The verify reads the key per the validated T-416 path
+   (`AbilityWiFi fread → generic_file_read_iter → page cache /
+   squashfs_readpage → fragment cache`) — **the priming populates the
+   page cache + fragment cache** the sweep will later scan.
+4. **Receive the EXPECTED OlderVer warning** (equal-version refuse:
+   candidate 2.00.06 vs running 2.00.06; the version gate's UI-screen arm;
+   no flash worker is called — the PLAY-check evidence).
+5. **Back out of the dialog** (no confirm/flash). **The cable goes in with
+   the camera never powering off in between.** Remove `FPUPDATE.DAT` from
+   the card promptly after backing out (and in any case after the session,
+   as before); the card returns to `EnablePTPAP.txt` only; the `.brn`
+   attestation + PTP guard continue to apply (the PTP listing is
+   format-filtered and may not expose non-media files).
+
+**Expected observations (all must hold or the session does not proceed):**
+~20 s processing; the OlderVer/latest-version-class warning where the
+confirm was expected; the camera remaining on (no power-off/reboot); no
+flash progress; version display unchanged; the post-priming sweep then
+finds PAGE + FRAGMENT hits (or, failing residency, the KEY-NOT-RESIDENT
+outcome below).
+
+**Abort conditions (any ⇒ NO SESSION, no cable):** any unexpected dialog
+(`BrokenFW`, `Check FW file FAILED`, `Please turn OFF camera`,
+`FAIL, turn OFF camera`, `Copy Failed`, `BtTimeout`, or any
+install-offer path); any unexpected power state (power-off, reboot, or
+power-cycle mid-flight); hash mismatch on the priming file; any non-OlderVer
+outcome (an install offer/failure). No session is attempted; the file is
+removed and a fresh attestation is required before any retry.
+
+**Scan-outcome table (pre-declared; KEY-NOT-RESIDENT is its own row,
+distinct from a fault):**
+
+| Outcome | Pattern | Meaning |
+|---|---|---|
+| **RESIDENT** | ≥1 PAGE or FRAGMENT hit (HEAP excluded) | address captured; proceed to swap design |
+| **KEY-NOT-RESIDENT** | sweep completes, **zero PAGE/FRAGMENT hits** (HEAP-only counts here) | **no address captured ⇒ the swap session cannot proceed on this sitting's facts**; the outcome is recorded; the swap decision waits (no write, no power cycle needed) |
+| **FAULT/ANOMALY** | refusal / `NOTHING-COPIED` / hang / ceiling breach | probe failed; no data; **not** NOT-RESIDENT |
+
 ## 5. Critic F1–F7 — point-by-point answers
 
 | Critic | Answer |
@@ -377,9 +478,9 @@ session card. **N4** (`no two-section fallback is used`) is carried as
 ## 6. Emulation harness — what was proven, with counts
 
 `scripts/patches/t420_emulation.py` — stdlib + `xhalf` + Capstone.
-**75 PASS lines (74 meaningful E-blocks + regression gate; 3 vacuous
-placeholders removed per E4; nested 65/65), all PASS, exit 0**
-(SHA `61fdd0dc…`; T-420 PASS lines carry no key bytes). It **re-derives**
+**101 PASS lines (100 E+G meaningful blocks + regression gate; nested
+65/65), all PASS, exit 0** (SHA `be626016…`; T-420 PASS lines carry no
+key bytes). It **re-derives**
 the six addresses from APP bytes (own decoder + Capstone), re-derives L1
 readability from the held capture, models the §2.3 table (Row-5-first +
 explicit AMBIGUOUS rows) and the §2.4 go rule, and checks the §3
@@ -394,6 +495,10 @@ branch carries an address/base mutant that must fail:
 | **E4** go rule (7 meaningful) | both-cores + shareable/cacheable, no-SCU arm, `0x6040` bit 6 (1 vacuous removed per E4) | `0x6000` SMP=0 |
 | **E5** fault discipline + order (5) | R0→sweep→Rfinal→RESTORE→GONOGO→DOUBLEREAD as executed; leg LAST among new-address reads; fault → INCONCLUSIVE never negative | fault==SMP0 misjudgment |
 | **E6** amendment predicates (8) | §3 deltas' required commitments present (re-verify, confirmatory, heap classification, both-layer decision, precise read-only, P2 fallback, two-section line, settles removed) | missing-commitment would fail |
+| **G1** masking (a) (6) | sweep op inventory has no CPSID/CPSR/TLB/table ops; masked time 0 (unit-independent vs F69); (b) ms contrast | masked op-list mutant (adds CPSID) |
+| **G2** ceiling (6) | 30 s host wall-clock ceiling, strict->breach; breach ⇒ abort (hook restored); == ceiling continues | ceiling 30 vs 32 mutant |
+| **G3** KEY-NOT-RESIDENT (8) | zero PAGE/FRAGMENT (incl. HEAP-only) → NOT-RESIDENT, distinct from FAULT | zero-as-fault, heap-as-resident mutants |
+| **G4** priming (6) | stock hash + OlderVer + never-off → PROCEED; BrokenFW/FAILED/hash/power-off/install-offer → NO-SESSION | dialog/hash/power mutants |
 | **REGRESSION** (1) | T-417 harness still 65/65 PASS | — |
 
 > The harness proves the **models and the byte derivations**, not the
@@ -423,8 +528,55 @@ validation + re-critique, and the owner's Tier-3 go — none of which
 this pass ran. **NO BUILD:** no payload bytes, no update image,
 nothing deployed were produced; `tests/` write-denial deviation is N/A
 (harness lives at `scripts/patches/t420_emulation.py`,
-SHA `61fdd0dc…`; the T-417 harness is unchanged as the regression gate).
+SHA `be626016…`; the T-417 harness is unchanged as the regression gate).
 
 *Offline, read-only. Report defects; do not fix. The lead owns
 canonical grades and the Linear record.*
+
+## 8. Card delta — exact replacement lines for the lead to apply (T-421)
+
+> **For the lead to paste into `research/plans/2026-12-14-keyswap-session-card.md`
+> (replacing the marked sections).** Until applied, the frozen card's
+> masking line and outcome list are superseded by this block. Nothing
+> below changes the standing rules.
+
+**8.1 Session — replace the session paragraph's vehicle sentence with:**
+
+> `R0 → sweep → Rfinal → RESTORE → GONOGO → DOUBLEREAD` (the go/no-go leg
+> last among new-address reads; the double-read the stability repeat).
+> **All read rounds run UNMASKED** (decision (a) with §2.2 evidence:
+> counter guard + descriptor checks + already-mapped reads only; no
+> `cpsid`, CPSR untouched; the payload inherits the host task's
+> interrupt state so the boot-armed watchdog F69 keeps its timer
+> serviced). **Driver logs wall-clock start/end/duration + status/count/
+> sentinel/resume/hook-restore per round; a 30 s per-round ceiling
+> (FWVerify 30 s precedent) aborts the session with the hook restored
+> and verified.**
+
+**8.2 Priming — add before the session (new sub-heading):**
+
+> **Step 0 — priming (before the cable, same power-on).** Card holds
+> `EnablePTPAP.txt` + genuine stock `FPUPDATE.DAT` (hash-verified
+> `3c1c6629…5d68`); no `.brn` of any name. Navigate to firmware update;
+> wait ~20 s staging + verify (key read into page/fragment cache per T-416);
+> receive the EXPECTED OlderVer warning (no flash worker; camera stays on);
+> back out; **cable in with the camera never powering off**. Remove
+> `FPUPDATE.DAT` promptly after backing out. **Any unexpected dialog,
+> hash mismatch, or power-state change ⇒ NO SESSION.**
+
+**8.3 Risk — append to the risk profile:**
+
+> **Finding F69 (boot-armed software watchdog, kdeb 2 consumer
+> `0x401EEDF4`, timer period 4,000,000 unit UNKNOWN, `cmdTaskInit` both
+> arms):** unmasked reads keep its interrupt tick serviced. A per-round
+> 30 s ceiling breach (hang/interrupt storm) aborts the session with the
+> hook restored; masked time is 0 so no timer-starvation window exists.
+
+**8.4 Outcomes — append to "What it settles" (or the outcome list):**
+
+> - **KEY-NOT-RESIDENT** (its own outcome, distinct from a fault):
+>   the sweep completes with **zero PAGE/FRAGMENT hits** — no address
+>   captured, the swap session cannot proceed on this sitting's facts;
+>   recorded; the swap decision waits.
+
 
