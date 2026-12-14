@@ -1,0 +1,34 @@
+{
+  "image": {
+    "base_provisional": "0x90008000",
+    "persisted": false,
+    "sha256": "d3e1cfb1fb3810fa386e1281b30df98f7cf21a404e2afb1c1e65bd4b7ac28a87",
+    "size": 3486368
+  },
+  "schema": "t413-zimage-manifest/v1",
+  "source": {
+    "container": "firmware/original/2.00/FPUPDATE.DAT",
+    "container_sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+    "parent_part": "linux_raw_image [0x082A3D20,0x08FE3D20)"
+  },
+  "task": "T-413",
+  "tool": {
+    "method": "zlib.decompressobj(31), in memory",
+    "python": "3.12.12",
+    "zlib": "1.2.12"
+  },
+  "written_by": "scripts/disassembly/t413_verifier_route.py",
+  "zimage": {
+    "carve_range": [
+      137116960,
+      139201936
+    ],
+    "gzip_member_slice_range": [
+      12691,
+      2084919
+    ],
+    "sha256": "877dc1b0307234037744dfec36dfcef40d4b4780f8c51909420c2173c5cd5118",
+    "size": 2084976,
+    "trailing_bytes": 57
+  }
+}
