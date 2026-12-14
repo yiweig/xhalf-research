@@ -7,6 +7,12 @@ SquashFS at `[0x86C3D20, 0x8FD2820)` from the hash-pinned stock container and
 decompress it with unsquashfs. Static analysis only; no extracted file was
 executed; no flashing, build, or live work; `firmware/original/` untouched.
 
+**Terminology firewall (plan-critic E4).** "FW verify" is the code's own API
+name (`WifiInterface_FWVerifyStart`, `NetLib_Wifisystem_OTAFWVerify`); the
+signature conclusion below does **not** rest on that name — it rests on the
+decoded RSA path and the independent OpenSSL verification. T-404's local
+H1/H2/H4 are distinct from board hypothesis H4 (`XHF-19`).
+
 **Answer in one line:** the cross-core check is **not** a pure-FW digest (H2) and
 **not** a version-consistency check (H4). It is the container's **trailer `V`
 [`T`,`T`+0x100) interpreted as an RSA-2048 PKCS#1 v1.5 SHA-256 signature over
@@ -233,7 +239,8 @@ sequence (same card, stock then mod, card in) makes that implausible.
 | Trust anchor `/etc/.bpub.pem` (RSA-2048) | **CONFIRMED** | path constant; stock verifies with it |
 | Result codes 0/non-zero; ThreadX 1/2 | **CONFIRMED** | `0x74DC8`/`0x74F7C`/`0x75008`/`0x75540` returns; T-404 §4 |
 | ThreadX↔Linux IPC-ID bridge | **PROVISIONAL** | both ends located (`0xF901`/`0xFC000200` ↔ `0x0B001000`); mapping untraced |
-| Live failure = this verify | **CONFIRMED** (by elimination) | stock passes live → reaches the version gate; mod fails the same construction; the only other branch condition is card state (§4) |
+| Mod's live failure = this verify | **CONFIRMED** (by elimination on the Boot handler) | the observed dialog is the Boot handler `0xF6000031` fail branch; its conditions are `flag==0` (card-state, §4) or `FUN_405AE02C != 2`; copy is same-size, the parse cannot fail (C5), and the content fails the signature |
+| Stock's live pass through the same verifier | **PROVISIONAL** (plan-critic E5 transfer) | the stock signature verifies offline (CONFIRMED); the live OlderVer refusal is consistent, but the transfer assumes handler identity, third-site exclusion and callee path-independence — corroborative, not load-bearing for the mod attribution |
 | Mod cannot pass without the private key | **CONFIRMED** | signature over everything except `V`; private key absent from held artifacts |
 | `V`'s semantics were previously "non-verifier" (T-401) | **REFUTED at system level** | T-401's held-slice negative stands; the consumer is the unheld Linux userspace |
 
