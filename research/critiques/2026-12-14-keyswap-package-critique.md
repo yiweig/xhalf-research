@@ -252,3 +252,90 @@ F4–F7 must be answered in writing before the session card is sealed.
   technical evidence. (Read-only anyway.)
 - **Full T-418 census re-derivation** — spot-read core words only; a full
   re-derivation is the validator's job (F1).
+
+---
+
+## Re-review (2026-12-14, post-HOLD completion chain)
+
+**Role:** `plan-critic`. **Date:** 2026-12-14. **Mode:** read-only re-review of the completed chain; no live work, no Linear writes, no files touched except this report. This is a fresh-eyes check of whether the HOLD lift was completed — not a redo of any validation.
+
+**Post-HOLD chain verify (all commits confirmed in-repo):**
+
+- T-418 validation @ `44da578` (`research/validation/T-418.md`, FAIL overall: V1–V4 byte-facts CONFIRMED, V5 reasoning / V6 P1 A7 register map REFUTED; Failure X118 per T-420 provenance table).
+- T-419 @ `de3a56d` (`research/disassembly/T-419-scu-census-and-branch.md`) + validation @ `f1f1f1b` (`research/validation/T-419.md`, PASS with one non-load-bearing B5 AP-gloss correction; 25/25 + 31/31).
+- AGENTS.md decoder note @ `521970d` (AP=001 under AFE=1 = PL1 RW / PL0 no access).
+- T-420 design @ `4d584fc` (`research/patches/T-420-gonogo-design.md`, amended revision; six-address leg + T-417 delta + composed §4 ask) + validation @ `d6fab4a` (`research/validation/T-420.md`, PASS — D1–D7 CONFIRMED, 141/141, 16 mutants bite).
+- Standing record: T-417 design `67888a8` / revalidation PASS @ `6f8161d`; T-416 PASS @ `12481d3`.
+- Self-tests re-run green at HEAD: T-420 harness 76 PASS + T-417 65 PASS; T-420 validator 141/141; T-419 validator 25/25. Critic spot-checks (not a validation): T-420 §3.1 delete target real (`T-417 §5` line 364 "needs no further scanning" still present in the frozen validated file — correct, the delta governs the session card, see E1); T-420 §4 license block read in full; validator §9 recount verified (harness emits 77 lines: 76 E-blocks + regression; 3 vacuous placeholders confirmed as non-evidence).
+
+**Verdict: PRESENT WITH EDITS** — the corrected package may reach the owner once the lead's session card (a) carries the full T-420 §3 delta verbatim where it cites T-417 §5/§10, (b) carries the validator carry-overs E2–E5 below, and (c) names the T-417 §3 SCU-requirement supersession (E6). No finding below re-HOLDs the package; all twelve original findings are addressed in substance. The edits are owner-facing wording/carry-over fixes, not new camera-side work.
+
+### Per-finding disposition (F1–F7, N1–N5)
+
+| ID | Disposition | Evidence |
+|---|---|---|
+| **F1** P1 undesigned/unvalidated | **ADDRESSED (via withdrawal, not completion)** | P1 never got a design/validation because T-418 validation refuted its architecture (V6 FAIL: A5/A9-lineage SCU map on a Cortex-A7; CBAR=GIC base, `PERIPHBASE+0x0000` Reserved, DDI0464F §7.2 no SW map). T-420 §5 F1 row states this explicitly ("Withdrawn, not completed… not presented co-equal until validation→re-critique lands") and §1/§4 gate language withholds co-equal status; the replacement six-address leg (§2) is Tier-0 designed + emulated + independently validated (D1–D7 CONFIRMED @ `d6fab4a`). The HOLD lift ("complete P1 … or split") is superseded by the third outcome the record produced: P1 dead, replacement leg through the identical design→validation→critique cycle. T-418 is labeled analyst verdict / byte-facts CONFIRMED / go-rule REFUTED wherever cited. |
+| **F2** "settles everything" | **ADDRESSED** | T-420 §3.1 deletes the §5 sentence and inserts the replacement paragraph (scan captures §10 facts; swap session RE-VERIFIES PAs in-session); §3.2(a) demotes R-final.b to confirmatory (sweep hits supply functional PAs de facto); §4 rewords the ask ("captures all §10-listed facts; the swap session re-verifies PAs in-session"). D5 CONFIRMED (delta target real, validated files byte-identical, regression gate meaning correctly scoped). Residual: the frozen T-417 file still prints the old sentence — acceptable only if the session card never cites it without the delta (E1). |
+| **F3** P1-positive under fastboot | **ADDRESSED; residual blind spot disclosed (E2)** | P1-positive no longer exists. Go rule is branch-conditioned (T-420 §2.4: GO iff live CPU1 bit 6=1 via §2.3 provenance — live blob field for A/B, static `0x6040` only for NORMAL — AND CPU0 bit 6=1 AND shareable/cacheable AND caches enabled); §2.3 Row-5-first + explicit `gate=0&result=1` / `result∉{0,1}` AMBIGUOUS + quiescent-snapshot (B6) validated D2. Residual: missed-B false-NORMAL (mailbox overwrite → NORMAL row → static-`0x6040` false-GO), mechanism disclosed in §2.3 but false-GO consequence unnamed — see E2. Consequence bounded (T-417 F6 safe-refuse, no flash), so not a HOLD. |
+| **F4** fault ordering / fault≠negative | **ADDRESSED** | §2.2: leg runs LAST (R0 → sweep → R-final → restore/verify → leg → double-read), separate output buffer, fault recorded (VA + sentinel) as INCONCLUSIVE never SMP=0/SCU-off, hang abort = power cycle with §10 evidence already harvested (§2.7 table). All six addresses PL1 RW on the held map (D1/D4 CONFIRMED) so no fault is expected — discipline applied anyway, which is exactly the F4 rule. Harness E5 scope honestly bounded (D4). |
+| **F5** P2 buried / paradox / offline census first | **ADDRESSED** | Fork stated (§2.5 P2 named as heavier DECISIVE write-class fallback, "not designed beyond naming/risk", no P2 payload/layout/sequence specified; §4 fork: ambiguous/inconclusive → P2; go-rule block verified to contain no P2 arm, D3). Paradox stated as history (§5 F5 row). Cheaper offline step executed before any Tier-3 ask: T-419 G1 census (SCU-window zero; validator B1 strengthened with MOVW/MOVT + Thumb-pair scans) + branch evidence. |
+| **F6** heap classification | **ADDRESSED** | §3.2(b) pre-declared PAGE/FRAGMENT/HEAP-excluded/OTHER-abort table incl. HEAP-only-session abort and >4-hit abort; HEAP never selected. D5 CONFIRMED (absent from original, abort list extended not narrowed). |
+| **F7** wording (a/b/c) | **ADDRESSED** | §3.2(c) precise read-only sentence verbatim; (d) both-layer deviation labeled with T-416 F1 justification; (e) recommendation labeled analyst's/lead's with P2 alive. D5 CONFIRMED. |
+| **N1** A7 map sourcing from TRM | **ADDRESSED (moot-superseded)** | T-418 validation §8 text-extracted DDI0464F locally (the stronger form of this ask); the survivor fact is "no register map", sourced via T-418 §8 / B7 pinned extraction (D3 limit stated). |
+| **N2** watchdog/CodeSentry | **ADDRESSED** | §2.6 table: per-round wall-clock logging, round cap, no blind extension; fence scope logged, fault handled by §2.2 not read as Sentry signal. |
+| **N3** auto-off | **ADDRESSED** | §2.6: continuous PTP/USB pacing, owner at camera, abort-over-idle; swap→install window explicitly deferred to the future swap card, not this ask. |
+| **N4** no-two-section line | **ADDRESSED** | §3.2(f) verbatim carried. |
+| **N5** T-418 negatives scoped | **ADDRESSED** | D1/D2/D4 scope language preserved (direct `BL`/literal/MOVW-MOVT only; computed/indirect/DMA/unheld stages not excluded); validator B3/B4 strengthenings carried. |
+
+### (a) License
+
+Within license everywhere. §4 licenses the SCAN and settles the GO/NO-GO, and "licenses nothing else: no descriptor write, no key write, no remap, no flash, no arming during normal use, nothing left armed after the session" (hook restored+verified every round). Validator D6 negative search confirmed. The hook-slot + output-buffer writes are the session's proven H12 mechanics under the §3.2(c) precise-read-only sentence — inside the license, not an expansion of it. The ask states Tier-3 gates (hash-pinned go, day-of attestation, owner at camera, `.brn` guard + C-3 re-guard, `SESSION_APPROVED`, fail-closed). No swap go, no build, no P2 arm anywhere in §4.
+
+### (b) F3 fix real?
+
+Yes. The go rule now requires the branch evidence: SMP is decided by inspecting the live blob field's bit 6 (A/B) rather than assuming `0x6040`, and NORMAL is a static-path inference gated on `gate=result=0` with no B marker — conditions that did not exist in the §10+P1 composition. No P1-positive path remains. The only surviving misread path is the new, smaller missed-B false-NORMAL residual (E2), whose downstream is a safe-refuse swap attempt, not a brick — a disclosed, bounded blind spot, not the unconditioned P1-positive error.
+
+### (c) F2 fix real?
+
+Yes. The phrase "settles everything" / "no further scanning" survives in T-420 only as the *removed/does-not-hold* form (§3.1 header, delete line, quoted replacement, §5 table, §6 E6 predicate); the operative §4 ask claims only "captures all §10-listed facts … settles the GO/NO-GO; licenses nothing else", with the in-session re-verification stated in both §3.1 and §4. R-final.b is confirmatory throughout. The frozen T-417 file retaining the old sentence is correct record-keeping (validated files are not edited post-PASS) provided the session card cites the delta, not the raw §5 (E1).
+
+### (d) New issues since the HOLD
+
+**E1 (must fix in card): cite the delta, not the frozen §5/§10.** The T-417 file still prints "needs no further scanning" (line 364) and the R-final.b targeted-pointer row. Any owner-facing card quoting §5/§10 must carry §3.1/§3.2(a–f) inline (or cite T-420 §3 as superseding), as T-420 §3 itself instructs ("the lead applies the delta … in the session card").
+
+**E2 (must fix in card): name the missed-B false-GO consequence.** Validator D2(i): if mailbox `0x308` is overwritten between B's ack and the snapshot, the six words read as NORMAL and the static `0x6040` inference can false-GO; the design discloses the mechanism ("B can be missed — degrades to rows 3/4") but does not name the consequence. Suggested one line for the card: "A missed-B false-NORMAL can produce GO without CPU1 SMP-on evidence; the swap session's T-417 F6 safe-refuse bounds this to a wasted sitting (no flash). A GO is therefore 'no evidence of SMP-off', not a CPU1-observed proof." This is also the honest GO/NO-GO asymmetry the owner should decide on.
+
+**E3 (must fix in card): the two §3 wording remainders.** (i) "Outside the pre-declared sets" is never enumerated (D2(ii)) — either enumerate the stale-mailbox value sets or strike the phrase; the executable rule ("any non-`0x308` mailbox = no B") is already exhaustive (180-combo check). (ii) §2.2 "(see §2.6)" for P2 must read §2.5 (§9 doc typo).
+
+**E4 (must fix in card): cite harness counts honestly.** T-420 harness emits 77 lines (76 E-blocks + 1 regression), of which 3 are vacuous always-PASS placeholders (E1 `if False else True`, E3 `or True`, E4 `__doc__` guard) — i.e. 74 meaningful + regression + nested T-417 65/65. "76 checks (incl. regression)" understates by one and overstates meaningful coverage by three. The card must not cite "76" as evidence count without the validator's recount; recommend recount + placeholder removal before any number is cited to the owner (§9). No verdict impact: all 74 meaningful checks pass and all substantive mutants bite.
+
+**E5 (should fix in card): snapshot-order model note.** The harness order list omits the trailing stability double-read (§2.2 places it after the leg). Substantive order (leg last among new-address reads) is correct; the session log should record the double-read as actually executed, not as modeled.
+
+**E6 (must fix in card): supersession of the T-417 §3 go-rule foundation.** T-417 §3's DEN0013B four-requirement list (SCU-enable as a separate requirement, P1-satisfiable) was refuted for this core by T-418 V5/V6 and is replaced by T-420 §2.4. The §3 delta amends §5/§10 only, so the card must state explicitly that the operative go rule is T-420 §2.4 and T-417 §3's SCU requirement does not hold for the Cortex-A7 — otherwise an owner reading T-417 §3 + T-420 §4 gets two go rules. (Staleness note, not an error: T-419 §3.5's "PL1 RW / PL0 RW" parenthetical is superseded by the B5 correction + AGENTS.md `521970d` note; the card should use PL1 RW / PL0 no access if it cites that section.)
+
+No other new issue. Limits properly carried: live values UNKNOWN until read; quiescent-snapshot assumption load-bearing (six reads non-atomic — without it a mid-A transient can transiently read as RELEASE-FAILED); gate writer/blob producers UNKNOWN (scoped negatives, computed/indirect/DMA/unheld stages not excluded); DDI0464F prose pinned extraction (§4 limit, sufficient per D3); L1 map hash-verified not re-measured (session must run in the same PL1 ThreadX context or re-confirm descriptors); author-harness mutants are arithmetic stand-ins backed by exact-word predicates (validator-audited substance passes the address/base gate — phrasing in §6 overstates the mechanism slightly, E4 covers the citation).
+
+### (e) Owner ask crisp?
+
+One read-only Tier-3 session, contents enumerated (§4: validated §10 scan with §3.2 amendments + six-address leg, separate buffer, LAST, §2.3 table + §2.4 rule), risk profile honestly stated (no remap → external-abort class absent; residual fault handled by LAST-separate-buffer + power-cycle + INCONCLUSIVE discipline; snapshot/timing limits disclosed), nothing armed afterward (hook restored+verified every round), Tier-3 gates restated (exact-hash-pinned go, day-of attestation, `.brn` guard, owner at camera, fail-closed, `SESSION_APPROVED` by lead only for this plan). With E1–E4/E6 carried, the ask is decidable without overclaim: it licenses the SCAN and settles GO/NO-GO, and says so in those words.
+
+### Checklist (mission items 1–10, re-review scope)
+
+1. Premises vs record — **PASS** (all HOLD premises re-checked; P1 premise withdrawn with ledger X118; validated grades cited correctly).
+2. State runs in — **PASS** (CPU0 PL1 ThreadX map, L1-confirmed; quiescent-snapshot timing stated).
+3. Conclusions vs evidence — **PASS with E2** (go rule follows from six words + attributes; missed-B false-GO named only after E2).
+4. Controls/windows — **PASS** (double-reads, sentinel discipline, aborts fail closed; residency/confirmatory split per F2).
+5. Misreadable outcomes — **PASS with E2/E3** (Row-5-first + explicit AMBIGUOUS + fault≠negative + heap-exclusion; missed-B + sets wording still to name).
+6. Harness/emulator assumptions — **PASS with E4** (models labeled; meaningful-vs-vacuous recount owed before numbers are cited).
+7. Hidden callers/dispatch — **PASS** (scoped negatives stated everywhere; census strengthened by B1/B3/B4).
+8. Tier/rules — **PASS** (Tier-3 read-only session; `.brn`/go-pinning/restoration hooks restated; nothing armed).
+9. Failure modes/recovery — **PASS** (leg table §2.7 complete; power-cycle recovery; no unrecoverable mode introduced; swap/flash headline unchanged from validated T-417).
+10. Cost — **PASS** (offline census executed before the Tier-3 ask; P2 held as off-path fallback, not built).
+
+## Could not check (and why)
+
+- **Live six values / live branch** — runtime facts, unobservable offline; this is the session's purpose, not a review gap.
+- **DDI0464F prose against a fresh TRM PDF pull** — offline discipline; pinned extraction (T-418 §8) accepted by both validators as sufficient for grading, per their stated limits.
+- **Linear issue bodies** (`XHF-661` etc.) beyond the repo record — repo artifacts are primary evidence; Linear is lead-owned status and read-only for this role.
+- **Full independent re-derivation of the six addresses/tables** — that is the validators' completed work (D1–D2, 141/141; B1–B7, 25/25); this re-review re-ran their scripts and spot-checked the delta/ask text, and does not re-litigate byte derivations.
+
