@@ -78,9 +78,10 @@ any camera-side change voids it.
   **re-verifies its own per-boot-volatile addresses in-session**. The frozen T-417
   design correctly keeps its earlier historical text as a record; this card's wording
   is the operative one.
-- **The honest counts (E4):** the T-420 harness runs **75 PASS = 74 meaningful E-blocks
-  + the regression gate (the nested T-417 65/65)**; three vacuous placeholder checks
-  were removed in the final edit (`ec1f923`).
+- **The honest counts (E4):** the harness at T-421 runs **101 meaningful E+G blocks
+  + the regression gate = 102 PASS lines (the nested T-417 65/65)** — the earlier
+  75-count was the pre-T-421 state (the three vacuous placeholders removed at
+  `ec1f923`); the T-421 recount is conservative by one (validated `4591d50`).
 - **The supersessions (E6):** T-420 §2.4 **supersedes** T-417 §3's refuted SCU
   requirement (Failure X118 — the A7 has no external SCU registers; the A9-lineage
   probe was withdrawn); T-419 §3.5's AP gloss is **superseded** by its validation's B5
