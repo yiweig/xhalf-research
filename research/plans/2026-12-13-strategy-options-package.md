@@ -46,10 +46,13 @@ the technical facts are settled and stated.
 2. **Beyond the wall (validated).** The post-confirm engine checks only the additive
    sum/structure (refusing **before any write** on a bad sum; the reject class at the
    DRAMPAR/late stages applies to the `.brn` ISP path, not this menu path), no signature
-   re-check in the censused chain, and the next-boot legs re-derived are unkeyed — and
-   unreachable, because no modified content can be staged to reach it.
+   re-check in the censused chain, and the next-boot legs re-derived are unkeyed — with
+   the multiboot hook's own semantics still UNKNOWN, named here rather than implied —
+   and unreachable, because no modified content can be staged to reach it.
 3. **The staging window is closed (T-409/T-410, validated).** The only host-reachable
-   write lane (`AbilityWiFi` `0x71A74`, ops `0x9041`/`0x9042`) is create-if-absent /
+   write lane (`AbilityWiFi` `0x71A74`, ops `0x9040`/`0x9041`/`0x9042` — the `0x9040`
+   name registration into `state+0x20`, then the `0x9041`/`0x9042` data into
+   `fopen(...,"a")`) is create-if-absent /
    append-only; the menu re-stages `H:\FW_TEMP.DAT` from the card before its verify
    (validated, `28ac172`); the camera's own WiFi-OTA flow verifies with the same RSA
    check. The validator attacked the crux with its own injected unlink/truncate mutants
@@ -80,7 +83,8 @@ the technical facts are settled and stated.
 **What is NOT proven:** changing the running APP's behavior. T-379's film-sim fix design
 was a FLASH artifact (the update-image path, the backdoor sum, menu-reflash recovery) —
 **dead with the wall**, and in any case its patch site sits inside the CodeSentry fence
-where the code-write class wedged. A volatile delivery requires a **new design**:
+where the code-write class wedged; its storage cave `0x40E38274` also sits outside the
+`0x1027` write window entirely. A volatile delivery requires a **new design**:
 
 - the candidate mechanism is the **data-pointer callback swap** (no APP code bytes
   written; the wrapper lives in the hook window outside the fence) — but it has never
@@ -98,6 +102,10 @@ stock, always.
 **The open items that ride it:** the lever-identity question (the fix's precondition) —
 resolvable by the on-hold UI-queue capture (its own gated design) or a lever-press
 observation in a live round; and the fix design itself (new work, not a re-scope).
+The T-374/T-375 record shapes the lever path: the FS-open review observation leans
+nonexistent (the runtime-registered-draw blind spot included), and any discriminator
+design must respect checkpoint 4 §3's decision menu — (a1) the data-pointer
+draw-dispatch, (a2) a further static pass, (a3) the owner's direction, (b) an override.
 
 **What it needs from the owner:** a Tier-3 go for the design's first live round, after
 the full chain.
@@ -201,7 +209,7 @@ both framings above are written to make that choice honest rather than easy.
 | The volatile route: execution+reads proven; the code-patch class wedged and closed | H12 (the live arc S69–S80) + F119's CodeSentry fence | the runbook + the S75–S77 wedge records |
 | The film-sim fix design — a FLASH artifact, dead with the wall | T-379/T-381 | `d5c97ef` + the T-381 validation |
 | The data-pointer callback swap — the candidate volatile class, unproven | T-363/T-370; the T-374/T-375 decline | the design + validation records |
-| The card-ISP accepts the FPUPDATE container, no crypto — BOUNDED to held containers | T-119's verdict; F105/F108; F107 | the frozen ledgers + the held-image record |
+| The card-ISP accepts the FPUPDATE container, no crypto — BOUNDED to held containers | T-302 B2 + T-119's bounded verdict (F105 @ XHF-514; F108; F107) | T-302 B2 (no signature/MAC/hash on the card-ISP path, re-proved under the T-311 retrofit) + T-119's verdict |
 | The post-write reject class (the DRAMPAR/late stages; the 3× retry) | F108, scoped | the ISP flow records |
 
 **Named-but-not-pursued (record completeness, no decision depends on them):** the
