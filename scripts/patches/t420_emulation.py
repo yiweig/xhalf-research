@@ -92,35 +92,79 @@ def l1desc(va): return CAP.get(l1idx(va))
 for va, name in [(gate,'gate'),(result,'result'),(blobA,'blobA'),(state_lit,'state'),(mailbox,'mailbox'),(blobB,'blobB')]:
     idx = l1idx(va); desc = l1desc(va)
     check(desc == (idx<<20)|0x15406, f"E2 {name} {va:#x} L1 desc == {idx:#x}15406 (got {desc!r})")
-# decode: AP==001 (PL1 RW), XN==0, section (bits1:0==10)
+# decode under measured AFE=1 (T-290 standing note, per B5 fix): AP=001 = PL1 RW / PL0 no access.
 def decode_ok(desc):
-    return (desc & 3)==2 and ((desc>>10)&3)==1 and ((desc>>4)&1)==0  # section, AP 01, XN 0
+    # section (bits1:0==10), XN==0, and AFE=1 AP[2:1]={bit15,bit11}=00 + AF(bit10)==1 -> PL1 RW / PL0 no access
+    return (desc & 3)==2 and ((desc>>4)&1)==0 and ((desc>>15)&1)==0 and ((desc>>11)&1)==0 and ((desc>>10)&1)==1
+def ap_afe1(desc):
+    # returns (PL1, PL0) under AFE=1: AP[2:1]=10 -> RO/none, 00 -> RW/no-access
+    ap21 = (((desc>>15)&1)<<1)|((desc>>11)&1)
+    return (('RO','no-access') if ap21==2 else ('RW','no-access') if ap21==0 else ('?', '?'))
 for va, nm in [(gate,'gate'),(mailbox,'mailbox')]:
-    check(decode_ok(l1desc(va)), f"E2 {nm} descriptor section/AP001/XN0 decode")
+    check(decode_ok(l1desc(va)), f"E2 {nm} descriptor section/AP001/XN0 decode (AFE=1: PL1 RW / PL0 no access)")
+check(ap_afe1(0x40E15406)==('RW','no-access') and ap_afe1(0x5FC15406)==('RW','no-access'),
+      "E2 B5 gloss: 0x15406 under AFE=1 == PL1 RW / PL0 no access (NOT PL0 RW)")
+check(ap_afe1(0x7801D406)==('RO','no-access'), "E2 B5 control: 0x1D406 under AFE=1 == PL1 RO / PL0 no access (mutant bites)")
 # mutants: wrong index descriptor, AP-cleared
 check(l1desc(gate) != ((0x40F)<<20|0x15406), "E2 mutant neighbour idx 0x40F desc differs (base mutant bites)")
 check(l1desc(mailbox) != ((0x5FC<<20)|0x1D406), "E2 mutant Linux-RO desc != iCatos desc (descriptor mutant bites)")
 # containment: addresses inside their 1 MiB sections
 check(0x40E00000 <= gate < 0x40F00000 and 0x5FC00000 <= mailbox < 0x5FD00000, "E2 containment in 0x40E/0x5FC sections")
 
-print("== E3 interpretation table (T-419 §3.6 folded) ==")
+print("== E3 interpretation table (T-419 §3.6 folded; B6 precedence + explicit AMBIGUOUS) ==")
+# Precedence-correct decision (B6 fix): Row 5 (AMBIGUOUS gates) is applied FIRST,
+# before the A/B/FAILED/NORMAL rows. Rows 1 (A) and 2 (B) overlap at both-markers.
 def branch_decision(gate_v, result_v, mailbox_v, state_v, blobA_v, blobB_v):
-    # returns (label, active_blob_field, go_candidate)
-    # result==1 -> restore A
+    # (5a) Row-5-first: impossible/corrupt states -> AMBIGUOUS, never a default row.
+    if result_v not in (0, 1):
+        return ('AMBIGUOUS', None, None)
+    if gate_v == 0 and result_v == 1:
+        return ('AMBIGUOUS', None, None)
+    # (5b) both markers -> AMBIGUOUS (no branch order)
+    if result_v == 1 and mailbox_v == 0x308:
+        return ('AMBIGUOUS', None, None)
+    # Row 1: result==1 -> restore A
     if result_v == 1:
         return ('RESTORE-A', blobA_v, (blobA_v>>6)&1)
-    # mailbox==0x308 -> restore B (direct marker). State==1 alone is NOT B evidence.
+    # Row 2: mailbox==0x308 -> restore B (direct marker). State==1 alone is NOT B evidence.
     if mailbox_v == 0x308:
         return ('RESTORE-B', blobB_v, (blobB_v>>6)&1)
-    # neither marker:
-    # gate nonzero & result 0 -> release failed before mailbox
+    # Row 3: gate nonzero & result 0 -> release failed before mailbox
     if gate_v != 0 and result_v == 0:
         return ('RELEASE-FAILED', None, None)
-    # gate 0 & result 0 & no B marker -> normal path
+    # Row 4: gate 0 & result 0 & no B marker -> normal path
     if gate_v == 0 and result_v == 0:
         return ('NORMAL', 0x6040, 1)  # static 0x6040 SMP=1
-    # any other combo (gate nonzero result nonzero handled above; gate 0 result 1 impossible statically per §3.1)
     return ('AMBIGUOUS', None, None)
+# WRONG-order mutant (rows in printed order 1..5; Row 5 last): misclassifies both
+# ambiguous states as A. Must be shown to differ (mutant bites).
+def branch_decision_wrong_order(gate_v, result_v, mailbox_v, state_v, blobA_v, blobB_v):
+    if result_v == 1:
+        return ('RESTORE-A', blobA_v, (blobA_v>>6)&1)
+    if mailbox_v == 0x308:
+        return ('RESTORE-B', blobB_v, (blobB_v>>6)&1)
+    if gate_v != 0 and result_v == 0:
+        return ('RELEASE-FAILED', None, None)
+    if gate_v == 0 and result_v == 0:
+        return ('NORMAL', 0x6040, 1)
+    return ('AMBIGUOUS', None, None)
+check(branch_decision_wrong_order(1,1,0x308,0,0x6040,0x6040)==('RESTORE-A',0x6040,1)
+      and branch_decision(1,1,0x308,0,0x6040,0x6040)==('AMBIGUOUS',None,None),
+      "E3 row-order mutant (rows 1/4 overlap) misclassifies both-markers as A; corrected Row-5-first gives AMBIGUOUS (mutant bites)")
+check(branch_decision_wrong_order(0,1,0x200,0,0x6040,0x6040)==('RESTORE-A',0x6040,1)
+      and branch_decision(0,1,0x200,0,0x6040,0x6040)==('AMBIGUOUS',None,None),
+      "E3 row-order mutant misclassifies gate=0&result=1 as A; corrected gives AMBIGUOUS (mutant bites)")
+# B6 explicit AMBIGUOUS rows (must never fall through to a default row)
+check(branch_decision(0,1,0x200,0,0x6040,0x6040)==('AMBIGUOUS',None,None),
+      "E3 B6 explicit gate=0&result=1 -> AMBIGUOUS (impossible-under-static-model; never NORMAL)")
+check(branch_decision(0,1,0x308,0,0x6040,0x6040)==('AMBIGUOUS',None,None),
+      "E3 B6 explicit gate=0&result=1 with mailbox=0x308 -> AMBIGUOUS (not RESTORE-B)")
+check(branch_decision(1,2,0x200,0,0x6040,0x6040)==('AMBIGUOUS',None,None),
+      "E3 B6 explicit result=2 (not in {0,1}) -> AMBIGUOUS (corrupt/uninitialized; no default row)")
+check(branch_decision(0,0xFFFFFFFF,0x200,0,0x6040,0x6040)==('AMBIGUOUS',None,None),
+      "E3 B6 explicit result=0xFFFFFFFF -> AMBIGUOUS (corrupt/uninitialized; no default row)")
+check(branch_decision(1,0xFFFFFFFF,0x308,0,0x6040,0x6040)==('AMBIGUOUS',None,None),
+      "E3 B6 explicit result corrupt + B marker -> AMBIGUOUS (corruption check first)")
 # positive controls
 check(branch_decision(1,1,0x200,0,0x6040,0x9999)==('RESTORE-A',0x6040,1), "E3 result=1 -> RESTORE-A (blob A live bit6)")
 check(branch_decision(1,1,0x200,0,0x6000,0x9999)==('RESTORE-A',0x6000,0), "E3 result=1 blobA SMP=0 -> RFST-A SMP=0 (bit6 inspected, not assumed)")
