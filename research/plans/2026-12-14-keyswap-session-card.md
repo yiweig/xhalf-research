@@ -1,10 +1,10 @@
 # The key-swap session card — the decision request (2026-12-14)
 
-**For:** the owner's Tier-3 decision. **Status:** Rev 2 — every component validated; two critiques passed; the owner
-APPROVED IN PRINCIPLE with two deltas, now applied (T-421 @ `8f24446`: the unmasked-read
-decision with evidence; the 30 s ceiling; the priming step; F69 cited; the
-KEY-NOT-RESIDENT outcome). Pending the deltas' re-validation and the critic's sign-off
-before the go request. **Nothing is requested beyond the one session named below.**
+**For:** the owner's Tier-3 decision. **Status:** **GO RECEIVED (the owner, 2026-12-14)** — pinned to the exact pair (the
+payload `79f8e71d…` + the driver `453f54a3…` @ `e034d83`, round cap 7); every component
+validated; two critiques + two sign-offs passed. **The owner's procedure change applied
+below: the stock file stays on the card through the session.** Awaiting the day-of
+attestation and the sitting. **Nothing beyond the one session is licensed.**
 
 ---
 
@@ -20,7 +20,13 @@ Card holds `EnablePTPAP.txt` + genuine stock `FPUPDATE.DAT` (hash-verified
 `3c1c6629…5d68`); no `.brn` of any name. Navigate to firmware update; wait ~20 s
 staging + verify (the key read into page/fragment cache per T-416); receive the
 EXPECTED OlderVer warning (no flash worker; the camera stays on); back out; **cable in
-with the camera never powering off**. Remove `FPUPDATE.DAT` promptly after backing out.
+with the camera never powering off**. **The stock `FPUPDATE.DAT` STAYS on the card
+through the session** (the owner's procedure change, 2026-12-14: removing it
+mid-sitting means pulling the card with the camera on — on this body possibly the
+battery/card door and a power cut, which would void the priming; the file is not
+`.brn`, not `firmware*`, only acts on a menu-started update, and is refused as
+same-version anyway) — **removed only after the final power-off, and the day-of
+attestation covers `FPUPDATE.DAT` present during the session.**
 **Any unexpected dialog, hash mismatch, or power-state change ⇒ NO SESSION.**
 
 ## The session (one sitting)
@@ -100,7 +106,8 @@ any camera-side change voids it.
   watchdog/auto-off wall-clock bounds on the sitting; CodeSentry's fence respected
   (these are data reads, outside the code fence).
 - **The standing rules restated:** the `.brn` ban; the no-opening rule; the day-of
-  card-state attestation; nothing runs without your explicit go for this exact session.
+  card-state attestation — **covering the stock `FPUPDATE.DAT` present during the
+  session**; nothing runs without your explicit go for this exact session.
 - **Finding F69 (the boot-armed software watchdog, the kdeb-2 consumer `0x401EEDF4`,
   the timer period 4,000,000 unit UNKNOWN, `cmdTaskInit` both arms):** the unmasked
   reads keep its interrupt tick serviced. A per-round 30 s ceiling breach
