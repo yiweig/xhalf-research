@@ -375,3 +375,33 @@ Yes. The card is approvable as the plan; the chain that follows is the standard 
 Live wall-clock behaviour (USB/PTP stalls vs the 30 s ceiling; hang-vs-slow disambiguation) and runtime cache residency post-priming are unmeasured until the sitting — that is what the session tests, with KEY-NOT-RESIDENT pre-declared as the negative. The watchdog unit stays UNKNOWN; unmasked is unit-independent for masking risk, and hang vectors are bounded by ceiling + power-cycle discipline, not proven. CPU1 preemption/race behaviour without masking is asserted by argument (preemption can only delay; output/counter are not ISR state), not measured — the session is the measurement.
 
 — sign-off end.
+
+---
+
+## Sign-off (2026-12-14, post-driver-completion, pair payload `79f8e71d…` + driver `453f54a3…`)
+
+**Role:** `plan-critic`. **Date:** 2026-12-14. **Mode:** driver-completion sign-off. Read the T-422 build (`8b48980`) + its validation FAIL/NOT READY (`f8e352c`, Failure X119), the T-423 completion (`e034d83`), and the T-423 re-validation PASS/READY (`b5697a1`, R1–R7 CONFIRMED, 44/44). Spot-checked at HEAD: SHAs recomputed (`453f54a3…`, `79f8e71d…` — both match the handoff), driver `--self-test` 20/20 + `--simulate` 3/3 re-run, validator 44/44 re-run, `run_one_round`/`restore_and_verify`/`guard`/`arm`/`wr` definitions + `main` round wiring + `SESSION_APPROVED` reset-in-`finally` read in the source; stale `max_entries_driver: 8` confirmed present in the git-ignored builder manifest (`build/payloads/t422_manifest.json:8`); the design's earlier count nit is now corrected (101 E+G + regression = 102 lines in §1/§6).
+
+**Verdict: SIGNED OFF.** The exact pair (payload `79f8e71daf5b2e62441d11e6c72fe4e75520b7fe58a052fe238a976599eefef2` + driver `453f54a347252090b5c22c6ff5e29bd9069e6a312fd0cc1479b296a47478604f`) is decision-ready for the owner's go request, on the standing owner conditions (day-of card-state attestation including the Step-0 priming-file accounting, owner at the camera, hash-pinned go).
+
+### The named chain, closed
+
+- **Build validation WITH the M1 obligations — landed.** T-422 P2 CONFIRMED the byte-proof on the exact payload bytes: validator's own broad raw-word census (CPS/SPSR covered, zero hits over code `[0,284)` *and* all 320 B), own Capstone disassembly (mnemonic set contains zero CPSR ops), T-367 control finding exactly the 3 removed ops, injected-word mutant biting. P3 CONFIRMED (write-set `r0–r3/ip/pc` only, ABI/entry-path/S4 byte-exact, address/base mutants refusing `0xE0`). The payload has not moved since (hash-unchanged; T-423 carries the S4 proof forward and says so rather than silently redoing it). The builder-prescription caveat from the card sign-off is discharged for this artifact pair.
+- **Failure X119 fix is real machinery, not docstring.** The T-422 skeleton's four absences are each present and *executed* on the round path: `run_one_round` runs image write + readback-verify → gadget arm → payload arm → 0x1008 triggers → capture → restore-and-verify per round in strict order with abort exits; the 7-field log takes real `time.time` (identity-checked) start/end with measured duration; the restore is CHECKED through the tool's real `_zp_restore` read-back comparison (forged payload-stage failure fails the round with `hook_restore=FAIL` + abort — the final-CHECK path the driver's own harness does *not* exercise, proven by the validator's mutant); the 30 s ceiling is enforced in the executed loop with the 30.0-continues / 30.5-aborts boundary and a 2-restore-call breach proof before abort; `guard` calls the real fail-closed `brn_guard` (0x1007/0x1008) and `arm` compares link generation at three points (both C-3 branches executed); `wr` refuses RECORD_HI/off-span with the readback compare; the 7-entry cap agrees driver/payload (8 refuses); `--run` refuses rc 2 pre-link on missing/wrong go.
+
+### Observations honestly carried (not buried)
+
+1. **Stale `max_entries_driver: 8` (git-ignored builder manifest).** Verified present. The go pin governs the operational cap at 7 (driver refusal + payload `bhs` agree); the go packet must cite 7 as authority and the builder should emit 7 on its next run. Non-blocking.
+2. **Uncaught `LinkLost` traceback** (valid-go/no-camera path → rc 1 traceback instead of a clean `_fail`). Fail-closed in effect (`finally` resets `SESSION_APPROVED`, nothing armed) — but the go request must state it so the session log is not misread, per the lead's decision. Hygiene note, non-blocking.
+3. **RFINAL as hit logging, not a leg** (`PHASES` lists it; `main` runs R0 → SWEEP → GONOGO → DOUBLEREAD with RFINAL realized as SWEEP hit-context logging — visible in the source comment). Matches the completion standard; the docstring's order sentence should say so. Minor, non-blocking.
+4. **The validator's one-time correct-go `--run`.** Self-disclosed in the validation (§8): no camera connected, USB discovery found nothing, nothing sent, not repeated, script never re-executes it. Honest recordkeeping; no safety consequence; the validation's independence is not compromised by an explicitly disclosed manual check (its 44 checks are simulation-only).
+
+### License
+
+Unchanged from the card sign-off: the pair implements the licensed session (unmasked read vehicle, 7-field logging + ceiling, guard/re-guard, cap 7) and nothing beyond — read-only rounds, hook/output writes only, abort-closed, nothing armed afterward. No flash, no build/deploy, no swap.
+
+### Residual (session-observable only)
+
+USB/PTP pacing vs the 30 s ceiling, F69 servicing, the live L1 walk vs the held map, actual sweep hits (matcher proven, presence not), and the PTP format-filtering limit of the `.brn` sweep (owner attestation authoritative) — all pre-declared in the validations; single best next experiment is the live session itself under the owner's go.
+
+— sign-off end.
