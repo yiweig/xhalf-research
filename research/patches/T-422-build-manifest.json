@@ -1,0 +1,59 @@
+{
+  "task": "T-422 (XHF-664)",
+  "tier": 1,
+  "deployed": false,
+  "note": "Build artifact provenance only. Payload bytes are git-ignored in build/payloads/ (hashes recorded here); nothing was sent to any camera.",
+  "manifest_deviation": "Specified research/payloads/T-422-build-manifest.json is not writable in this session (permission denied); this file is the identical content at research/patches/T-422-build-manifest.json.",
+  "design_consumed": {
+    "path": "research/patches/T-420-gonogo-design.md",
+    "sha256": "c05cae38989725ad6e518afd1df79c323c712b671792ae18175b5913acd6285a",
+    "head_commit": "44a6f00526a599b4774ea4a632d229785ee44541"
+  },
+  "build": {
+    "asm": "scripts/patches/t422_read.s",
+    "asm_sha256": "f9a177db3ddb3db72d7548a21d19949fe8b397f7c246ebb2c09e0a3049ba7626",
+    "builder": "scripts/patches/t422_build.py",
+    "builder_sha256": "da266818b8bb33dae4ec270fca91e6eb84b416ac12310a504d56755393d72cfb",
+    "commands": [
+      ".venv/bin/python3 scripts/patches/t422_build.py",
+      ".venv/bin/python3 scripts/patches/t422_gates.py"
+    ],
+    "assembler": "clang -target armv7-none-eabi -mcpu=cortex-a7 -marm -c"
+  },
+  "payload": {
+    "code_path": "build/payloads/t422_read_code.bin (git-ignored)",
+    "code_sha256": "79f8e71daf5b2e62441d11e6c72fe4e75520b7fe58a052fe238a976599eefef2",
+    "code_len": 320,
+    "example_path": "build/payloads/t422_example_gonogo.bin (git-ignored)",
+    "example_sha256": "408603468c1ffd02d71d0df8c05f97acfa4f1b9edf7b1f76778a828af0ee913c",
+    "example_len": 416,
+    "example_table": "six-address go/no-go (6 entries, 21 B total, 16-B padded)",
+    "table_va": "0x40e4f050",
+    "layout": "code at 0x40E4EF10 (SPAN 0x1B0); output at 0x40E4EB00"
+  },
+  "driver": {
+    "path": "scripts/patches/t422_session_driver.py",
+    "sha256": "d876c2cb37cbe9adb88411fcfacc485f34c0577bb7b3af22cf8eb1503b871339",
+    "base": "scripts/disassembly/t367_read_driver.py class (proven H12 vehicle) + T-422 deltas",
+    "go_string": "OWNER-GO-T422-KEYSWAP-READ",
+    "ceiling_s": 30,
+    "session_approved": false
+  },
+  "byte_proof": {
+    "unmasked": true,
+    "cpsid_words": 0,
+    "cpsie_words": 0,
+    "mrs_cpsr_words": 0,
+    "msr_cpsr_words": 0,
+    "method": "raw-word census (0xF10C00C0 + MRS/MSR families) + Capstone disassembly over code [0, code_end_off): zero hits; control t367 code contains 0xF10C00C0",
+    "entry_disassembly_note": "payload entry 0x40E4EF10: ldr ip,[pc,#0x114]; counter guard -> table check -> descriptor check -> copy loop -> tail-call 0x4005B8C4; no CPSR op at any offset (gates M1)"
+  },
+  "gates": {
+    "scripts": "scripts/patches/t422_gates.py + t422_session_driver.py --self-test",
+    "s4": true,
+    "canary": true,
+    "abi_writeset": true,
+    "sentinel": true,
+    "mutants": "cross-section base / descriptor low-bit / length 353 (biting)"
+  }
+}

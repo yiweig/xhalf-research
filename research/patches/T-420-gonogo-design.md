@@ -64,7 +64,7 @@ and settle go/no-go in one sitting; they license nothing else.
 | Critic review (`fa7bb22`) | — | `research/critiques/2026-12-14-keyswap-package-critique.md` (HOLD: F1–F7) |
 | APP slice (2.00) | `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923` | checkpoint 3 §6.3 |
 | F99 live L1 map | `a3a49196db8ee4217e13d3b9935bec8dd8aebafaf4d428276c70b64c992a4aae` | T-419 §3.5; harness E2 re-derives |
-| T-420 harness | `be626016909eab2145aea4d88930f1f533881d0fcf0593b5a8d3d363e14edb9f` (T-421: E + G blocks) | §6 — **101 PASS lines (100 E+G meaningful + regression gate; nested 65/65), all PASS** |
+| T-420 harness | `be626016909eab2145aea4d88930f1f533881d0fcf0593b5a8d3d363e14edb9f` (T-421: E + G blocks) | §6 — **102 PASS lines (101 E+G meaningful + regression gate; nested 65/65), all PASS** |
 
 ## 2. Part 1 — the go/no-go leg design
 
@@ -480,7 +480,7 @@ session card. **N4** (`no two-section fallback is used`) is carried as
 ## 6. Emulation harness — what was proven, with counts
 
 `scripts/patches/t420_emulation.py` — stdlib + `xhalf` + Capstone.
-**101 PASS lines (100 E+G meaningful blocks + regression gate; nested
+**102 PASS lines (101 E+G meaningful blocks + regression gate; nested
 65/65), all PASS, exit 0** (SHA `be626016…`; T-420 PASS lines carry no
 key bytes). It **re-derives**
 the six addresses from APP bytes (own decoder + Capstone), re-derives L1
