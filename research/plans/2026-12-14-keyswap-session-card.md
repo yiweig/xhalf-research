@@ -1,8 +1,10 @@
 # The key-swap session card — the decision request (2026-12-14)
 
-**For:** the owner's Tier-3 decision. **Status:** every component validated; two critiques
-passed (the second with these edits applied); the critic pre-authorized the package once
-this card carried them. **Nothing is requested beyond the one session named below.**
+**For:** the owner's Tier-3 decision. **Status:** Rev 2 — every component validated; two critiques passed; the owner
+APPROVED IN PRINCIPLE with two deltas, now applied (T-421 @ `8f24446`: the unmasked-read
+decision with evidence; the 30 s ceiling; the priming step; F69 cited; the
+KEY-NOT-RESIDENT outcome). Pending the deltas' re-validation and the critic's sign-off
+before the go request. **Nothing is requested beyond the one session named below.**
 
 ---
 
@@ -12,11 +14,26 @@ this card carried them. **Nothing is requested beyond the one session named belo
 nothing armed, nothing persistent. The session captures the scan facts and settles the
 go/no-go; every later step remains its own owner-gated decision.
 
+## Step 0 — priming (before the cable, same power-on)
+
+Card holds `EnablePTPAP.txt` + genuine stock `FPUPDATE.DAT` (hash-verified
+`3c1c6629…5d68`); no `.brn` of any name. Navigate to firmware update; wait ~20 s
+staging + verify (the key read into page/fragment cache per T-416); receive the
+EXPECTED OlderVer warning (no flash worker; the camera stays on); back out; **cable in
+with the camera never powering off**. Remove `FPUPDATE.DAT` promptly after backing out.
+**Any unexpected dialog, hash mismatch, or power-state change ⇒ NO SESSION.**
+
 ## The session (one sitting)
 
 The proven H12 one-shot read vehicle delivers, in this order
 (`R0 → sweep → Rfinal → RESTORE → GONOGO → DOUBLEREAD` — the go/no-go leg last among
-new-address reads; the double-read the stability repeat):
+new-address reads; the double-read the stability repeat). **All read rounds run
+UNMASKED** (decision (a) with the §2.2 evidence: the counter guard + descriptor
+checks + already-mapped reads only; no `cpsid`, CPSR untouched; the payload inherits the
+host task's interrupt state so the boot-armed watchdog F69 keeps its timer serviced).
+**The driver logs wall-clock start/end/duration + status/count/sentinel/resume/
+hook-restore per round; a 30 s per-round ceiling (the FWVerify 30 s precedent) aborts
+the session with the hook restored and verified.** The vehicle delivers:
 
 1. **The §10 scan** (the validated T-417 design's proposal): the key page's physical
    address / L1 index / residency, the fragment-cache entry-0 state, and the
@@ -44,6 +61,9 @@ new-address reads; the double-read the stability repeat):
     *refuse* (the verify fails), never make it unsafe.
 - **The scan facts:** the key page's address and residency for the swap design's
   payload leg.
+- **KEY-NOT-RESIDENT** (its own outcome, distinct from a fault): the sweep completes
+  with **zero PAGE/FRAGMENT hits** — no address captured; the swap session cannot
+  proceed on this sitting's facts; recorded; the swap decision waits.
 
 ## What it does NOT license
 
@@ -80,6 +100,11 @@ any camera-side change voids it.
   (these are data reads, outside the code fence).
 - **The standing rules restated:** the `.brn` ban; the no-opening rule; the day-of
   card-state attestation; nothing runs without your explicit go for this exact session.
+- **Finding F69 (the boot-armed software watchdog, the kdeb-2 consumer `0x401EEDF4`,
+  the timer period 4,000,000 unit UNKNOWN, `cmdTaskInit` both arms):** the unmasked
+  reads keep its interrupt tick serviced. A per-round 30 s ceiling breach
+  (hang/interrupt storm) aborts the session with the hook restored; masked time is 0,
+  so no timer-starvation window exists.
 
 ## The evidence trail (every load-bearing claim validated)
 
