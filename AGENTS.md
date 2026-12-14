@@ -181,6 +181,7 @@ Scripts should be deterministic, bounded, read-only by default, and explicit abo
 - The index is **APP-only**, and the UPD and APP share the `0x40000000` link base: an index hit for a UPD address is a FALSE LEAD (the validated `0x4000FCAC` → the APP bitfield helper `0x4000FC5C` confusion, T-415/F2) — never use index callers for a UPD entry.
 - Trust order: **validated** > **disassembler** (Ghidra boundary only) > **heuristic**. Never present a lower layer as validated. `build_index.py --check` samples 20 records and does not hash the index; verify its SHA-256 against `INDEX.md`.
 - Ghidra is pinned to 12.1.4; it misdecodes banked `MSR`/`MRS`, so cross-check those with capstone.
+- ARMv7 short-descriptor `AP` semantics under the measured `AFE=1` (T-290): `AP=001` is **PL1 RW / PL0 no access** — the PL0 half is NOT PL0 RW. This gloss has recurred three times (T-285 DISC-2, the T-413 validation, the T-419 validation B5); cite T-290's AFE measurement whenever decoding AP fields.
 
 ## Repository ownership and reporting
 
