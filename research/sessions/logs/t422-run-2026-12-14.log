@@ -1,0 +1,14 @@
+reconnect: the T-422 key-swap read session: open a session
+reconnect: attempt 1/3 failed: No module named 'usb'
+reconnect: attempt 2/3 failed: No module named 'usb'
+reconnect: attempt 3/3 failed: No module named 'usb'
+Traceback (most recent call last):
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t422_session_driver.py", line 415, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t422_session_driver.py", line 374, in main
+    link.reconnect("the T-422 key-swap read session: open a session")
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 2573, in reconnect
+    raise LinkLost(f"no session after {budget} attempts: {last}")
+sidc_payload_mod.LinkLost: no session after 3 attempts: No module named 'usb'
