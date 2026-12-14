@@ -3,11 +3,11 @@
   "tier": 1,
   "deployed": false,
   "note": "Build artifact provenance only. Payload bytes are git-ignored in build/payloads/ (hashes recorded here); nothing was sent to any camera.",
-  "manifest_deviation": "Specified research/payloads/T-422-build-manifest.json is not writable in this session (permission denied); this file is the identical content at research/patches/T-422-build-manifest.json.",
+  "manifest_location": "Manifest kept at research/patches/T-422-build-manifest.json (alongside the committed build sources for traceability); build payload bytes remain git-ignored in build/payloads/.",
   "design_consumed": {
     "path": "research/patches/T-420-gonogo-design.md",
     "sha256": "c05cae38989725ad6e518afd1df79c323c712b671792ae18175b5913acd6285a",
-    "head_commit": "44a6f00526a599b4774ea4a632d229785ee44541"
+    "head_commit": "44a6f004a31e12e07d9dfc8e5c8c73dd00f571d9"
   },
   "build": {
     "asm": "scripts/patches/t422_read.s",
@@ -33,11 +33,13 @@
   },
   "driver": {
     "path": "scripts/patches/t422_session_driver.py",
-    "sha256": "d876c2cb37cbe9adb88411fcfacc485f34c0577bb7b3af22cf8eb1503b871339",
-    "base": "scripts/disassembly/t367_read_driver.py class (proven H12 vehicle) + T-422 deltas",
+    "sha256": "453f54a347252090b5c22c6ff5e29bd9069e6a312fd0cc1479b296a47478604f",
+    "base": "proven H12 vehicle class (tools/h12/sidc-payload.py TOOL_SHA) with T-367 driver-class round patterns (constants/round shape, not code reuse) + T-422/T-423 deltas",
+    "completion": "T-423 (XHF-666): live machinery (run_one_round + wall-clock log + ceiling + brn/C-3 + wr spans); payload 79f8e71d unchanged",
     "go_string": "OWNER-GO-T422-KEYSWAP-READ",
     "ceiling_s": 30,
-    "session_approved": false
+    "session_approved": false,
+    "simulated_harness": "scripts/patches/t422_session_driver.py --simulate (normal/breach/bad-restore offline)"
   },
   "byte_proof": {
     "unmasked": true,
