@@ -427,11 +427,18 @@ power-on). Sequence:
    candidate 2.00.06 vs running 2.00.06; the version gate's UI-screen arm;
    no flash worker is called — the PLAY-check evidence).
 5. **Back out of the dialog** (no confirm/flash). **The cable goes in with
-   the camera never powering off in between.** Remove `FPUPDATE.DAT` from
-   the card promptly after backing out (and in any case after the session,
-   as before); the card returns to `EnablePTPAP.txt` only; the `.brn`
-   attestation + PTP guard continue to apply (the PTP listing is
-   format-filtered and may not expose non-media files).
+   the camera never powering off in between.** Do **not** remove
+   `FPUPDATE.DAT` mid-sitting: the file **stays on the card through the
+   session** (this is the owner's procedure change; the card text is
+   already updated by the lead). Removing it mid-sitting would mean pulling
+   the card with the camera on — possibly the battery/card door and a
+   power cut, which would void the priming. The file is inert for the
+   session (it is not `.brn`, not `firmware*`, acts only on a menu-started
+   update, and is refused as same-version anyway); it is **removed only
+   after the final power-off**. The day-of attestation covers its presence
+   during the session; the `.brn` attestation + PTP guard continue to
+   apply (the PTP listing is format-filtered and may not expose non-media
+   files).
 
 **Expected observations (all must hold or the session does not proceed):**
 ~20 s processing; the OlderVer/latest-version-class warning where the
@@ -446,7 +453,8 @@ outcome below).
 install-offer path); any unexpected power state (power-off, reboot, or
 power-cycle mid-flight); hash mismatch on the priming file; any non-OlderVer
 outcome (an install offer/failure). No session is attempted; the file is
-removed and a fresh attestation is required before any retry.
+removed only after the final power-off and a fresh attestation is required
+before any retry.
 
 **Scan-outcome table (pre-declared; KEY-NOT-RESIDENT is its own row,
 distinct from a fault):**

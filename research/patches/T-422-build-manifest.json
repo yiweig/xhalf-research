@@ -13,7 +13,7 @@
     "asm": "scripts/patches/t422_read.s",
     "asm_sha256": "f9a177db3ddb3db72d7548a21d19949fe8b397f7c246ebb2c09e0a3049ba7626",
     "builder": "scripts/patches/t422_build.py",
-    "builder_sha256": "da266818b8bb33dae4ec270fca91e6eb84b416ac12310a504d56755393d72cfb",
+    "builder_sha256": "e52587f11e18b6bf9f7f3339b3cbe0630e236c6836191a4b14f3e9c9afb3b8fb",
     "commands": [
       ".venv/bin/python3 scripts/patches/t422_build.py",
       ".venv/bin/python3 scripts/patches/t422_gates.py"

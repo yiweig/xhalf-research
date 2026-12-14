@@ -61,7 +61,7 @@ img+=b'\x00'*((-len(img))%16)
 if len(img)>SPAN: fail(f"example image {len(img)}>{SPAN}")
 open('build/payloads/t422_example_gonogo.bin','wb').write(img)
 manifest={"code_len":code_len,"code_sha":sha(bytes(code)),"code_end_off":syms.get('$d',code_len),
-"table_va":hex(table_va),"example_len":len(img),"example_sha":sha(img),"max_entries_driver":8,"max_table_bytes":108,
+"table_va":hex(table_va),"example_len":len(img),"example_sha":sha(img),"max_entries_driver":7,"max_table_bytes":108,
 "unmasked": True, "cpsr_ops": 0}
 open('build/payloads/t422_manifest.json','w').write(json.dumps(manifest,indent=1))
 print(f"code {code_len}B sha {sha(bytes(code))} table {table_va:#x} example {len(img)}B sha {sha(img)}")
