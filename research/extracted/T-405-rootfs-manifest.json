@@ -1,0 +1,60 @@
+{
+  "approval": "lead 2026-12-13: carve ONE component (the container SquashFS), static analysis only",
+  "bytes_in_git": false,
+  "carve": {
+    "container_range_end_exclusive": [
+      "0x86c3d20",
+      "0x8fd2820"
+    ],
+    "path": "firmware/extracted/2.00/linux-rootfs/squashfs_0x86C3D20-0x8FD2820.img",
+    "sha256": "8c8602a0a908c6fb123f00417f5f4cd8d4ee983a61c6d8178ec3590b8f84b113",
+    "size": 9497344,
+    "superblock": {
+      "block_size": 131072,
+      "bytes_used": 9497344,
+      "compression_id": 1,
+      "end": 150808608,
+      "flags": 704,
+      "fragments": 28,
+      "inodes": 858,
+      "magic": "hsqs",
+      "root_inode": 476189464,
+      "version": "4.0"
+    }
+  },
+  "components": {
+    "etc/.bpub.pem": {
+      "role": "RSA-2048 public key trust anchor",
+      "sha256": "515276866bceaaf6a225fd8b649e5d08323fe699245e235c76a4f19f6bcc9c22",
+      "size": 451
+    },
+    "usr/sbin/AbilityWiFi": {
+      "role": "Linux-side FW signature verifier (HceWiFi_OTA_FW_SignatureVerify*)",
+      "sha256": "d9770f5c8142a539f5c9f7311f09f871c76696335b570883d008816117219dbf",
+      "size": 1718936
+    }
+  },
+  "source": {
+    "path": "firmware/original/2.00/FPUPDATE.DAT",
+    "sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+    "size": 165795434
+  },
+  "task": "T-405",
+  "unpack": {
+    "path": "firmware/extracted/2.00/linux-rootfs.unpacked",
+    "tool": {
+      "created": {
+        "devices": 0,
+        "directories": 72,
+        "fifos": 0,
+        "files": 594,
+        "hardlinks": 0,
+        "sockets": 0,
+        "symlinks": 192
+      },
+      "tool": "unsquashfs",
+      "version": "4.7.5"
+    },
+    "tree_digest_sha256": "573cdfb77f1ab4d542fb80cc8d3e4c689cd69790a883badcb913631a6a7e10bb"
+  }
+}
