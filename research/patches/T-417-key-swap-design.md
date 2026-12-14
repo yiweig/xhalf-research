@@ -12,6 +12,28 @@ proposal embedded as the named next live step; it was **not** run.
 anything ran on a camera. The independent validation, then the
 plan-critic, then the owner follow — design here is for their eyes.
 
+> **Revision note (2026-12-14, in response to independent validation
+> `research/validation/T-417.md` @ `14518c3`, verdict FAIL-design /
+> INCONCLUSIVE-live).** Three fixes applied, no new design scope, NO BUILD:
+> (1) fragment PoC clean loops **9 lines, not 8** — `86846 % 64 = 62`,
+> span `62+451 = 513 B` needs `ceil(513/64) = 9` lines `1356..1364`;
+> page case stays 8 (`ceil(451/64) = 8`). Amended in §3 step 2 and §6
+> step 6, harnessed as D3.5 with an 8-line wrong-count mutant that bites.
+> (2) §7.2 OpenSSL literals replaced with the verified corrected
+> protocol — `dgst -sha256 -sign/-verify` on the message (or `pkeyutl`
+> on the pre-computed 32-byte digest); the retired `pkeyutl -in
+> signed.bin` forms fail as written (LibreSSL `invalid digest length` /
+> verification failure) and are now demonstrated as failing in harness D7.
+> (3) §10 abort list extended with the **span-straddle abort** and the
+> **`P_frag`-in-kernel abort** (each with recovery, §11 F4), and the
+> CPU1 settling path revised honestly: `ACTLR.SMP` is per-core CPU1,
+> **unestablishable by a CPU0-only scan**; no CPU0-readable SCU proxy is
+> claimed (see §3), so **abort is the DEFAULT absent positive coherence
+> evidence**. T-416 citation corrections carried (§2: 858 inodes /
+> 594 regular files; `cmp.w` at `0x900C3D8A`). Harness: **65/65 PASS**,
+> stdout byte-identical across two runs (D7 keys are ephemeral test
+> material; PASS lines carry no key bytes).
+
 ## 0. Verdict in one line
 
 The key swap is a **volatile, two-layer, one-shot RAM edit** whose only
@@ -40,9 +62,9 @@ are met; otherwise it is INCONCLUSIVE at the stated gaps, never
 | `AbilityWiFi` | `d9770f5c8142a539f5c9f7311f09f871c76696335b570883d008816117219dbf` | T-405/T-416 |
 | `etc/.bpub.pem` (stock, 451 B) | `515276866bceaaf6a225fd8b649e5d08323fe699245e235c76a4f19f6bcc9c22` | T-405/T-413/T-416 §1 |
 | Stock container `FPUPDATE.DAT` (165,795,434 B) | `3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68` | T-402/T-405 |
-| T-402 mod (retired content, for hash discipline only) | `a6a2b62c26e25929b69675b0ceb270eb7e0d62a499122f03585a002dcb309557` | `research/images/T-402-mod-rebuild.md` §3 |
+| T-402 mod (current candidate, for hash discipline only) | `a6a2b62c26e25929b69675b0ceb270eb7e0d62a499122f03585a002dcb309557` | `research/images/T-402-mod-rebuild.md` §3 (retired pair is the T-396 hashes per T-402 §9) |
 | Live L1 capture (F99) | `a3a49196db8ee4217e13d3b9935bec8dd8aebafaf4d428276c70b64c992a4aae` | T-416 §5.1; harness D1 re-derives 124 entries from it |
-| T-417 emulation harness | `5ba3e902e6908dfaa91bd34055f3a55a7dc1180f3fe058999f74c5cc9d49031e` (`scripts/patches/t417_emulation.py`) | §9 — **45/45 PASS**, 2 runs byte-identical, exit 0 |
+| T-417 emulation harness | `8220c958a1be3745ffbba5fead1fba1a8b39d0ef377cdf9ad0856862d6efee24` (supersedes `5ba3e902…`) | §9 — **65/65 PASS**, exit 0 (D7 executes OpenSSL on ephemeral test keys) |
 
 C' precedent: the one-shot `L1[0]` remap proven live for PA 0
 (`sidc-payload.py` mode-4 comment + `research/plans/2026-12-04-pa0-tail-probe-plan.md`
@@ -50,7 +72,7 @@ C' precedent: the one-shot `L1[0]` remap proven live for PA 0
 mask, `STR → DCCMVAU(PoU) → DSB → TLBIMVA → DSB → ISB`, restore + verify,
 CPSR restore, `n==2` no-op, restore-and-verify every round; harness D3
 replays this order for the key sections). Cache-recipe precedent
-`0x40002740` (DCCSW + ICIALLU merged) publ—ishes **code**; it is not
+`0x40002740` (DCCSW + ICIALLU merged) publishes **code**; it is not
 the data-PoC tool (§3). Data-abort behaviour: T-414 S3
 (`0x40001E40` → `[FATAL]dead` → `[FATAL]multiple faults` → `b .` spin,
 **no automatic reset; power cycle recovers**).
@@ -70,8 +92,12 @@ the file's `a_ops` is `squashfs_aops` (`0x90223914`) with
 `squashfs_readpage` (`0x900C3CC4`) as the only non-zero operation.
 
 **Fragment-only (CONFIRMED).** On-media walk: superblock `hsqs`,
-SquashFS 4.0 gzip, `block_size 0x20000`; `/etc/.bpub.pem` size **451**,
-**`fragment=0`, `frag_off=86846 (0x1533E)`, `nblk=0`** — no data blocks.
+SquashFS 4.0 gzip, `block_size 0x20000`, **858 inodes / 594 regular
+files** (validator-corrected from the stale "594 inodes"; T-416
+validation truth, re-derived by the T-417 validator from the held
+SquashFS with its own parser + `unsquashfs -stat`); `/etc/.bpub.pem`
+size **451**, **`fragment=0`, `frag_off=86846 (0x1533E)`, `nblk=0`** —
+no data blocks.
 Fragment 0 is `start_block 0x1782D7`, compressed `0x11A0A` → decompressed
 **130,658 B (`0x1FE62`)**; the 451 B at `86846..87297` are byte-identical
 to the unpacked file. **65 files share fragment 0** (T-416 §2.4) —
@@ -88,7 +114,9 @@ the blast radius if the fragment copy is altered.
 | 5–8 | FILE/stdio (empty on this path), 1 MiB heap (per-verify, freed), parsed object (freed inside loader), derived handle | per-verify; no inter-verify persistence |
 
 **THE LOAD-BEARING CONSTRAINT.** The page cache serves a re-read
-**while resident**; on a miss `squashfs_readpage → squashfs_get_fragment
+**while resident**; on a miss `squashfs_readpage` (fragment test
+`cmp.w r2,#-1` at **`0x900C3D8A`** — validator-corrected; `0x900C3D82`
+is the mid-instruction address) `→ squashfs_get_fragment
 (0x900C36B6/0x900C36BA → squashfs_cache_get 0x900C3180)` serves the
 **original** from the fragment cache, else re-decompresses from the
 compressed block/NAND (original). Therefore **a page-cache-only swap
@@ -173,14 +201,27 @@ need D-clean-PoU + I-invalidate + DSB/ISB, T-226 §3b — not this design).
 CPU0 measured `ACTLR=0x6040` SMP=1 (T-289); the reviewed CPU1
 setup/proc-v7 region does not establish an unconditional `ACTLR.SMP`
 write (part-conditioned errata/suspend + fastboot blob-restore,
-T-054). Harness §10 therefore **must** capture the CPU0-side deciding
+T-054). **Settling path (validator fix 3b, revised honestly):** the
+§10 scan is CPU0-executable and therefore reads **CPU0's** CP15 only.
+`ACTLR.SMP` is a **per-core** register; **no CPU0-executable read of
+CPU1's `ACTLR` exists**, and this revision claims **no CPU0-readable
+proxy**. Checked before claiming (negative): the held live L1 map
+(`0x100..0x104` MMIO sections, `L1[0x3F0]` table, `0x400..0x7FF`
+identity sections) and the held kernel maps (`spca6500_internal_map`
+`0xF1000000 → PA 0x3F000000` DPRAM per T-134/T-321 — a DPRAM alias,
+not an SCU control PA; `0xF0000000`, AMP/sharemem/fastboot maps)
+show **no proven SCU control register mapped and readable from CPU0
+at PL1**. The kernel `writealloc`/S-bit build path shows kernel
+intent, not CPU1 state. Consequently **abort is the DEFAULT absent
+positive coherence evidence**: the §10 scan captures the CPU0-side
 reads (`ACTLR`, `MIDR`/`MPIDR`, `SCTLR`, PRRR/NMRR, L1/L2 descriptors)
-and the design is **scoped**: the PoC clean below is stated for both
-possibilities, and the **live go requires SMP-on to be established**;
-if it cannot be, the swap is abort (INCONCLUSIVE), never "probably
-coherent". CPU0 cannot read CPU1's `ACTLR` directly — §10 names the
-proxy reads and the residual UNKNOWN explicitly; the validator should
-attack this point hardest (§12).
+but the SMP-on branch has **no CPU0-only "established" condition**.
+The route proceeds only with positive evidence beyond the scan
+(e.g., a readable SCU control PA proving snoop enable, or a live
+visibility proof that CPU1's next verify observes the owner key);
+until then the swap is **aborted at the scan stage** (INCONCLUSIVE),
+never "probably coherent". The validator should attack this point
+hardest (§12).
 
 ### Maintenance design (both cases)
 
@@ -188,9 +229,17 @@ The writer (CPU0) does, **while the target section is still RW** and
 before restore:
 
 1. Write the 451 B span (key bytes are dirty in CPU0 L1 D).
-2. **DCCIMVAC by MVA to PoC** for every 64 B line of the span (page
-   case: 8 lines; fragment case: the 8 lines containing the 451 B
-   span at `P_frag+86846`), then **DSB (SY)**. *Why PoC, not the C'
+2. **DCCIMVAC by MVA to PoC** for every 64 B line of the span, then
+   **DSB (SY)** — **page case 8 lines** (`ceil(451/64) = 8`, span
+   `[0,451)`); **fragment case 9 lines** (validator fix 1):
+   `86846 % 64 = 62`, so `[86846,87297)` covers `62+451 = 513 B`
+   across `ceil(513/64) = 9` lines (`86784` down to `86846` is line
+   1356; the span's last byte `87296` is in line 1364; 1356..1364 =
+   9 lines). An 8-line loop from `P_frag+86784` covers only
+   `8*64-62 = 450` span bytes and leaves the final span byte stale
+   (torn 450-new + 1-old key → menu verify refuses, fail-closed but
+   non-working). Harness D3.5 computes both counts and the 8-line
+   wrong-count mutant bites. *Why PoC, not the C'
    `DCCMVAU(PoU)`:* PoU stops at the inner shareable domain and is
    insufficient as a cross-core statement; PoC pushes to the point of
    coherency (L2/PoC) so any snooping core — or a later reader
@@ -204,7 +253,7 @@ Reader side (CPU1) — **two scoped branches:**
 
 | Branch | Condition (scan-established) | Writer | Reader |
 |---|---|---|---|
-| **SMP-on** (expected, `ACTLR.SMP=1` + SCU snooping on both A7s) | CPU0 `ACTLR` SMP=1 and kernel `writealloc`/S-bit path at runtime; CPU1 SMP established by the §11 go rule | DCCIMVAC-to-PoC + DSB + ISB from CPU0 suffices; CPU1's next L1 miss/snoop hits PoC. No CPU0-executable CPU1 op exists or is needed. | Next `read` after the clean observes owner bytes; the pre-existing stale CPU1 L1 line is snooped by the shared L2 (A7 requirement) — the design relies on snoop, stated as a **load-bearing assumption** gated by the scan. |
+| **SMP-on** (expected, `ACTLR.SMP=1` + SCU snooping on both A7s) | **Positive coherence evidence beyond the CPU0-only scan** (readable SCU control proving snoop, or a live CPU1 visibility proof — **not** CPU0 `ACTLR` alone; see settling path above). Absent that evidence this branch is **not** entered (abort default). | DCCIMVAC-to-PoC + DSB + ISB from CPU0 suffices; CPU1's next L1 miss/snoop hits PoC. No CPU0-executable CPU1 op exists or is needed. | Next `read` after the clean observes owner bytes; the pre-existing stale CPU1 L1 line is snooped by the shared L2 (A7 requirement) — the design relies on snoop, stated as a **load-bearing assumption** (PROVISIONAL until the positive evidence). |
 | **SMP-off / SCU-off / unknown** | mismatch or unestablished | Same writer clean, **plus** a reader-side `DCCIMVAC`/`DCIMVAC` of the same lines before the next verify is **required but not CPU0-executable**. | CPU0 cannot invalidate CPU1's L1. The design **does not claim** visibility; the live swap is **aborted** (no remap) unless a future experiment proves a CPU1-executable invalidate or a shared-buffer rendezvous. Harness D5: clean-alone → stale; clean-then-reader-invalidate → new; invalidate-before-clean → stale (ordering). |
 
 Ordering is load-bearing: clean **after** write and **before** any
@@ -228,7 +277,7 @@ Linux window `0x780..0x7FB` are **identity 1 MiB sections**
 `idx=PA>>20`, slot `0x3F004000+4*idx` (`0x3F005E00..0x3F005FEC`), link
 `idx<<20`. The key page's `PA`/index is **runtime** (§10). Harness
 D1/D2 re-derive all 124 descriptors from the held capture and the
-slot formula (45/45 green).
+slot formula (harness D1–D2 green within 65/65).
 
 **One-entry edit (per target).** `0x<idx>1D406 & ~(1<<15) = 0x<idx>15406`
 — **clear bit 15 (AP[2]) only**; AF (bit10), XN, domain, TEX/C/B, S
@@ -248,7 +297,13 @@ forbidden (larger blast radius, double restore-verify failure surface).
 If the fragment copy is contiguous, its span lies within one section
 unless it straddles a boundary — §10 must prove boundary placement;
 a straddler needs two sections for the fragment alone (reported, still
-sequential). Harness §10 abort covers straddle-unknown.
+sequential). **Explicit span-straddle abort (validator fix 3a):** if
+`[P_frag+86846, P_frag+86846+451)` crosses a 1 MiB section boundary
+(or a page/fragment boundary the computed 9-line loop cannot cover
+as written — e.g., `P_frag` not 4 KiB-aligned/contiguous), the swap
+**aborts pre-write** (no remap). Harness D3.5 predicates `STRADDLE`/
+contiguity bite. Recovery: no write occurred; re-scan or abort; power
+cycle not needed (§11 F4).
 
 **What else shares the 1 MiB section (blast radius).** Statically the
 section is an arbitrary 1 MiB slice of Linux lowmem: all 256 × 4 KiB
@@ -265,10 +320,14 @@ descriptor with a verified round-trip. No other CPU0 store targets
 the section. Residual risk is confined to (a) a wrong-index edit
 (§7 F1: corrupts a neighbouring 1 MiB by writing the key there —
 mitigated by full-word descriptor checks + bounds + §10 PA capture),
-and (b) a fault mid-window (§7 F2). If §10 places `P_page` inside
-`0x78000000..0x78400000` (kernel-image span), the live swap is aborted
-(no write) — kernel-image-adjacent writes are not in this design's
-scope.
+and (b) a fault mid-window (§7 F2). If §10 places `P_page`
+**or `P_frag`** inside `0x78000000..0x78400000` (kernel-image span),
+the live swap is aborted (no write) — kernel-image-adjacent writes
+are not in this design's scope. **Explicit `P_frag`-in-kernel abort
+(validator fix 3a):** a fragment-cache entry landing in
+kernel-reserved rather than mapped dynamic lowmem **aborts pre-write**
+(no remap). Harness D3.5 `KERNEL-SPAN` predicate bites. Recovery as
+above (§11 F4).
 
 **C'-proven sequence adapted (per-target; adaptation deltas flagged).**
 
@@ -372,11 +431,13 @@ Tier-1 task after validation.
 **One-shot steps (per target, sequential as §4).** (1) Counter guard +
 CPSR save + IRQ/FIQ mask (T-289 C' shape). (2) Pre-checks: MMU pins,
 L1 full-word match, bound check (`P+451` inside its section and
-inside `[0x78000000,0x7FC00000)`), length equality (451/294). Any
+inside `[0x78000000,0x7FC00000)`), length equality (451/294),
+span-straddle check, `P_frag`-in-kernel check (§4). Any
 mismatch → refusal code, **no table write**, CPSR restore, tail-call.
 (3) Record original descriptor. (4) Edit (bit15 clear) + descriptor
 clean + DSB + TLBIMVA + DSB + ISB. (5) Write 451 B owner PEM at the
-exact span. (6) PoC clean of the 8 span lines + DSB + ISB. (7)
+exact span. (6) PoC clean — **page 8 lines, fragment 9 lines** (§3
+arithmetic) + DSB + ISB. (7)
 Read-back `memcmp` (must equal owner bytes). (8) Restore descriptor
 (bit-exact) + same maintenance + verify read-back == original. (9)
 CPSR restore + tail-call; hook RMW restore + verify (driver-side).
@@ -444,42 +505,59 @@ Steps (script spec `t417_sign.py` — **specified, not built/run**):
 3. **Extract signed data** `signed.bin = file[0:T] + file[T+0x100:T+0x500]`
    (`T` read from the header just written; assert the header fields
    above at the extracted offsets; end-exclusive).
-4. **Sign:** `openssl pkeyutl -sign -inkey owner_priv.pem
-   -pkeyopt digest:sha256 -pkeyopt rsa_padding_mode:pkcs1
-   -in signed.bin -out V.bin` (PKCS#1 v1.5, SHA-256 DigestInfo —
+4. **Sign (corrected protocol — validator fix 2; the retired
+   `pkeyutl -in signed.bin` forms fail in LibreSSL and must not be
+   used).** `pkeyutl` with `-pkeyopt digest:sha256` expects a
+   **32-byte digest** as its input; feeding the message yields
+   `invalid digest length` (sign) / verification failure (verify).
+   Use the digest-then-sign form (RSA-2048 PKCS#1 v1.5 SHA-256 —
    the same operation as the `RSA_verify`-shaped call at
-   `0x757F4`). Assert `len(V.bin) == 256`.
+   `0x757F4`):
+
+   ```sh
+   openssl dgst -sha256 -sign owner_priv.pem -out V.bin signed.bin
+   ```
+
+   Assert `len(V.bin) == 256` (`openssl dgst` does RSA-PKCS#1 v1.5
+   signing with SHA-256 DigestInfo internally). The
+   `pkeyutl`-on-digest alternative is equivalent and also accepted:
+   `openssl dgst -sha256 -binary signed.bin > digest.bin` (32 B)
+   then `openssl pkeyutl -sign -inkey owner_priv.pem
+   -pkeyopt digest:sha256 -pkeyopt rsa_padding_mode:pkcs1
+   -in digest.bin -out V.bin`.
 5. **Splice `V` at `[T,T+0x100)`** in a copy; leave everything else
    byte-identical (trailer `[0x09E1D16A,0x09E1D66A)` beyond `V` is
    `0x500` B: `V` + header; the header is already fixed in step 2).
-6. **Offline verification (before anything is ever flashed):**
+6. **Offline verification (before anything is ever flashed;
+   corrected protocol, executed end-to-end by the validator on
+   synthetic + stock `b9ef8b7a…`):**
 
 ```sh
-# owner image vs owner's key — MUST read "Signature Verified Successfully"
+# owner image vs owner's key — MUST read "Verified OK"
+openssl dgst -sha256 -verify owner_pub.pem -signature V.bin signed.bin
+
+# stock vs Fujifilm's key — MUST read "Verified OK" (control: the anchor is the stock key)
+openssl dgst -sha256 -verify etc_bpub.pem -signature stock_V.bin stock_signed.bin
+
+# pkeyutl-on-digest alternative — MUST read "Signature Verified Successfully"
+openssl dgst -sha256 -binary signed.bin > digest.bin
 openssl pkeyutl -verify -pubin -inkey owner_pub.pem \
   -pkeyopt digest:sha256 -pkeyopt rsa_padding_mode:pkcs1 \
-  -in signed.bin -sigfile V.bin
-
-# stock vs Fujifilm's key — MUST succeed (control: the anchor is the stock key)
-openssl pkeyutl -verify -pubin -inkey etc_bpub.pem \
-  -pkeyopt digest:sha256 -pkeyopt rsa_padding_mode:pkcs1 \
-  -in stock_signed.bin -sigfile stock_V.bin
+  -in digest.bin -sigfile V.bin
 
 # cross-checks — BOTH MUST FAIL (wrong key / wrong bytes)
-openssl pkeyutl -verify -pubin -inkey owner_pub.pem \
-  -pkeyopt digest:sha256 -pkeyopt rsa_padding_mode:pkcs1 \
-  -in stock_signed.bin -sigfile stock_V.bin   # expect failure
-openssl pkeyutl -verify -pubin -inkey etc_bpub.pem \
-  -pkeyopt digest:sha256 -pkeyopt rsa_padding_mode:pkcs1 \
-  -in signed.bin -sigfile V.bin               # expect failure
+openssl dgst -sha256 -verify owner_pub.pem -signature stock_V.bin stock_signed.bin  # expect failure
+openssl dgst -sha256 -verify etc_bpub.pem -signature V.bin signed.bin              # expect failure
 ```
 
-The `dgst -sha256 -sign/-verify` equivalence holds for PKCS#1 v1.5;
-either is acceptable if the verify output is recorded. T-405 §2.4
-is the precedent: stock verifies with the stock key; data-only /
-whole-file / `arg6=0x100` / magic-minus / T-402-mod-with-stock-`V`
-controls fail. Harness D6 replays the range/header/sum logic
-(mutants: `arg6` shift, `data_len+1`, stale `0x1FC`).
+T-405 §2.4 is the precedent: stock verifies with the stock key
+(both forms above); data-only / whole-file / `arg6=0x100` /
+magic-minus / T-402-mod-with-stock-`V` controls fail. Harness D6
+replays the range/header/sum logic (mutants: `arg6` shift,
+`data_len+1`, stale `0x1FC`); harness **D7 executes** the corrected
+sign/verify on a synthetic container (dgst pass, pkeyutl-on-digest
+pass, wrong-key fail, post-sign change fail, retired `pkeyutl`
+-on-message fail).
 
 ### 7.3 What the pipeline never does
 
@@ -533,8 +611,10 @@ trusted at flash time.
 
 ## 9. Emulation harness — what was proven, with counts
 
-`scripts/patches/t417_emulation.py` — stdlib-only, deterministic,
-**45/45 PASS, exit 0, two runs byte-identical** (SHA `5ba3e902…`;
+`scripts/patches/t417_emulation.py` — model emulation + **executed**
+OpenSSL protocol (D7), deterministic stdout (PASS lines carry no key
+bytes; D7 keys are ephemeral test keypairs removed in-process),
+**65/65 PASS, exit 0, two runs byte-identical stdout** (SHA `8220c958…`;
 ran 2026-12-14 via `.venv/bin/python3`). It is a **model** emulation
 (L1/TLB/swap/coherence/signing-data models), not an ARM-ISA emulation
 of a built payload (no payload was built). Every compare/load-selected
@@ -544,11 +624,13 @@ AGENTS.md):
 | Block | What it proves | Mutants that bit (all caught) |
 |---|---|---|
 | **D1** descriptor edit (5) | 124 `0x<idx>1D406` re-derived from capture; bit-15 clear → `0x15406` single-bit, AF preserved | bit16-clear, `idx+1` base, wrong L1 base `0x3F005000` |
-| **D2** slots (7) | `idx=PA>>20`, slot/`desc` formula over 5 PAs incl. boundaries | `>>12` page-index, adjacent-section `idx` |
+| **D2** slots (6) | `idx=PA>>20`, slot/`desc` formula over 4 distinct PAs (duplicate removed per validator minor) | `>>12` page-index, adjacent-section `idx` |
 | **D3** C' order (12) | RO fault → edit+`STR/DCCMVAU/DSB/TLBIMVA/DSB/ISB` → RW success; restore re-faults; op-order exact | no-TLBIMVA, wrong `idx`, wrong MVA, TLBIMVA-before-clean, no-DCCMVAU |
+| **D3.5** line counts + aborts (11) | page 8, fragment 9 (`62+451=513`, lines 1356..1364); 8-line fragment clean covers 450 B (1 stale); `STRADDLE`/`KERNEL-SPAN`/contiguity predicates | 8-line wrong-count, kernel-span `P_frag`, section-crossing straddler, misaligned `P_frag` |
 | **D4** durability (8) | page-only→reverted, both-layer→survives evict, +3-frag→reverted, ramfs→durable | `frag_off−1` span, owner len 450/452 refused |
 | **D5** coherence (4) | SMP-on clean→seen; SMP-off clean-alone→stale; clean-then-invalidate→seen; invalidate-before-clean→stale | ordering mutant (invalidate before clean) |
 | **D6** signing data (9) | `len=T+0x400`, `V` excluded (sentinel), header `(0,T,T,0x100,1,1)`, sum-zero toy | `data_len+1`, `sig_len 0xFF`, `arg6=0x100`, stale `0x1FC` |
+| **D7** OpenSSL executed (10) | synthetic sign/verify with corrected protocol (`dgst` pass, `pkeyutl`-on-digest pass, wrong-key fail, post-sign fail, retired `pkeyutl`-on-message fail) | retired literals fail by execution; wrong key fails |
 
 > The harness proves the **models**, not the camera. It catches logic
 > errors in the design (wrong bit, wrong base, missing invalidate,
@@ -586,9 +668,18 @@ its §2 branch; section occupancy class (inside/outside
 refusal code; `NOTHING COPIED` sentinel intact; `L1[idx]` ≠ full-word
 expectation; TTBR/TTBCR/DACR mismatch; zero hits (page not resident /
 compressed-only — INCONCLUSIVE scan, no swap); >4 hits or ambiguous
-classification (no swap); `P_page` in kernel-Image span; owner PEM
-length ≠ 451 B; CPU0 `ACTLR` SMP ≠ 1. Post-session: hook restored and
-verified, drivers fail-closed.
+classification (no swap); **`P_page` or `P_frag` in the kernel-Image span
+`[0x78000000,0x78400000)`** (validator fix 3a); **span-straddle**:
+`[P_frag+86846,+451)` crossing a 1 MiB section / page / fragment
+boundary the computed 9-line loop cannot cover as written, or
+`P_frag` not 4 KiB-aligned/contiguous (validator fix 3a); owner PEM
+length ≠ 451 B; CPU0 `ACTLR` SMP ≠ 1. **Default coherence abort
+(validator fix 3b):** absent positive coherence evidence beyond the
+CPU0-only scan (see §3 settling path), the swap is aborted at the
+scan stage even if every scan read is clean. Post-session: hook
+restored and verified, drivers fail-closed. Each of the span-straddle
+and `P_frag`-in-kernel aborts is pre-write (no remap, no key write);
+recovery is re-scan or abort — no power cycle needed (§11 F4).
 
 ## 11. Failure-mode table (each with recovery)
 
@@ -597,7 +688,7 @@ verified, drivers fail-closed.
 | F1 | **Wrong PA / in-image F107-class stale/wrong base** (scan false positive, cross-section base mutant live) → wrong 1 MiB remapped; 451 B written into kernel/slab/page-table RAM | Kernel panic / hang during window; possible silent stack/slab corruption | **Power cycle** clears RAM corruption; no NAND write yet (pre-flash). Post-flash variant = flash-leg boot loop (see F9). | No (volatile) |
 | F2 | **Wrong descriptor bit, missed `DCCMVAU`, missed/wrong `TLBIMVA`** → write faults (`FAILER` path `0x40001E40`: `[FATAL]dead` → `[FATAL]multiple faults` → `b .` spin, T-414 S3) | One-shot payload spins; USB thread dies; camera unresponsive | **Power cycle** (battery pull if USB thread wedged). No reset is expected from the fault path. | No |
 | F3 | **Restore-verify fails** (read-back ≠ original) → section left RW | 1 MiB exposed; next fault/overlap corrupts RAM | Defined abort: **immediate re-restore attempt once + verify**; if still mismatched, **abort all — power cycle before any menu action; do not install**. | No |
-| F4 | **Owner length ≠ 451 / DER ≠ 294; `frag_off` ≠ 86846; straddler unknown** | Refusal before any remap (by design) | No write occurred; regenerate keypair or re-scan; power cycle not needed. | N/A |
+| F4 | **Owner length ≠ 451 / DER ≠ 294; `frag_off` ≠ 86846; span-straddle** (451 B span crossing section/page/fragment boundary beyond the computed 9-line clean) **or `P_frag` in kernel span `[0x78000000,0x78400000)`** | Refusal before any remap (by design) | No write occurred; regenerate keypair or re-scan; power cycle not needed. | N/A |
 | F5 | **CPU1 torn read during window** (kernel/verify reads the span mid-write) | Concurrent verify observes torn 451 B → parse/verify failure for that attempt only | Retry verify after restore (next `fread` is per-verify); no persistent effect. Window minimised; not a flash risk. | N/A |
 | F6 | **SMP-off / `DCCMVAU(PoU)`-only clean** → CPU1 stale (reads Fujifilm key) | Menu install **refuses** (`BrokenFW`, pre-version) — safe refuse | Power cycle; abort swap (no-go per §3 scope). No flash occurred. | N/A (pre-flash) |
 | F7 | **Page eviction and/or 3 fragment loads before menu install** → original returns | Same safe refuse as F6 | Power cycle; redo swap closer to install. No flash occurred. | N/A (pre-flash) |
@@ -639,15 +730,16 @@ Tier-3 scan (§10) is worth the owner's go.
 
 ## 13. Result
 
-**PASS (design + emulation) / INCONCLUSIVE (live)** — the six
+**PASS (design + emulation, revised) / INCONCLUSIVE (live)** — the six
 questions are answered with the failure-mode table and emulated
-critical sequences (45/45, mutants bite) as an offline design; the
-live swap is **not proven** and must not be represented as working.
-Live readiness depends on the §10 scan facts + §3 SMP-on go rule +
-§11 abort set + the Tier-3 go — none of which this pass ran.
-**NO BUILD:** no payload bytes, no update image, nothing deployed were
+critical sequences (65/65, D7 OpenSSL executed, mutants bite) as an
+offline design; the live swap is **not proven** and must not be
+represented as working. Live readiness depends on the §10 scan facts +
+positive coherence evidence (§3 default-abort rule) + the §10 abort
+set + the Tier-3 go — none of which this pass ran. **NO BUILD:** no
+payload bytes, no update image, nothing deployed were
 produced; `tests/` write-denial deviation is N/A (harness lives at
-`scripts/patches/t417_emulation.py`, SHA `5ba3e902…`).
+`scripts/patches/t417_emulation.py`, SHA `8220c958…`).
 
 *Offline, read-only. Report defects; do not fix. The lead owns
 canonical grades and the Linear record.*

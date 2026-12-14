@@ -6,7 +6,7 @@ two-layer durability, key-length gate, SMP-on/off coherence, signing-data model.
 Every compare/load-selected branch carries a byte/address/base mutant that must fail.
 Deterministic, stdlib-only, exit non-zero on any failure.
 """
-import sys, json, hashlib, struct
+import sys, json, hashlib, struct, subprocess, tempfile, shutil, pathlib, os
 
 PASS=0; FAIL=0; FAILS=[]
 def check(ok, msg):
@@ -52,7 +52,7 @@ check(slot_va(0x78A, 0x3F005000)!=slot_va(0x78A), "D1 mutant wrong L1 base 0x3F0
 print("== D2 slot arithmetic ==")
 def idx_of(pa): return pa>>20
 def desc_of(pa): return (idx_of(pa)<<20)|RO
-for pa in [0x78000000,0x78ABC123,0x7FBFFFFF,0x78345678,0x7FC00000-1]:
+for pa in [0x78000000,0x78ABC123,0x7FBFFFFF,0x78345678]:  # 4 distinct (0x7FC00000-1 == 0x7FBFFFFF; duplicate removed per W1 minor)
     exp_idx=pa>>20; exp_slot=L1_BASE+4*exp_idx; exp_desc=(exp_idx<<20)|RO
     check(idx_of(pa)==exp_idx and slot_va(exp_idx)==exp_slot and desc_of(pa)==exp_desc,
           f"D2 PA {pa:#010x} -> idx {exp_idx:#x} slot {exp_slot:#010x} desc {exp_desc:#010x}")
@@ -126,6 +126,44 @@ check(seq_ops(m5)!=['STR','DCCMVAU','DSB','TLBIMVA','DSB','ISB'], "D3 mutant TLB
 # no-clean mutant leaves dirty descriptor line
 m6=TLBModel(); m6.edit(idx,(idx<<20)|RW, do_clean=False)
 check(idx in m6.dirty_desc, "D3 mutant no-DCCMVAU leaves descriptor line dirty (mutant bites)")
+
+print("== D3/D5 PoC-clean line counts (validator fix 1: fragment 9, page 8) ==")
+# 64 B cache lines. lines_for(off,len) = distinct lines touched by [off, off+len).
+def lines_for(off, ln):
+    first = off // 64
+    last = (off + ln - 1) // 64
+    return last - first + 1
+check(86846 % 64 == 62, "D3.5 frag_off 86846 % 64 == 62 (validator arithmetic)")
+check(lines_for(0, 451) == 8, "D3.5 page case [0,451) -> 8 lines (correct, confirmed)")
+check(lines_for(86846, 451) == 9, "D3.5 fragment case [86846,87297) -> 9 lines (62+451=513 B needs 9)")
+# line-index span for the fragment: first line 1356..last 1364 -> 9 distinct
+check((86846//64)==1356 and ((86846+451-1)//64)==1364, "D3.5 fragment lines 1356..1364 inclusive == 9")
+# wrong-count mutant: 8-line clean covers 8*64-62 = 450 span bytes -> 1 byte stale
+covered8 = 8*64 - (86846 % 64)
+check(covered8 == 450 and covered8 < 451, "D3.5 mutant 8-line fragment clean covers 450 B (1 byte stale, bites)")
+covered9 = 9*64 - (86846 % 64)
+check(covered9 >= 451, "D3.5 9-line fragment clean covers >=451 B (no stale byte)")
+# straddle / kernel-span abort predicates (validator fix 3a)
+def frag_abort(p_frag, p_page=None):
+    span_start = p_frag + 86846
+    span_end = span_start + 451  # end-exclusive
+    # straddle: span crosses a 1 MiB section boundary -> needs two sections / beyond computed loop
+    if (span_start >> 20) != ((span_end - 1) >> 20):
+        return 'STRADDLE'
+    # kernel span abort: fragment entry base in kernel-reserved [0x78000000,0x78400000)
+    if 0x78000000 <= p_frag < 0x78400000:
+        return 'KERNEL-SPAN'
+    return None
+check(frag_abort(0x7A000000) is None, "D3.5 abort predicate: central P_frag no abort (control)")
+check(frag_abort(0x78100000) == 'KERNEL-SPAN', "D3.5 abort P_frag in [0x78000000,0x78400000) -> KERNEL-SPAN (bites)")
+# straddle fixture: P_frag chosen so span crosses 0x79000000 boundary
+P_str = 0x79000000 - 86846 - 100
+check(frag_abort(P_str) == 'STRADDLE', "D3.5 abort span crossing section boundary -> STRADDLE (bites)")
+check(frag_abort(P_str + 5000) is None, "D3.5 abort control: shifted P_frag clear of boundary -> no abort")
+# 451-span crossing a cache-line/page boundary beyond computed loop: P_frag not 4 KiB-aligned
+def frag_contiguous(p_frag):
+    return (p_frag % 4096) == 0
+check(frag_contiguous(0x7A123000) and not frag_contiguous(0x7A123123), "D3.5 contiguity predicate: page-aligned P_frag ok, misaligned -> abort (bites)")
 
 print("== D4 two-layer durability (page + fragment) ==")
 class SwapSim:
@@ -254,6 +292,70 @@ toy[0x1FC:0x200]=struct.pack('<I', (-s0)&0xFFFFFFFF)
 check(wsum(toy,0x200)==0, "D6 additive-sum toy: 0x1FC correction zeroes sum")
 toy[0x1FC:0x200]=struct.pack('<I', 1)
 check(wsum(toy,0x200)!=0, "D6 mutant stale 0x1FC -> non-zero sum (mutant bites)")
+
+print("== D7 corrected OpenSSL protocol — EXECUTED on synthetic container (validator fix 2) ==")
+# Corrected protocol: dgst -sha256 -sign/-verify on the MESSAGE, or pkeyutl on the 32-B digest.
+# The design's literal pkeyutl -in signed.bin (message) must FAIL; the corrected forms must PASS.
+SSLC = shutil.which("openssl") or "/usr/bin/openssl"
+def run_openssl(args):
+    r = subprocess.run([SSLC]+args, capture_output=True, text=True)
+    return r.returncode, (r.stdout + r.stderr)
+REPO = pathlib.Path(__file__).resolve().parent.parent
+TMPD = pathlib.Path(tempfile.mkdtemp(prefix="t417-openssl-"))
+try:
+    priv = TMPD/"priv.pem"; pub = TMPD/"pub.pem"
+    rc, _ = run_openssl(["genpkey","-algorithm","RSA","-pkeyopt","rsa_keygen_bits:2048","-out",str(priv)])
+    check(rc == 0, "D7 keygen RSA-2048 (test key) rc==0")
+    run_openssl(["rsa","-in",str(priv),"-pubout","-out",str(pub)])
+    pem_b = pub.read_bytes()
+    check(len(pem_b) == 451 and b"BEGIN PUBLIC KEY" in pem_b, "D7 SPKI 451B / BEGIN PUBLIC KEY gate holds (own test key)")
+    # synthetic container, small T (range logic mirrors D6; folded 0x1FC before sign)
+    T7 = 4096; N7 = T7 + 0x500
+    img7 = bytearray(b"A"*N7)
+    struct.pack_into("<I", img7, 0x10, T7)
+    hdr7 = T7 + 0x100
+    struct.pack_into("<I", img7, hdr7+0x30, 0); struct.pack_into("<I", img7, hdr7+0x34, T7)
+    struct.pack_into("<I", img7, hdr7+0x50, T7); struct.pack_into("<I", img7, hdr7+0x54, 0x100)
+    struct.pack_into("<I", img7, hdr7+0x58, 1); struct.pack_into("<I", img7, hdr7+0x5C, 1)
+    def wsum7(buf, ln):
+        n = ln//4; t = sum(struct.unpack_from(f"<{n}I", buf, 0)) & 0xFFFFFFFF
+        rem = buf[n*4:ln]
+        if rem: t = (t + int.from_bytes(rem + b"\x00"*(4-len(rem)), "little")) & 0xFFFFFFFF
+        return t
+    struct.pack_into("<I", img7, 0x1FC, 0)
+    struct.pack_into("<I", img7, 0x1FC, (-wsum7(bytes(img7), T7)) & 0xFFFFFFFF)
+    check(wsum7(bytes(img7), T7) == 0, "D7 additive sum zero after 0x1FC fix (before sign)")
+    signed7 = bytes(img7[0:T7]) + bytes(img7[T7+0x100:T7+0x500])
+    sfile = TMPD/"signed.bin"; sfile.write_bytes(signed7)
+    Vfile = TMPD/"V.bin"
+    rc, out = run_openssl(["dgst","-sha256","-sign",str(priv),"-out",str(Vfile),str(sfile)])
+    check(rc == 0 and Vfile.stat().st_size == 256, "D7 corrected sign (dgst -sha256 -sign) -> 256B V")
+    rc, out = run_openssl(["dgst","-sha256","-verify",str(pub),"-signature",str(Vfile),str(sfile)])
+    check(rc == 0 and "Verified OK" in out, "D7 corrected verify (dgst -sha256 -verify) -> Verified OK")
+    # pkeyutl-on-digest alternative (T-405 method): digest then pkeyutl
+    dfile = TMPD/"digest.bin"; dfile.write_bytes(hashlib.sha256(signed7).digest())
+    rc, out = run_openssl(["pkeyutl","-verify","-pubin","-inkey",str(pub),"-pkeyopt","digest:sha256","-pkeyopt","rsa_padding_mode:pkcs1","-in",str(dfile),"-sigfile",str(Vfile)])
+    check(rc == 0 and "Verified Successfully" in out, "D7 pkeyutl-on-32B-digest -> Verified Successfully (alternative form)")
+    # wrong key fails
+    privX = TMPD/"privX.pem"; pubX = TMPD/"pubX.pem"
+    run_openssl(["genpkey","-algorithm","RSA","-pkeyopt","rsa_keygen_bits:2048","-out",str(privX)])
+    run_openssl(["rsa","-in",str(privX),"-pubout","-out",str(pubX)])
+    rc, _ = run_openssl(["dgst","-sha256","-verify",str(pubX),"-signature",str(Vfile),str(sfile)])
+    check(rc != 0, "D7 wrong-key verify fails (bites)")
+    # design-literal (retired) must fail — proves the replacement matters
+    rc, _ = run_openssl(["pkeyutl","-sign","-inkey",str(priv),"-pkeyopt","digest:sha256","-pkeyopt","rsa_padding_mode:pkcs1","-in",str(sfile),"-out",str(TMPD/"Vlit.bin")])
+    check(rc != 0, "D7 retired literal pkeyutl-on-message -sign fails (invalid digest length)")
+    rc, _ = run_openssl(["pkeyutl","-verify","-pubin","-inkey",str(pub),"-pkeyopt","digest:sha256","-pkeyopt","rsa_padding_mode:pkcs1","-in",str(sfile),"-sigfile",str(Vfile)])
+    check(rc != 0, "D7 retired literal pkeyutl-on-message -verify fails (superseded form)")
+    # post-sign content change -> verify fails (ordering load-bearing)
+    img8 = bytearray(bytes(img7)); img8[0x800] ^= 0xFF
+    struct.pack_into("<I", img8, 0x1FC, 0)
+    struct.pack_into("<I", img8, 0x1FC, (-wsum7(bytes(img8), T7)) & 0xFFFFFFFF)
+    sfile3 = TMPD/"signed3.bin"; sfile3.write_bytes(bytes(img8[0:T7]) + bytes(img8[T7+0x100:T7+0x500]))
+    rc, _ = run_openssl(["dgst","-sha256","-verify",str(pub),"-signature",str(Vfile),str(sfile3)])
+    check(rc != 0, "D7 post-sign content+refx -> verify fails (0x1FC-before-sign ordering)")
+finally:
+    shutil.rmtree(TMPD, ignore_errors=True)
 
 print(f"T417 emulation PASS={PASS} FAIL={FAIL} fails={FAILS}")
 sys.exit(1 if FAIL else 0)
