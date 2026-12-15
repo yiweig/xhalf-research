@@ -257,7 +257,7 @@ CPU1 faults, but the *data* race remains — §5/F5). The order, per copy:
 ```
 1  Counter guard (n==2 no-op, before cpsid) + CPSR save + cpsid i,f
 2  Pre-checks (§4.4): TTBR0/TTBCR/DACR full-word, L1[idx] full-word,
-   bound checks, length equality (451/294), low-12 invariants,
+   bound checks, length equality (the payload's 451 B span gate; the 294 B DER length is a HOST-side check per the §4.4 split), low-12 invariants,
    span-straddle + kernel-span checks. Any mismatch → refusal, NO table write.
 3  Record original L1[idx] word in the output area.
 4  STR remap (0x<idx>15406) via self-map → DCCMVAU (descriptor line, PoU)
@@ -307,7 +307,7 @@ hook lives in RAM, cleared by reboot).
 | **S3** — dies after restore-verify of copy A, before copy B remap | Copy A = owner PEM (RAM-only); copy B = stock; L1 fully stock | Power-off clears copy A → stock restored from NAND on the next verify regardless | **Power cycle.** Same as S2. (A is always R40, §4.5 pin — the "next verify would read the page-cache owner copy" branch is therefore always-true if no power cycle were taken; but the session is dead, so this branch is moot; the design does not rely on it.) |
 | **S4** — dies after copy B's write + clean, before its restore | Both copies = owner PEM; one section still RW | Same as S1/S2: L1 rebuilt, RAM cleared, stock back | **Power cycle.** The complete-but-unrestored swap never persists. |
 | **S5** — dies after both restores, before the post-swap re-read / verify | Both copies = owner PEM; L1 fully stock; left fully-armed for the owner to start the menu verify | RAM holds the owner key **until** a power cycle — the only **fully-armed** state (S3 also holds the owner PEM pre-power-cycle, with the hook already restored — identical recovery), and it is cleared by the fail prompt's own power-off or any power cycle | **Power cycle** if the window is abandoned; **or** the owner proceeds immediately to the menu verify (§4.6) while the sitting continues. Either way no flash was written. |
-| **S6** — dies during the owner menu verify (after the swap completed) | Verify in flight; fail → "Check FW file FAILED"/"Please turn OFF camera" (no flash); pass → proceeds to confirm/install as designed | Same RAM-only undo | **Power cycle** per the dialog (fail) or proceed to install (pass). No partial flash exists by construction (verify precedes the version compare and the engine; T-428 A2a). |
+| **S6** — dies during the owner menu verify (after the swap completed) | Verify in flight; fail → `BrokenFW!` at the SetupMenu state (no flash); pass → proceeds to confirm/install as designed | Same RAM-only undo | **Power cycle per the dialog** (the S6 fail = the post-swap `BrokenFW`, the O-BROKENFW row) or proceed to install (pass). No partial flash exists by construction (verify precedes the version compare and the engine; T-428 A2a). |
 
 The S1/S2/S4 "section left RW" is **not** a persistent hazard: the
 descriptor lives in boot-RAM (`0x3F004000`), not flash, so it cannot
@@ -426,25 +426,36 @@ verify regardless of the candidate's signature outcome (§4.1.2).
    signature is checked against the **stock** key (trusted), so this
    attempt must fail at RSA — **after** the key has been read into the
    caches (§4.1.2).
-3. **Receive the EXPECTED verify-fail dialog** (`Check FW file FAILED`
-   / `Please turn OFF camera`, the confirmed benign branch, T-429 V5).
-   **The owner DISMISSES the dialog and backs out of the menu —
-   powering off would void the priming.** The fail branch draws the
-   dialog and **returns** (`0x4048A68C`/`0x4048A690`); its call set is
-   log/UI helpers only (no engine, no reboot, no power-off call —
-   T-429 V5 wide census), so **the camera stays on and the session does
-   not end**; the staged `H:\FW_TEMP.DAT` remains the owner candidate.
+3. **Receive the EXPECTED priming outcome: the SetupMenu `BrokenFW!`
+   state** (the menu verify-fail: `BrokenFW!` drawn at state
+   `0x40498F00`, the branch returning at `0x404992E8`; the SetupMenu
+   entry is the copy `0x40498E98 (vfsFileCopy 0x401316B8)` then the
+   verify `0x40498EA8 (0x40583FC0)` — the confirmed benign branch,
+   T-429 V5 + T-430b R1). **The owner DISMISSES the dialog and backs out
+   of the menu — powering off would void the priming.** The
+   SetupMenu fail branch's call set is log/UI helpers only (no engine,
+   no reboot, no power-off call — T-429 V5's wide census, re-confirmed
+   on the SetupMenu path by T-430b R1(b)), so **the camera stays on and
+   the session does not end**; the staged `H:\FW_TEMP.DAT` remains the
+   owner candidate. (Dual-handler note: the boot/offer handler
+   `FUN_405AE02C` — copy `0x405AE058`, verify `0x405AE068`, fail
+   return `0x4048A68C/0x4048A690` — shares the same mechanism and the
+   same benign fail set, but it is NOT this session's priming entry;
+   the menu path has **no "Please turn OFF camera" prompt** — that text
+   belongs to the boot handler's fail branch, quoted where the boot
+   entry is meant.)
    **Cable in with the camera never powering off.** Do **not** remove
    `FPUPDATE.DAT` mid-sitting; it is removed only after the final
    power-off.
-4. **Abort (NO SESSION, no cable):** any OTHER outcome — a pass or
-   confirm screen (would mean the stock key already trusts the owner
+4. **`BrokenFW` at the SetupMenu verify screen is the EXPECTED
+   outcome (grade O-PRIME, stay on) — it is not an abort.** Abort (NO
+   SESSION, no cable) only on any other outcome: a pass or confirm
+   screen (would mean the stock key already trusts the owner
    signature: anomaly), `OlderVer` at this step (would mean the wrong
    file is on the card: the version gate is *after* verify, so an
    OlderVer here means the candidate is not the pinned owner hash),
-   `BrokenFW` at a different screen state, `Copy Failed`,
-   `BtTimeout`, any install-offer path, any power-state change, or hash
-   mismatch. **The T-427-proven OlderVer priming is not reused; the
+   `Copy Failed`, `BtTimeout`, any install-offer path, any power-state
+   change, or hash mismatch. **The T-427-proven OlderVer priming is not reused; the
    OlderVer expectation is deleted from this session** (see §8: an
    OlderVer is now an always-anomaly row).
 
@@ -453,9 +464,13 @@ verify regardless of the candidate's signature outcome (§4.1.2).
 **Yes — the staging loads the key into the caches before the refusal
 ends the attempt.** The evidence chain (all validated, all cited):
 
-- *Staging order:* `FUN_405AE02C` copies `D:\FPUPDATE.DAT →
-  H:\FW_TEMP.DAT` (`vfsFileCopy 0x401316B8` at `0x405AE058`) **before**
-  the cross-core verify (`0x405AE068`) — T-428 A2a / T-429 §5. The
+- *Staging order (the SetupMenu priming entry):* the SetupMenu handler
+  copies `D:\FPUPDATE.DAT → H:\FW_TEMP.DAT`
+  (`vfsFileCopy 0x401316B8` called at `0x40498E98`) **before** the
+  cross-core verify (`0x40498EA8 → 0x40583FC0`) — T-430b R1(a) /
+  T-428 A2a / T-429 §5. (The boot/offer handler `FUN_405AE02C`'s
+  equivalent copy at `0x405AE058` before `0x405AE068` is the same
+  mechanism on the boot path — not this session's entry.) The
   staged `H:\FW_TEMP.DAT` IS the owner candidate from the first
   attempt, and remains so after the fail (the fail branch never
   deletes it).
@@ -487,12 +502,13 @@ ends the attempt.** The evidence chain (all validated, all cited):
   scan will find.
 - *Same file, same sitting, second attempt:* the fail branch's
   `return` exits the UI handler; the camera stays on; the owner backs
-  out and re-enters the menu, where `FUN_405AE02C` re-copies the
-  **same** `D:\FPUPDATE.DAT` and re-verifies it — now against the
+  out and re-enters the menu, where the SetupMenu handler re-copies
+  the **same** `D:\FPUPDATE.DAT` and re-verifies it — now against the
   **swapped (owner) key**. No card change, no re-staging leg, no door
   step. (The dismiss-and-back-out UI step is the one micro-procedure
-  the Tier-1/first-live-step plan must verify on the bench — see
-  §12.9; the code bounds it: dismissal is a normal UI return, the
+  the Tier-1/first-live-step plan must verify on the bench — see §12
+  (the handoff's named targets); the code bounds it: dismissal is a
+  normal UI return, the
   alternative (obeying the dialog) is the defined abort, and either
   way no flash can have occurred.)
 
@@ -889,9 +905,11 @@ openssl rsa -in owner_priv.pem -pubout -out owner_pub.pem
 - **Length gate:** `owner_pub.pem` **must be 451 B** and its DER
   (`openssl pkey -pubin -outform DER`) **must be 294 B**. If not,
   **regenerate** (RSA-2048 DER is 294 B when the modulus INTEGER needs
-  no leading `0x00`; otherwise 295 B / PEM 452 B). The swap payload's
-  pre-write refusal (§4.4) enforces the same check live. Record both
-  SHAs; the private key never enters git.
+  no leading `0x00`; otherwise 295 B / PEM 452 B). The payload's
+  pre-write refusal enforces the **451 B span gate** live; the **294 B
+  DER length is enforced HOST-side** (the §4.4 split — advisory
+  host-only vs authoritative in-payload). Record both SHAs; the
+  private key never enters git.
 
 ### 6.2 Signing exactly as T-428/T-405 mapped and validated
 
@@ -1037,16 +1055,16 @@ power cycle unless the camera is wedged.
 
 | # | Outcome | Pattern | Meaning + grade | Recovery |
 |---|---|---|---|---|
-| O-PRIME | **Priming verify-fail (EXPECTED, §4.1)** | Candidate = pinned owner-signed hash; menu verify returns nonzero → `Check FW file FAILED` / `Please turn OFF camera` (stock key applied; §4.1.2) | Priming populated R40/R60; camera stayed on; session continues | Dismiss dialog, back out, cable in. **Powering off is the defined abort** (voids priming). |
+| O-PRIME | **Priming verify-fail (EXPECTED, §4.1)** | Candidate = pinned owner-signed hash; the SetupMenu verify returns nonzero → **`BrokenFW!` at the SetupMenu state `0x40498F00`, return `0x404992E8`** (stock key applied; §4.1.2; the boot handler's fail dialog applies only to the boot/offer entry, not this one) | Priming populated R40/R60; camera stayed on; session continues | Dismiss dialog, back out, cable in. **Powering off is the defined abort** (voids priming). |
 | O-RES | **RESIDENT** (proceed) | Sweep finds PAGE + FRAGMENT pairs, ≤4 total hits, low-12 invariants hold, full PAs + pattern classes logged | Swap targets captured on this boot | Proceed to §4.3/§4.4. |
 | O-NR | **KEY-NOT-RESIDENT** | Sweep completes, **zero PAGE/FRAGMENT hits** (HEAP-only counts here; HEAP counts toward the ≤4 cap but satisfies nothing) | Key not resident in the swept window | Outcome recorded; **swap cannot proceed on this sitting's facts**; the swap decision waits. No write; power cycle not needed. Distinct from FAULT. |
 | O-AMB | **AMBIGUOUS** | >4 total hits (HEAP included), or any OTHER hit with no PAGE+FRAGMENT pair; or §4.3 Row-5 gates (`result==1` **and** `mailbox==0x308`; `gate==0 & result==1`; `result∉{0,1}`) | Cannot classify safely | **Abort; NO-GO.** Record raw. P2 still open (§5). No write. |
 | O-FAULT | **FAULT / ANOMALY** | Refusal code; `NOTHING-COPIED` sentinel intact; hang; 30 s ceiling breach; leg fault | Probe failed; no data; **never evidence of absence**, never zeros | Session aborts with hook restored + verified (except a wedged hook: power cycle; hook cleared by reboot). Record as **INCONCLUSIVE**, never as a negative. |
 | O-NOGO | **NO-GO** (go rule unsatisfied) | §4.3 leg reads cleanly but bit 6 = 0 on either core, or non-shareable/non-cacheable target, or AMBIGUOUS/FAULT | Coherence cannot be asserted | **Abort; no remap.** The sitting ends; the swap decision waits for P2 or a future boot. No write. |
 | O-SEEN | **Swap seen (working) — candidate-pinned** | Both restores verify; §4.6 re-read `memcmp` exact on both copies; menu verify of the **pinned owner-signed hash** **passes** (verify event, not the confirm); version gate then **passes** (`2.00.07 > 2.00.06`); confirm screen reached | Verify-pass + version-pass + confirm are three distinct events (verify before version, §6.4); **the pattern requires candidate = the pinned owner hash** — a pass of any other file is **not** O-SEEN | Proceed to confirm/install as designed (Tier-3 install go). The durable consequence is the installed owner-signed image (§6). |
-| O-REF | **Verify refusal (benign, candidate-pinned)** | §4.6 re-read **fails** with candidate = pinned owner hash (owner does not start the verify — abort), **or** the menu verify of the **pinned owner hash** returns nonzero → `Check FW file FAILED` / `Please turn OFF camera` | Swap missed the window (eviction / replacement / torn / stale-CPU1) or key wrong — **fail-closed, no flash write** (CONFIRMED, T-429 V5) | Power cycle per the dialog; **no flash occurred**. Diagnose (which copy stale? length? coherence?) before any retry; re-prime first. |
+| O-REF | **Verify refusal (benign, candidate-pinned)** | §4.6 re-read **fails** with candidate = pinned owner hash (owner does not start the verify — abort), **or** the menu verify of the **pinned owner hash** returns nonzero → **`BrokenFW!` at the SetupMenu state** (the O-BROKENFW row's dialog; the boot-handler wording applies only to the boot/offer entry) | Swap missed the window (eviction / replacement / torn / stale-CPU1) or key wrong — **fail-closed, no flash write** (CONFIRMED, T-429 V5 on the fail path; T-430b R1(b) on the SetupMenu branch) | Power cycle; **no flash occurred**. Diagnose (which copy stale? length? coherence?) before any retry; re-prime first. |
 | O-OLDERVER | **OlderVer at verify step (always anomaly)** | Either attempt shows `OlderVer` (candidate `2.00.06` vs running `2.00.06`) | **Wrong file on the card** (stock, not the pinned owner hash): pre-swap OlderVer is impossible (the version gate is after a failing verify, §4.1); post-swap OlderVer means the candidate is not the pinned hash | **Abort; do not proceed.** Check the card's file hash; power cycle not needed (no write). |
-| O-BROKENFW | **BrokenFW (candidate-pinned)** | Menu shows `BrokenFW` for the pinned owner hash (verify-fail at the SetupMenu screen, version-correct candidate — T-402 X115 class) | Same benign meaning as O-REF at the other UI entry; no flash write | Power cycle; diagnose as O-REF. No flash occurred. |
+| O-BROKENFW | **BrokenFW POST-SWAP (candidate-pinned; distinct from the priming-time `BrokenFW` = O-PRIME)** | Menu shows `BrokenFW` for the pinned owner hash (verify-fail at the SetupMenu screen, version-correct candidate — T-402 X115 class). **The distinction: `BrokenFW` at the §4.1 priming step is the EXPECTED outcome (O-PRIME, stay on); `BrokenFW` at the §4.6 post-swap verify is this row (the anomaly, power cycle).** | Same benign meaning as O-REF at the other UI entry; no flash write | Power cycle; diagnose as O-REF. No flash occurred. |
 | O-AB | **Abort (pre-write)** | Any authoritative §4.4 gate fails (low-12 mismatch, L1 full-word mismatch, stock-hash mismatch, kernel-span / straddle, owner PEM length ≠ 451) | No remap, no key write — by design | No write occurred; regenerate keypair or re-scan; power cycle not needed. |
 
 ### Failure-mode table (each with recovery; carried from T-417 §11 with T-430 deltas)
@@ -1104,7 +1122,7 @@ and verified, drivers fail-closed.
 | Layout B | code from `0x40E4EF10`, output at `0x40E4EB00`; ~0x200 B code + 0x160 B output per round; never `[0x000,0x400)` (COLDDATA) | T-417 §6 |
 | Per-round ceiling | 30 s host wall-clock (FWVerify 30 s precedent); breach ⇒ abort, hook restored | T-420 §2.6 |
 | FWVerify timeout | `0x7530` (30,000) on queue `0xFC000200` | T-429 V5 |
-| Priming wait | ~20 s staging + verify; **verify-fail EXPECTED (owner candidate vs stock key, §4.1)**; camera stays on after dismiss (fail branch returns, no power-off call) | T-429 V5 + T-428 V1 core order (T-427 OlderVer priming not reused) |
+| Priming wait | ~20 s staging + verify; **verify-fail EXPECTED — the SetupMenu `BrokenFW!` state (owner candidate vs stock key, §4.1)**; camera stays on after dismiss (the SetupMenu fail branch returns at `0x404992E8`, no power-off call) | T-429 V5 + T-428 V1 core order + T-430b R1 (T-427 OlderVer priming not reused) |
 | `n==2` second invocation | deterministic **no-op** (counter guard before `cpsid`) | proven H12 |
 
 ### 10.2 Swap numbers (this design's new/changed counts)
