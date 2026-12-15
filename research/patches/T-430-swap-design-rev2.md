@@ -26,9 +26,10 @@ supersessions).
 > attempt in the same sitting (option (a) hot-swap is refused with
 > rationale in §4.1.3). F2–F5 and F6–F10 are applied in the same
 > revision. **Validated D1–D11 substance is disturbed only where F1
-> necessarily touches the session flow** (§4.1/§4.6/§4.7/§8); the write
-> the T-430b validation's section-9 items 1-5, applied by the lead):
-> the priming entry's handler corrected to the SetupMenu path. This
+> necessarily touches the session flow** (§4.1/§4.6/§4.7/§8). The
+> T-430b re-validation's citation corrections (its section 9, applied
+> by the lead) corrected the priming entry's handler to the SetupMenu
+> path. This
 > third revision (owner's split, T-432 / XHF-679; census T-431 @
 > `be3a671`): **the swap is split from the install into sitting 1
 > (the dry run: verify to the confirm screen, CANCEL, power off, no
@@ -801,9 +802,9 @@ re-checked at §12.10):**
   cleared on the pass path — the same three keys stay live on the
   post-verify screen.**
 - *Verify-pass + version-pass = the eStage=2 screen reached.* The
-  version gate passed iff the verify passed (verify precedes the
-  version compare, §6.4); candidate `2.00.07` vs running `CurrVer
-  2.00.06` passes. **This screen is O-SEEN's terminus** (see below).
+  version gate is REACHED only after the verify passed (verify
+  precedes the version compare, §6.4); candidate `2.00.07` vs running
+  `CurrVer 2.00.06` then passes the gate. **This screen is O-SEEN's terminus** (see below).
   (T-431 wording note: the VerMsg drawer formats only major/minor
   bytes — `: %X.%02X -> %X.%02X` — so it shows `2.00 -> 2.00` for the
   2.00.07 candidate; the owner recognizes the *state change* (pass
@@ -849,6 +850,17 @@ the screens by their state, not by the key alone:
 4. Back out, **power off** (the owner physically powers off; the
    camera is never left on with the owner key swapped beyond the
    sitting).
+
+   **Stop-on-mismatch (explicit, the T-432 re-validation's C1):** the
+   expected post-cancel condition is the `CancelDrawer` drawn and the
+   state `eStage=6` — any OTHER screen or state after the CANCEL press
+   ⇒ the sitting STOPS (the §8 stop discipline; nothing further is
+   pressed).
+
+   **No other events between the stages (explicit, C1):** the owner
+   performs ONLY the stated presses (OK at eStage=1; CANCEL at
+   eStage=2); any dialog, prompt, or state change beyond the drawers
+   listed above ⇒ the stop discipline.
 5. **No install under any outcome in sitting 1.** The eStage=3 OK
    (the install boundary) and the eStage=4/5 machinery are forbidden
    presses — stated as such in the session card and the log.
@@ -1477,9 +1489,10 @@ T-431 census is cited, not re-derived.
 |---|---|---|---|
 | Owner's split | **Split into sitting 1 (dry run: …→ confirm screen → CANCEL → power off, no install) and sitting 2 (install, own go, §4.8)**; §4.6 ending rewritten to the T-431 state machine (eStage=2 VerMsg reached = O-SEEN terminus; eStage=3 OK forbidden; install boundary forbidden); CANCEL uses the write-free chain (`0xF1000035→0x40498D78→0xF6000033→0x40498CD8→0x4058F9FC`, eStage=6, `H:\FW_TEMP.DAT` left); §4 ask + §0 verdict re-stated as two sittings | §4 (intro), §4.6, §4.8 (new), §0 | **Session ending only** |
 | Owner's split | **Button-press discipline (hard rule): OK at eStage=1; CANCEL only at eStage=2; NEVER Cancel/Return at eStage=1** (the `B:\USER_RES` stage-1 divergence, T-431 §4.4 — conditionally not write-free); on-screen cues per drawer (Init/VerMsg/PowerMsg/Process/Cancel) incl. the major/minor-only wording note | §4.6 | **Procedure only** |
-| Owner's split | **O-SEEN regraded:** pinned hash + verify-pass + version-pass + the confirm screen REACHED (install no longer part of O-SEEN); **+ CANCEL executed + power off** (four-part); new rows **O-CANCEL** (write-free, file left), **O-FORBID** (OK at eStage=2 / Cancel at eStage=1), **O-VIOL** (install boundary crossed = defined violation); F7 reworded to verify (not install) | §8 (+S6, §4.6) | **Table only** — no verify/swap gate changed |
+| Owner's split | **O-SEEN regraded:** pinned hash + verify-pass + version-pass + the confirm screen REACHED (install no longer part of O-SEEN); **+ CANCEL executed + power off** (the original four-part plus the
+  two closing requirements — six in full); new rows **O-CANCEL** (write-free, file left), **O-FORBID** (OK at eStage=2 / Cancel at eStage=1), **O-VIOL** (install boundary crossed = defined violation); F7 reworded to verify (not install) | §8 (+S6, §4.6) | **Table only** — no verify/swap gate changed |
 | Owner's split | **Sitting-2 charter (§4.8):** own Tier-3 go; fresh power-on, re-prime, re-swap, verify, confirm, install; **candidate content pinned at that go (install decision, not a default)**; sitting-1 result feeds its go/no-go | §4.8 (new) | **Charter only** |
-| Owner's split | **Candidate identity (§4.1):** the dry-run candidate is the **re-signed stock 2.00.06** (content byte-identical to stock; even a sitting-2 install = stock reinstall); **flash-readiness: not yet built** (signing pipeline = §6's spec; bytes = the Tier-1 chain after re-sign) | §4.1, §6.2 | **Identity only** |
+| Owner's split | **Candidate identity (§4.1):** the dry-run candidate is the **re-signed stock 2.00.06** (the installable content byte-identical to stock — the container's version field and signature `V` differ per §4.1/§6.2; even a sitting-2 install = stock reinstall); **flash-readiness: not yet built** (signing pipeline = §6's spec; bytes = the Tier-1 chain after re-sign) | §4.1, §6.2 | **Identity only** |
 | Owner's split | **S6 recovery updated:** "proceed to install" is sitting-2-only; sitting-1 S6 = power cycle (install never offered); S5 wording aligned (the SetupMenu fail state carries no power-off instruction) | §3.3 S5/S6 | **Recovery row only** |
 | Critic N1 | §0 does not name the boot dialog as the session's missed-window outcome (the SetupMenu `BrokenFW!` is the operative outcome, §8); the boot dialog is named only where the boot entry is meant | §0 | **Prose only** (N1) |
 | Critic N2 | §4.6 names the SetupMenu handler (`0x40498E98` copy / `0x40498EA8` verify) for the re-copy, and the torn-key trace names the SetupMenu fail state (`BrokenFW!` at `0x40498F00`); `FUN_405AE02C` appears only in dual-handler notes | §4.6 | **Hygiene only** (N2) |
