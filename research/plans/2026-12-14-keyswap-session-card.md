@@ -1,10 +1,15 @@
 # The key-swap session card — the decision request (2026-12-14)
 
-**For:** the owner's Tier-3 decision. **Status:** **GO RECEIVED (the owner, 2026-12-14)** — pinned to the exact pair (the
-payload `79f8e71d…` + the driver `453f54a3…` @ `e034d83`, round cap 7); every component
-validated; two critiques + two sign-offs passed. **The owner's procedure change applied
-below: the stock file stays on the card through the session.** Awaiting the day-of
-attestation and the sitting. **Nothing beyond the one session is licensed.**
+**For:** the owner's Tier-3 decision. **Status:** Rev 3 — **the previous GO is SPENT** (it covered the T-422 pair's one
+session, which ran, was interrupted, and is closed per the owner's directive: no more
+sittings on that pair). **This card now covers the T-424 §5 sweep pair — A FRESH GO IS
+REQUIRED and has not yet been requested:** the sweep payload `ad41a50a…` (488 B, the
+in-payload PEM/DER matching, unmasked byte-proven) + the sweep driver `a1d30888…`
+(`t424_session_driver.py`) — validated PASS (`f1d8b2e`) and the critic's §5-conformity
+sign-off conditional on F1–F4 (APPLIED). The six-address go/no-go leg is unchanged
+(the payload `79f8e71d…` + the driver `453f54a347252090b5c22c6ff5e29bd9069e6a312fd0cc1479b296a47478604f`
+@ `e034d83` — validated, signed off). **The stock file stays on the card through the
+session.** Nothing beyond the one session is licensed.
 
 ---
 
@@ -54,8 +59,9 @@ the session with the hook restored and verified.** The vehicle delivers:
 **Sweep payload + declared numbers (T-424):** 2 MiB chunk per round
 (62 rounds over 124 MiB, exact); PEM/DER matching in the payload;
 per-round ~0.25 s est. (payload scan + ~21 ms measured overhead);
-sweep ~15 s; sitting ~5–15 min incl. priming. **The lead's host-script
-timeout must exceed the declared total (recommend ≥ 1800 s).** The
+sweep ~15 s; sitting ~5–15 min incl. priming. **The lead's host-script timeout is PINNED at
+≥ 1800 s in the session plan — never below the declared sitting total (the X121
+lesson, made structural).** The
 six-address leg (`79f8e71d…` + driver `45f54a3…`) is unchanged; the
 sweep payload is `t424_sweep_code.bin` `ad41a50a…` and the adapted
 driver `a1d30888…`.
@@ -76,6 +82,10 @@ driver `a1d30888…`.
     *refuse* (the verify fails), never make it unsafe.
 - **The scan facts:** the key page's address and residency for the swap design's
   payload leg.
+- **The PEM/B64 merge rule (the critic's F1, pre-declared before the ≤4 qualifier):**
+  a PEM-header candidate followed by its base64-DER continuation in the same block
+  counts as **ONE candidate** (the executable "both" per the C2 ruling), never two —
+  a single resident key cannot spuriously trip the >4 OTHER-abort.
 - **KEY-NOT-RESIDENT** (its own outcome, distinct from a fault): the sweep completes
   with **zero PAGE/FRAGMENT hits** — no address captured; the swap session cannot
   proceed on this sitting's facts; recorded; the swap decision waits.
