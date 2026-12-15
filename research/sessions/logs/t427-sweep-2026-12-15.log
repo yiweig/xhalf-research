@@ -1,0 +1,563 @@
+reconnect: the T-424 key-swap read session: open a session
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/3)
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 20 enumerated card objects (best-effort: the PTP listing is format-filtered)
+R1: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x78000000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R1: REQ rewritten post-warm-up + re-read before arm PASS
+R1: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R1: SWEEP base 0x78000000 count=0 resume=0x78200000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x78000000 {"start": 1797350788.238443, "end": 1797350788.30883, "duration": 0.07038712501525879, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R2: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x78200000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R2: REQ rewritten post-warm-up + re-read before arm PASS
+R2: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R2: SWEEP base 0x78200000 count=0 resume=0x78400000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x78200000 {"start": 1797350788.308892, "end": 1797350788.374896, "duration": 0.06600403785705566, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R3: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x78400000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R3: REQ rewritten post-warm-up + re-read before arm PASS
+R3: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R3: SWEEP base 0x78400000 count=0 resume=0x78600000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x78400000 {"start": 1797350788.3749812, "end": 1797350788.4394822, "duration": 0.06450104713439941, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R4: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x78600000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R4: REQ rewritten post-warm-up + re-read before arm PASS
+R4: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R4: SWEEP base 0x78600000 count=0 resume=0x78800000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x78600000 {"start": 1797350788.43955, "end": 1797350788.5037508, "duration": 0.06420087814331055, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R5: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x78800000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R5: REQ rewritten post-warm-up + re-read before arm PASS
+R5: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R5: SWEEP base 0x78800000 count=0 resume=0x78A00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x78800000 {"start": 1797350788.503836, "end": 1797350788.565206, "duration": 0.061370134353637695, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R6: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x78A00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R6: REQ rewritten post-warm-up + re-read before arm PASS
+R6: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R6: SWEEP base 0x78A00000 count=0 resume=0x78C00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x78a00000 {"start": 1797350788.5653, "end": 1797350788.6288772, "duration": 0.06357717514038086, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R7: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x78C00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R7: REQ rewritten post-warm-up + re-read before arm PASS
+R7: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R7: SWEEP base 0x78C00000 count=0 resume=0x78E00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x78c00000 {"start": 1797350788.6289651, "end": 1797350788.6934981, "duration": 0.06453299522399902, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R8: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x78E00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R8: REQ rewritten post-warm-up + re-read before arm PASS
+R8: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R8: SWEEP base 0x78E00000 count=0 resume=0x79000000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x78e00000 {"start": 1797350788.693604, "end": 1797350788.7614348, "duration": 0.06783080101013184, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R9: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x79000000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R9: REQ rewritten post-warm-up + re-read before arm PASS
+R9: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R9: SWEEP base 0x79000000 count=0 resume=0x79200000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x79000000 {"start": 1797350788.761525, "end": 1797350788.826793, "duration": 0.06526803970336914, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R10: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x79200000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R10: REQ rewritten post-warm-up + re-read before arm PASS
+R10: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R10: SWEEP base 0x79200000 count=0 resume=0x79400000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x79200000 {"start": 1797350788.826899, "end": 1797350788.890183, "duration": 0.06328392028808594, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R11: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x79400000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R11: REQ rewritten post-warm-up + re-read before arm PASS
+R11: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R11: SWEEP base 0x79400000 count=0 resume=0x79600000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x79400000 {"start": 1797350788.8902678, "end": 1797350788.954091, "duration": 0.06382322311401367, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R12: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x79600000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R12: REQ rewritten post-warm-up + re-read before arm PASS
+R12: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R12: SWEEP base 0x79600000 count=0 resume=0x79800000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x79600000 {"start": 1797350788.954174, "end": 1797350789.019732, "duration": 0.06555795669555664, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R13: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x79800000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R13: REQ rewritten post-warm-up + re-read before arm PASS
+R13: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R13: SWEEP base 0x79800000 count=0 resume=0x79A00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x79800000 {"start": 1797350789.019847, "end": 1797350789.083748, "duration": 0.06390118598937988, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R14: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x79A00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R14: REQ rewritten post-warm-up + re-read before arm PASS
+R14: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R14: SWEEP base 0x79A00000 count=0 resume=0x79C00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x79a00000 {"start": 1797350789.083841, "end": 1797350789.147555, "duration": 0.06371402740478516, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R15: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x79C00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R15: REQ rewritten post-warm-up + re-read before arm PASS
+R15: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R15: SWEEP base 0x79C00000 count=0 resume=0x79E00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x79c00000 {"start": 1797350789.1476328, "end": 1797350789.2097018, "duration": 0.062068939208984375, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R16: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x79E00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R16: REQ rewritten post-warm-up + re-read before arm PASS
+R16: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R16: SWEEP base 0x79E00000 count=0 resume=0x7A000000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x79e00000 {"start": 1797350789.2097542, "end": 1797350789.2710521, "duration": 0.06129789352416992, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R17: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7A000000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R17: REQ rewritten post-warm-up + re-read before arm PASS
+R17: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R17: SWEEP base 0x7A000000 count=0 resume=0x7A200000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7a000000 {"start": 1797350789.271159, "end": 1797350789.333482, "duration": 0.06232309341430664, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R18: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7A200000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R18: REQ rewritten post-warm-up + re-read before arm PASS
+R18: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R18: SWEEP base 0x7A200000 count=0 resume=0x7A400000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7a200000 {"start": 1797350789.333577, "end": 1797350789.398035, "duration": 0.06445813179016113, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R19: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7A400000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R19: REQ rewritten post-warm-up + re-read before arm PASS
+R19: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R19: SWEEP base 0x7A400000 count=0 resume=0x7A600000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7a400000 {"start": 1797350789.3981209, "end": 1797350789.461181, "duration": 0.06306004524230957, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R20: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7A600000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R20: REQ rewritten post-warm-up + re-read before arm PASS
+R20: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R20: SWEEP base 0x7A600000 count=0 resume=0x7A800000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7a600000 {"start": 1797350789.461271, "end": 1797350789.522495, "duration": 0.06122398376464844, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R21: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7A800000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R21: REQ rewritten post-warm-up + re-read before arm PASS
+R21: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R21: SWEEP base 0x7A800000 count=0 resume=0x7AA00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7a800000 {"start": 1797350789.522592, "end": 1797350789.58526, "duration": 0.0626678466796875, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R22: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7AA00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R22: REQ rewritten post-warm-up + re-read before arm PASS
+R22: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R22: SWEEP base 0x7AA00000 count=0 resume=0x7AC00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7aa00000 {"start": 1797350789.5853472, "end": 1797350789.6485, "duration": 0.06315279006958008, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R23: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7AC00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R23: REQ rewritten post-warm-up + re-read before arm PASS
+R23: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R23: SWEEP base 0x7AC00000 count=0 resume=0x7AE00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7ac00000 {"start": 1797350789.648582, "end": 1797350789.710037, "duration": 0.06145501136779785, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R24: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7AE00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R24: REQ rewritten post-warm-up + re-read before arm PASS
+R24: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R24: SWEEP base 0x7AE00000 count=0 resume=0x7B000000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7ae00000 {"start": 1797350789.7100968, "end": 1797350789.773633, "duration": 0.06353616714477539, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R25: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7B000000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R25: REQ rewritten post-warm-up + re-read before arm PASS
+R25: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R25: SWEEP base 0x7B000000 count=0 resume=0x7B200000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7b000000 {"start": 1797350789.773694, "end": 1797350789.8378959, "duration": 0.06420183181762695, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R26: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7B200000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R26: REQ rewritten post-warm-up + re-read before arm PASS
+R26: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R26: SWEEP base 0x7B200000 count=0 resume=0x7B400000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7b200000 {"start": 1797350789.83795, "end": 1797350789.902169, "duration": 0.06421899795532227, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R27: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7B400000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R27: REQ rewritten post-warm-up + re-read before arm PASS
+R27: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R27: SWEEP base 0x7B400000 count=0 resume=0x7B600000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7b400000 {"start": 1797350789.9022532, "end": 1797350789.965121, "duration": 0.06286787986755371, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R28: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7B600000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R28: REQ rewritten post-warm-up + re-read before arm PASS
+R28: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R28: SWEEP base 0x7B600000 count=0 resume=0x7B800000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7b600000 {"start": 1797350789.965163, "end": 1797350790.0270789, "duration": 0.06191587448120117, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R29: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7B800000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R29: REQ rewritten post-warm-up + re-read before arm PASS
+R29: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R29: SWEEP base 0x7B800000 count=0 resume=0x7BA00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7b800000 {"start": 1797350790.0271628, "end": 1797350790.091771, "duration": 0.06460809707641602, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R30: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7BA00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R30: REQ rewritten post-warm-up + re-read before arm PASS
+R30: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R30: SWEEP base 0x7BA00000 count=0 resume=0x7BC00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7ba00000 {"start": 1797350790.091852, "end": 1797350790.155906, "duration": 0.06405401229858398, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R31: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7BC00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R31: REQ rewritten post-warm-up + re-read before arm PASS
+R31: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R31: SWEEP base 0x7BC00000 count=0 resume=0x7BE00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7bc00000 {"start": 1797350790.155972, "end": 1797350790.2231932, "duration": 0.06722116470336914, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R32: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7BE00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R32: REQ rewritten post-warm-up + re-read before arm PASS
+R32: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R32: SWEEP base 0x7BE00000 count=0 resume=0x7C000000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7be00000 {"start": 1797350790.223275, "end": 1797350790.286378, "duration": 0.06310296058654785, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R33: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7C000000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R33: REQ rewritten post-warm-up + re-read before arm PASS
+R33: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R33: SWEEP base 0x7C000000 count=0 resume=0x7C200000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7c000000 {"start": 1797350790.286463, "end": 1797350790.348469, "duration": 0.06200599670410156, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R34: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7C200000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R34: REQ rewritten post-warm-up + re-read before arm PASS
+R34: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R34: SWEEP base 0x7C200000 count=0 resume=0x7C400000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7c200000 {"start": 1797350790.3485498, "end": 1797350790.409945, "duration": 0.06139516830444336, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R35: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7C400000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R35: REQ rewritten post-warm-up + re-read before arm PASS
+R35: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R35: SWEEP base 0x7C400000 count=0 resume=0x7C600000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7c400000 {"start": 1797350790.409996, "end": 1797350790.4746702, "duration": 0.06467413902282715, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R36: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7C600000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R36: REQ rewritten post-warm-up + re-read before arm PASS
+R36: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R36: SWEEP base 0x7C600000 count=0 resume=0x7C800000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7c600000 {"start": 1797350790.474742, "end": 1797350790.542496, "duration": 0.06775403022766113, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R37: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7C800000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R37: REQ rewritten post-warm-up + re-read before arm PASS
+R37: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R37: SWEEP base 0x7C800000 count=0 resume=0x7CA00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7c800000 {"start": 1797350790.5425432, "end": 1797350790.6100202, "duration": 0.06747698783874512, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R38: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7CA00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R38: REQ rewritten post-warm-up + re-read before arm PASS
+R38: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R38: SWEEP base 0x7CA00000 count=0 resume=0x7CC00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7ca00000 {"start": 1797350790.610122, "end": 1797350790.67787, "duration": 0.0677480697631836, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R39: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7CC00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R39: REQ rewritten post-warm-up + re-read before arm PASS
+R39: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R39: SWEEP base 0x7CC00000 count=0 resume=0x7CE00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7cc00000 {"start": 1797350790.6779149, "end": 1797350790.746937, "duration": 0.06902217864990234, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R40: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7CE00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R40: REQ rewritten post-warm-up + re-read before arm PASS
+R40: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R40: SWEEP base 0x7CE00000 count=2 resume=0x7D000000 sha=hits...
+SWEEP RECORD offset 0x7ce00000 {"start": 1797350790.747007, "end": 1797350790.816281, "duration": 0.0692741870880127, "status": 1, "count": 2, "sentinel": "001b", "hook_restore": "PASS"}
+R41: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7D000000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R41: REQ rewritten post-warm-up + re-read before arm PASS
+R41: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R41: SWEEP base 0x7D000000 count=0 resume=0x7D200000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7d000000 {"start": 1797350790.8163378, "end": 1797350790.8836029, "duration": 0.06726503372192383, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R42: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7D200000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R42: REQ rewritten post-warm-up + re-read before arm PASS
+R42: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R42: SWEEP base 0x7D200000 count=0 resume=0x7D400000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7d200000 {"start": 1797350790.883677, "end": 1797350790.950324, "duration": 0.06664705276489258, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R43: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7D400000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R43: REQ rewritten post-warm-up + re-read before arm PASS
+R43: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R43: SWEEP base 0x7D400000 count=0 resume=0x7D600000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7d400000 {"start": 1797350790.950392, "end": 1797350791.019469, "duration": 0.0690770149230957, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R44: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7D600000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R44: REQ rewritten post-warm-up + re-read before arm PASS
+R44: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R44: SWEEP base 0x7D600000 count=0 resume=0x7D800000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7d600000 {"start": 1797350791.019516, "end": 1797350791.085506, "duration": 0.06598997116088867, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R45: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7D800000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R45: REQ rewritten post-warm-up + re-read before arm PASS
+R45: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R45: SWEEP base 0x7D800000 count=0 resume=0x7DA00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7d800000 {"start": 1797350791.085581, "end": 1797350791.1535602, "duration": 0.06797909736633301, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R46: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7DA00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R46: REQ rewritten post-warm-up + re-read before arm PASS
+R46: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R46: SWEEP base 0x7DA00000 count=0 resume=0x7DC00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7da00000 {"start": 1797350791.1536279, "end": 1797350791.220785, "duration": 0.06715703010559082, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R47: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7DC00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R47: REQ rewritten post-warm-up + re-read before arm PASS
+R47: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R47: SWEEP base 0x7DC00000 count=0 resume=0x7DE00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7dc00000 {"start": 1797350791.220853, "end": 1797350791.286515, "duration": 0.06566190719604492, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R48: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7DE00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R48: REQ rewritten post-warm-up + re-read before arm PASS
+R48: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R48: SWEEP base 0x7DE00000 count=0 resume=0x7E000000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7de00000 {"start": 1797350791.286581, "end": 1797350791.353622, "duration": 0.06704092025756836, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R49: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7E000000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R49: REQ rewritten post-warm-up + re-read before arm PASS
+R49: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R49: SWEEP base 0x7E000000 count=0 resume=0x7E200000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7e000000 {"start": 1797350791.3536599, "end": 1797350791.418577, "duration": 0.06491708755493164, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R50: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7E200000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R50: REQ rewritten post-warm-up + re-read before arm PASS
+R50: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R50: SWEEP base 0x7E200000 count=0 resume=0x7E400000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7e200000 {"start": 1797350791.418646, "end": 1797350791.485335, "duration": 0.06668901443481445, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R51: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7E400000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R51: REQ rewritten post-warm-up + re-read before arm PASS
+R51: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R51: SWEEP base 0x7E400000 count=0 resume=0x7E600000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7e400000 {"start": 1797350791.485413, "end": 1797350791.551782, "duration": 0.06636881828308105, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R52: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7E600000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R52: REQ rewritten post-warm-up + re-read before arm PASS
+R52: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R52: SWEEP base 0x7E600000 count=0 resume=0x7E800000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7e600000 {"start": 1797350791.551849, "end": 1797350791.618179, "duration": 0.0663301944732666, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R53: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7E800000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R53: REQ rewritten post-warm-up + re-read before arm PASS
+R53: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R53: SWEEP base 0x7E800000 count=0 resume=0x7EA00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7e800000 {"start": 1797350791.618248, "end": 1797350791.688322, "duration": 0.07007408142089844, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R54: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7EA00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R54: REQ rewritten post-warm-up + re-read before arm PASS
+R54: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R54: SWEEP base 0x7EA00000 count=0 resume=0x7EC00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7ea00000 {"start": 1797350791.6883578, "end": 1797350791.75037, "duration": 0.0620121955871582, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R55: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7EC00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R55: REQ rewritten post-warm-up + re-read before arm PASS
+R55: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R55: SWEEP base 0x7EC00000 count=0 resume=0x7EE00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7ec00000 {"start": 1797350791.750409, "end": 1797350791.811293, "duration": 0.06088399887084961, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R56: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7EE00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R56: REQ rewritten post-warm-up + re-read before arm PASS
+R56: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R56: SWEEP base 0x7EE00000 count=0 resume=0x7F000000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7ee00000 {"start": 1797350791.811336, "end": 1797350791.871765, "duration": 0.06042885780334473, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R57: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7F000000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R57: REQ rewritten post-warm-up + re-read before arm PASS
+R57: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R57: SWEEP base 0x7F000000 count=0 resume=0x7F200000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7f000000 {"start": 1797350791.8718, "end": 1797350791.932045, "duration": 0.06024503707885742, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R58: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7F200000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R58: REQ rewritten post-warm-up + re-read before arm PASS
+R58: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R58: SWEEP base 0x7F200000 count=0 resume=0x7F400000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7f200000 {"start": 1797350791.932085, "end": 1797350791.992795, "duration": 0.06070995330810547, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R59: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7F400000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R59: REQ rewritten post-warm-up + re-read before arm PASS
+R59: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R59: SWEEP base 0x7F400000 count=0 resume=0x7F600000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7f400000 {"start": 1797350791.9928708, "end": 1797350792.05636, "duration": 0.06348919868469238, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R60: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7F600000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R60: REQ rewritten post-warm-up + re-read before arm PASS
+R60: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R60: SWEEP base 0x7F600000 count=2 resume=0x7F800000 sha=hits...
+SWEEP RECORD offset 0x7f600000 {"start": 1797350792.056397, "end": 1797350792.117785, "duration": 0.06138801574707031, "status": 1, "count": 2, "sentinel": "3e59", "hook_restore": "PASS"}
+R61: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7F800000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R61: REQ rewritten post-warm-up + re-read before arm PASS
+R61: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R61: SWEEP base 0x7F800000 count=0 resume=0x7FA00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7f800000 {"start": 1797350792.117813, "end": 1797350792.1799839, "duration": 0.06217074394226074, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+R62: wrote code 464B + REQ (HDR/DER/B64 96B) chunk base 0x7FA00000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R62: REQ rewritten post-warm-up + re-read before arm PASS
+R62: HDR magic post-round re-read 53575031 (expect 53575031)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R62: SWEEP base 0x7FA00000 count=0 resume=0x7FC00000 sha=e3b0c44298fc1c14...
+SWEEP RECORD offset 0x7fa00000 {"start": 1797350792.180023, "end": 1797350792.241111, "duration": 0.06108808517456055, "status": 1, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+SWEEP COMPLETE: 62/62 chunks; hook restored every round; log above.
