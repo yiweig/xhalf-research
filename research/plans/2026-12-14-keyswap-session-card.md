@@ -1,12 +1,12 @@
 # The key-swap session card — the decision request (2026-12-14)
 
-**For:** the owner's Tier-3 decision. **Status:** Rev 3 — **the previous GO is SPENT** (it covered the T-422 pair's one
-session, which ran, was interrupted, and is closed per the owner's directive: no more
-sittings on that pair). **This card now covers the T-424 §5 sweep pair — A FRESH GO IS
-REQUIRED and has not yet been requested:** the sweep payload `ad41a50a…` (488 B, the
-in-payload PEM/DER matching, unmasked byte-proven) + the sweep driver `a1d30888…`
-(`t424_session_driver.py`) — validated PASS (`f1d8b2e`) and the critic's §5-conformity
-sign-off conditional on F1–F4 (APPLIED). The six-address go/no-go leg is unchanged
+**For:** the owner's Tier-3 decision. **Status:** Rev 4 — the previous GO is SPENT (the T-424 pair's session ran and was
+REFUSED at the first round — Failure X122, the REQ clobber — and is closed). **This card
+now covers the T-426 FIXED pair — A FRESH GO IS REQUIRED and has not yet been requested:**
+the sweep payload `468c6a1b…` (456 B, the clobber fix: the REQ relocated to the
+writer-safe span, the distinct E1/E2/E3 refusals, the rewrite discipline) + the sweep
+driver `753daba4…` — validated PASS (`63c4ec3`) and the critic's fix sign-off
+(`fdee182`) conditional on the lead's F1–F3 (APPLIED). The six-address go/no-go leg is unchanged
 (the payload `79f8e71d…` + the driver `453f54a347252090b5c22c6ff5e29bd9069e6a312fd0cc1479b296a47478604f`
 @ `e034d83` — validated, signed off). **The stock file stays on the card through the
 session.** Nothing beyond the one session is licensed.
@@ -62,9 +62,7 @@ per-round ~0.25 s est. (payload scan + ~21 ms measured overhead);
 sweep ~15 s; sitting ~5–15 min incl. priming. **The lead's host-script timeout is PINNED at
 ≥ 1800 s in the session plan — never below the declared sitting total (the X121
 lesson, made structural).** The
-six-address leg (`79f8e71d…` + driver `45f54a3…`) is unchanged; the
-sweep payload is `t424_sweep_code.bin` `ad41a50a…` and the adapted
-driver `a1d30888…`.
+six-address leg (`79f8e71daf5b2e62441d11e6c72fe4e75520b7fe58a052fe238a976599eefef2` + driver `453f54a347252090b5c22c6ff5e29bd9069e6a312fd0cc1479b296a47478604f`) is unchanged; **the sweep pair (T-426, the clobber fix): the payload `468c6a1b3fbcf11e8ff017938e90fcfe25a68534a6b028baec371a18c9d1594f` (456 B) + the driver `753daba43e059b12928e45ce915258e4feb9dfd3bbb959b341c7e6bceecf0522`** — the REQ relocated to the writer-safe span, the distinct E1/E2/E3 refusals, the rewrite discipline.
 
 ## What it settles
 
