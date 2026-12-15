@@ -1,6 +1,6 @@
 /* T-433 swap phase-2 (ARM state). Design steps 7-9.
  * Counter guard + CPSR save/mask + live-remap check (L1[slot] must equal
- * the remap word (idx<<20)|0x15406) + 451B memcmp (256 PLACE + 195 OUT
+ * the remap word (idx<<20)|0x15406) + 451B memcmp (336B PLACE + 115B OUT
  * spare) + bit-exact restore + maintenance + verify read-back + CPSR
  * restore + tail-call. EVERY refusal AFTER a passed live-check restores
  * first, then refuses (F0 = memcmp fail; F1 = restore-verify fail).
@@ -58,22 +58,31 @@ read_start:
     ldr r1, [r1]
     cmp r2, r1
     bne refuse_e
-    /* memcmp 451B (single contiguous blob at REQ+20) */
+    /* memcmp 451B (part1 336B PLACE + part2 115B OUT spare) */
     ldr r1, [r0, #4]
-    adds r2, r0, #20
-    movw r3, #451
-cmp_loop:
+    ldr r2, =0x40E4E900
+    movw r3, #336
+cmp1:
     ldrb r0, [r1], #1
     ldrb lr, [r2]
     add r2, r2, #1
     cmp r0, lr
     bne do_restore_f0
     subs r3, r3, #1
-    bne cmp_loop
-    /* restore + maintenance + verify */
-    ldr r0, =0x40E4EAC8
+    bne cmp1
+    ldr r2, =0x40E4EB40
+    movw r3, #115
+cmp2:
+    ldrb r0, [r1], #1
+    ldrb lr, [r2]
+    add r2, r2, #1
+    cmp r0, lr
+    bne do_restore_f0
+    subs r3, r3, #1
+    bne cmp2
+    /* restore (payload-recorded original at +0x34) + maintenance + verify */
     ldr r1, [ip, #0x30]
-    ldr r2, [r0, #8]
+    ldr r2, [ip, #0x34]
     str r2, [r1]
     ldr r2, [ip, #0x38]
     ldr r3, [ip, #0x30]
@@ -84,7 +93,7 @@ cmp_loop:
     mcr p15, 0, r2, c7, c1, 0
     ldr r1, [ip, #0x30]
     ldr r2, [r1]
-    ldr r1, [r0, #8]
+    ldr r1, [ip, #0x34]
     cmp r2, r1
     bne refuse_f1
     mov r3, #1
@@ -92,9 +101,8 @@ cmp_loop:
     b exit_tail
 do_restore_f0:
     /* memcmp mismatch with the remap LIVE: restore first, then refuse. */
-    ldr r0, =0x40E4EAC8
     ldr r1, [ip, #0x30]
-    ldr r2, [r0, #8]
+    ldr r2, [ip, #0x34]
     str r2, [r1]
     ldr r2, [ip, #0x38]
     ldr r3, [ip, #0x30]

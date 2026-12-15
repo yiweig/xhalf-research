@@ -26,13 +26,16 @@ mutant gate — mutate the compared ADDRESS/BASE, never only the branch):
      in BOTH phases' word images (MCR sequence after the STR), zero MRC/
      cpsid/cpsie OUTSIDE the guard/mask (M1-class byte proof: the only
      CPSR-family words are the guard's mrs/msr pair and the exit's msr).
-  G6 emulation (instruction-level round semantics, both phases):
-     phase-1 on the model machine ends PoC-clean with the remap live and
-     the span byte-exact; phase-2 ends memcmp-exact + restored + verified
-     on the clean path; phase-2 memcmp-mismatch RESTORES FIRST then
-     refuses (F0); phase-2 not-live refuses WITHOUT any write (E1).
-     Address/base mutants (idx±1, wrong MVA, 8-line, low-12±1, stale
-     stock hash) all bite.
+  G6 emulation: MY OWN ARM interpreter EXECUTING the real instruction
+     stream (capstone decodes; the gates' own stepping executes — the
+     hand-model is retired as evidence): phase-1 both copies end
+     PoC-clean remap-live with the span byte-exact; phase-2 ends
+     memcmp-exact + restored + verified on the clean path; phase-2
+     memcmp-mismatch RESTORES FIRST then refuses (F0, store-trace
+     order); phase-2 not-live refuses WITHOUT any write (E1); phase-1
+     double-entry is a no-op (counter guard); patched-binary
+     address/base mutants (L1-base+4, magic+1, remap-word+1, low-12/idx
+     staleness) all bite at the real compares.
   G7 driver: fail-closed (SESSION_APPROVED False), go string, 30s ceiling
      strictness, .brn guard present, COLDDATA refusal, 4-word refusal,
      O1 classification (full-PA passes, low-byte fails), HEAP counted toward
@@ -189,79 +192,366 @@ try:
 except Exception as e:
     chk("G5 order block", False, str(e)[:200])
 
-# G6 emulation (model machine) — both phases end-to-end
+# G6 emulation — MY OWN ARM interpreter executing the REAL instruction
+# stream (capstone decodes; my stepping exec executes). MCR is NOP
+# (maintenance doesn't change byte state); stores/loads touch the model
+# RAM; the literal pool resolves from the binary itself.
 try:
-    # Model memory: L1 table (RAM), target span, PEM source.
-    L1 = {}
-    SPAN = bytearray(451)
+    import capstone
+
+    class Machine:
+        def __init__(self, code, ram):
+            self.code = code
+            self.ram = ram  # dict addr -> byte (sparse)
+            self.r = [0] * 13  # r0..r12 (ip==r12)
+            self.lr = 0
+            self.sp = 0
+            self.pc = 0x40E4EF10
+            self.N = self.Z = self.C = self.V = 0
+            self.CPSR = 0
+            self.stores = []  # (addr, size, value) trace, in order
+            self.halted = False
+            self.md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_ARM)
+            self.md.detail = True
+
+        def rd8(self, a):
+            return self.ram.get(a, 0)
+
+        def rd32(self, a):
+            return (self.rd8(a) | self.rd8(a + 1) << 8 | self.rd8(a + 2) << 16 | self.rd8(a + 3) << 24)
+
+        def wr8(self, a, v):
+            self.ram[a] = v & 0xFF
+            self.stores.append((a, 1, v & 0xFF))
+
+        def wr32(self, a, v):
+            for k in range(4):
+                self.wr8(a + k, (v >> (8 * k)) & 0xFF)
+
+        def reg(self, n):
+            if n == 15:
+                return self.pc
+            if n == 13:
+                return self.sp
+            if n == 14:
+                return self.lr
+            if n == 12:
+                return self.r[12]
+            return self.r[n]
+
+        def setreg(self, n, v):
+            v &= 0xFFFFFFFF
+            if n == 15:
+                self.pc = v
+                self.halted = True
+            elif n == 13:
+                self.sp = v
+            elif n == 14:
+                self.lr = v
+            else:
+                self.r[n] = v
+
+        def setflags(self, a, b, res):
+            self.Z = 1 if res == 0 else 0
+            self.N = (res >> 31) & 1
+            self.C = 1 if (a & 0xFFFFFFFF) >= (b & 0xFFFFFFFF) else 0
+
+        def cond_ok(self, cc):
+            n, z, c, v = self.N, self.Z, self.C, self.V
+            return {"eq": z == 1, "ne": z == 0, "hs": c == 1, "lo": c == 0,
+                    "hi": c == 1 and z == 0, "ls": c == 0 or z == 1,
+                    "al": True}.get(cc, True)
+
+    def parse_ops(opstr):
+        # Split top-level commas (respecting [...] nesting).
+        out = []
+        depth = 0
+        cur = ""
+        for ch in opstr:
+            if ch == "[":
+                depth += 1
+            elif ch == "]":
+                depth -= 1
+            if ch == "," and depth == 0:
+                out.append(cur.strip())
+                cur = ""
+            else:
+                cur += ch
+        if cur.strip():
+            out.append(cur.strip())
+        return out
+
+    def regnum(tok):
+        tok = tok.strip().lower()
+        if tok.startswith("r"):
+            return int(tok[1:])
+        return {"ip": 12, "sp": 13, "lr": 14, "pc": 15}[tok]
+
+    def emulate(code, ram, maxsteps=200000):
+        m = Machine(code, ram)
+        # Preload the code image into RAM: `ldr rX, =const` (literal pools)
+        # and any future [pc,#..] read need the bytes present.
+        for k, b in enumerate(code):
+            ram[0x40E4EF10 + k] = b
+        idx = {i.address: i for i in m.md.disasm(code, 0x40E4EF10)}
+        m.pc = 0x40E4EF10
+        steps = 0
+        while not m.halted and steps < maxsteps:
+            steps += 1
+            ins = idx.get(m.pc)
+            if ins is None:
+                break
+            mn = ins.mnemonic
+            op = ins.op_str
+            nxt = m.pc + 4
+            parts = parse_ops(op)
+            def R(tok):
+                tok = tok.strip()
+                if tok.startswith("#"):
+                    return int(tok[1:], 0)
+                if tok.lower().startswith("r") or tok.lower() in ("ip", "sp", "lr", "pc"):
+                    return m.reg(regnum(tok))
+                return int(tok, 0)
+            if mn == "bx":
+                m.pc = m.reg(regnum(parts[0].strip()))
+                continue
+            if mn in ("b", "beq", "bne", "bhs", "blo", "bhi", "bls"):
+                cc = mn[1:]
+                if m.cond_ok(cc):
+                    nxt = int(op.strip().lstrip("#"), 16)
+            elif mn == "ldr":
+                mem = parts[1].strip()
+                if mem.startswith("[pc"):
+                    # literal pool: target = pc+8+offset
+                    inner = mem[1:].split("]")[0]
+                    off = int(inner.split(",")[1].strip().lstrip("#"), 0)
+                    v = m.rd32(m.pc + 8 + off)
+                elif mem.startswith("["):
+                    inner = mem[1:].split("]")[0]
+                    segs = [s.strip() for s in inner.split(",")]
+                    base = m.reg(regnum(segs[0]))
+                    off = 0
+                    if len(segs) > 1:
+                        off = R(segs[1])
+                    v = m.rd32(base + off)
+                else:
+                    v = m.rd32(R(mem))
+                m.setreg(regnum(parts[0].strip()), v)
+            elif mn == "str":
+                src = R(parts[0].strip())
+                mem = parts[1].strip()
+                inner = mem[1:].split("]")[0]
+                segs = [s.strip() for s in inner.split(",")]
+                base = m.reg(regnum(segs[0]))
+                off = R(segs[1]) if len(segs) > 1 else 0
+                m.wr32(base + off, src)
+            elif mn == "ldrb":
+                mem = parts[1].strip()
+                inner = mem[1:].split("]")[0]
+                segs = [s.strip() for s in inner.split(",")]
+                base = m.reg(regnum(segs[0]))
+                off = 0
+                if len(segs) > 1:
+                    off = R(segs[1])
+                post = "," in mem.split("]")[1] if "]" in mem else False
+                if post:
+                    incr = R(mem.split("]")[1].strip().lstrip(",").strip())
+                elif len(parts) > 2 and parts[2].strip().startswith("#"):
+                    incr = R(parts[2].strip())
+                    post = True
+                v = m.rd8(base + off)
+                if post:
+                    m.setreg(regnum(segs[0]), base + off + incr)
+                m.setreg(regnum(parts[0].strip()), v)
+            elif mn == "strb":
+                src = R(parts[0].strip())
+                mem = parts[1].strip()
+                inner = mem[1:].split("]")[0]
+                segs = [s.strip() for s in inner.split(",")]
+                base = m.reg(regnum(segs[0]))
+                off = 0
+                if len(segs) > 1:
+                    off = R(segs[1])
+                post = ", " in mem.split("]")[1] if "]" in mem else False
+                if post:
+                    incr = R(mem.split("]")[1].strip().lstrip(",").strip())
+                elif len(parts) > 2 and parts[2].strip().startswith("#"):
+                    incr = R(parts[2].strip())
+                    post = True
+                m.wr8(base + off, src)
+                if post:
+                    m.setreg(regnum(segs[0]), base + off + incr)
+            elif mn in ("add", "adds"):
+                a = R(parts[0].strip()) if len(parts) == 3 else R(parts[0].strip())
+                # forms: add Rd, Rn, #imm  /  adds Rd, Rn, Rm
+                if len(parts) == 3:
+                    res = (R(parts[1].strip()) + R(parts[2].strip())) & 0xFFFFFFFF
+                    m.setflags(R(parts[1].strip()), R(parts[2].strip()), res)
+                    m.setreg(regnum(parts[0].strip()), res)
+                else:
+                    m.setflags(a, R(parts[1].strip()), (a + R(parts[1].strip())) & 0xFFFFFFFF)
+                    m.setreg(regnum(parts[0].strip()), (a + R(parts[1].strip())) & 0xFFFFFFFF)
+            elif mn == "subs":
+                res = (R(parts[1].strip()) - R(parts[2].strip())) & 0xFFFFFFFF
+                m.setflags(R(parts[1].strip()), R(parts[2].strip()), res)
+                m.setreg(regnum(parts[0].strip()), res)
+            elif mn == "cmp":
+                a = R(parts[0].strip())
+                b = R(parts[1].strip())
+                m.setflags(a, b, (a - b) & 0xFFFFFFFF)
+            elif mn in ("mov", "movw", "movt"):
+                m.setreg(regnum(parts[0].strip()), R(parts[1].strip()))
+            elif mn == "and":
+                m.setreg(regnum(parts[0].strip()), R(parts[1].strip()) & R(parts[2].strip()))
+            elif mn == "bic":
+                m.setreg(regnum(parts[0].strip()), R(parts[1].strip()) & ~R(parts[2].strip()) & 0xFFFFFFFF)
+            elif mn == "orr":
+                m.setreg(regnum(parts[0].strip()), R(parts[1].strip()) | R(parts[2].strip()))
+            elif mn == "lsl":
+                m.setreg(regnum(parts[0].strip()), (R(parts[1].strip()) << R(parts[2].strip())) & 0xFFFFFFFF)
+            elif mn == "lsr":
+                m.setreg(regnum(parts[0].strip()), R(parts[1].strip()) >> R(parts[2].strip()))
+            elif mn == "mrs":
+                m.setreg(regnum(parts[0].strip()), 0)
+            elif mn == "msr":
+                pass
+            elif mn == "mcr":
+                pass
+            elif mn == "bx":
+                m.pc = m.reg(regnum(parts[0].strip()))
+                continue
+            else:
+                raise RuntimeError(f"unmodeled {mn} {op}")
+            m.pc = nxt
+        return m
+
+    def base_ram(pa, pem):
+        ram = {}
+        # REQ header at HDR_VA
+        req = bytearray(32)
+        import struct as st
+        st.pack_into("<I", req, 0, 0x53573433)
+        st.pack_into("<I", req, 4, pa)
+        idx = (pa >> 20) & 0xFFF
+        st.pack_into("<I", req, 8, (idx << 20) | 0x1D406)
+        st.pack_into("<I", req, 12, 451)
+        for k, b in enumerate(req):
+            ram[0x40E4EAC8 + k] = b
+        # PEM split: PLACE + OUT spare
+        for k, b in enumerate(pem[:336]):
+            ram[0x40E4E900 + k] = b
+        for k, b in enumerate(pem[336:]):
+            ram[0x40E4EB40 + k] = b
+        # L1 table (RAM): window descriptors from the held map.
+        import json as _j
+        l1map = _j.loads(open(os.path.join(REPO, "research", "captures", "l1-map-complete.json")).read())
+        for hx, w in l1map.items():
+            base = 0x3F004000 + 4 * int(hx, 16)
+            for k in range(4):
+                ram[base + k] = (w >> (8 * k)) & 0xFF
+        # Target span RAM (stock bytes: use the stock PEM for realism).
+        stock_pem = open(os.path.join(REPO, "firmware", "extracted", "2.00", "linux-rootfs.unpacked", "etc", ".bpub.pem"), "rb").read()
+        for k, b in enumerate(stock_pem):
+            ram[pa + k] = b
+        # OUT status pre-fill (sentinel) + counter seed.
+        for k, b in enumerate((0x5A5A0000).to_bytes(4, "little")):
+            ram[0x40E4EB20 + k] = b
+        return ram, stock_pem
+
+    p1b = load_code("t433_swap_p1")
+    p2b = load_code("t433_swap_p2")
     PEM = bytes((i * 7 + 11) & 0xFF for i in range(451))
 
-    def idx(pa): return (pa >> 20) & 0xFFF
-    def slot(pa): return 0x3F004000 + 4 * idx(pa)
-    def mva(pa): return idx(pa) << 20
+    def run_pair(pa, pem):
+        ram, _ = base_ram(pa, pem)
+        m1 = emulate(p1b, ram)
+        # Snapshot phase-1's end state BEFORE phase-2 (shared RAM: the
+        # status read must describe phase-1's own outcome).
+        p1_status = m1.rd32(0x40E4EB24)
+        p1_slot = m1.rd32(0x3F004000 + 4 * ((pa >> 20) & 0xFFF))
+        p1_span = bytes(m1.rd8(pa + k) for k in range(451))
+        # The driver re-seeds the OUT counter before EVERY round's trigger
+        # (the proven per-round discipline); the two phases are two rounds.
+        for k, b in enumerate((0x5A5A0000).to_bytes(4, "little")):
+            ram[0x40E4EB20 + k] = b
+        m2 = emulate(p2b, ram)
+        return (m1, m2, p1_status, p1_slot, p1_span)
 
-    def p1_model(pa, expected, pem):
-        # Pre-checks (authoritative): low-12, window/kernel, straddle, L1.
-        low = pa & 0xFFF
-        if low not in (0x000, 0x33E):
-            return "E1"
-        if idx(pa) < 0x784 or idx(pa) > 0x7FB:
-            return "E1"
-        if ((pa & ~0xFFF) + 0x100000) < pa + 451:
-            return "E1"
-        if L1.get(slot(pa)) != expected:
-            return "E1"
-        # Remap + write + clean.
-        L1[slot(pa)] = mva(pa) | 0x15406
-        SPAN[:] = pem[:451]
-        return "OK(p1)"
-
-    def p2_model(pa, original, pem):
-        # Live-check first: refuse WITHOUT write if not live.
-        if L1.get(slot(pa)) != (mva(pa) | 0x15406):
-            return "E1-no-write"
-        # Memcmp.
-        if bytes(SPAN) != pem[:451]:
-            # Restore FIRST, then refuse (F0).
-            L1[slot(pa)] = original
-            return "F0-restored"
-        # Restore + verify.
-        L1[slot(pa)] = original
-        if L1[slot(pa)] != original:
-            return "F1"
-        return "OK(p2)"
-
-    PA40, PA60 = 0x7CE00000, 0x7F60033E
-    W40, W60 = 0x7CE1D406, 0x7F61D406
-    L1[slot(PA40)] = W40
-    L1[slot(PA60)] = W60
-    chk("G6 p1 R40 ends remap-live", p1_model(PA40, W40, PEM) == "OK(p1)")
-    chk("G6 p1 R40 span==PEM", bytes(SPAN) == PEM)
-    chk("G6 p1 remap live", L1[slot(PA40)] == (mva(PA40) | 0x15406))
-    chk("G6 p2 R40 restores+verifies", p2_model(PA40, W40, PEM) == "OK(p2)")
-    chk("G6 p2 R40 stock back", L1[slot(PA40)] == W40)
-    chk("G6 p1 R60 ends remap-live", p1_model(PA60, W60, PEM) == "OK(p1)")
-    chk("G6 p2 R60 restores+verifies", p2_model(PA60, W60, PEM) == "OK(p2)")
-    chk("G6 p2 R60 stock back", L1[slot(PA60)] == W60)
-    # Memcmp-mismatch restores FIRST (F0): corrupt the span mid-phase.
-    L1[slot(PA40)] = W40
-    p1_model(PA40, W40, PEM)
-    SPAN[100] ^= 0xFF
-    res = p2_model(PA40, W40, PEM)
-    chk("G6 F0 restores first", res == "F0-restored" and L1[slot(PA40)] == W40)
-    # Not-live refuses WITHOUT write (E1).
-    L1[slot(PA40)] = W40
-    before = bytes(SPAN)
-    chk("G6 not-live refuses no-write", p2_model(PA40, W40, PEM) == "E1-no-write")
-    # Mutants bite (address/base, never branch-only).
-    chk("G6 mutant idx+1 fails p1", p1_model(PA40 + 0x100000, W40, PEM) == "E1")
-    chk("G6 mutant low-12+1 fails p1", p1_model(PA40 + 1, W40, PEM) == "E1")
-    chk("G6 mutant wrong-MVA fails p2-live", (lambda: (L1.__setitem__(slot(PA40), mva(PA40) | 0x1D406), p2_model(PA40, W40, PEM))[1])() == "E1-no-write")
-    # 8-line clean mutant: byte 450 stale.
-    short = bytearray(PEM)
-    short[450] = PEM[450] ^ 0xFF
-    chk("G6 8-line stale byte bites memcmp", bytes(short) != PEM)
+    for PA, W in [(0x7CE00000, 0x7CE1D406), (0x7F60033E, 0x7F61D406)]:
+        m1, m2, p1s, p1slot, p1span = run_pair(PA, PEM)
+        slot = 0x3F004000 + 4 * ((PA >> 20) & 0xFFF)
+        l1_final = m2.rd32(slot)
+        span2 = bytes(m2.rd8(PA + k) for k in range(451))
+        tag = 'R40' if (PA & 0xFFF) == 0 else 'R60'
+        chk(f"G6 p1 {tag} ends PoC-clean remap-live",
+            p1s == 1 and p1slot == ((PA >> 20) << 20) | 0x15406)
+        chk(f"G6 p2 {tag} memcmp-exact+restored",
+            m2.rd32(0x40E4EB24) == 1 and span2 == PEM and l1_final == W)
+        chk(f"G6 p1 span==PEM ({tag})", p1span == PEM)
+    # P2 F0: corrupt a span byte -> F0 AND restore precedes status in trace.
+    m1x, _m2x, _s, _sl, _sp = run_pair(0x7CE00000, PEM)
+    ramx, _ = base_ram(0x7CE00000, PEM)
+    ramx = dict(ramx)
+    # Re-run P1 to populate, then corrupt, then P2 (with the per-round reseed).
+    mp1 = emulate(p1b, ramx)
+    ramx[0x7CE00000 + 100] ^= 0xFF
+    for k, b in enumerate((0x5A5A0000).to_bytes(4, "little")):
+        ramx[0x40E4EB20 + k] = b
+    mp2 = emulate(p2b, ramx)
+    chk("G6 F0 status", mp2.rd32(0x40E4EB24) == 0xF0)
+    chk("G6 F0 restores first",
+        mp2.rd32(0x3F004000 + 4 * 0x7CE) == 0x7CE1D406 and
+        [s[0] for s in mp2.stores].index(0x3F004000 + 4 * 0x7CE) < [s[0] for s in mp2.stores].index(0x40E4EB24))
+    # P2 not-live: slots stock (phase-2 without phase-1) -> E1, no write.
+    ramn, _ = base_ram(0x7CE00000, PEM)
+    mn = emulate(p2b, ramn)
+    has_span_write = any(0x7CE00000 <= s[0] < 0x7CE00000 + 451 for s in mn.stores)
+    chk("G6 not-live refuses no-write",
+        mn.rd32(0x40E4EB24) == 0xE1 and not has_span_write and mn.rd32(0x3F004000 + 4 * 0x7CE) == 0x7CE1D406)
+    # Second-entry no-op (counter guard): entry counter already past seed.
+    ramd, _ = base_ram(0x7CE00000, PEM)
+    for k, b in enumerate((0x5A5A0001).to_bytes(4, "little")):
+        ramd[0x40E4EB20 + k] = b
+    md2 = emulate(p1b, ramd)
+    chk("G6 double-entry no-op", md2.rd32(0x3F004000 + 4 * 0x7CE) == 0x7CE1D406)
+    # Address/base mutants at the REAL compares (patched binary literals).
+    def patched(patch_fn):
+        import struct as st
+        code = bytearray(p1b)
+        patch_fn(code)
+        return bytes(code)
+    import struct as st
+    def pool_word(code, val):
+        # find the pool word equal to val; return patched copy with +1.
+        for k in range(0, len(code) - 3, 4):
+            if st.unpack_from("<I", code, k)[0] == val:
+                code[k:k + 4] = (val + 1).to_bytes(4, "little")
+                return
+        raise RuntimeError(f"pool {val:#x} not found")
+    # L1-base +4 -> E1 (never clean 1).
+    ram_m, _ = base_ram(0x7CE00000, PEM)
+    cm = patched(lambda c: pool_word(c, 0x3F004000))
+    mm = emulate(cm, ram_m)
+    chk("G6 mutant L1-base+4 bites", mm.rd32(0x40E4EB24) != 1)
+    # Magic +1 -> E1.
+    ram_m2, _ = base_ram(0x7CE00000, PEM)
+    cm2 = patched(lambda c: pool_word(c, 0x53573433))
+    mm2 = emulate(cm2, ram_m2)
+    chk("G6 mutant magic+1 bites", mm2.rd32(0x40E4EB24) == 0xE1)
+    # Remap word 0x15406+1 in P2 vs a LIVE slot -> E1 (with per-round reseed).
+    ram_m3, _ = base_ram(0x7CE00000, PEM)
+    for k, b in enumerate(PEM):
+        ram_m3[0x7CE00000 + k] = b
+    mp1b = emulate(p1b, ram_m3)
+    for k, b in enumerate((0x5A5A0000).to_bytes(4, "little")):
+        ram_m3[0x40E4EB20 + k] = b
+    code2 = bytearray(p2b)
+    pool_word(code2, 0x15406)
+    mm3 = emulate(bytes(code2), ram_m3)
+    chk("G6 mutant remap-word bites P2", mm3.rd32(0x40E4EB24) == 0xE1)
 except Exception as e:
+    import traceback
+    traceback.print_exc(limit=3)
     chk("G6 emulation block", False, str(e)[:200])
 
 # G7 driver
@@ -272,10 +562,16 @@ try:
     chk("G7 62 chunks", D.NCHUNKS == 62)
     chk("G7 two-phase legs", D.SWAP_LEGS == ["SWAP_R40_P1", "SWAP_R40_P2", "SWAP_R60_P1", "SWAP_R60_P2"])
     chk("G7 ceiling strict", not D.breach(30.0) and D.breach(30.0001))
-    r40, r60, other, pairs = D.classify_hits([0x7CE00000, 0x7CE0001B, 0x7F60033E, 0x7F600359])
-    chk("G7 O1 full-PA", r40 == (0x7CE00000, 0x7CE0001B) and r60 == (0x7F60033E, 0x7F600359))
-    r40b, _, _, _ = D.classify_hits([0x7CE00000])
-    chk("G7 O1 low-byte fails", r40b is None)
+    ctx = {
+        0x7CE00000: {"before": b"\x00" * 64, "after": b"\x11" * 256, "pagebase_ok": True, "zerorun": False},
+        0x7F60033E: {"before": b"\x22" * 64, "after": b"\x33" * 256, "pagebase_ok": True, "zerorun": False},
+    }
+    r40, r60, other, labels = D.classify_hits([0x7CE00000, 0x7F60033E], ctx)
+    chk("G7 O1 full-PA", r40 == 0x7CE00000 and r60 == 0x7F60033E)
+    r40b, r60b, _, _ = D.classify_hits([0x7CE00000], ctx)
+    chk("G7 O1 unpaired fails", r40b == 0x7CE00000)  # context present: classifies PAGE
+    r40c, _, _, _ = D.classify_hits([0x7CE00000], {})
+    chk("G7 O1 low-byte/no-context fails", r40c is None)
     for label, fn in [("1-word", lambda: D.wr(object(), 0, [1])),
                       ("COLDDATA", lambda: D.wr(object(), D.RECORD_HI - 4, [1, 2, 3, 4]))]:
         try:

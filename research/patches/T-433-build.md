@@ -25,8 +25,8 @@ plainly — the one spec-vs-bytes contradiction that stops the payload.
 | Artifact | File (committed) | Output (git-ignored) | Status |
 |---|---|---|---|
 | Candidate tooling (builder + verifier) | `scripts/patches/t433_candidate_build.py` | `build/images/t433-unsigned.dat`, `build/images/t433-signed-data.bin`, `build/payloads/t433-manifest.json` | **COMPLETE** (`--self-test` green; `build` green) |
-| Swap payload, phase-1 (steps 1-6) | `scripts/patches/t433_swap_p1.s`, `scripts/patches/t433_swap_build.py` | `build/payloads/t433_swap_p1.bin` (448 B) | **COMPLETE** (fits; gates green) |
-| Swap payload, phase-2 (steps 7-9) | `scripts/patches/t433_swap_p2.s` | `build/payloads/t433_swap_p2.bin` (420 B) | **COMPLETE** (fits; gates green) |
+| Swap payload, phase-1 (steps 1-6) | `scripts/patches/t433_swap_p1.s`, `scripts/patches/t433_swap_build.py` | `build/payloads/t433_swap_p1.bin` (472 B) | **COMPLETE** (fits; gates green on real-stream emulation) |
+| Swap payload, phase-2 (steps 7-9) | `scripts/patches/t433_swap_p2.s` | `build/payloads/t433_swap_p2.bin` (456 B) | **COMPLETE** (fits; gates green) |
 | Swap payload, one-shot (quarantined) | `scripts/patches/t433_swap.s` | `build/payloads/t433_swap_code-OVERSIZE.bin` (688 B) | **STOP (size contradiction, §3)** |
 | Session driver | `scripts/patches/t433_session_driver.py` | — (driver file committed) | **COMPLETE** (`--simulate` 19/19, `--self-test` green) |
 | Gates | `scripts/patches/t433_gates.py` | — (gates file committed) | **74/74** (every gate green incl. G6 two-phase emulation) |
@@ -95,34 +95,52 @@ row; the inter-round gap is the seconds-wide inter-round interval
 (T-429 eviction semantics apply inside it; an in-gap eviction fails
 the phase-2 memcmp → the F0 restore + window-missed grade).
 
-**Measured (assembled, disassembly-verified):** phase-1 **448 B** +
-phase-2 **420 B**, each within `[0x40E4EF10,0x40E4F0E8)` (the T-433
+**Measured (assembled, disassembly-verified):** phase-1 **472 B** +
+phase-2 **456 B**, each within `[0x40E4EF10,0x40E4F0E8)` (the T-433
 builder's size/writer-safe FAIL-CLOSED checks green). Both are
 branch-clean (zero unresolved `b`/`bl`, zero `bl`), guard-first (no
 `msr` in the first 12 instructions), MCR-ordered per phase
 (DCCMVAU→DSB→TLBIMVA→DSB→ISB), CPSR-family words exactly the
 guard+exit class, tails present, layout-B caps verified (see §5).
 
+**Fix pass (validator F1–F7, 2026-12-15 — all seven applied, the
+quarantine preserved):** F1 the low-12 compare now compares the AND
+result against `0x33E` (P1 R60 no longer refuses outright); F2 the
+post-write clean recovers PA arithmetically (the r0-clobber spin
+eliminated); F3 the OUT/REQ overlap removed (REQ narrowed to a 32 B
+header in the HDR gap; the PEM split 336 B PLACE + 115 B OUT spare —
+no pre-write store lands in the PEM span); F4 the §4.4 re-scope
+(TTBR/TTBCR/DACR + stock-byte checks → driver-side pre-arm; the L1
+original is payload-recorded at OUT+0x34 and phase-2 restores from
+it — the L1 gate is no longer driver-tautological); F5 O1 implements
+the §4.2 rule exactly; F6 the cross-check is two-directional and
+fail-closed; F7 `real_run` is wired through `run_round` and S6a is
+reworded (inertness → UNMEASURED exposure, bounded unknown). The
+gates now **execute the real instruction stream** with the gates' own
+ARM interpreter (the hand-model is retired as evidence).
+
 Corrections made in the payload sources while building (all applied,
 none hidden): the undefined `refuse_common` label (assembler-emitted
 self-branches — caught by disassembly); the `bl maintain` link
 relocation (`bl` avoided, maintenance inlined — the proven-payload
 pattern); the REQ+PEM blob overlapping the output/status words
-(fixed by narrowing REQ to a 32 B header in the HDR gap and placing
-the PEM as one contiguous 496 B blob; the status word is post-read +
-re-written per round — pre-arm discipline documented in the sources
-and driver); the destroyed straddle compare (rewritten as `PA+451 >
+(REQ narrowed to a 32 B header in the HDR gap; the PEM split
+336 B PLACE + 115 B OUT spare, so no pre-write store lands in the
+PEM span); the destroyed straddle compare (rewritten as `PA+451 >
 section_end`); the remap-word base (idx<<20, not PA&~0xFFF);
-the record-elimination (the original is re-read from REQ+8).
+the F1–F3 validator defects (low-12 compare, r0-clobber, OUT/REQ
+overlap — all fixed and interpreter-proven); the record restored
+(the original is payload-recorded at OUT+0x34, phase-2 restores from
+it — the L1 gate is not driver-tautological).
 
 ## 4. The session driver (`t433_session_driver.py`)
 
 - **Phases:** R0 → SCAN → GONOGO → REVERIFY → SWAP_R40_P1 → SWAP_R40_P2
   → SWAP_R60_P1 → SWAP_R60_P2 (each copy's two phases sequential; the
   remap is live across the inter-round gap: the design's S6a state) →
-  REREAD → RESTORE → DOUBLEREAD. Each swap round rewrites the whole
-  496 B REQ+PEM blob before arming (the pre-arm discipline: the blob's
-  status-word overlap is always post-read and re-written). The menu
+  REREAD → RESTORE → DOUBLEREAD. Each swap round writes the 32 B REQ
+  header (HDR gap) + the split PEM (336 B PLACE + 115 B OUT spare)
+  before arming (the pre-arm discipline). The menu
   verify (OK/CANCEL/power-off, §4.6) is the owner's step, never a
   driver round.
 - **O1 fixed vs the T-427 driver:** the sweep payload stores full PA
@@ -182,8 +200,8 @@ canonical grades and the Linear record.*
 |---|---|---|
 | Unsigned candidate | `build/images/t433-unsigned.dat` | in `build/payloads/t433-manifest.json` |
 | Signed data | `build/images/t433-signed-data.bin` | in `build/payloads/t433-manifest.json` |
-| Swap phase-1 binary | `build/payloads/t433_swap_p1.bin` | `0a25584dc38c7af9c4775746c055e11b48caf7edb4b7f291c08aa197517a55ee` (448 B) |
-| Swap phase-2 binary | `build/payloads/t433_swap_p2.bin` | `ca8d7919c090ae3cadf5c7c12ae6708c1f9d86930f96723e3d7bea8b4e68ebd9` (420 B) |
+| Swap phase-1 binary | `build/payloads/t433_swap_p1.bin` | `60abdfb69bb9903ca1583f34f0509b2b9830aa12895a4419e02b7f65af8e33ed` (472 B) |
+| Swap phase-2 binary | `build/payloads/t433_swap_p2.bin` | `0ef5affb60ae18c47a4582d63ce3ca0b3708c4f7153be543a1fd8350322ec91b` (456 B) |
 | Swap source (quarantined image) | `build/payloads/t433_swap_code-OVERSIZE.bin` | `cddd9610e63763c8709323627fee2698b70889f63a31091710c14a08f269001c` (688 B) |
 | Candidate builder | `scripts/patches/t433_candidate_build.py` | — |
 | Swap builder | `scripts/patches/t433_swap_build.py` | — |

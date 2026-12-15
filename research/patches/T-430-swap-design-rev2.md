@@ -279,9 +279,11 @@ split below):
 
 ```
 1  Counter guard (n==2 no-op, before cpsid) + CPSR save + cpsid i,f
-2  Pre-checks (§4.4): TTBR0/TTBCR/DACR full-word, L1[idx] full-word,
-   bound checks, length equality (the payload's 451 B span gate; the 294 B DER length is a HOST-side check per the §4.4 split), low-12 invariants,
-   span-straddle + kernel-span checks. Any mismatch → refusal, NO table write.
+2  Pre-checks (§4.4): L1[idx] full-word (in-payload, live),
+    bound checks, length equality (the payload's 451 B span gate; the 294 B DER length is a HOST-side check per the §4.4 split), low-12 invariants,
+    span-straddle + kernel-span checks. (TTBR0/TTBCR/DACR and the
+    stock-byte check are re-scoped to the driver-side pre-arm per
+    §4.4 Appendix C — not payload-enforced.) Any mismatch → refusal, NO table write.
 3  Record original L1[idx] word in the output area.
 4  STR remap (0x<idx>15406) via self-map → DCCMVAU (descriptor line, PoU)
    → DSB (SY) → TLBIMVA section MVA (idx<<20) → DSB → ISB.
@@ -367,7 +369,7 @@ hook lives in RAM, cleared by reboot).
 | **S3** — dies after restore-verify of copy A, before copy B remap | Copy A = owner PEM (RAM-only); copy B = stock; L1 fully stock | Power-off clears copy A → stock restored from NAND on the next verify regardless | **Power cycle.** Same as S2. (A is always R40, §4.5 pin — the "next verify would read the page-cache owner copy" branch is therefore always-true if no power cycle were taken; but the session is dead, so this branch is moot; the design does not rely on it.) |
 | **S4** — dies after copy B's write + clean, before its restore | Both copies = owner PEM; one section still RW | Same as S1/S2: L1 rebuilt, RAM cleared, stock back | **Power cycle.** The complete-but-unrestored swap never persists. |
 | **S5** — dies after both restores, before the post-swap re-read / verify | Both copies = owner PEM; L1 fully stock; left fully-armed for the owner to start the menu verify | RAM holds the owner key **until** a power cycle — the only **fully-armed** state (S3 also holds the owner PEM pre-power-cycle, with the hook already restored — identical recovery), and it is cleared by any power cycle (the SetupMenu fail state carries no power-off instruction; powering off is the owner's recovery, not a forced step) | **Power cycle** if the window is abandoned; **or** the owner proceeds immediately to the menu verify + CANCEL (§4.6) while the sitting continues. Either way no flash was written. |
-| **S6a** — dies **between the phases** (phase-1 PoC-clean with the remap live; the hook restored; phase-2 never ran) | Normal operation + CPU0's view of the Linux window RW (inert — the APP never writes the Linux window); the written copies hold the owner PEM in RAM, evictable by Linux at any time (the T-429 semantics) | The L1 table is RAM → rebuilt from flash on the next boot; RAM clears → the stock key refills from NAND | **Power cycle** (or battery pull). No flash written; nothing armed. If the inter-round gap exceeds the plan's bound, the sitting's stop discipline applies (abort; the window-missed grade) |
+| **S6a** — dies **between the phases** (phase-1 PoC-clean with the remap live; the hook restored; phase-2 never ran) | Normal operation with CPU0's view of one 1 MiB section as PL1 RW (the inter-phase state's CPU0-RW exposure is **UNMEASURED** — inertness beyond "the APP never writes the Linux window" is stated as a bounded unknown, not a proof: the APP writes nowhere on this path, but no cited map proves it cannot touch the section mid-gap); the written copies hold the owner PEM in RAM, evictable by Linux at any time (the T-429 semantics) | The L1 table is RAM → rebuilt from flash on the next boot; RAM clears → the stock key refills from NAND | **Power cycle** (or battery pull). No flash written; nothing armed. The recovery and the no-flash claims stand; the inertness claim does not. If the inter-round gap exceeds the plan's bound, the sitting's stop discipline applies (abort; the window-missed grade) |
 | **S6** — dies during the owner menu verify (after the swap completed) | Verify in flight; fail → `BrokenFW!` at the SetupMenu state (no flash); pass → the eStage=2 screen is reached (sitting 1: CANCEL per §4.6; the install is **never** offered — "proceed to install" is **sitting-2-only**) | Same RAM-only undo | **Sitting 1: power cycle** (the S6 fail = the post-swap `BrokenFW`, the O-BROKENFW row; the S6 pass = power off after CANCEL). No partial flash exists by construction (verify precedes the version compare and the engine; T-428 A2a). |
 
 The S1/S2/S4 "section left RW" is **not** a persistent hazard: the
@@ -777,15 +779,31 @@ everything" replacement). **Any mismatch in the authoritative check
    Both are invariants of the derived geometry (T-429 V4), not
    coincidences; they held live as `00/1b` and `3e/59` (low-8-bit
    projections).
-2. **Target-byte check:** first 26 B of each span == the PEM header
-   (`-----BEGIN PUBLIC KEY-----`), byte 26 == `0x0A`, bytes 27–58
-   match the expected SPKI base64 prefix; the full 451 B hash == the
-   **stock** `51527686…` (proves it is Fujifilm's key about to be
-   replaced, not stale HEAP or OTHER bytes).
+2. **Target-byte check (RE-SCOPED, T-433 Appendix C — driver-side
+   advisory).** The payload implements **no in-payload PEM-header
+   compare** (the 472 B span budget admits the §3.1 sequence with the
+   load-bearing gates; the header + full-hash compare does not fit —
+   T-433 validator F4). The stock identity is instead established by
+   the **driver's advisory pre-arm round** (the proven read vehicle
+   reads the 451 B span before arming and compares it against the
+   stock `51527686…` + the PEM-header bytes): a mismatch is an
+   advisory REFUSAL before phase-1 is ever armed. The payload's own
+   authoritative set (below) is what *gates the remap*; the byte
+   identity is established pre-arm (seconds earlier, same boot) and
+   the TOCTOU window is bounded by the payload's low-12 + L1
+   full-word checks. (Validator: this re-scope is the T-433 F4
+   resolution — the full set was costed at +80 B against a span with
+   zero free bytes.)
 3. **Descriptor check:** `L1[idx] == (idx<<20)|0x1D406` **full word**
-   (base included) for each copy's `idx`; `TTBR0==0x3F00404A` whole-word,
-   `TTBCR==0x21`, `DACR==1`, L2 leaf `0x3F005415`. Any mismatch ⇒ no
-   swap.
+   (base included) for each copy's `idx` — **in-payload, live**
+   (the payload compares the LIVE word it reads, not a driver echo).
+   **TTBR0/TTBCR/DACR (RE-SCOPED, Appendix C):** the payload performs
+   **no CP15 MRC reads** (same span budget). They are **not payload-
+   enforced** — bounded removal, recorded plainly: the L1 full-word
+   check subsumes the table base (`0x3F004000` reachability), and the
+   R0 gate's host-side full-window dump (the T-422 table discipline)
+   retains the descriptor pins. L2 leaf `0x3F005415` is likewise
+   host-side (R0), not payload. Any mismatch ⇒ no swap.
 4. **Bound checks:** each `[hit,hit+451)` lies within its section and
    within `[0x78000000,0x7FC00000)`; **kernel-span abort**: either copy
    in `[0x78000000,0x78400000)` ⇒ abort; **span-straddle abort**:
@@ -797,9 +815,10 @@ everything" replacement). **Any mismatch in the authoritative check
    mismatch ⇒ regenerate the keypair; a 450/452 B key is never built).
    *In-payload (pre-write refusal):* the payload compares
    `len_owner == 451` only (it holds the PEM, not the DER — it cannot
-   know 294) and the stock hash; any mismatch ⇒ abort before any
-   remap. The 294 B half is a host/validator duty, the 451 B half is
-   enforced twice (host + payload).
+   know 294); any mismatch ⇒ abort before any remap. The stock-hash
+   half is the driver-side pre-arm duty (item 2, re-scoped). The 294 B
+   half is a host/validator duty, the 451 B half is enforced twice
+   (host + payload).
 
 ### 4.5 Swap legs (per copy, sequential — order pinned, two-phase per §3.1)
 
@@ -1584,3 +1603,23 @@ preserved as the STOP record, not edited.
 | Two-phase variance | **§3.1 split at the PoC-clean boundary:** phase-1 = steps 1-6 (guard, CPSR, pre-checks, record, one-bit remap, maintenance, 451 B write, PoC clean); phase-2 = steps 7-9 (memcmp, bit-exact restore + maintenance + verify, CPSR restore + tail-call). Per-copy legs ordered **R40-P1, R40-P2, R60-P1, R60-P2**; **every phase-2 refusal after a passed live-check restores first, then refuses (F0/F1); a failed live-check refuses without any write.** Measured: **448 B + 420 B**, each within `[0x40E4EF10,0x40E4F0E8)` | §3.1, §4.5 | **Sequence shape only** — the gates, orderings and recoveries are unchanged |
 | Two-phase variance | **Inter-phase state stated plainly:** the hook restored per round; the L1 remap live across the seconds-wide inter-round gap (inert — CPU0's view of the window is RW; the APP never writes there); the copies evictable in the gap (T-429); an in-gap eviction fails the phase-2 memcmp → the F0 restore + window-missed grade | §3.1 variance box, §3.3 S6a (new row) | **New failure mode only** — its recovery (power cycle) is the established one |
 | Two-phase variance | **Header verdict + §0 re-stated** (the one-shot → the two-phase shape); the garbled "third revision" fragment repaired | Header, §0 | **Prose only** |
+
+### Fix pass (2026-12-15, validator F1–F7, T-433 RE-VALIDATION)
+
+**Invariant honored:** no finding's fix changes the validated
+descriptor, the leg order, O1/O2/O3's grades, or the recovery story;
+the in-payload record (F4) restores payload-honesty. The gates now
+**execute the real instruction stream** (a class implementation —
+capstone decodes, the gates' own stepping executes; the hand-model is
+retired as evidence and kept only as a secondary check).
+
+| # | Fix | Location | Substance |
+|---|---|---|---|
+| F1 | **Low-12 compare repaired** (`0x33E` vs the AND result, not vs `0xFFF`): P1 R60 no longer refuses outright (the byte defect that made R60 every-time E1) | `t433_swap_p1.s` | **Byte fix** |
+| F2 | **r0-clobber repaired:** the write loop destroys REQ base in r0; the clean now recovers PA arithmetically (`PA+451 − 451`) instead of reloading via the clobbered base (the F2 spin class eliminated) | `t433_swap_p1.s` | **Byte fix** |
+| F3 | **OUT/REQ overlap removed:** the PEM is split (336 B PLACE + 115 B OUT spare) and the REQ narrowed to a 32 B header in the HDR gap — no pre-write store lands in the PEM span | `t433_swap_p1.s`, `t433_swap_p2.s`, driver | **Byte + layout fix** |
+| F4 | **§4.4 re-scoped (design amendment, lead's variance):** the TTBR0/TTBCR/DACR + stock-byte checks move to the driver-side pre-arm (they cost +80 B against a span with zero free bytes — the full set was costed and cannot fit with the §3.1 sequence); the in-payload authoritative set is magic/len/low-12/bounds/straddle/L1 full-word (live); the **L1 original is payload-recorded** (OUT+0x34) and phase-2 restores from it — the L1 gate is no longer driver-tautological | §4.4 items 2–3/5, §3.1 step 2 (design); `t433_swap_p1.s` (record), `t433_swap_p2.s` (restore from record) | **Amendment + byte fix** |
+| F5 | **O1 implemented exactly** (§4.2): low-12 provisional → R-final context decides (fragment-continuity vs page/heap surroundings; malloc-header + zero-run; indeterminate ⇒ OTHER; HEAP counts toward ≤4 but satisfies nothing; window-range check makes low-byte-only input fail) | driver `classify_hits` | **Implementation** |
+| F6 | **Cross-check two-directional + fail-closed:** candidate-vs-OWNER must PASS and candidate-vs-STOCK must FAIL; any missing input (final, owner key, stock PEM) is a refusal, never a skip; the go line prints only after both directions | `t433_candidate_build.py` `cmd_verify` | **Tooling fix** |
+| F7 | **`real_run` wired through `run_round`** (the per-round hook restore the design assumes IS the path that runs); **S6a reworded** (inertness → UNMEASURED exposure, bounded unknown; the recovery/no-flash claims stand) | driver `real_run`; §3.3 S6a | **Wiring + honesty** |
+| Quarantine | **Preserved** (the oversize binary + the STOP record — the history is not to be cleaned up) | manifest | **Preserved** |

@@ -370,14 +370,24 @@ def cmd_splice(v_path):
 
 
 def cmd_verify(pubkey_path):
-    """The sitting-1 go gate: re-run the camera's own check (design §6.2)."""
+    """The sitting-1 go gate: re-run the camera's own check (design §6.2).
+
+    TWO-DIRECTIONAL and fail-closed (validator F6): the candidate
+    (owner-signed) verified against the OWNER key must PASS, AND the
+    same candidate verified against the STOCK key must FAIL. Any
+    missing input (final candidate, owner key, stock PEM) is a
+    REFUSAL, never a skip."""
     if not os.path.isfile(OUT_FINAL):
-        print(f"T433 VERIFY FAIL: final candidate {OUT_FINAL} absent — run splice first (fail-closed)")
+        print(f"T433 VERIFY REFUSED: final candidate {OUT_FINAL} absent — run splice first (fail-closed)")
         return 3
     if not os.path.isfile(pubkey_path):
-        print(f"T433 VERIFY FAIL: owner public key {pubkey_path} absent (fail-closed)")
+        print(f"T433 VERIFY REFUSED: owner public key {pubkey_path} absent (fail-closed)")
         return 3
     _check(os.path.getsize(pubkey_path) > 0, "owner public key is empty")
+    stock_pem_path = os.path.join(REPO, "firmware", "extracted", "2.00", "linux-rootfs.unpacked", "etc", ".bpub.pem")
+    if not os.path.isfile(stock_pem_path):
+        print(f"T433 VERIFY REFUSED: stock public key {stock_pem_path} absent (fail-closed — no skip)")
+        return 3
     data = open(OUT_FINAL, "rb").read()
     sd, T = signed_data(data)
     V = bytes(data[T:T + 0x100])
@@ -385,27 +395,15 @@ def cmd_verify(pubkey_path):
         f.write(sd)
     with open(OUT_V, "wb") as f:
         f.write(V)
+    # Direction 1: candidate (owner-signed) vs OWNER key must PASS.
     rc, out = openssl_verify(pubkey_path, OUT_SIGNED_DATA, OUT_V)
     positive = (rc == 0 and "Verified OK" in out)
-    # Cross-check vs the STOCK key must FAIL (the anchor is the stock key).
-    stock_pem = None
-    stock_pem_path = os.path.join(REPO, "firmware", "extracted", "2.00", "linux-rootfs.unpacked", "etc", ".bpub.pem")
-    cross = "skipped (stock PEM not in the held tree)"
-    if os.path.isfile(stock_pem_path):
-        _, stock_sd = signed_data(open(STOCK, "rb").read())
-        _, stock_T = signed_data(open(STOCK, "rb").read())
-        stock_data = open(STOCK, "rb").read()
-        stock_V = bytes(stock_data[stock_T:stock_T + 0x100])
-        with open("build/images/t433-stock-V.bin", "wb") as f:
-            f.write(stock_V)
-        with open("build/images/t433-stock-signed.bin", "wb") as f:
-            f.write(stock_sd)
-        rc2, out2 = openssl_verify(pubkey_path, "build/images/t433-stock-signed.bin", "build/images/t433-stock-V.bin")
-        cross_fail = rc2 != 0
-        cross = f"stock-key cross-check fails as required (rc={rc2})" if cross_fail else "CROSS-CHECK FAILED: stock verifies vs owner key!"
-        positive = positive and cross_fail
-    print(f"verify rc={rc} out={out!r} cross={cross}")
-    if positive:
+    # Direction 2: the SAME candidate vs the STOCK key must FAIL.
+    rc2, out2 = openssl_verify(stock_pem_path, OUT_SIGNED_DATA, OUT_V)
+    cross_fail = (rc2 != 0)
+    print(f"verify vs OWNER key: rc={rc} out={out!r}")
+    print(f"verify vs STOCK key: rc={rc2} (must be nonzero)")
+    if positive and cross_fail:
         print(GO_GATE_TEXT)
         return 0
     print("T433 VERIFY FAIL (fail-closed)")
