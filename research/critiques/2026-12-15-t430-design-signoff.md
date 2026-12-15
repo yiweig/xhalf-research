@@ -294,3 +294,188 @@ outcome its table predicts. That is the whole of the EDITS REQUIRED.
 *Critique only. The lead answers each point in writing; unresolved points
 travel to the owner with the package. No plan rewritten, nothing sent to
 the camera, no other agent's files touched.*
+
+---
+
+## Re-review — the corrected design @ `8d2b7a2` + T-430b @ `6f02b01`
+
+**Date:** 2026-12-15. **Artifact:** `research/patches/T-430-swap-design-rev2.md`
+@ `8d2b7a2` (lead's §9 corrections on the patch-engineer's option-(b)
+revision @ `0e003c7`). **Validation:** `research/validation/T-430b.md`
+@ `6f02b01` (118/121 with 3 defect reproductions → corrected; harness
+re-run **121/121**, re-run by this critic: 121/121 PASS, rc 0; the original
+T-430 harness at 125/129 is token-only per T-430b §7, substance rechecked
+there). **This critique's original verdict above stands as the record of
+the Rev 2 text @ `9c4b28f`; this appended section is the re-sign-off.**
+
+**Verdict: SIGNED OFF.** Every finding of the original critique is
+addressed in the corrected text — F1 (blocking) with the mechanism, the
+outcome table, and the procedure all sound; F2–F5 each applied; F6–F10
+confirmed applied by T-430b §7 and spot-verified here. The T-430b
+citation defects (wrong handler, wrong dialog, 451/294 leftovers) are
+corrected in the operative text and the harness is green. Three
+non-blocking citation-hygiene leftovers remain in explanatory prose (N1–N3
+below): they change no gate, recovery, or outcome grading — T-430b itself
+graded the post-swap hedge harmless (same benign recovery) — and the lead
+should fix them opportunistically at the next Tier-0 touch without a new
+validation cycle. **The design may go to the owner for his Tier-3 review.**
+What his approval would authorize is the Tier-1 build chain only; the
+live session still needs its own Tier-3 go with pinned hashes (including
+the candidate's), per Q5 below.
+
+### 1. F1 (blocking) — ADDRESSED, mechanism CONFIRMED
+
+Option (b) is now explicit and is the only candidate path in the session
+(§4.1, lines 396–545; §4.6, §4.7):
+
+- **Owner-signed container as `D:\FPUPDATE.DAT` from the start** (§4.1.1
+  step 1, lines 415–422): pinned hash = the Tier-3 go's pin, candidate
+  version 2.00.07, "No other company file is on the card (the stock file
+  is not present — see §8: a stock file on the card would invert the
+  outcome)". The inversion is now excluded by construction, not just by
+  grading.
+- **Copy-before-verify basis** (§4.1.2, lines 467–476): SetupMenu copy
+  `0x40498E98` before verify `0x40498EA8 → 0x40583FC0`, T-430b R1(a)
+  re-derived with own A32 decoder + capstone (10/10 agree) and mutants
+  biting. Dual-handler note present (boot `0x405AE058/0x405AE068` is not
+  this session's entry).
+- **Key resident before the refused RSA** (§4.1.2, lines 477–502): core
+  order header → version → hash → **key loader `0x7538C`** → RSA
+  `0x75540`; header/hash pass on the owner container (§6.2-preserved
+  fields), so `fopen/fread` through `generic_file_read_iter` populates
+  R40 (page-first) and R60 (fragment refill) *before* the RSA failure.
+  T-430b R1(a) CONFIRMED; the refused priming loads both copies exactly
+  as the OlderVer priming did.
+- **Stay-on at the expected `BrokenFW!`** (§4.1.1 step 3, lines 429–449):
+  dismiss + back out; powering off voids the priming and is the defined
+  abort; basis stated (SetupMenu fail branch returns at `0x404992E8`,
+  log/UI-only call set, no engine/reboot/power-off — T-430b R1(b) wide
+  census on the SetupMenu path). Step 4 (lines 450–460): `BrokenFW` at
+  the SetupMenu screen is the EXPECTED O-PRIME outcome, not an abort;
+  the abort list is narrowed to other outcomes (pass/confirm, OlderVer,
+  Copy Failed, BtTimeout, install-offer, power-state, hash mismatch).
+- **Same-file same-sitting second attempt** (§4.1.2 lines 503–513;
+  §4.6 lines 747–763): re-enter the menu, the same pinned file is
+  re-copied and re-verified against the swapped key. The
+  dismiss-and-back-out micro-procedure is honestly disclosed as
+  bench-verified, not code-proven (T-430b R1(c) INCONCLUSIVE on the
+  keypress detail; T-420 OlderVer precedent supports it) — carried as a
+  Tier-1/first-live-step duty, not hidden.
+- **Hot-swap refused on the owner's procedure-change reasoning**
+  (§4.1.3, lines 515–545): card-door/power-cut risk per T-420 §4.1, the
+  offline-undecidable card-door question stated as the reason to refuse
+  rather than bound, plus timing/machinery costs. T-430b R1(d) CONFIRMED.
+
+**Outcome table candidate-aware, inversion closed:** O-PRIME (priming
+`BrokenFW!`, expected, stay on), O-SEEN (four-part: pinned hash +
+verify-pass as a distinct event + version-pass + confirm — a pass of any
+other file is explicitly not O-SEEN), O-OLDERVER (always anomaly),
+O-BROKENFW (post-swap, distinct from O-PRIME, power cycle), O-REF
+(pinned hash, `BrokenFW!` dialog). T-430b R2 modelled the grading
+function over coherent worlds with address/base mutants (dropping the
+pinned-hash or version-pass requirement is caught) — no world yields
+O-SEEN with the wrong file. The §4.6 three-events split (verify /
+version / confirm, lines 754–763) and the literally-cardless §4.7
+(lines 790–827, F7 estimate-vs-bound sentence present) are correct.
+
+### 2. F2–F5 (should-fixes) — each ADDRESSED
+
+- **F2:** §8 is candidate-aware in every verify row (O-PRIME/O-SEEN/
+  O-REF/O-OLDERVER/O-BROKENFW each name the pinned hash); scan/gate rows
+  sit under the session-wide same-file invariant (§4.1). T-430b R2 noted
+  the Appendix's "every row names the candidate" as literal
+  overstatement for scan rows — wording, not a misread path (no scan row
+  is satisfiable by the wrong file), and I agree.
+- **F3:** operational decision rule at §4.2 lines 593–627 — low-12
+  provisional (0x33E → FRAGMENT; 0x000 → PAGE/HEAP), R-final context
+  decides (FRAGMENT = fragment-continuity; PAGE = page surroundings, no
+  malloc header, no 1 MiB-zero-run, page-base read holds; HEAP = heap
+  surroundings; indeterminate ⇒ OTHER, never defaulted to PAGE); HEAP
+  counts toward ≤4 but satisfies nothing. T-430b R5 formalised the
+  96-combo truth table (every combo maps to exactly one label) with
+  default-to-PAGE mutants caught. One builder observation carried
+  (T-430b §6(i)): the zero-run half wants following-page context beyond
+  ±256 B — pageBase + malloc-header already discriminate; the builder
+  must harvest enough context. Fail-closed throughout.
+- **F4:** §4.4 lines 671–714 — advisory (pre-GO, never authorizes) vs
+  authoritative (in-payload, governs), disagreement rule stated; host
+  gate 451+294 vs in-payload 451 + stock-hash only. The §3.1/§6.1
+  leftovers that T-430b flagged (`R6-SPLIT-COMPLETE`) are aligned by
+  `8d2b7a2` (verified in the diff: §3.1 step 2 now says "the 294 B DER
+  length is a HOST-side check per the §4.4 split"; §6.1 now says the
+  payload enforces the 451 B span gate live, 294 B host-side).
+- **F5:** §4.5 pins R40 → R60 with reason (direct source first); S3's
+  parenthetical is now always-true as written. T-430b's page-residency
+  elision note is accepted as compression (session dead, not relied on).
+
+### 3. T-430b citation corrections — verified in the `8d2b7a2` diff
+
+SetupMenu citations throughout the operative text: §4.1.1 step 3
+(`0x40498E98` copy, `0x40498EA8` verify, `BrokenFW!` state `0x40498F00`,
+return `0x404992E8`, dual-handler note lines 440–446); §4.1.2 staging
+chain; §8 O-PRIME/O-REF/O-BROKENFW patterns; §10.1 priming row (line
+1125); S6 row (`BrokenFW!` at the SetupMenu state, post-swap
+distinction). Priming-vs-post-swap `BrokenFW` distinction stated in the
+rows themselves (O-PRIME: stay on; O-BROKENFW: power cycle). The dead
+`§12.9` cross-reference now reads "see §12 (the handoff's named
+targets)". Harness re-run by this critic: **121/121 PASS**.
+
+### 4. R4 owner-facing discipline — stated plainly enough
+
+§4.1.1 step 3 + O-PRIME: the owner *dismisses the dialog and backs out;
+powering off would void the priming; the camera stays on because the
+fail branch returns*. Step 4 makes the expected dialog non-abort in so
+many words. The one limit (T-430b blind spot 3): the exact on-screen
+wording of the SetupMenu `BrokenFW` state is not in held plaintext —
+but the owner has seen `BrokenFW` live (X115), so the expected outcome
+is recognizable, and the Tier-1/first-live-step plan carries confirming
+the exact rendering and the dismiss keypresses. That is enough for the
+owner to act on at the camera; it is not a sign-off blocker.
+
+### 5. Residual notes (non-blocking; no revalidation needed)
+
+- **N1 (§0, line 65):** the §0 summary still names the boot dialog
+  ("Check FW file FAILED" / "Please turn OFF camera") as the
+  missed-window outcome, while the operative rows (§8) correctly name
+  the SetupMenu `BrokenFW!`. Same benign recovery; summary wording only.
+- **N2 (§4.6, lines 753, 770–775):** the menu-verify leg names
+  `FUN_405AE02C` (the boot handler) for the re-copy, and the torn-key
+  paragraph traces the boot fail branch's strings. Mechanism identical
+  on both handlers (T-430b R1(a)/(b)); §4.1.2 carries the correct
+  SetupMenu citation. One-word hygiene at the next Tier-0 touch.
+- **N3 (§1.2, line 117):** the foundation table's boot-handler wording
+  is correct *as a T-429 V5 fact* and not a menu claim — no change
+  needed; listed only so the three occurrences are not conflated.
+
+None of N1–N3 changes a gate, a recovery, or a grading; the lead should
+fix N1/N2 opportunistically and record the fix, without a fresh
+validation cycle (the validator has already confirmed both handlers are
+order-identical and both fail paths return without flash).
+
+### 6. Package readiness (Q5) — READY for the owner's Tier-3 review
+
+Everything he needs is on the record: the validated foundation (T-428
+NONE FOUND bounded @ `51c1805`; T-429 both-copies + benign fail @
+`d6cc85b`; T-430 D1–D11 @ `024c94b` with the F1-touch regression in
+T-430b R7); the write-path risk class (§3, untouched — descriptor,
+sequential discipline, S0–S6, power-off undo); the recovery story (§0.1
+up front, §7 confirmed, power-cycle-first ordering intact); the
+candidate-aware outcome table (§8, inversion closed); the bounded
+residuals (§9 R1–R6 — R1's optional offline writer check remains the
+lead's Tier-0 filler decision, not a design gate, per the original Q4);
+and the blind spots stated as blind spots (§12 target 9, §13, T-430b
+§11: no payload bytes yet; no live SMP read; no swap-boot full PAs;
+eviction bounded not predicted; dismiss keypresses bench-verified).
+
+What his approval would authorize: **the Tier-1 build chain** (swap
+payload with O1 full-PA + pattern-class reporting, class-byte layout
+within the layout-B budget with fail-closed cap overflow per F9, and the
+owner-signed container built per §6 — T-430 deciding no mod content, F8)
+and its fresh validation. What it would **not** authorize: any live
+step. The live session needs its own Tier-3 go pinning the payload,
+driver, and candidate hashes, plus the day-of attestation with him at
+the camera — exactly as the design states.
+
+*Re-review only. The lead owns canonical grades and the Linear record;
+unresolved points (N1–N3) travel with the package as fixed-and-recorded
+hygiene, not as open design questions.*
