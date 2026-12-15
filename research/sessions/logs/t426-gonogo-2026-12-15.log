@@ -1,0 +1,24 @@
+GONOGO/DOUBLEREAD legs (the T-422 driver's own static legs, round indices 3 and 4)
+attestation: OWNER day-of 2026-12-15: 'ready. camera is plugged in'; stock FPUPDATE.DAT 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68 on the card through the session; no .brn/firmware* of any name; EnablePTPAP.txt at the root; primed on this power-on, never powered off; owner at camera; fresh go 2026-12-14 per-phase pins; the sweep aborted host-side (nothing armed, hook verified restored via the R0-2 PASS, camera responsive) and the owner directed the GONOGO leg to proceed per the critic's F2(c) abort handling
+pinned driver: /Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t422_session_driver.py sha=453f54a347252090b5c22c6ff5e29bd9069e6a312fd0cc1479b296a47478604f
+reconnect: the T-426 composed sitting: open a session (GONOGO/DOUBLEREAD)
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/3)
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 20 enumerated card objects (best-effort: the PTP listing is format-filtered)
+R3: wrote image 416B + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R3: CAPTURED 21B status=1 sha=8d931ebefa759140... duration=0.031s
+GONOGO RECORD: {"start": 1797347571.604054, "end": 1797347571.635363, "duration": 0.03130912780761719, "status": 1, "count": 21, "sentinel": "00000000", "hook_restore": "PASS"}
+GONOGO DATA (21B): 00000000000000000000000001094a6291d09226a2
+R4: wrote image 416B + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R4: CAPTURED 21B status=1 sha=8d931ebefa759140... duration=0.024s
+DOUBLEREAD RECORD: {"start": 1797347571.635493, "end": 1797347571.659285, "duration": 0.023792028427124023, "status": 1, "count": 21, "sentinel": "00000000", "hook_restore": "PASS"}
+DOUBLEREAD DATA (21B): 00000000000000000000000001094a6291d09226a2
+GONOGO+DOUBLEREAD COMPLETE: the six-address leg + the stability repeat; hook restored every round

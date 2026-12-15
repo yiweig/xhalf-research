@@ -1,0 +1,36 @@
+reconnect: the T-424 key-swap read session: open a session
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/3)
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 20 enumerated card objects (best-effort: the PTP listing is format-filtered)
+Traceback (most recent call last):
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t424_session_driver.py", line 374, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t424_session_driver.py", line 360, in main
+    rec, data, ab = run_sweep_round(link, io, mod, guarded_at, code, req_parts, base, chosen, i+1)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t424_session_driver.py", line 172, in run_sweep_round
+    if not rewrite_req(link, hdr, der, b64): print_fn(f"R{ri} REQ write failed"); return None, None, True
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t424_session_driver.py", line 124, in rewrite_req
+    return wr_data(link, HDR_OFF, hdr) and wr_data(link, DER_OFF, der) and wr_data(link, B64_OFF, b64)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t424_session_driver.py", line 109, in wr_data
+    if not wr(link, off+i, words): return False
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t424_session_driver.py", line 96, in wr
+    code_, _ = link.write16(off, list(words)); return code_ == OK
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 2598, in write16
+    return self._op(lambda p: p.write16(offset, list(words)), f"write16 {offset:#06x}")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 2580, in _op
+    return fn(self._p)
+           ^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 2598, in <lambda>
+    return self._op(lambda p: p.write16(offset, list(words)), f"write16 {offset:#06x}")
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-write.py", line 89, in write16
+    assert len(words) == 4
+           ^^^^^^^^^^^^^^^
+AssertionError
