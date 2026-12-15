@@ -439,6 +439,14 @@ scan evidence already harvested. The swap proceeds **only** on a GO
 > candidate by construction (any content doubt about the install leg
 > is deferred to sitting 2, whose go pins the *content* as an install
 > decision, §4.8).
+>
+> **Sitting-1 go gate (the critic's F5, distinct from the
+> flash-readiness statement above):** before the sitting-1 go is
+> issued, the built candidate must pass the **§6.2 offline verify** —
+> its signature `V` checked against the owner's public key by the same
+> RSA path the camera runs — so the sitting never starts with an
+> unverified candidate. Flash-readiness remains the sitting-2 gate it
+> is stated to be above.
 
 #### 4.1.1 Priming sequence (same power-on)
 
@@ -1197,11 +1205,13 @@ power cycle unless the camera is wedged.
 | O-NOGO | **NO-GO** (go rule unsatisfied) | §4.3 leg reads cleanly but bit 6 = 0 on either core, or non-shareable/non-cacheable target, or AMBIGUOUS/FAULT | Coherence cannot be asserted | **Abort; no remap.** The sitting ends; the swap decision waits for P2 or a future boot. No write. |
 | O-SEEN | **Swap seen (working) — candidate-pinned (sitting 1)** | Both restores verify; §4.6 re-read `memcmp` exact on both copies; menu verify of the **pinned owner-signed hash** **passes** (verify event, not the confirm); version gate then **passes** (`2.00.07 > 2.00.06`) → **the confirm screen REACHED** (eStage=2, `VerMsgDrawer 0x4058E69C`) **+ CANCEL executed on that screen (the write-free chain, eStage→6) + power off**. **The four-part requirement: pinned hash + verify-pass + version-pass + the confirm screen REACHED. The confirm/install is NO LONGER part of O-SEEN** — a pass of any other file is **not** O-SEEN | **The dry run succeeded; no install occurred.** Power off; the owner key died with the RAM. Sitting-2 go is informed by this result (§4.8). |
 | O-CANCEL | **Cancel executed (write-free, staged file left)** | CANCEL pressed at eStage=2 → `0xF1000035 → 0x40498D78 → 0xF6000033 → 0x40498CD8` → `CancelDrawer 0x4058F9FC`, state eStage=6, return `0x404992E8`; closure contains zero engine/NAND/RTC/file-write targets; **`H:\FW_TEMP.DAT` left on the card, unchanged/undeleted** (CONFIRMED, T-431 §4) | The cancel committed nothing; power-off clean | Back out, power off (the sitting-1 terminus). |
-| O-FORBID | **Forbidden press: OK at eStage=2, or Cancel/Return at eStage=1** | (a) OK at eStage=2 advances to eStage=3 (out of sitting-1 scope); (b) Cancel/Return at eStage=1 routes `0x40452664` → **conditional `B:\USER_RES\*.BIN` writes** (T-431 §4.4) | (a) Procedure violation (no write yet — undo by CANCEL); (b) settings-file write occurred (not flash/engine, but not write-free) | (a) **CANCEL immediately** (the write-free chain from eStage=3), power off, **report the violation**. (b) Note the write in the log; the sitting's "write-free" claim is void for that leg — consult the validator before any install go. |
-| O-VIOL | **Install boundary crossed (sitting-1 defined violation)** | OK at eStage=3 → `0x404990E0 bl 0x40485D00` (the install/commit boundary) reached **in sitting 1** | The sitting's defining violation: the dry run installed (or attempted to install) under no install go | **STOP. Do not proceed.** Power off, report to the lead/owner immediately with the full log. The camera state is whatever the engine did — treat as a live incident, not a graded outcome. |
+| O-FORBID | **Forbidden press: OK at eStage=2, or Cancel/Return at eStage=1** | (a) OK at eStage=2 advances to eStage=3 (out of sitting-1 scope); (b) Cancel/Return at eStage=1 routes `0x40452664` → **conditional `B:\USER_RES\*.BIN` writes** (T-431 §4.4); **(c) RETURN at eStage=2/3 (the critic's F3): only CANCEL is the census-validated post-verify press — Return's callback (`0x4047CDEC`) was not mapped as write-free, so Return is a forbidden press; press CANCEL instead**; **(d) any additional press during the in-flight ~20 s staging/verify (the single OK at eStage=1 is the only press until the eStage=2 screen appears — a double-OK is an unmodeled state-body re-entry: stop, report)** | (a) Procedure violation (no write yet — undo by CANCEL); (b) settings-file write occurred (not flash/engine, but not write-free) | (a) **CANCEL immediately** (the write-free chain from eStage=3), power off, **report the violation**. (b) Note the write in the log; the sitting's "write-free" claim is void for that leg — consult the validator before any install go. |
+| O-VIOL | **Install boundary (SPLIT per the critic's F1: the recovery depends on whether the engine has FIRED)** | (a) The owner is ON the eStage=3 power-message screen with OK **not yet pressed** — the boundary is one press away, NOT crossed. (b) OK at eStage=3 **pressed** → `0x404990E0 bl 0x40485D00` (the install/commit engine, `0x405ADE18` at `0x40485E70`) has FIRED in sitting 1. | The sitting's **defined violation** (b only): the dry run crossed the install boundary under no install go. | **(a)** The §4.6 CANCEL route: **STOP. Do not proceed.** Do not press OK; press CANCEL (the same write-free chain from eStage=3), power off, report the violation. **(b) STOP. Do not proceed. DO NOT POWER OFF WHILE THE ENGINE RUNS — a mid-NAND-write cut is the one unrecoverable outcome (§6.4's headline: an interrupted flash leg can boot-loop recoverable by NONE of power cycle / battery pull / menu reflash / H13).** Let the camera reach its own terminal state — Done (eStage=5, the "wait PWR key" loop) or the fail drawer — then power off per the screen and **treat as a live incident, not a graded outcome** — report it immediately with the full log. **The dry-run candidate is the re-signed stock: a COMPLETED install is a stock reinstall (the installable content byte-identical to stock), recoverable via the §0.1 stock-menu route — the worst case is a benign reinstall, and the mid-write cut is the only way to make it unrecoverable.** |
 | O-REF | **Verify refusal (benign, candidate-pinned)** | §4.6 re-read **fails** with candidate = pinned owner hash (owner does not start the verify — abort), **or** the menu verify of the **pinned owner hash** returns nonzero → **`BrokenFW!` at the SetupMenu state** (the O-BROKENFW row's dialog; the boot-handler wording applies only to the boot/offer entry) | Swap missed the window (eviction / replacement / torn / stale-CPU1) or key wrong — **fail-closed, no flash write** (CONFIRMED, T-429 V5 on the fail path; T-430b R1(b) on the SetupMenu branch) | Power cycle; **no flash occurred**. Diagnose (which copy stale? length? coherence?) before any retry; re-prime first. |
 | O-OLDERVER | **OlderVer at verify step (always anomaly)** | Either attempt shows `OlderVer` (candidate `2.00.06` vs running `2.00.06`) | **Wrong file on the card** (stock, not the pinned owner hash): pre-swap OlderVer is impossible (the version gate is after a failing verify, §4.1); post-swap OlderVer means the candidate is not the pinned hash | **Abort; do not proceed.** Check the card's file hash; power cycle not needed (no write). |
-| O-BROKENFW | **BrokenFW POST-SWAP (candidate-pinned; distinct from the priming-time `BrokenFW` = O-PRIME)** | Menu shows `BrokenFW` for the pinned owner hash (verify-fail at the SetupMenu screen, version-correct candidate — T-402 X115 class). **The distinction: `BrokenFW` at the §4.1 priming step is the EXPECTED outcome (O-PRIME, stay on); `BrokenFW` at the §4.6 post-swap verify is this row (the anomaly, power cycle).** | Same benign meaning as O-REF at the other UI entry; no flash write | Power cycle; diagnose as O-REF. No flash occurred. |
+| O-GATEFAIL | **Post-swap version-gate failure, non-OlderVer (the critic's F2)** | The menu verify of the pinned owner hash PASSES, then the version gate fails with anything other than the OlderVer wording | A verify-pass makes this NOT O-REF (the swapped key was accepted); the gate's non-OlderVer refusal is an anomaly class the census did not enumerate | **Abort; do not proceed.** No flash write occurred (the T-431 interval is UI/state-only). Back out, power off, report the exact on-screen wording; the sitting grades verify-pass with the gate anomaly recorded. |
+| O-COPYFAIL | **The staging copy failed: Copy Failed / BtTimeout at any attempt (the critic's F2)** | The `vfsFileCopy` staging step fails or times out before any verify ran | The candidate never reached `H:\FW_TEMP.DAT` intact; the verify never ran; no flash write | **Abort; do not proceed.** No power cycle needed (no engine ran). Back out, power off; diagnose the card (the file's hash, the card's health) before any retry. |
+| O-BROKENFW | **BrokenFW POST-SWAP (candidate-pinned; distinct from the priming-time `BrokenFW` = O-PRIME)** | Menu shows `BrokenFW` for the pinned owner hash (verify-fail at the SetupMenu screen, version-correct candidate — T-402 X115 class). **The distinction: `BrokenFW` at the §4.1 priming step is the EXPECTED outcome (O-PRIME, stay on); `BrokenFW` at the §4.6 post-swap verify is this row (the anomaly, power cycle).** | Same benign meaning as O-REF at the other UI entry; no flash write | Power cycle; diagnose as O-REF. No flash occurred. **Precedence (the critic's F6): where a state could read as two rows, the more specific wins — the SetupMenu fail-screen state is O-BROKENFW; O-REF covers the §4.6 re-read failure and the non-screen refusal paths; the priming-time `BrokenFW` is O-PRIME (expected).** |
 | O-AB | **Abort (pre-write)** | Any authoritative §4.4 gate fails (low-12 mismatch, L1 full-word mismatch, stock-hash mismatch, kernel-span / straddle, owner PEM length ≠ 451) | No remap, no key write — by design | No write occurred; regenerate keypair or re-scan; power cycle not needed. |
 
 ### Failure-mode table (each with recovery; carried from T-417 §11 with T-430 deltas)
@@ -1389,9 +1399,11 @@ pass condition; a fail on any load-bearing target fails the design.
     address/base mutants (the T-431 M1–M8 family must still bite);
     the stage-1 divergence (`0x40452664` → `B:\USER_RES` writes) is
     correctly excluded from sitting 1 by the button discipline;
-    O-SEEN = confirm reached + CANCEL + power off (four-part, install
-    no longer part of O-SEEN); the eStage=3 OK = O-VIOL (defined
-    violation); sitting 2 is its own go with content pinned (§4.8).
+    O-SEEN = confirm reached + CANCEL + power off (the four-part core
+    plus the two closing requirements — six in full; install no longer
+    part of O-SEEN); the eStage=3 OK = O-VIOL (defined violation, with
+    the fired/not-fired recovery split); sitting 2 is its own go with
+    content pinned (§4.8).
 
 **Single best next experiment (offline, smallest):** independent
 validation of the split touch (new target 10: the eStage/cancel model
@@ -1480,10 +1492,12 @@ the §0/§10.1/§12/§13 sentences that name that flow). No foundation
 ## Appendix B — change log: owner's split (2026-12-15, T-432 / XHF-679)
 
 **Invariant honored:** the write path (§3), descriptor, O1/O2/O3
-mechanics, recovery story (§§0.1/§7) and §9 residuals are **untouched**
-except the rows the split necessarily touches (S6, the outcome table,
-the §4.6 ending, the new §4.8) plus the two N1/N2 hygiene words. The
-T-431 census is cited, not re-derived.
+mechanics and recovery story (§§0.1/§7) are **untouched** except the
+rows the split necessarily touches (S6, the outcome table, the §4.6
+ending, the new §4.8); §9's R1 grade is updated to writer-side CLOSED
+(its own row above — so "§9 untouched" would be false); the hygiene
+words applied are N1/N2/**N3** (three, not two). The T-431 census is
+cited, not re-derived.
 
 | # | Delta | Location | Substance vs validated D1–D11 |
 |---|---|---|---|
