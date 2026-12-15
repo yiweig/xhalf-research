@@ -26,7 +26,7 @@
   },
   "driver": {
     "path": "scripts/patches/t424_session_driver.py",
-    "sha256": "753daba43e059b12928e45ce915258e4feb9dfd3bbb959b341c7e6bceecf0522",
+    "sha256": "b73fb4173354b0c6bb6bfc2d5ca3720a3cf1ab0f7e6a797b1b351f24e64f7dfb",
     "sweep_leg": "chunks armed with split REQ (base/len) + 2-section host pair descriptors; REWRITE post-warm-up pre-arm + re-read before arm + HDR re-read after round; distinct E1/E2/E3 logging; resume advances by CHUNK; per-round log + 30s ceiling + restore-and-verify unchanged",
     "go_string": "OWNER-GO-T422-KEYSWAP-READ"
   },
@@ -38,5 +38,5 @@
     "sitting_est": "5-15 min incl. priming/R0/Rfinal/GONOGO/DOUBLEREAD",
     "host_timeout_min_s": 1800
   },
-  "gates": "scripts/patches/t424_gates.py (40 checks)"
+  "gates": "scripts/patches/t424_gates.py (46 checks = 40 T-426 + 2 both-object-writer + 4 X123 contract); X123 contract test scripts/patches/t427_contract_test.py (18 checks)"
 }

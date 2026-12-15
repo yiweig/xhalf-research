@@ -83,7 +83,7 @@ rewrite) passes status 1/count 3 with exact hit PAs.
 
 New artifact hashes (Tier 1, git-ignored bytes; nothing sent to any camera):
 payload `t424_sweep_code.bin` `468c6a1b…1594f` (456B); HDR `71ebc24a…`; DER
-`1bdfab9a…`; B64 `21c53cc2…`; driver `753daba4…`. Gates `t424_gates.py` **40/40**,
+`1bdfab9a…`; B64 `21c53cc2…`; driver `b73fb417…` (T-427 below). Gates `t424_gates.py` **46/46**,
 driver self-test **18/18**, driver simulate **4/4**; regressions T-422 **30/30**,
 T-417 **65/65**, T-420 **101/101**, T-422 driver **20/20** still green. Declared
 numbers re-confirmed: 62×2C, ~15 s sweep, ~5–15 min sitting, host timeout ≥1800 s.
@@ -93,3 +93,20 @@ Failure modes (unchanged class): a wrong payload byte can only lose the round
 recovery; no Linux/APP/flash write exists in this payload; the split-REQ layout
 adds only driver-side write-span surface, enforced by `wr()`. Recovery from any
 payload-side failure is power-cycle (hook cleared by reboot) — no H13 needed.
+
+**T-427 amendment (2026-12-15, Failure X123 @ XHF-673 — driver-only, payload
+unchanged `468c6a1b…` 456B):** the T-426 driver's first live sweep round crashed
+host-side at the round-start REQ write — `wr_data` emitted 2-word tail blocks and
+the real link (`sidc-write.py:89`) asserts exactly 4 words per `write16`. Fix:
+`wr_data` now uses full 4-word overlap blocks fully inside the SAME validated
+spans (HDR 40B at +0/+16/+24, DER 24B at +0/+8, B64 32B at +0/+16), no forward pad
+past `0xDB6`; `wr()` refuses sub-4-word writes fail-closed; every fake link
+(driver `simulate`, gates X123 section, contract test) now asserts the exact
+4-word contract so the shape fails OFFLINE. Gates **46/46** (40 original +
+both-object-writer GOOD split + 4 X123 contract), contract test
+`scripts/patches/t427_contract_test.py` **18/18** (exact live call sequence proven
+4-word-clean), driver self-test **20/20**, simulate green, regressions green
+(T-422 30/30, T-417 65/65, T-420 101/101, T-422 driver 20/20). New driver SHA
+`b73fb417…`. The rewrite discipline remains UNTESTED live (the crash preceded the
+warm-up); it gets its live test under a FRESH GO (write16 offsets changed ⇒
+camera-side).

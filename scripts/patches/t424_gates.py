@@ -344,6 +344,40 @@ write_hdr(m2, 0x78000000, 0x200000)
 check(m2.d[HDR_VA]==0x31505753, "GOOD: post-warm-up rewrite restores magic (readback PASS precondition)")
 run_until(c2,0x4005B8C4, max_steps=30000000)
 check(m2.w(OUT+0x24)==1 and m2.w(OUT+0x28)==3, "GOOD design (writer-safe span + rewrite) passes -> status 1 count 3")
+# both-object writer model: OBJ0+0x428 byte + OBJ1 long-name copy + OBJ1 metadata fields
+m3,c3=setup_sweep(base=0x78000000, chunk=0x200000, data_overrides={0x78001000:PEM, 0x78002000:DER, 0x78003000:B64})
+clobber_obj0_428(m3)
+for i,b in enumerate(b"USBSTR.TXT\x00"): m3.d[0x40E4ECE8+i]=b  # OBJ1 long-name buffer
+for i in range(0x2C//4): m3.d[0x40E4F0E8+i*4]=0  # OBJ1 metadata fields [0x11E6,0x1212)
+check(m3.d[HDR_VA]==0x31505753 and m3.w(0x40E4EF10)==m2.w(0x40E4EF10), "both-object writers leave HDR magic + code image intact (writer-safe spans)")
+write_hdr(m3, 0x78000000, 0x200000)
+run_until(c3,0x4005B8C4, max_steps=30000000)
+check(m3.w(OUT+0x24)==1 and m3.w(OUT+0x28)==3, "GOOD + both-object writers + rewrite passes -> status 1 count 3")
+# X123 write16 contract (gates-enforced): driver wr_data against a 4-word-asserting fake
+print("== X123 write16 contract (gates-enforced) ==")
+import importlib.util as _ilu
+_drv_spec = _ilu.spec_from_file_location("t424drv", "scripts/patches/t424_session_driver.py")
+_t_drv = _ilu.module_from_spec(_drv_spec); _drv_spec.loader.exec_module(_t_drv)
+class _Strict:
+    def __init__(self): self.mem = {}; self.nw = 0
+    def read16(self, off): return 0x2001, [0] + [self.mem.get(off+4*i, 0) for i in range(4)]
+    def write16(self, off, words):
+        assert len(words) == 4, f"write16 contract: {len(words)} words"
+        self.nw += 1
+        for i, w in enumerate(words): self.mem[off+4*i] = w & 0xFFFFFFFF
+        return 0x2001, None
+_s = _Strict()
+_hdr, _der, _b64 = _t_drv.make_sweep_reqs(0x78000000, HDRB, DERB, B64B)
+check(_t_drv.rewrite_req(_s, _hdr, _der, _b64) is True and _s.nw == 7, f"X123: rewrite_req emits only 4-word write16 (nw={_s.nw}, expect 3+2+2=7)")
+check(_t_drv.rd_data(_s, _t_drv.HDR_OFF, 40) == _hdr and _t_drv.rd_data(_s, _t_drv.DER_OFF, 24) == _der, "X123: rd_data re-read exact after overlap writes")
+try:
+    _s.write16(HDR_VA, [1, 2]); check(False, "X123: strict fake rejects 2-word write16")
+except AssertionError:
+    check(True, "X123: strict fake rejects 2-word write16 (old tail would fail offline)")
+try:
+    _t_drv.wr(_Strict(), HDR_VA, [1, 2]); check(False, "X123: wr() refuses sub-4-word write")
+except RuntimeError:
+    check(True, "X123: wr() refuses sub-4-word write (driver fail-closed)")
 # sentinel / NOTHING-COPIED: refused round must leave count 0, never fake a hit
 check(m.w(OUT+0x40)==0 and m2.w(OUT+0x40)==0x78001000, "sentinel discipline: refused count 0/hit-empty vs good hit-present")
 # declared numbers

@@ -90,6 +90,7 @@ def rd(link, off):
     if code_ != OK or params is None or len(params) < 5: return None
     return [int(w) & 0xFFFFFFFF for w in params[1:5]]
 def wr(link, off, words):
+    if len(words) != 4: raise RuntimeError(f"refusing write off {off:#x}: write16 is exactly 4 words (got {len(words)})")
     if off < RECORD_HI or off + 4*len(words) > 0x10000: raise RuntimeError(f"refusing write off {off:#x}")
     if not any(lo <= off and off + 4*len(words) <= hi for lo, hi, _ in WRITE_SPANS):
         raise RuntimeError(f"refusing write off {off:#x} outside cited spans")
@@ -101,14 +102,27 @@ def wr_blocks(link, off, data):
         if not wr(link, off+16*i, words) or rd(link, off+16*i) != words: return False
     return True
 def wr_data(link, off, data):
-    """Exact-length data write with per-block readback (HDR 40B / DER 24B / B64 32B; no pad)."""
-    if len(data) % 4: raise RuntimeError("data length not word multiple")
-    for i in range(0, len(data), 16):
-        chunk = data[i:i+16]
-        words = list(struct.unpack(f"<{len(chunk)//4}I", chunk))
+    """Exact-length data write with per-block readback (HDR 40B / DER 24B / B64 32B), NO forward pad.
+    write16 is exactly 4 words: tails use OVERLAP blocks fully inside [0,n) — HDR 40B blocks
+    at +0/+16/+24, DER 24B at +0/+8, B64 32B at +0/+16. Overlap bytes are re-written identical;
+    final memory identical to the exact-length write."""
+    if len(data) % 4 or len(data) < 16: raise RuntimeError("data length must be word multiple >=16")
+    n = len(data)
+    offsets = []
+    i = 0
+    while i+16 < n:
+        offsets.append(i); i += 16
+    if offsets and offsets[-1] == n-16:
+        pass
+    elif not offsets:
+        offsets.append(0)
+    else:
+        offsets.append(n-16)
+    for i in offsets:
+        words = list(struct.unpack("<4I", data[i:i+16]))
         if not wr(link, off+i, words): return False
         back = rd(link, off+i)
-        if back is None or list(back[:len(words)]) != list(words): return False
+        if back is None or list(back[:4]) != list(words): return False
     return True
 def rd_data(link, off, nbytes):
     """Exact readback of nbytes assembled from 16B read16 blocks."""
@@ -239,26 +253,33 @@ def simulate() -> int:
     b64 = open(os.path.join(PAYLOAD_DIR,"t424_example_b64.bin"),"rb").read()
     req_parts = (hdr_t, der, b64)
     class FakeLink:
+        # X123: mirrors sidc-write.py EXACTLY — write16 asserts exactly 4 words (OP_RDWR
+        # write arm); memory is word-addressed so overlap tail blocks read back correctly.
         def __init__(self): self.mem={}; self.gen=0; self.triggers=0
         def read16(self, off):
             # Payload emulation: status block shows success only after the payload trigger
             # (3rd 0x1008: warm-up + gadget + payload); before that it shows the driver's seed.
             if off == BUF_OFF+0x20 and self.triggers >= 3: return OK, [0,COUNTER_SEED+1,1,5,0]
-            if off in self.mem:
-                w = list(self.mem[off]); return OK, [0]+w[:4]+[0]*(4-len(w[:4]))
             if off == BUF_OFF+0x2C: return OK, [0,0x78200000,0,0,0]
             if off == BUF_OFF+0x40+0: return OK, [2,0x78001000,0,0,0]
+            if any((off+4*i) in self.mem for i in range(4)):
+                return OK, [0]+[self.mem.get(off+4*i,0) for i in range(4)]
             return OK, [0,ZP_WORKER,0,0,0x40E4F3F8]
         def write16(self, off, words):
-            self.mem[off]=list(words); return OK, None
+            assert len(words) == 4, f"write16 contract violated: {len(words)} words"
+            for i,w in enumerate(words): self.mem[off+4*i]=w&0xFFFFFFFF
+            return OK, None
     class FakeIO:
         def __init__(self, link): self.link=link
         def generation(self): return self.link.gen
         def read16(self, off):
-            if off in self.link.mem: return OK, list(self.link.mem[off])
+            if any((off+4*i) in self.link.mem for i in range(4)):
+                return OK, [self.link.mem.get(off+4*i,0) for i in range(4)]
             return OK, [ZP_WORKER,0,0,0x40E4F3F8]
         def write16(self, off, words):
-            self.link.mem[off]=list(words); return OK, None
+            assert len(words) == 4, f"write16 contract violated: {len(words)} words"
+            for i,w in enumerate(words): self.link.mem[off+4*i]=w&0xFFFFFFFF
+            return OK, None
         def cmd_data(self, op, params):
             if op==0x1007: return OK, None, b"\x00"*12
             if op==0x1008: self.link.triggers+=1; return OK, None, b""
@@ -303,6 +324,14 @@ def self_test() -> int:
     chk("REQ header magic/base/len packed", hdr0[:12]==struct.pack('<3I',0x31505753,0x78000000,CHUNK))
     chk("E-codes distinct", E_CODES=={0xE1:"REQ magic",0xE2:"chunk len",0xE3:"descriptor"})
     chk("wr_data/wr_blocks span enforcement (der tail outside span refuses)", any(lo<=DER_OFF and DER_OFF+24<=hi for lo,hi,_ in WRITE_SPANS))
+    chk("overlap tails fully inside spans (HDR +0/+16/+24, DER +0/+8, B64 +0/+16)",
+        all(any(lo<=HDR_OFF+o and HDR_OFF+o+16<=hi for lo,hi,_ in WRITE_SPANS) for o in (0,16,24))
+        and all(any(lo<=DER_OFF+o and DER_OFF+o+16<=hi for lo,hi,_ in WRITE_SPANS) for o in (0,8))
+        and all(any(lo<=B64_OFF+o and B64_OFF+o+16<=hi for lo,hi,_ in WRITE_SPANS) for o in (0,16)))
+    try:
+        wr(object(), HDR_OFF, [0x11111111, 0x22222222]); _wr4 = False
+    except RuntimeError: _wr4 = True
+    chk("wr() refuses 2-word writes (write16 exactly-4 contract)", _wr4)
     # payload manifest pins exist on disk (build artifact, git-ignored)
     man=json.loads(open(os.path.join(PAYLOAD_DIR,"t424_manifest.json")).read())
     s_code=open(os.path.join(PAYLOAD_DIR,"t424_sweep_code.bin"),"rb").read()
