@@ -16,6 +16,19 @@ re-derive the census or the structure — it cites them (§1). Where T-417
 and the validated facts disagree, the validated facts win (§1.3 lists the
 supersessions).
 
+> **Critic revision (2026-12-15, `EDITS REQUIRED` at
+> `research/critiques/2026-12-15-t430-design-signoff.md` @ `7a1db71`).
+> The blocking F1 (candidate file at verify time never staged) is fixed
+> by **option (b): redesigned owner-candidate priming** — prime with the
+> pinned owner-signed container from the start (§4.1), so the card file
+> IS the verify candidate at both the priming attempt and the post-swap
+> attempt in the same sitting (option (a) hot-swap is refused with
+> rationale in §4.1.3). F2–F5 and F6–F10 are applied in the same
+> revision. **Validated D1–D11 substance is disturbed only where F1
+> necessarily touches the session flow** (§4.1/§4.6/§4.7/§8); the write
+> path, death table, recovery story and O1/O2/O3 mechanics are unchanged.
+> Change log: Appendix A.
+
 **Grades** use CONFIRMED / PROVISIONAL / UNKNOWN / DETECTED per
 `AGENTS.md`; "designed" means Tier-0 specified (procedure, gates,
 interpretation, abort set) — it does **not** mean live-proven or
@@ -43,9 +56,11 @@ consequence is the owner-signed image the menu then installs; the write
 path is a **temporary per-section L1 remap** (`0x<idx>1D406 →
 0x<idx>15406`, one-bit clear) with a verified restore, sequential per
 copy, **fully undone by a power-off** (L1 table is RAM; flash untouched;
-next boot rebuilds the window from flash); the session is **priming →
-own-boot re-scan (full PAs + pattern class) → go/no-go re-run → in-session
-re-verification → both-copy swap → post-swap re-read → verify**, with
+next boot rebuilds the window from flash); the session is **owner-candidate
+priming (verify-fail expected — caches still load, §4.1) → own-boot re-scan
+(full PAs + pattern class) → go/no-go re-run → in-session
+re-verification → both-copy swap → post-swap re-read → menu verify of the
+SAME pinned candidate in the SAME sitting (no card change)**, with
 **abort as the default** at every gate and the **benign
 "Check FW file FAILED" / "Please turn OFF camera"** as the confirmed
 missed-window outcome (no flash write). **This design is PASS (offline)
@@ -289,7 +304,7 @@ hook lives in RAM, cleared by reboot).
 | **S0** — dies before any remap (counter guard / pre-checks) | Stock L1, stock RAM key copies | Stock boot; R40/R60 are the stock key | Power cycle is optional; no write occurred. Re-scan or abort. **No flash risk.** |
 | **S1** — dies after `STR` remap, before/during the 451 B write | One section RW to CPU0; span = mixed/part-owner bytes; section unrestored; other copy untouched | L1 table is RAM → **rebuilt from flash on the next boot** (`0x1D406` again); RAM key bytes cleared → stock key refilled from NAND | **Power cycle** (or battery pull). The torn span never persists (RAM cleared). Abort that sitting's swap; re-prime before any retry. |
 | **S2** — dies after the first copy's write + PoC clean, before its restore | First copy = owner PEM (visible to CPU1 only if the §5 go held); section still RW; second copy still stock | Same as S1: L1 rebuilt, RAM cleared, stock key back in **every** copy | **Power cycle.** The half-swap never persists; no verify ran against it (verify requires the owner step, §4.6). |
-| **S3** — dies after restore-verify of copy A, before copy B remap | Copy A = owner PEM (RAM-only); copy B = stock; L1 fully stock | Power-off clears copy A → stock restored from NAND on the next verify regardless | **Power cycle.** Same as S2. (If no power cycle were taken, the next verify would read the page-cache owner copy only if A were R40 — but the session is dead, so this branch is moot; the design does not rely on it.) |
+| **S3** — dies after restore-verify of copy A, before copy B remap | Copy A = owner PEM (RAM-only); copy B = stock; L1 fully stock | Power-off clears copy A → stock restored from NAND on the next verify regardless | **Power cycle.** Same as S2. (A is always R40, §4.5 pin — the "next verify would read the page-cache owner copy" branch is therefore always-true if no power cycle were taken; but the session is dead, so this branch is moot; the design does not rely on it.) |
 | **S4** — dies after copy B's write + clean, before its restore | Both copies = owner PEM; one section still RW | Same as S1/S2: L1 rebuilt, RAM cleared, stock back | **Power cycle.** The complete-but-unrestored swap never persists. |
 | **S5** — dies after both restores, before the post-swap re-read / verify | Both copies = owner PEM; L1 fully stock; left fully-armed for the owner to start the menu verify | RAM holds the owner key **until** a power cycle — the only **fully-armed** state (S3 also holds the owner PEM pre-power-cycle, with the hook already restored — identical recovery), and it is cleared by the fail prompt's own power-off or any power cycle | **Power cycle** if the window is abandoned; **or** the owner proceeds immediately to the menu verify (§4.6) while the sitting continues. Either way no flash was written. |
 | **S6** — dies during the owner menu verify (after the swap completed) | Verify in flight; fail → "Check FW file FAILED"/"Please turn OFF camera" (no flash); pass → proceeds to confirm/install as designed | Same RAM-only undo | **Power cycle** per the dialog (fail) or proceed to install (pass). No partial flash exists by construction (verify precedes the version compare and the engine; T-428 A2a). |
@@ -312,8 +327,9 @@ sequential), so S1/S2/S4 occupy the smallest achievable interval.
    The NAND reserved-block header and the first stage (UPD) bytes are
    never touched (AGENTS.md modification-artifact rule; T-402
    protected-region rule).
-3. **The next boot rebuilds the window from flash.** The APP builder
-   maps the Linux window fresh on each boot as `0x<idx>1D406` identity
+3. **The next boot rebuilds the window from flash.** The APP's MMU setup
+   (the firmware boot builder `0x400010A0`) maps the Linux window fresh
+   on each boot as `0x<idx>1D406` identity
    sections (the held F99 map is one example of the rebuilt state; T-416
    §5.1). The remap descriptor cannot survive because there is no
    flash copy of it to rebuild from.
@@ -369,41 +385,148 @@ payload/driver hashes pinned; a camera-side change voids the go).
 write in the sitting. The go/no-go leg reads only already-mapped PL1-RW
 words (no fault expected on the held map) and runs **LAST among the
 new-address reads** (T-420 §2.2): the composed order is
-`R0 baseline → scan → R-final context → in-session re-verification
-reads → GO/NO-GO leg (separate buffer) → (only if GO) swap legs →
-post-swap re-read → restore/verify → final stability double-read`.
+`R0 baseline → scan → R-final context → advisory re-verification reads
+(§4.4, never authorizes) → GO/NO-GO leg (separate buffer) → (only if
+GO) swap legs with the authoritative §4.4 check → post-swap re-read →
+restore/verify → final stability double-read`.
 A go/no-go fault can then only destroy its own six words, never the
 scan evidence already harvested. The swap proceeds **only** on a GO
 (§5); a NO-GO/AMBIGUOUS/FAULT ends the sitting with no remap.
 
-### 4.1 Step 0 — priming (the proven Step-0, same power-on)
+### 4.1 Step 0 — priming with the OWNER-SIGNED candidate (F1 fix: option (b))
 
-Carried from T-420 §4.1 (T-421 deltas) and **proven live on
-2026-12-15**: the T-427 sitting ran the priming → cable → 62-round
-sweep to completion (`62/62`, `status 1`, `hook_restore PASS` on every
-round; commit `db2b284`). The swap session reuses the sequence
-verbatim (the owner's procedure change — *file stays on the card through
-the session* — is already reflected in the lead's card text):
+> **Candidate-staging decision (F1).** The card file IS the verify
+> candidate at both the priming attempt and the post-swap attempt, in
+> the same sitting, with **no card change and no cable/box change**
+> anywhere in the session. The pinned candidate is the owner-signed
+> container built by the Tier-1 pipeline (§6) whose **SHA-256 is pinned
+> in the Tier-3 go** (go-pinning rule); this design fixes its *identity
+> and expected behaviour*, not its hash (no build in this task). Option
+> (a) hot-swap is analyzed and refused in §4.1.3.
 
-1. **Card (owner):** `EnablePTPAP.txt` (2 B) at root **plus** genuine
-   stock `FPUPDATE.DAT` (host-verified `3c1c6629…5d68`, 165,795,434 B)
-   as `D:\FPUPDATE.DAT`. **No `.brn` of any name.** Day-of attestation
-   covers the priming file's presence during the session; the `.brn`
-   attestation + PTP guard continue to apply.
+#### 4.1.1 Priming sequence (same power-on)
+
+Carried from T-420 §4.1 (T-421 deltas). The T-427-proven *OlderVer*
+priming with the stock file is **not reused** (see §4.1.3): the swap
+session's priming uses the pinned owner-signed candidate. The
+cache-loading mechanism is identical — the verify reads the key per
+verify regardless of the candidate's signature outcome (§4.1.2).
+
+1. **Card (owner):** `EnablePTPAP.txt` (2 B) at root **plus** the pinned
+   owner-signed candidate as `D:\FPUPDATE.DAT` (host-verified SHA-256
+   == the Tier-3 go's pin; container ≈ stock size, candidate version
+   `2.00.07`). **No `.brn` of any name.** Day-of attestation covers
+   the candidate's presence during the session; the `.brn` attestation
+   + PTP guard continue to apply. **No other company file is on the
+   card** (the stock file is not present — see §8: a stock file on the
+   card would invert the outcome).
 2. **Navigate** to the firmware-update menu; start the update from
    `D:\FPUPDATE.DAT`. **Wait ~20 s staging + verify** (`copy` →
-   cross-core verify `0x40583FC0 → 0xFC000200`). The verify reads the
-   key per the validated §1.2 path — **this populates R40 + R60** the
-   scan will later find.
-3. **Receive the EXPECTED OlderVer warning** (equal-version refuse:
-   candidate 2.00.06 vs running 2.00.06; the version gate's UI-screen
-   arm; no flash worker). **Back out of the dialog. Cable in with the
-   camera never powering off.** Do **not** remove `FPUPDATE.DAT`
-   mid-sitting; it is removed only after the final power-off.
-4. **Abort (NO SESSION, no cable):** any unexpected dialog (`BrokenFW`,
-   `Check FW file FAILED`, `Please turn OFF camera`, `FAIL, turn OFF
-   camera`, `Copy Failed`, `BtTimeout`, any install-offer path), any
-   power-state change, hash mismatch, or any non-OlderVer outcome.
+   cross-core verify `0x40583FC0 → 0xFC000200`). The owner-signed
+   signature is checked against the **stock** key (trusted), so this
+   attempt must fail at RSA — **after** the key has been read into the
+   caches (§4.1.2).
+3. **Receive the EXPECTED verify-fail dialog** (`Check FW file FAILED`
+   / `Please turn OFF camera`, the confirmed benign branch, T-429 V5).
+   **The owner DISMISSES the dialog and backs out of the menu —
+   powering off would void the priming.** The fail branch draws the
+   dialog and **returns** (`0x4048A68C`/`0x4048A690`); its call set is
+   log/UI helpers only (no engine, no reboot, no power-off call —
+   T-429 V5 wide census), so **the camera stays on and the session does
+   not end**; the staged `H:\FW_TEMP.DAT` remains the owner candidate.
+   **Cable in with the camera never powering off.** Do **not** remove
+   `FPUPDATE.DAT` mid-sitting; it is removed only after the final
+   power-off.
+4. **Abort (NO SESSION, no cable):** any OTHER outcome — a pass or
+   confirm screen (would mean the stock key already trusts the owner
+   signature: anomaly), `OlderVer` at this step (would mean the wrong
+   file is on the card: the version gate is *after* verify, so an
+   OlderVer here means the candidate is not the pinned owner hash),
+   `BrokenFW` at a different screen state, `Copy Failed`,
+   `BtTimeout`, any install-offer path, any power-state change, or hash
+   mismatch. **The T-427-proven OlderVer priming is not reused; the
+   OlderVer expectation is deleted from this session** (see §8: an
+   OlderVer is now an always-anomaly row).
+
+#### 4.1.2 Why the refused priming still loads R40/R60 (from the code)
+
+**Yes — the staging loads the key into the caches before the refusal
+ends the attempt.** The evidence chain (all validated, all cited):
+
+- *Staging order:* `FUN_405AE02C` copies `D:\FPUPDATE.DAT →
+  H:\FW_TEMP.DAT` (`vfsFileCopy 0x401316B8` at `0x405AE058`) **before**
+  the cross-core verify (`0x405AE068`) — T-428 A2a / T-429 §5. The
+  staged `H:\FW_TEMP.DAT` IS the owner candidate from the first
+  attempt, and remains so after the fail (the fail branch never
+  deletes it).
+- *Verify order:* the AbilityWiFi core calls, in order,
+  `0x75C18 → header 0x74DC8`, `0x75C4C → version 0x74F7C`,
+  `0x75CAC → hash 0x75008` (gen-check of the candidate),
+  **`0x75CF0 → key loader 0x7538C`**, `0x75D50 → RSA verify
+  0x75540` (`cmp r0,#1` at `0x75800`) — T-428 V1 (re-derived with
+  argument traces + crypto proof). The owner-signed container's
+  header is built by preserving the stock header fields (§6.2: magic,
+  `data_len=T`, `sig_off=T`, `sig_len=0x100`, `hash_type=1`,
+  `crypto_type=1`), so header-parse and hash **pass**; the key loader
+  therefore runs.
+- *Key read path:* `fopen("/etc/.bpub.pem","r")` (`0x15F24`) →
+  `fread` directly into the 1 MiB heap buffer (uClibc direct-destination
+  path, `svc r7=3`) → `generic_file_read_iter` →
+  `pagecache_get_page` first, then `squashfs_readpage` →
+  `squashfs_get_fragment` + `squashfs_copy_cache` — T-429 §2 (capstone
+  re-derived). **This read populates the page-cache copy (R40) and
+  the fragment-cache entry-0 copy (R60)** — the validated priming
+  mechanism (T-416/T-429 read path), independent of whether the
+  candidate's RSA check later passes.
+- *Refusal after the read:* `BIO_new_mem_buf 0xC9BDC` + PEM wrapper
+  `0xD66FC` parse the **stock** key successfully, then RSA fails
+  (owner-signed `V` vs Fujifilm key) → nonzero → notify
+  normalizes-to-1 → UI fail branch (strings, draw, return) with **no
+  flash write** (T-429 V5). The caches persist (page clean/reclaimable,
+  fragment not page-reclaimable, T-429 V3) — exactly the residency the
+  scan will find.
+- *Same file, same sitting, second attempt:* the fail branch's
+  `return` exits the UI handler; the camera stays on; the owner backs
+  out and re-enters the menu, where `FUN_405AE02C` re-copies the
+  **same** `D:\FPUPDATE.DAT` and re-verifies it — now against the
+  **swapped (owner) key**. No card change, no re-staging leg, no door
+  step. (The dismiss-and-back-out UI step is the one micro-procedure
+  the Tier-1/first-live-step plan must verify on the bench — see
+  §12.9; the code bounds it: dismissal is a normal UI return, the
+  alternative (obeying the dialog) is the defined abort, and either
+  way no flash can have occurred.)
+
+#### 4.1.3 Why option (a) hot-swap is refused
+
+**Option (a) — stock priming + pinned hot-swap of the card's file to
+the owner-signed candidate after the swap legs — is refused.** The
+analysis, safety first:
+
+- *Card-door/power risk (decisive).* Pulling the SD card with the
+  camera on — possibly through the battery/card door — risks a power
+  cut that would void the volatile swap (and the priming) entirely.
+  This is precisely the reasoning of the **owner's procedure change**
+  reflected in the lead's card text (T-420 §4.1: the file *stays* on
+  the card through the session; removing it mid-sitting "would mean
+  pulling the card with the camera on — possibly the battery/card
+  door and a power cut, which would void the priming"). Option (a)
+  deliberately reintroduces the exact risk the owner removed. Whether
+  a hot pull on this body cuts power **cannot be settled offline**
+  (critic "What I could not check") — it must be refused, not bounded.
+- *Timing.* Door-open → pull → file swap → re-seat → menu adds an
+  unbounded human/mount interval between the second restore and the
+  verify, widening the §4.7 gap beyond its minimal form and risking
+  SD-mount errors mid-sitting. (Mechanically, the next menu attempt
+  would re-copy the new `D:\` file — but the door step is the cost.)
+- *Machinery risk.* A card pull interacts with the staged
+  `H:\FW_TEMP.DAT`, the dialog/UI state, and the menu's card-mounted
+  expectations in ways the held map does not describe.
+
+**Option (b) has none of these:** no card pull, no door step, no
+power-cut exposure, the file never moves, and the gap stays at its
+payload-minimum (§4.7). **Chosen: (b).** A future revision may revisit
+(a) only with a bench-proven card-handling procedure (outside this
+design's scope).
 
 ### 4.2 Own-boot scan leg (full PAs + pattern class — O1)
 
@@ -434,7 +557,11 @@ mode, T-417 §5/§10 as amended by T-420 §3.2). One read-only leg:
   builder adds the pattern-class byte per hit (one byte per hit alongside
   the PA word — exact layout is the builder's Tier-1 detail, the
   *reporting duty* is this design's). Until the builder provides it,
-  there is no swap go.
+  there is no swap go. **Layout-B cap (critic F9, Tier-1 acceptance
+  test):** ~0x160 B output/round fits the expected ≤4 hits, but the
+  builder's layout must state its cap-overflow behaviour — **fail
+  closed, never truncate silently** — as a Tier-1 acceptance test
+  (the validator's disclosed blind spot; the owner package holds it).
 - **R0 baseline + R-final (context/neighbours), read-only, unmasked:**
   R0 = CPU/MMU pins (`MIDR/MPIDR/CTR/CLIDR/SCTLR/ACTLR/PRRR/NMRR/VBAR/
   CONTEXTIDR`, `TTBR0/TTBCR/DACR`, `L1[0x780..0x7FB]` full-window dump,
@@ -447,16 +574,41 @@ mode, T-417 §5/§10 as amended by T-420 §3.2). One read-only leg:
   (T-420 §3.2(a): the VAs are not fixed in advance; sweep hits supply
   the functional PAs de facto; residency/LRU is not a go-critical
   proof).
-- **Hit classification (pre-declared, T-420 §3.2(b)):** **PAGE** (451 B
-  at page offset 0 of one 4 KiB page), **FRAGMENT** (451 B at fragment
-  offset 86846 of the 130,658 B fragment-0 plaintext), **HEAP (stale —
-  excluded)**: freed 1 MiB buffers retain PEM bytes after each verify;
-  recorded, **never selected**; a session whose only hits are HEAP is an
-  abort. **OTHER/UNKNOWN**: recorded, never selected. **≤4 total hits
-  required; >4 total or any OTHER hit with no PAGE+FRAGMENT pair →
-  abort (ambiguous)**, not RESIDENT. **KEY-NOT-RESIDENT** (sweep
-  completes, zero PAGE/FRAGMENT hits) is its own outcome row,
-  distinct from FAULT (§8).
+- **Hit classification (pre-declared, T-420 §3.2(b) + the operational
+  decision rule, critic F3).** The owner reads every hit's class from
+  the log's `{PA, pattern class, idx}` plus the R-final context reads.
+  The rule is applied in the driver's post-processing on the harvested
+  bytes; the payload never decides. Steps: **(i)** `low-12 ==
+  0x33E` ⇒ provisional FRAGMENT; **(ii)** `low-12 == 0x000` ⇒
+  provisional PAGE/HEAP (ambiguous by bytes alone — a stale heap copy
+  of the same stock PEM satisfies every §4.4 byte check identically);
+  **(iii)** the R-final context decides. **FRAGMENT** requires
+  *fragment-continuity*: the 256 B after the span (within the same
+  4 KiB buffer) are non-zero fragment-0 plaintext (further file
+  contents, not zero-fill) AND the 64 B before the buffer are
+  fragment-buffer interior (not a page-cache header, not a malloc
+  chunk header). A `0x33E` hit with zero-fill after the span is
+  **not** FRAGMENT (OTHER). **PAGE** (provisional `0x000`) requires
+  *page surroundings*: no malloc chunk header (uClibc chunk
+  size/links pattern) in the preceding 64 B and no 1 MiB-zero-run
+  (the loader memsets the full 1 MiB heap buffer to zero before the
+  `fread`, so a heap copy's following pages are zero across the
+  allocation); the R-final page-base read (first 64 B of the
+  containing page == hit) must hold. **HEAP** (provisional `0x000`)
+  requires *heap surroundings*: a malloc chunk header immediately
+  preceding the hit and/or the following 256 B zero across the
+  allocation (the memset tail). **If the preceding/following bytes
+  cannot distinguish PAGE from HEAP (both absent or both present),
+  the hit is OTHER/UNKNOWN** — never defaulted to PAGE. **Cap
+  counting:** HEAP hits **do count** toward the `≤4 total` output
+  cap (the cap protects the layout-B output budget and counts every
+  emitted hit); they **do not** satisfy the PAGE requirement.
+  **PAGE** means "the page-cache copy", **FRAGMENT** means "the
+  fragment-cache page-21 copy", and HEAP means "freed-heap residue,
+  recorded and never selected"; **only PAGE + FRAGMENT may be
+  selected**. A session whose only hits are HEAP (or whose PAGE and
+  FRAGMENT pairs do not each contain one hit) is KEY-NOT-RESIDENT or
+  AMBIGUOUS per §8.
 - **Live fingerprint required to proceed (all, or abort):** exactly one
   PAGE pair + one FRAGMENT pair; chunk-consistent with the validated
   structure (R40 low `00/1b`, R60 low `3e/59` on the 2026-12-15 boot,
@@ -500,11 +652,21 @@ about the next. The swap session re-measures it in the same sitting:
 
 ### 4.4 In-session re-verification before any write (O3)
 
-The swap payload re-locates **both** copies in-session and verifies
-them against the scan-captured PAs — a stale PA fails closed but wastes
-the sitting, so the re-verify is required (T-420 §3.1, the "settles
-everything" replacement). **Any mismatch ⇒ refusal code, NO table write,
-abort (no retry-blind-loop):**
+**Two named checks, one governor (critic F4).**
+**Advisory (pre-GO re-verification reads):** the composed-order reads
+that re-read both spans before the §4.3 leg (`R0 → scan → R-final
+context → advisory re-verification → GO/NO-GO → swap legs`). They are
+**advisory only**: they warn early (a stale PA fails visibly before
+the GO leg is spent) but **they never authorize the remap.**
+**Authoritative (in-payload check):** the swap payload re-locates
+**both** copies in-session and verifies them against the scan-captured
+PAs inside steps 1–9 per copy (§3.1) — this closes the TOCTOU window
+and **governs**. **If advisory and authoritative disagree, the
+authoritative check wins** (the swap aborts; the disagreement is a
+rescan finding, recorded as such). A stale PA fails closed but wastes
+the sitting, so both checks are required (T-420 §3.1, the "settles
+everything" replacement). **Any mismatch in the authoritative check
+⇒ refusal code, NO table write, abort (no retry-blind-loop):**
 
 1. **Low-12 invariants (the abort-if-mismatched gate):**
    `R40_hit & 0xFFF == 0x000` **and** `R60_hit & 0xFFF == 0x33E`.
@@ -526,17 +688,25 @@ abort (no retry-blind-loop):**
    either span crossing a 1 MiB section / page / fragment boundary the
    computed PoC loop cannot cover as written, or `P_frag` not
    4 KiB-aligned/contiguous ⇒ abort pre-write (no two-section split).
-5. **Owner-key length gate (pre-write refusal):** `len_owner == 451`
-   **and** `len_DER == 294`; any mismatch ⇒ abort before any remap
-   (regenerate the keypair until the length matches; §6). A 450/452 B
-   key (modulus leading-zero/DER INTEGER padding) is never written.
+5. **Owner-key length gate (split, critic F4).** *Host-side (before
+   build):* `len_owner == 451` **and** `len_DER == 294` (§6.1; any
+   mismatch ⇒ regenerate the keypair; a 450/452 B key is never built).
+   *In-payload (pre-write refusal):* the payload compares
+   `len_owner == 451` only (it holds the PEM, not the DER — it cannot
+   know 294) and the stock hash; any mismatch ⇒ abort before any
+   remap. The 294 B half is a host/validator duty, the 451 B half is
+   enforced twice (host + payload).
 
-### 4.5 Swap legs (per copy, sequential)
+### 4.5 Swap legs (per copy, sequential — order pinned, critic F5)
 
-For each copy in order **R40 then R60** (or either order the builder
-pins — the order is not load-bearing, the *sequential + never
-overlapping* is): per-copy steps 1–9 of §3.1 (counter guard + pre-checks
-§4.4 → record → remap → write → PoC clean → memcmp → restore +
+**Pinned order: R40 first, then R60.** Reason: R40 is the verify's
+direct source while resident (verified first — the fastest feedback
+on whether the swap is visible at all); R60 is the refill source
+(second). Pinning makes the §3.3 S3 row deterministic: A is always
+R40 (S3 is thereby always-true in its parenthetical — the live
+S3 parenthetical always holds after pinning; the S3 *recovery* is
+unchanged). Per-copy steps 1–9 of §3.1 (counter guard + authoritative
+checks §4.4 → record → remap → write → PoC clean → memcmp → restore +
 verify → CPSR/hook). **Never two RW windows overlapping.** The 451 B
 both copies are the **only** Linux-memory writes; the fragment's other 130,207
 B (64 other files) are byte-untouched. **Pinning is rejected as
@@ -546,7 +716,7 @@ pinning would only delay reclaim unpredictably). The ramfs single-page
 degenerate branch does **not** apply unless the scan proves it (§4.2
 degenerate L5).
 
-### 4.6 Post-swap re-read + complete-PEM rule (V7-4) and the torn-key analysis
+### 4.6 Post-swap re-read, the menu-verify leg (F1: SAME pinned candidate) + complete-PEM rule (V7-4) and the torn-key analysis
 
 **After both restores, a read-only re-read round** (no remap — both
 sections are RO again, PL1-legal) reads the 451 B at each `hit` and
@@ -557,6 +727,24 @@ SPKI prefix — the host-side check is spec layout + base64 decode; the
 in-payload/validator check is byte-exactness to the verified owner
 PEM). **Either check failing ⇒ abort the verify step** (the owner does
 not start the menu update); recovery is a power cycle + re-prime (§8).
+
+**The menu-verify leg (the F1 fix).** No file substitution occurs
+between the re-read and this leg. The owner — already at the camera
+with the SAME pinned owner-signed candidate still at `D:\FPUPDATE.DAT`
+(the card never moved; §4.1) — **backs out to the firmware-update menu
+and starts the update from `D:\FPUPDATE.DAT` again** (the same file
+that failed in §4.1, now verified against the swapped owner key).
+`FUN_405AE02C` re-copies `D:\FPUPDATE.DAT → H:\FW_TEMP.DAT` and
+re-verifies `H:\FW_TEMP.DAT` vs the owner key. **Three events are
+distinct and are graded separately** (verify precedes the version
+compare, §6.4): (i) **verify may pass** (owner-signed `V` vs owner
+key — the only pass the swap can cause with this candidate);
+(ii) **version gate then compares** candidate `2.00.07` vs running
+`CurrVer 2.00.06` (§6.4) — passes iff the verify passed;
+(iii) **confirm screen / install reached**. A verify-fail here is the
+benign O-REF (§8); an OlderVer here is an anomaly (§8 — it would mean
+the card does not hold the pinned hash). **The candidate hash is named
+in every §8 row** (the pinned SHA-256 from the Tier-3 go).
 
 **Torn-key false-pass — handled explicitly (T-429 §5 bound).** What a
 torn key does at verify, from the **confirmed fail path** (T-429 V5):
@@ -583,34 +771,43 @@ torn key does at verify, from the **confirmed fail path** (T-429 V5):
   **high confidence, not certainty** — stated plainly as the residual
   (§9).
 
-### 4.7 Minimising the swap→verify gap (V7-3): the actual gap, stated
+### 4.7 Minimising the swap→verify gap (V7-3): the actual gap, stated (F1 re-statement)
 
 **The payload-side gap is zero extra steps by construction:** the second
-copy's restore-verify is immediately followed by the post-swap re-read
-(a read-only round), and the owner — already at the camera with the
-card in place — then starts the menu update immediately. There is no
-driver delay between each copy's write and its restore (the torn-read
-window §8 F5 is minimised), no extra scan round between the swap and
-the verify trigger, and no cable/box change.
+copy's restore-verify is immediately followed by the §4.6 post-swap
+re-read (a required read-only safety round), and the owner — already at
+the camera with the **SAME pinned candidate still at
+`D:\FPUPDATE.DAT`** — then starts the menu update from that same file
+immediately. There is **no card change, no cable change, no box change**
+(the F1 fix makes the old "no card change" claim now literally true
+rather than an implicit assumption), no driver delay between each
+copy's write and its restore (the torn-read window §8 F5 is
+minimised), and no extra scan round between the swap and the verify
+trigger.
 
-**The unavoidable interval is the owner navigation** (back out of any
-dialog, enter the firmware-update menu, start the update from
-`D:\FPUPDATE.DAT`, wait ~20 s staging + verify) — **seconds to tens of
-seconds**, dominated by the human, not the payload. **Why this is
-minimal:** every payload-side step that could interpose is already
-required (restore-verify and the §4.6 re-read are safety steps, not
-dwell); the only remaining lever would be pre-arming the menu before
-the swap, which the procedure forbids (the swap session must prove the
-re-verification and GO before any write, and the menu verify must see
-the swapped RAM — it cannot be staged before the swap).
+**The unavoidable interval is the owner navigation** (back out of the
+cable/session UI, enter the firmware-update menu, start the update
+from `D:\FPUPDATE.DAT`, wait ~20 s staging + verify) — **seconds to
+tens of seconds**, dominated by the human, not the payload. **Why
+this is minimal:** every payload-side step that could interpose is
+already required (restore-verify and the §4.6 re-read are safety
+steps, not dwell); the only remaining lever would be pre-arming the
+menu before the swap, which the procedure forbids (the swap session
+must prove the re-verification and GO before any write, and the menu
+verify must see the swapped RAM — it cannot be staged before the
+swap).
 
-**Boundedness (why seconds are enough):** the window is bounded by
-**one page-cache reclaim** (R40: clean, unmapped, LRU-reclaimable; no
-`writepage`) **and 3 distinct other fragment loads** (R60: 3-entry
-`msblk+0x10` cache; `squashfs_cache_put` only decrements the refcount,
-never frees contents; exact replacement order PROVISIONAL, bound =
-3 entries). Missing it yields the **benign refuse** (§8), never a
-flash. The session log records the actual wall-clock from second-copy
+**Boundedness (estimates vs hard bounds, critic F7).** The
+seconds-scale interval is an **estimate, not a bound**: a page-cache
+reclaim can occur in well under a second under memory pressure, so
+success likelihood is **not rated** by this design (validator blind
+spot 4). The **hard bounds** are: **one page-cache reclaim** (R40:
+clean, unmapped, LRU-reclaimable; no `writepage`) **and 3 distinct
+other fragment loads** (R60: 3-entry `msblk+0x10` cache;
+`squashfs_cache_put` only decrements the refcount, never frees
+contents; exact replacement order PROVISIONAL, bound = 3 entries).
+Missing it yields the **benign refuse** (§8, O-REF), never a flash.
+The session log records the actual wall-clock from second-copy
 restore to verify start.
 
 ---
@@ -713,7 +910,11 @@ T-405 §2.4, T-428 §2 crypto proof). Header fields to preserve: magic
    `0xE3A02006→0xE3A02000` at `[0x09469DB4,0x09469DB8)`, V3
    `0xE3530006→0xE3530000` at `[0x09469F48,0x09469F4C)`, plus the
    functional edit for the intended mod — **each with its own builder
-   check; any other byte change aborts**).
+   check; any other byte change aborts**). **Mod-content scope
+   (critic F8, stated plainly): T-430 decides no mod content.** The
+   swap session's install, if reached, is the T-402 pipeline's image
+   (the version-scheme proof and/or the named mod from its own task);
+   "swap approved" must not be read as "a mod is approved".
 2. **Recompute the `0x1FC` additive sum** per the validated T-402
    builder (32-bit LE word sum over `[0, u32@0x10)` zero → store
    correction at `[0x1FC,0x200)`; two independent implementations + a
@@ -836,14 +1037,17 @@ power cycle unless the camera is wedged.
 
 | # | Outcome | Pattern | Meaning + grade | Recovery |
 |---|---|---|---|---|
+| O-PRIME | **Priming verify-fail (EXPECTED, §4.1)** | Candidate = pinned owner-signed hash; menu verify returns nonzero → `Check FW file FAILED` / `Please turn OFF camera` (stock key applied; §4.1.2) | Priming populated R40/R60; camera stayed on; session continues | Dismiss dialog, back out, cable in. **Powering off is the defined abort** (voids priming). |
 | O-RES | **RESIDENT** (proceed) | Sweep finds PAGE + FRAGMENT pairs, ≤4 total hits, low-12 invariants hold, full PAs + pattern classes logged | Swap targets captured on this boot | Proceed to §4.3/§4.4. |
-| O-NR | **KEY-NOT-RESIDENT** | Sweep completes, **zero PAGE/FRAGMENT hits** (HEAP-only counts here) | Key not resident in the swept window | Outcome recorded; **swap cannot proceed on this sitting's facts**; the swap decision waits. No write; power cycle not needed. Distinct from FAULT. |
-| O-AMB | **AMBIGUOUS** | >4 total hits, or any OTHER hit with no PAGE+FRAGMENT pair; or §4.3 Row-5 gates (`result==1` **and** `mailbox==0x308`; `gate==0 & result==1`; `result∉{0,1}`) | Cannot classify safely | **Abort; NO-GO.** Record raw. P2 still open (§5). No write. |
+| O-NR | **KEY-NOT-RESIDENT** | Sweep completes, **zero PAGE/FRAGMENT hits** (HEAP-only counts here; HEAP counts toward the ≤4 cap but satisfies nothing) | Key not resident in the swept window | Outcome recorded; **swap cannot proceed on this sitting's facts**; the swap decision waits. No write; power cycle not needed. Distinct from FAULT. |
+| O-AMB | **AMBIGUOUS** | >4 total hits (HEAP included), or any OTHER hit with no PAGE+FRAGMENT pair; or §4.3 Row-5 gates (`result==1` **and** `mailbox==0x308`; `gate==0 & result==1`; `result∉{0,1}`) | Cannot classify safely | **Abort; NO-GO.** Record raw. P2 still open (§5). No write. |
 | O-FAULT | **FAULT / ANOMALY** | Refusal code; `NOTHING-COPIED` sentinel intact; hang; 30 s ceiling breach; leg fault | Probe failed; no data; **never evidence of absence**, never zeros | Session aborts with hook restored + verified (except a wedged hook: power cycle; hook cleared by reboot). Record as **INCONCLUSIVE**, never as a negative. |
 | O-NOGO | **NO-GO** (go rule unsatisfied) | §4.3 leg reads cleanly but bit 6 = 0 on either core, or non-shareable/non-cacheable target, or AMBIGUOUS/FAULT | Coherence cannot be asserted | **Abort; no remap.** The sitting ends; the swap decision waits for P2 or a future boot. No write. |
-| O-SEEN | **Swap seen (working)** | Both restores verify; §4.6 re-read `memcmp` exact on both copies; the owner-started menu verify **passes** (confirm screen reached) | The swap is live on this boot within the §4.7 gap | Proceed to confirm/install as designed (Tier-3 install go). The durable consequence is the installed owner-signed image (§6). |
-| O-REF | **Verify refusal (benign)** | §4.6 re-read **fails** (owner does not start the verify — abort), **or** the menu verify returns nonzero → **"Check FW file FAILED" / "Please turn OFF camera"** | Swap missed the window (eviction / replacement / torn / stale-CPU1) or key wrong — **fail-closed, no flash write** (CONFIRMED, T-429 V5) | Power cycle per the dialog; **no flash occurred**. Diagnose (which copy stale? length? coherence?) before any retry; re-prime first. |
-| O-AB | **Abort (pre-write)** | Any §4.4 gate fails (low-12 mismatch, L1 full-word mismatch, stock-hash mismatch, kernel-span / straddle, owner length ≠ 451/294) | No remap, no key write — by design | No write occurred; regenerate keypair or re-scan; power cycle not needed. |
+| O-SEEN | **Swap seen (working) — candidate-pinned** | Both restores verify; §4.6 re-read `memcmp` exact on both copies; menu verify of the **pinned owner-signed hash** **passes** (verify event, not the confirm); version gate then **passes** (`2.00.07 > 2.00.06`); confirm screen reached | Verify-pass + version-pass + confirm are three distinct events (verify before version, §6.4); **the pattern requires candidate = the pinned owner hash** — a pass of any other file is **not** O-SEEN | Proceed to confirm/install as designed (Tier-3 install go). The durable consequence is the installed owner-signed image (§6). |
+| O-REF | **Verify refusal (benign, candidate-pinned)** | §4.6 re-read **fails** with candidate = pinned owner hash (owner does not start the verify — abort), **or** the menu verify of the **pinned owner hash** returns nonzero → `Check FW file FAILED` / `Please turn OFF camera` | Swap missed the window (eviction / replacement / torn / stale-CPU1) or key wrong — **fail-closed, no flash write** (CONFIRMED, T-429 V5) | Power cycle per the dialog; **no flash occurred**. Diagnose (which copy stale? length? coherence?) before any retry; re-prime first. |
+| O-OLDERVER | **OlderVer at verify step (always anomaly)** | Either attempt shows `OlderVer` (candidate `2.00.06` vs running `2.00.06`) | **Wrong file on the card** (stock, not the pinned owner hash): pre-swap OlderVer is impossible (the version gate is after a failing verify, §4.1); post-swap OlderVer means the candidate is not the pinned hash | **Abort; do not proceed.** Check the card's file hash; power cycle not needed (no write). |
+| O-BROKENFW | **BrokenFW (candidate-pinned)** | Menu shows `BrokenFW` for the pinned owner hash (verify-fail at the SetupMenu screen, version-correct candidate — T-402 X115 class) | Same benign meaning as O-REF at the other UI entry; no flash write | Power cycle; diagnose as O-REF. No flash occurred. |
+| O-AB | **Abort (pre-write)** | Any authoritative §4.4 gate fails (low-12 mismatch, L1 full-word mismatch, stock-hash mismatch, kernel-span / straddle, owner PEM length ≠ 451) | No remap, no key write — by design | No write occurred; regenerate keypair or re-scan; power cycle not needed. |
 
 ### Failure-mode table (each with recovery; carried from T-417 §11 with T-430 deltas)
 
@@ -852,7 +1056,7 @@ power cycle unless the camera is wedged.
 | F1 | **Wrong PA / in-image stale base** → wrong 1 MiB remapped; 451 B written into kernel/slab/page-table RAM | Kernel panic / hang during window; possible silent corruption | **Power cycle** clears RAM corruption; no NAND write yet (pre-flash). Post-flash variant = §6.4 boot loop. | No (volatile) |
 | F2 | **Wrong descriptor bit, missed `DCCMVAU`, missed/wrong `TLBIMVA`** → write faults (`0x40001E40`: `[FATAL]dead` → `b .` spin) | One-shot payload spins; USB thread dies; camera unresponsive | **Power cycle** (battery pull if USB thread wedged). No reset is expected from the fault path. | No |
 | F3 | **Restore-verify fails** (read-back ≠ original) → section left RW | 1 MiB exposed; next fault/overlap corrupts RAM | Defined abort: **immediate re-restore attempt once + verify**; if still mismatched, **abort all — power cycle before any menu action; do not install**. | No |
-| F4 | **Owner length ≠ 451 / DER ≠ 294; stock-hash mismatch; low-12 mismatch; span-straddle; copy in kernel span** | Refusal before any remap (by design — T-430 §4.4) | No write occurred; regenerate keypair or re-scan; power cycle not needed. | N/A |
+| F4 | **Owner PEM ≠ 451 B (payload) / DER ≠ 294 B (host); stock-hash mismatch; low-12 mismatch; span-straddle; copy in kernel span** | Refusal before any remap (by design — T-430 §4.4 split gates) | No write occurred; regenerate keypair or re-scan; power cycle not needed. | N/A |
 | F5 | **CPU1 torn read during window** (kernel/verify reads the span mid-write) | Concurrent verify observes torn 451 B → parse/verify failure for that attempt only | Retry verify after restore (next `fread` is per-verify); no persistent effect. Window minimised (no driver delay between write and restore); **not** a flash risk. | N/A |
 | F6 | **SMP-off / `DCCMVAU(PoU)`-only clean** → CPU1 stale (reads Fujifilm key) | Menu install **refuses** (pre-version) — safe refuse | Power cycle; abort swap (no-go per §5 scope). No flash occurred. | N/A (pre-flash) |
 | F7 | **Page eviction and/or 3 fragment loads before menu install** → original returns | Same safe refuse as F6 | Power cycle; redo swap closer to install (the §4.7 gap). No flash occurred. | N/A (pre-flash) |
@@ -865,10 +1069,10 @@ power cycle unless the camera is wedged.
 Refusal code · `NOTHING-COPIED` sentinel intact · `L1[idx]` ≠ full-word
 expectation · TTBR/TTBCR/DACR mismatch · zero hits (O-NR) · >4 hits or
 ambiguous (O-AMB) · either copy in the kernel-image span · span-straddle
-· owner PEM length ≠ 451 B / DER ≠ 294 B · stock-hash mismatch · low-12
+· owner PEM length ≠ 451 B (payload) · stock-hash mismatch · low-12
 invariant mismatch · **CPU0 `ACTLR` SMP ≠ 1** · AMBIGUOUS/FAULT go/no-go
 (O-AMB/O-FAULT/O-NOGO) · per-round wall-clock > 30 s (F-WD) · any
-unexpected dialog/power-state in priming (§4.1) · **absent positive
+non-verify-fail outcome or power-state change in priming (§4.1) · **absent positive
 coherence evidence** (abort default, §5). Post-session: hook restored
 and verified, drivers fail-closed.
 
@@ -878,7 +1082,7 @@ and verified, drivers fail-closed.
 
 | # | Residual | Grade | Handling in this design (bounded, not papered over) |
 |---|---|---|---|
-| R1 | **`0x413DA534` writer enumeration** — which receive path stores the WiFi-registered `H:\<name>` string (T-428's named best next check) | **NOT PROBED** (T-428 §5 table; validator §5; single best remaining check §7) | **Bounded by the `H:/D:` prefix gate + SD-card roots** (T-428 V2): even a user-planted arbitrary name cannot address the installed firmware through this API — non-`H:/D:` names produce an empty filesystem path and fail; both roots are SD-card, never NAND. **Design handling:** the cheap offline pre-check (enumerate the writers of the `0x413DA534` / `+0x56` buffer) is **optional** — included as a bounded Tier-0 task if the lead wants the writer-side proof; the swap proceeds without it because the prefix gate already bounds the worst case (a staged self-signed candidate after power-off is refused as a candidate, never a boot loop — T-428 §4). Carried as **bounded**, never as closed. |
+| R1 | **`0x413DA534` writer enumeration** — which receive path stores the WiFi-registered `H:\<name>` string (T-428's named best next check) | **NOT PROBED** (T-428 §5 table; validator §5; single best remaining check §7) | **Bounded by the `H:/D:` prefix gate** (T-428 V2): even a user-planted arbitrary name cannot address the installed firmware through this API — non-`H:/D:` names produce an empty filesystem path and fail; a `%s` after the prefix (even with traversal) still names at most a *candidate file* the verifier parses as a container (a PEM/rootfs file fails the header parse → benign refuse), never the installed firmware (which is not a Linux file). **Design handling:** the cheap offline pre-check (enumerate the writers of the `0x413DA534` / `+0x56` buffer) is **optional** — included as a bounded Tier-0 task if the lead wants the writer-side proof; the swap proceeds without it because the prefix gate already bounds the worst case (a staged self-signed candidate after power-off is refused as a candidate, never a boot loop — T-428 §4). Carried as **bounded**, never as closed. |
 | R2 | **RAM-resident dispatch INCONCLUSIVE** — runtime-computed function pointers with no ROM constant source | **Formally INCONCLUSIVE** (T-428 V4: pointer / `movw` / `BLX(imm)` / `LDR`-user / copy-caller / getter censuses all PROBED with **0 hits**; RAM-resident pointers NOT PROBED) | **Immaterial to the kill criterion and to this design:** the verifier additionally requires a valid path + IPC; boot never constructs a verify request (Start sole-caller chain complete, T-428 V2/V3). A runtime pointer would itself need a ROM source, and every ROM-source census found none. **Design handling:** carried as a named bound; the swap never depends on indirect dispatch (it uses the direct `0x40583FC0` flows only via the menu verify, §4.6). No live probe is designed for it. |
 | R3 | **`+0x80` Result-byte writer UNKNOWN** (T-413's named UNKNOWN; T-429 §7 U7) | **UNKNOWN** | The APP-side zero/nonzero test, the fail branch, the loader's return-5, the notify normalize-to-1 logic and the live X115 refusal bound the benign conclusion (T-429 V5). The unobserved link is *parse failure ⇒ nonzero Result byte*; the false-pass direction is bounded by the §4.6 complete-PEM + re-read rule ("torn key = benign" with **high confidence, not certainty** — §4.6). **Design handling:** the swap never lets a torn key reach verify; a torn re-read aborts the verify step. No writer-enumeration is designed here (offline, optional — see R1). |
 | R4 | **Full hit PAs on the 2026-12-15 boot** | **UNKNOWN** (unlogged; T-429 §7 U1) | **Not needed and not carried:** the swap boot re-scans (§4.2, O1) and never hardcodes PAs from the T-427 log. The 2026-12-15 full PAs are not reconstructible and the design does not pretend otherwise. |
@@ -900,7 +1104,7 @@ and verified, drivers fail-closed.
 | Layout B | code from `0x40E4EF10`, output at `0x40E4EB00`; ~0x200 B code + 0x160 B output per round; never `[0x000,0x400)` (COLDDATA) | T-417 §6 |
 | Per-round ceiling | 30 s host wall-clock (FWVerify 30 s precedent); breach ⇒ abort, hook restored | T-420 §2.6 |
 | FWVerify timeout | `0x7530` (30,000) on queue `0xFC000200` | T-429 V5 |
-| Priming wait | ~20 s staging + verify; OlderVer refusal; camera stays on | T-420 §4.1 (proven `db2b284`) |
+| Priming wait | ~20 s staging + verify; **verify-fail EXPECTED (owner candidate vs stock key, §4.1)**; camera stays on after dismiss (fail branch returns, no power-off call) | T-429 V5 + T-428 V1 core order (T-427 OlderVer priming not reused) |
 | `n==2` second invocation | deterministic **no-op** (counter guard before `cpsid`) | proven H12 |
 
 ### 10.2 Swap numbers (this design's new/changed counts)
@@ -1002,36 +1206,56 @@ pass condition; a fail on any load-bearing target fails the design.
    SPKI format gate, and that the §6.4 headline is verbatim-first and
    the power-cycle-before-stock-revert ordering is required, not
    optional. Confirm the F9/F10 rows and the H13 column.
+9. **Candidate staging (F1) + candidate-aware table (§4.1/§4.6/§8).**
+   Confirm the §4.1.2 chain from the code (copy-before-verify order;
+   core order header→hash→key→RSA so the key loads before the refused
+   RSA; key read path R40/R60 via `generic_file_read_iter`; fail-branch
+   `return` with log/UI-only call set, camera stays on) and that the
+   same-file second attempt follows code-wise (re-copy + re-verify,
+   §4.1.2). Confirm option (a)'s refusal (the owner's procedure-change
+   reasoning in T-420 §4.1 + the offline-undecidable card-door
+   question) and §4.7's restated gap (no card/cable change now
+   literally true; estimate-vs-bound with success likelihood unrated).
+   Confirm §8 names the candidate in every row (O-SEEN requires the
+   pinned owner hash; O-OLDERVER is always-anomaly; O-BROKENFW/O-PRIME
+   are distinct graded rows); confirm the §4.2 operational
+   classification rule (FRAGMENT-continuity vs PAGE-vs-HEAP
+   surroundings; indeterminate ⇒ OTHER; HEAP counts toward ≤4 but
+   satisfies nothing); confirm the §4.4 dual naming + split length
+   gate; confirm the R40→R60 pin (§4.5).
 
 **Single best next experiment (offline, smallest):** independent
-validation of this design — re-derive the descriptor edit + 9-line PoC
-arithmetic + low-12 invariants from the held capture/bytes with fresh
-address/base mutants (bit16, `idx±1`, wrong MVA, 8-line wrong-count,
-low-12 off-by-one) and re-run the §4.3 interpretation/go-rule models on
-an independent decoder, plus the T-417/T-420 regression gates. It
-settles whether the composed one-session ask (§4) may proceed to the
-plan-critic with the swap legs on the same footing as the validated
-scan.
+validation of the amended §4/§8 (new target 9 above, candidate-aware
+table model + classification-rule model) plus a re-run of the D1–D11
+regression gates to prove the F1 touch left the validated substance
+intact (descriptor, death table, recovery, O1/O2/O3 mechanics
+unchanged). This validation must confirm: with the owner-signed
+candidate on the card, a successful swap **passes** and a failed swap
+**fails** (the F1 inversion is closed, not papered over), and no §8
+row can be satisfied by the wrong file. It settles whether the edited
+design may proceed to the plan-critic for re-sign-off.
 
 ---
 
 ## 13. Result
 
-**PASS (design, Rev 2) / INCONCLUSIVE (live).** The swap-session design
-is specified end to end on the validated T-428/T-429 foundation —
-owner's three requirements + validator's V7 conditions addressed with
-citations, the write path analyzed as its own risk class (exact
-descriptor, intermediate states, mid-swap death table, power-off undo
-proof), the leg-by-leg session procedure and the graded outcome table
-with every failure mode's recovery, the recovery story confirmed
-against F104/F105 + the CurrVer gate, the bounded residuals carried with
-their handling, and the declared numbers pinned. Live readiness depends
-on the independent validation (§12) + the plan-critic + the owner's
-Tier-3 go — none of which this pass ran. **NO BUILD:** no payload bytes,
+**PASS (design, Rev 2 + critic revision) / INCONCLUSIVE (live).** The
+swap-session design is specified end to end on the validated T-428/T-429
+foundation — owner's three requirements + validator's V7 conditions
+addressed with citations, the write path analyzed as its own risk class
+(exact descriptor, intermediate states, mid-swap death table, power-off
+undo proof), the leg-by-leg session procedure and the candidate-aware
+graded outcome table (F1/F2, option (b) owner-candidate priming) with
+every failure mode's recovery, the recovery story confirmed against
+F104/F105 + the CurrVer gate, the bounded residuals carried with their
+handling, and the declared numbers pinned. Live readiness depends on
+the independent validation (§12, incl. the new amended-§4/§8 target +
+D1–D11 regression) + the plan-critic re-sign-off + the owner's Tier-3
+go — none of which this revision ran. **NO BUILD:** no payload bytes,
 no update image, nothing deployed were produced; `tests/` write-denial
 deviation is N/A (no harness was built or run for this design-only
-task; the T-417/T-420/T-427 harnesses are cited as regression gates,
-not re-run).
+revision; the T-417/T-420/T-427 harnesses are cited as regression
+gates, not re-run).
 
 *Offline, read-only. Report defects; do not fix. The lead owns
 canonical grades and the Linear record.*
@@ -1052,3 +1276,28 @@ canonical grades and the Linear record.*
 | F104 cold-boot selection (H13) | T-297 (validation `6ee64f7`; runbook §60) |
 | F105 recovery matrix / card ISP (first stage never rewritten) | T-302 (checkpoint 2026-12-04-feasibility-map) |
 | F69 watchdog (unmasked reads) | T-420 §2.6 (consumer `0x401EEDF4`, period 4,000,000) |
+| Plan-critic EDITS REQUIRED (F1 blocking, F2–F5, F6–F10) | `research/critiques/2026-12-15-t430-design-signoff.md` @ `7a1db71` |
+| T-430 Rev 2 validation D1–D11 (regression) | `research/validation/T-430.md` @ `024c94b` (129/129) |
+
+## Appendix A — change log: critic revision (2026-12-15, F1–F10)
+
+**Invariant honored:** every delta below is listed; **D1–D11 validated
+substance (§§3, 5, 7, 9, 10.2, O1/O2/O3 mechanics) is untouched except
+where F1 necessarily touches the session flow** (§4.1/§4.6/§4.7/§8 +
+the §0/§10.1/§12/§13 sentences that name that flow). No foundation
+(T-428/T-429) was re-derived.
+
+| # | Delta | Location | Substance vs D1–D11 |
+|---|---|---|---|
+| Critic F1 | Priming redesigned to **owner-candidate priming (option b)**; expected priming outcome is the verify-fail dialog; option (a) hot-swap analyzed + refused (card-door/power procedure-change risk, offline-undecidable); §4.1.2 traces the refused-priming cache load from the code (copy-before-verify; core order header→hash→key→RSA; `generic_file_read_iter` R40/R60; fail-branch return) and the same-file same-sitting second attempt; §4.6 menu-verify leg added (verify → version → confirm as three distinct events, same pinned file, no card change); §4.7 gap re-stated (no card/cable change now literally true) | §4.1 (+§4.1.2/§4.1.3), §4.6, §4.7, §0, §10.1 | **Session flow only** — the write path, death table, recovery, O1/O2/O3 mechanics unchanged |
+| Critic F2 | §8 made **candidate-aware**: every row names the candidate (pinned owner hash); O-PRIME (priming fail, expected), O-SEEN (requires pinned hash + verify-pass + version-pass + confirm), O-REF (pinned hash), **O-OLDERVER (new, always anomaly)**, **O-BROKENFW (new)**; the F1 inversion is closed by construction (successful swap + owner candidate = pass; failed swap = fail) | §8 (+§4.6 three events) | **Table only** — no gate changed |
+| Critic F3 | §4.2 PAGE/FRAGMENT/HEAP **operational decision rule**: `(i)` low-12 provisional → `(ii)` R-final context decides; FRAGMENT = fragment-continuity (non-zero plaintext after span + buffer-interior before); PAGE vs HEAP = page surroundings vs malloc header + 1 MiB-zero-run; **indeterminate ⇒ OTHER**; **HEAP counts toward ≤4 but satisfies nothing** | §4.2, §8 O-RES/O-NR/O-AMB | **Classification only** — the byte gates (low-12, stock hash) unchanged |
+| Critic F4 | §4.4 split into **advisory (pre-GO, never authorizes)** vs **authoritative (in-payload, governs)**; disagreement rule (authoritative wins); length gate split host (451+294) vs in-payload (451 + stock hash only); §8 F4 row updated | §4.4, §8 F4 | **Naming/gov only** — the check set is unchanged |
+| Critic F5 | Copy order **pinned R40→R60** (direct-source first = fastest feedback); §3.3 S3 parenthetical made always-true | §4.5, §3.3 S3 | **Pin only** — the recovery is unchanged |
+| Critic F6 | §9 R1 bound tightened to **candidate-only, never installed firmware** (traversal may leave `/media/diskh/` but names only a candidate file that fails the header parse) | §9 R1 | **Wording only** |
+| Critic F7 | §4.7 : the seconds interval is an **estimate, not a bound** (reclaim can be <1 s; success likelihood unrated); the hard bounds are the eviction mechanics | §4.7 | **Honesty only** |
+| Critic F8 | §6.2 step 1: **T-430 decides no mod content** (the install, if reached, is the T-402 pipeline's image; "swap approved" ≠ "a mod is approved") | §6.2 | **Scope only** |
+| Critic F9 | §4.2 : the **layout-B cap-overflow behaviour (fail closed, never truncate silently)** is a Tier-1 acceptance test | §4.2 | **Builder duty only** |
+| Critic F10 | §3.4 : "APP builder" → **the APP's MMU setup (the firmware boot builder)** (disambiguated from the image builder, §6) | §3.4 | **Word change only** |
+| §12/§13 | Validation targets extended (new target 9: staging + candidate-aware table) + D1–D11 regression demand; result re-stated as Rev 2 + critic revision, PASS(design)/INCONCLUSIVE(live) | §§12–13 | **Procedure only** |
+| Declined | None. F6–F10 were all applied (see above); Q4's R1 scheduling is the lead's Tier-0 filler-task decision (not a design gate) | — | — |
