@@ -1,0 +1,1054 @@
+# T-430 — the key-swap design, Rev 2 (owner's route, rebuilt on the validated T-428/T-429 facts)
+
+**Task:** T-430 (Linear `XHF-677`). **Role:** `patch-engineer`. **Date:** 2026-12-15.
+**Mode:** Tier 0 — **design ONLY — NO BUILD.** No payload image, no update
+image, no camera, no USB, no flash, no Linear write. `firmware/original/`
+untouched. Nothing in `build/payloads/` or `build/images/` was produced for
+T-430; the deliverable is this design document. The live swap session
+(§4) is a Tier-3 proposal embedded as the named next live step; it was
+**not** run. Bytes stay out of git — hashes and provenance only.
+
+**Base design:** `research/patches/T-417-key-swap-design.md` (validated
+PASS @ `6f8161d`, 65/65 emulation). **This revision rebuilds it on this
+week's validated facts** and carries the owner's binding requirements and
+the validator's V7 conditions as design requirements. It does not
+re-derive the census or the structure — it cites them (§1). Where T-417
+and the validated facts disagree, the validated facts win (§1.3 lists the
+supersessions).
+
+**Grades** use CONFIRMED / PROVISIONAL / UNKNOWN / DETECTED per
+`AGENTS.md`; "designed" means Tier-0 specified (procedure, gates,
+interpretation, abort set) — it does **not** mean live-proven or
+validation-passing. Nothing here is represented as working on a camera.
+
+> **The H12 vehicle mechanics are proven and are reused by reference, not
+> redesigned** (one-shot round machinery, hook restore-and-verify,
+> `.brn` guard, fail-closed discipline, layout-B budgets, `n==2` no-op,
+> AAPCS callee discipline): T-417 §6, T-420 §2.2/§2.6. This document
+> designs only what is new or changed: the **two-copy target set with the
+> corrected 32×4 KiB fragment layout**, the **own-boot scan with full-PA +
+> pattern-class reporting**, the **go/no-go re-run on the swap's own
+> boot**, the **in-session re-verification**, the **swap→verify gap
+> discipline**, the **complete-PEM + re-read rule with the torn-key
+> false-pass handled explicitly**, and the **write path as its own new
+> risk class** (§3).
+
+---
+
+## 0. Verdict in one line
+
+The swap is a **volatile, two-copy, one-shot RAM edit** (R40 page-cache
+page + R60 fragment-cache entry-0 page 21, 451 B each) whose only durable
+consequence is the owner-signed image the menu then installs; the write
+path is a **temporary per-section L1 remap** (`0x<idx>1D406 →
+0x<idx>15406`, one-bit clear) with a verified restore, sequential per
+copy, **fully undone by a power-off** (L1 table is RAM; flash untouched;
+next boot rebuilds the window from flash); the session is **priming →
+own-boot re-scan (full PAs + pattern class) → go/no-go re-run → in-session
+re-verification → both-copy swap → post-swap re-read → verify**, with
+**abort as the default** at every gate and the **benign
+"Check FW file FAILED" / "Please turn OFF camera"** as the confirmed
+missed-window outcome (no flash write). **This design is PASS (offline)
+only if** its named validation targets (§12) pass and the live gates in
+§4/§8 are met; otherwise it is INCONCLUSIVE at the stated gaps, never
+"working".
+
+### 0.1 Recovery story, stated up front (owner's order 4)
+
+> **Revert = a power cycle first (restores Fujifilm's key from NAND in
+> every copy — page cache, fragment cache, NAND all untouched), then, if
+> an owner-signed image was already installed, the genuine stock
+> `FPUPDATE.DAT` (`3c1c6629…5d68`) from the menu.** The swap itself is
+> RAM-only: page cache, fragment cache and the SquashFS/NAND originals
+> are never flashed, the L1 descriptor table in RAM is rebuilt from flash
+> on the next boot, and the first stage + NAND reserved-block header are
+> never touched. After the power cycle the menu verify runs against the
+> real key again, and an already-installed owner image (running
+> `CurrVer 2.00.00`) accepts the genuine stock candidate (`2.00.06 >
+> 2.00.00`, verify-before-version) for a true byte-identical rollback.
+> **Confirmed against the version-gate findings in §7** (F104 cold-boot
+> selection from flash, not from RAM; F105 card-ISP never rewrites the
+> first stage; CurrVer gate T-392/T-393 + T-402 scheme). **No part of
+> this story requires H13, and no part calls on it.**
+
+---
+
+## 1. Foundation — the validated facts (cited, not re-litigated)
+
+### 1.1 Kill criterion: does not exist (T-428)
+
+| Fact | Citation | What it means for this design |
+|---|---|---|
+| The **only keyed check** in the system is the Linux `AbilityWiFi` OTA verifier: trailer `V` = **RSA-2048 PKCS#1 v1.5 SHA-256** over `[0,T) ‖ [T+0x100,T+0x500)` against **`/etc/.bpub.pem`** (chain `0x7637C → 0x761C0 → 0x75BAC → 0x74DC8 → 0x74F7C → 0x75008 → 0x7538C → 0x75540 → 0xC8478`; stock passes, data-only + flipped-`V` controls fail). | T-428 @ `683b920`, validated @ `51c1805` (V1, crypto proof) | The swap target is exactly the key this verifier reads. No other keyed surface needs swapping. |
+| Its input is **ALWAYS a candidate file** — exactly three direct verify call sites (`0x40486B24`, `0x40498EA8`, `0x405AE068`), each traced to `H:\FW_TEMP.DAT` or the registered `H:\<name>`, mapped via the **`H:`/`D:` prefix gate** to `/media/diskh/` or `/media/diskd/` (SD-card roots; `disk=D` line commented out in preinit). **Never the installed firmware.** | T-428 V2 (arg traces + pool→bytes dereference + 17-copy-caller census) | A self-signed install is not re-verified against the real key after power-off. The phase kill criterion does not fire. |
+| **All boot-time checks are unkeyed**: PA-0 header probe (`0xBEEF`/`0x32`, sums), UPD `:DEF_FW2` sum16, APP entry `0x40000338` byte-sum + gate, hook/table checks, NAND-header `0xBEEF`/`0x32` — no `bpub`/key material executes in boot; no SHA-256 constants in APP/UPD/PA-0. | T-428 V3 | The power-off undo (§3.4) rests on boot being unkeyed: no boot leg can reject on key grounds. The separate **unkeyed-checksum boot-loop class** (T-396/T-402) is the builder's separate duty, not this swap's. |
+| No installed-firmware re-verify at later update offers or pairing; Linux init does not request a verify (Start sole caller is the IPC dispatch). | T-428 §§B–D, C1/C2/D1–D3 | The swap session's verify is the only post-swap key check; post-install there is no second key check to defeat. |
+
+**Consequence carried into §4–§8:** after the swap, the next *candidate*
+verify sees the owner's key. After install + power-off, the installed
+APP boots without any re-verify against the real key, and a later
+user-started flow with a staged self-signed candidate would only
+**refuse the candidate** (benign, §8) — never boot-loop the installed
+APP.
+
+### 1.2 Two-chunk structure and the both-copies target set (T-429)
+
+| Fact | Citation | Design consequence |
+|---|---|---|
+| **R40 = the page-cache page copy**: 4 KiB page base, **low-12 invariant `& 0xFFF == 0x000`** (file offset 0 → page offset 0; PEM `0x00`, b64 `+27 → 0x1B`). Live 2026-12-15 chunk `[0x7CE00000,0x7D000000)`, sentinel `00 1b`. | T-429 @ `6657d27`, validated @ `d6cc85b` (V1) | Swap target `[R40_hit, R40_hit+451)`. 8 PoC lines (`ceil(451/64)=8`). |
+| **R60 = the fragment-cache entry-0 page-21 copy**: offset **`0x33E`**, **low-12 invariant `& 0xFFF == 0x33E`**; key spans `0x33E..0x501` in **ONE** 4 KiB buffer (`86846>>12=21`, `86846&0xFFF=0x33E`; `0x33E+451=0x501≤0x1000`). Live chunk `[0x7F600000,0x7F800000)`, sentinel `3e 59`. | T-429 V1/V4 | Swap target `[R60_hit, R60_hit+451)` inside one buffer — **not** a block-base span. **9 PoC lines** (lines 12–20 within the page, `page_base+0x300..+0x540`; §10.2). |
+| **Verify reads page-cache-first, refill order R40 → R60 → NAND**: `generic_file_read_iter` → `pagecache_get_page` first; on miss `squashfs_readpage` → `squashfs_get_fragment` (`msblk+0x180` → `+0x10`) → `squashfs_copy_cache`; on fragment miss `squashfs_cache_get` → `squashfs_read_data` → compressed block/NAND. Key load per verify: `fopen(path,"r")` → `fread` into the 1 MiB heap buffer → `fclose` → `BIO_new_mem_buf` → PEM wrapper. | T-429 V2 | While R40 is resident the **page is the direct source**; fragment-only is invisible. After page eviction the **fragment refill restores stock** unless R60 is also swapped. |
+| **Swap target set = BOTH copies**, same boot, each with its **live full PA** (per-boot; recovered by the session's own re-scan). Page-only fails on one eviction; fragment-only fails while the page is resident. | T-429 V4, V7 conditions | §4 swap legs are per-copy sequential. No single-copy branch except the scan-proven degenerate case (§4.2, L5). |
+| **Missed-copy failure is benign, confirmed from the code**: fail branch draws **"Check FW file FAILED" / "Please turn OFF camera"** and returns; **no flash write**, no post-confirm call; the only prior write is the RAM-external staging `vfsFileCopy D:\FPUPDATE.DAT → H:\FW_TEMP.DAT` (card file, not flash). | T-429 V5 (wide any-cond census; confirm branch exclusive) | The outcome table (§8) grades a missed window as a safe refuse, not a flash risk. |
+| File geometry: **451 B, `fragment=0`, `frag_off=86846 (0x1533E)`, `nblk=0`**; fragment 0 inflates to **130,658 B** shared by **65 files**; PEM `[0:26)` header + `\n` + b64 `[27:59)` decoding to **294 B** DER. | T-429 V1 | Owner-key length gate (451/294) carried from T-417 §2 (§6). The swap writes **only** the 451 B spans; the other 130,207 B of fragment 0 are byte-untouched. |
+
+### 1.3 Record supersessions (carried as design inputs, not debated)
+
+| Superseded | Current (validated) | Design effect |
+|---|---|---|
+| T-416's `fopen 0x15990` | `0x15990` = `printf`; **`fopen(path,"r")` = `0x15F24`** (PLT; mode `"r"` at `0x165D18`) | §4/§6 cite the corrected loader; the load path is otherwise unchanged. |
+| T-416/T-413 "parse at `0xC9BDC`" | **`0xC9BDC` = `BIO_new_mem_buf`** (dynsym); PEM wrapper = **`0xD66FC`** (`"PUBLIC KEY"` label; d2i callback; decoded-buffer free `bl 0xDC1AC` at `0xD68C0`); `0xC8DD8` = `BIO_free` (shape + chain evidence) | The "complete parse-valid PEM" rule (§4.6) means a PEM the `0xD66FC` wrapper accepts — SPKI `-----BEGIN PUBLIC KEY-----`, never PKCS#1 `RSA PUBLIC KEY`. |
+| T-416/T-417 contiguous `P_frag` / 128 KiB block target | Fragment entry = **32 separate 4 KiB page buffers** (`entry+0x30` array; each `kmem_cache_alloc(4096)`; actual length `entry+0x08`; copy helper `lsrs/ubfx + ldr page + add`) | The R60 target is `[hit, hit+451)` in one buffer (§3/§4); the 9-line PoC count replaces the old 8-line fragment count (T-417 validator fix 1 carried). |
+| T-119's hook-installer negative ("installer absent from APP") | Installer **is** in APP: `0x40000740 bl 0x40000918`; stores `{0x40029DBC, 0x40029314, 0x40029E04, 0x4002A174}` at `[r3]/[+4]/[+8]/[+C]`; all unkeyed | No bearing on the phase (unkeyed machinery); the vehicle reuse note (§11) cites the corrected fact. |
+| T-427 sweep-driver log (counts + low-byte sentinel only) | The driver forms `sentinel = [h&0xFF]` from hit words; payload stores the **full PA word** at `OUT+0x40+4*i` but the log carries only chunk bases + low bytes; **pattern class unlogged** | **Superseded by the owner's binding requirement**: the swap session's scan must surface **full hit PAs + pattern class** (§4.2). The T-427 log is evidence for structure (T-429), never a PA source for the swap. |
+
+### 1.4 Pinned inputs (hashes)
+
+| Input | SHA-256 / size | Citation |
+|---|---|---|
+| APP slice (2.00) | `80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923` (14,910,464 B) | checkpoint 3 §6.3 |
+| SquashFS slice | `8c8602a0a908c6fb123f00417f5f4cd8d4ee983a61c6d8178ec3590b8f84b113` | T-405/T-429 |
+| `AbilityWiFi` | `d9770f5c8142a539f5c9f7311f09f871c76696335b570883d008816117219dbf` | T-405/T-429 |
+| `etc/.bpub.pem` (stock, 451 B) | `515276866bceaaf6a225fd8b649e5d08323fe699245e235c76a4f19f6bcc9c22` | T-405/T-429 |
+| Stock container `FPUPDATE.DAT` (165,795,434 B) | `3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68` | T-402 |
+| Live L1 capture (F99) | `a3a49196db8ee4217e13d3b9935bec8dd8aebafaf4d428276c70b64c992a4aae` | T-416 §5.1 |
+| T-429 sweep log | `98af6e5a…beb8f97` (62 rounds) | `research/sessions/logs/t427-sweep-2026-12-15.log` |
+
+---
+
+## 2. Requirements — the owner's three + the validator's V7 conditions
+
+Every row below is a **design requirement** (the design does not meet its
+charter without it). The right column is where this document discharges
+it; the validator must check the discharge, not just the prose (§12).
+
+| # | Requirement | Source | Design discharge |
+|---|---|---|---|
+| O1 | **Full hit PAs + pattern class reported** by the session's tooling (T-427 sweep-driver limitation superseded) | Owner binding, 2026-12-15; T-429 U1 | §4.2: payload emits per-hit `{PA, pattern class, idx, classification}`; driver logs all of them verbatim. No low-byte-only record exists in this session. |
+| O2 | **Go/no-go re-run on the swap's own boot** (SMP question is boot-scoped; re-measure in the same sitting) | Owner binding; T-427 critic SMP boot-bound | §4.3: the T-420 six-address leg is re-run **LAST in the swap session itself**, same power-on, separate buffer, §2.3 Row-5-first table + §2.4 go rule. The 2026-12-15 GO (T-426) is **not** carried as evidence. |
+| O3 | **In-session re-verification of the target bytes before any write**, with low-12 invariants `R40 & 0xFFF == 0x000`, `R60 & 0xFFF == 0x33E` as the **abort-if-mismatched gate** | Owner binding; T-429 U3/U6 | §4.4: the swap payload re-reads both spans, checks PEM-head bytes + low-12 invariants + full-word L1 descriptors, and aborts **before any remap** on any mismatch. |
+| V7-1 | Same-boot both-copy swap with live full PAs | T-429 validation §7 | §4.5: per-copy sequential remap→write→restore; never single-copy (degenerate only if §4.2 proves it, L5). |
+| V7-2 | Own-boot re-scan + low-12 invariants + abort-if-mismatched | T-429 validation §7 | §4.2 + §4.4 (O1/O3). |
+| V7-3 | **Minimize the swap→verify gap** (state the actual gap and why it is minimal) | T-429 validation §7 | §4.7: the gap is stated as **payload-side zero extra steps** + the unavoidable owner-navigation interval, with the eviction bounds. |
+| V7-4 | **Complete parse-valid PEM written + re-read before verify** (the `+0x80` bound; torn-key false-pass handled explicitly) | T-429 validation §7 + §5 | §4.6: 451 B `memcmp` re-read before restore + before verify; the torn-key analysis is explicit (what a torn key does at verify from the confirmed fail path). |
+| V7-5 | Coherence/SCU gate unchanged (cite the go/no-go rule the session re-measures) | T-429 validation §7; T-417 §3/T-420 §2 | §5: the A7 go rule restated exactly; abort default retained. |
+| V7-6 | Structure/read-path/target-set as §1 | T-429 validation §7 | §1.2 (cited). |
+
+---
+
+## 3. The write path as its own new risk class (owner's order 3)
+
+> **The one-shot window exposes one 1 MiB section at a time as PL1 RW to
+> CPU0. The design writes only the 451 B span(s) inside it, verifies by
+> read-back before restore, and restores the descriptor with a verified
+> round-trip. Blast radius is exposure, not corruption — except for a
+> wrong-index edit or a mid-window fault, both pre-declared with their
+> recoveries in the death table (§3.3).**
+
+### 3.1 The exact descriptor change (per copy)
+
+**Held map.** All 2048 L1 entries live at `TTBR0 & 0xFFFFE000 =
+0x3F004000` (8 KiB, `TTBCR.N=1`, `TTBR0=0x3F00404A` measured); the Linux
+window `0x780..0x7FB` are **identity 1 MiB sections `0x<idx>1D406`, no
+L2 tables** (`L1[0x3F0]=0x3F006401` → L2 at `0x3F006400` is the sole table
+pointer). The descriptor word for a copy at physical address `PA` is:
+
+```
+idx   = PA >> 20
+slot  = 0x3F004000 + 4*idx            (window slots 0x3F005E00..0x3F005FEC)
+stock = (idx << 20) | 0x1D406         (full word, base included)
+remap = (idx << 20) | 0x15406         = stock & ~(1 << 15)   (AP[2] clear only)
+```
+
+**Field decoding of the low 20 bits** (T-416 §5.1 complete decode;
+ARMv7 short-descriptor format DDI0406C B3.8; CPU0 measured
+`SCTLR=0x20C5187D` → **`TRE=0`, `AFE=1`, `HA=0`, `XP=1`**):
+
+| Field | Bits | `0x1D406` | Meaning |
+|---|---|---|---|
+| type | 1:0 | `10` | 1 MiB section |
+| B / C | 2 / 3 | 1 / 0 | with TEX (below) |
+| XN | 4 | 0 | executable by descriptor (data page; I-coherency not involved) |
+| domain | 8:5 | 0 | domain 0; `DACR=1` → Client (permission checked) |
+| P | 9 | 0 | implementation-defined |
+| AP[1:0] | 11:10 | `01` | AP[1]=0, AP[0]=1 |
+| TEX[2:0] | 14:12 | `101` | with C/B → row `1BB`: **Normal, Outer WB-WA, Inner WB-WA** (direct decode, `TRE=0`; the old "`C=0` ⇒ non-cacheable" reading is wrong) |
+| **AP[2]** | **15** | **1** | **RO for PL1 under `AFE=1`** |
+| S | 16 | 1 | **shareable** Normal memory |
+| nG / NS | 17 / 19 | 0 / 0 | global / Secure |
+| base | 31:20 | `idx` | identity `PA = (idx<<20) + offset` |
+
+**AP gloss (T-290 standing note, `AGENTS.md`).** Under the measured
+**`AFE=1`**, short-descriptor `AP[2:1]` decodes: `10` → **PL1 RO / PL0 no
+access**; `00` → **PL1 RW / PL0 no access**. `AP[0]` (bit 10) is the
+**access flag (AF=1, set)** in both words, so no AF fault either way.
+`0x1D406` (`AP[2:1]=10`) is therefore **PL1 RO / PL0 no access**;
+`0x15406` (`AP[2:1]=00`) is **PL1 RW / PL0 no access**. **The PL0 half is
+never PL0 RW** — the T-413/T-285 "PL0 RW" label for `0x15406` is wrong
+under `AFE=1` (T-416 §5.1, T-289 correction, T-420 B5). The payload runs
+at **PL1**, so the RO→RW flip is exactly what is needed and nothing
+more.
+
+**Why that word (`0x15406`):** it is the **unique one-bit change** that
+flips PL1 RO→RW while preserving every other attribute (Normal WB-WA,
+shareable, AF set, XN=0, domain 0, same base). It is already the value of
+the iCatos/sharemem sections (`0x400..0x77F`, `0x7FC..0x7FF`) on the same
+live map, so its PL1-RW semantics on this silicon/state are not a new
+invention. Any other bit (TEX/C/B/S/XN/domain) would change Coherency or
+cacheability and is forbidden by design; the full-word driver check
+(base included) is what makes cross-section mutants bite (§12).
+
+**Per-copy instances (the two targets may share or split sections).**
+On the 2026-12-15 boot the live chunks imply `idx ∈ {0x7CE,0x7CF}` for
+R40 (`[0x7CE00000,0x7D000000)`) and `idx ∈ {0x7F6,0x7F7}` for R60
+(`[0x7F600000,0x7F800000)`) — **different sections, provably on that
+boot** (2 MiB chunks apart). On the **swap boot the PAs are re-scanned**
+(§4.2), so the design never hardcodes these indices: it computes
+`idx` from the live `PA` and handles all three placements — (a) same
+section, (b) different sections, (c) span straddling a section boundary
+→ **abort pre-write** (§4.4). Orders: **never two RW windows
+overlapping** (remap A → write → clean → restore-verify A → remap B →
+write → clean → restore-verify B). **No two-section fallback**: a
+straddling 451 B span aborts; the design never splits the span across
+two remapped sections (T-420 §3.2(f) N4).
+
+**Descriptor storage (no staging remap needed for the edit).** The edit
+word lives inside the 64 KiB self-map leaf `0x3F005415`
+(`[0x3F000000,0x3F010000)` PL1 RW Normal WB-WA XN=0, T-416 §5.1) that
+contains the L1 table, the L2 table and all Linux-window slots. The
+table is already CPU0-writable; the Linux-window RO attribute does not
+protect its own descriptors (CONFIRMED).
+
+**C'-proven sequence adapted (per copy; deltas vs PA 0 flagged where
+material).** PA 0's one-shot `L1[0]` remap was proven live
+(`sidc-payload.py` mode-4; pa0-tail-probe plan §3; T-417 §4 table).
+The adaptation deltas are: RO→RW is a **live-entry edit** (not
+dormant→mapped), so the full-word `L1[idx]==0x<idx>1D406` gate includes
+base bits; `TLBIMVA` targets the **section MVA (`idx<<20`)**, not 0;
+descriptor clean is PoU but **data clean is PoC** (§5); masking CPU0
+IRQ does **not** quiesce CPU1 (per-core tables isolate the *edit* from
+CPU1 faults, but the *data* race remains — §5/F5). The order, per copy:
+
+```
+1  Counter guard (n==2 no-op, before cpsid) + CPSR save + cpsid i,f
+2  Pre-checks (§4.4): TTBR0/TTBCR/DACR full-word, L1[idx] full-word,
+   bound checks, length equality (451/294), low-12 invariants,
+   span-straddle + kernel-span checks. Any mismatch → refusal, NO table write.
+3  Record original L1[idx] word in the output area.
+4  STR remap (0x<idx>15406) via self-map → DCCMVAU (descriptor line, PoU)
+   → DSB (SY) → TLBIMVA section MVA (idx<<20) → DSB → ISB.
+5  Write 451 B owner PEM at the exact span [hit, hit+451).
+6  PoC clean — R40: 8 lines; R60: 9 lines (§10.2) — DCCIMVAC by MVA to PoC
+   → DSB → ISB (while still RW, before restore).
+7  Read-back memcmp of 451 B vs owner bytes (must be exact).
+8  Restore: STR original (bit-exact 0x<idx>1D406) → same maintenance
+   (DCCMVAU → DSB → TLBIMVA → DSB → ISB) → verify read-back == original.
+9  CPSR restore + tail-call; hook RMW restore + verify (driver-side); n==2 no-op re-entry.
+```
+
+### 3.2 What else shares the section (blast radius)
+
+Statically the section is an arbitrary 1 MiB slice of Linux lowmem: all
+256 × 4 KiB pages in `[idx<<20,(idx+1)<<20)` become PL1 RW to CPU0 for
+the one-shot window. The first 4 MiB (`0x78000000..0x78400000`) hold the
+3,486,368 B kernel Image + early page tables when
+`PHYS_OFFSET=0x78000000`; beyond that, dynamic lowmem (page cache, slab,
+page tables, heap, fragment allocations). **Exact occupancy is
+runtime.** **Why acceptable for the one-shot window:** exposure, not
+corruption — the payload stores **only** to the 451 B span (+ the one
+descriptor word each way), verifies by read-back, and restores with a
+verified round-trip; no other CPU0 store targets the section. The
+residual risks are exactly (a) a wrong-index edit (§8 F1), (b) a fault
+mid-window (§8 F2), and (c) a CPU1 torn read during the window (§8 F5).
+If the live `PA` for **either** copy falls inside the kernel-image span
+`[0x78000000,0x78400000)`, the swap **aborts pre-write** (kernel-adjacent
+writes are out of scope).
+
+### 3.3 The mid-swap death table (each intermediate state enumerated)
+
+"Session dies" means the hook one-shot hangs, the USB link drops, the
+payload faults (F2: `0x40001E40 → [FATAL]dead → [FATAL]multiple faults →
+b .` spin, **no automatic reset** — power cycle recovers, T-414 S3), or
+the owner powers off. The camera's flash was never written, so every row
+recovers by a power cycle (battery pull if a USB thread is wedged); none
+recovers by H13 (none needs it), and none leaves the camera armed (the
+hook lives in RAM, cleared by reboot).
+
+| State | Camera state at death | What the next power-on sees | Recovery |
+|---|---|---|---|
+| **S0** — dies before any remap (counter guard / pre-checks) | Stock L1, stock RAM key copies | Stock boot; R40/R60 are the stock key | Power cycle is optional; no write occurred. Re-scan or abort. **No flash risk.** |
+| **S1** — dies after `STR` remap, before/during the 451 B write | One section RW to CPU0; span = mixed/part-owner bytes; section unrestored; other copy untouched | L1 table is RAM → **rebuilt from flash on the next boot** (`0x1D406` again); RAM key bytes cleared → stock key refilled from NAND | **Power cycle** (or battery pull). The torn span never persists (RAM cleared). Abort that sitting's swap; re-prime before any retry. |
+| **S2** — dies after the first copy's write + PoC clean, before its restore | First copy = owner PEM (visible to CPU1 only if the §5 go held); section still RW; second copy still stock | Same as S1: L1 rebuilt, RAM cleared, stock key back in **every** copy | **Power cycle.** The half-swap never persists; no verify ran against it (verify requires the owner step, §4.6). |
+| **S3** — dies after restore-verify of copy A, before copy B remap | Copy A = owner PEM (RAM-only); copy B = stock; L1 fully stock | Power-off clears copy A → stock restored from NAND on the next verify regardless | **Power cycle.** Same as S2. (If no power cycle were taken, the next verify would read the page-cache owner copy only if A were R40 — but the session is dead, so this branch is moot; the design does not rely on it.) |
+| **S4** — dies after copy B's write + clean, before its restore | Both copies = owner PEM; one section still RW | Same as S1/S2: L1 rebuilt, RAM cleared, stock back | **Power cycle.** The complete-but-unrestored swap never persists. |
+| **S5** — dies after both restores, before the post-swap re-read / verify | Both copies = owner PEM; L1 fully stock; left armed for the owner to start the menu verify | RAM holds the owner key **until** a power cycle — the only "armed" state, and it is cleared by the fail prompt's own power-off or any power cycle | **Power cycle** if the window is abandoned; **or** the owner proceeds immediately to the menu verify (§4.6) while the sitting continues. Either way no flash was written. |
+| **S6** — dies during the owner menu verify (after the swap completed) | Verify in flight; fail → "Check FW file FAILED"/"Please turn OFF camera" (no flash); pass → proceeds to confirm/install as designed | Same RAM-only undo | **Power cycle** per the dialog (fail) or proceed to install (pass). No partial flash exists by construction (verify precedes the version compare and the engine; T-428 A2a). |
+
+The S1/S2/S4 "section left RW" is **not** a persistent hazard: the
+descriptor lives in boot-RAM (`0x3F004000`), not flash, so it cannot
+survive a power cycle (§3.4). The design additionally minimises the RW
+window itself (no driver delay between write and restore; per-copy
+sequential), so S1/S2/S4 occupy the smallest achievable interval.
+
+### 3.4 Why a power-off fully undoes it (the proof)
+
+1. **The L1 table is RAM.** `TTBR0=0x3F00404A` → table at
+   `0x3F004000` inside the 64 KiB boot-RAM window `0x3F000000`
+   (T-051 Finding 36: reset `sp=0x3F010000`, `VBAR=0x40000000`, builder
+   `0x400010A0`). A power-off clears it; the next boot rebuilds it.
+2. **The flash descriptor table is untouched.** The swap's only table
+   stores go through the CPU0 self-map to the RAM table. No NAND write,
+   no SquashFS write, no container write is performed by any swap leg.
+   The NAND reserved-block header and the first stage (UPD) bytes are
+   never touched (AGENTS.md modification-artifact rule; T-402
+   protected-region rule).
+3. **The next boot rebuilds the window from flash.** The APP builder
+   maps the Linux window fresh on each boot as `0x<idx>1D406` identity
+   sections (the held F99 map is one example of the rebuilt state; T-416
+   §5.1). The remap descriptor cannot survive because there is no
+   flash copy of it to rebuild from.
+4. **The RAM key copies are cleared and refilled from NAND.** T-429 V3:
+   power-off clears the page cache and the fragment cache; the next
+   verify reads the stock original from the compressed block/NAND
+   regardless of swaps. The real key is back in **every** copy (page
+   cache, fragment cache, NAND).
+5. **Boot cannot reject on key grounds.** T-428 V3: every boot check is
+   an unkeyed magic/sum. The rebuilt stock APP boots without any key
+   check.
+6. **Cold-boot selection is from flash, not from RAM (F104).** Finding
+   F104 (T-297, H13 cold-boot selection): the first stage's cold-boot
+   selection is instruction-accurate and validated; the one automatic
+   volatile APP-independent route is a non-`.brn` file at the strap name,
+   the `:DEF_FW2` boot is volatile-but-APP-dependent (not a recovery
+   route), and failures never retry / never try `:DEF_FW1`. The swap
+   touches none of its inputs (no NAND header change, no card file, no
+   strap change), so its selection on the recovery boot is the stock
+   selection. The honest bound — *which* record stock used remains
+   UNKNOWN (HOLDS-SCOPED content, F104) — does not matter here: either
+   record, if it boots the APP, boots it from flash.
+7. **The menu then offers the stock file normally (CurrVer gate).**
+   The install gate accepts only `NewVer > CurrVer` (T-392/T-393), with
+   verify **before** the version compare (T-404 §5 / T-417 §8). Under
+   the owner's 2026-12-13 scheme (T-402): stock candidate `2.00.06` vs
+   running owner-image `CurrVer 2.00.00` → **installs (true rollback)**;
+   the genuine stock file needs no build and its `0x1FC` /
+   protected-region standing is the stock file's own. If no
+   owner-signed image was ever installed (the swap-only case), CurrVer
+   is still `2.00.06` and **no menu step is needed at all** — the power
+   cycle alone is the revert (§7). **F105** (T-302 recovery matrix) is
+   cited for its update-pipeline half: the card ISP writes Firmware1 =
+   the container's `[0x1C,0x24)` APP bit-for-bit and **never rewrites
+   the first stage** — the same protected-first-stage rule this design
+   preserves by never flashing anything.
+
+---
+
+## 4. The session's shape, leg by leg
+
+**The ask (one sitting, nothing armed afterward).** ONE owner-gated,
+Tier-3 swap session comprising: **Step 0 priming (same power-on) →
+own-boot scan leg (full PAs + pattern class) → go/no-go re-run (LAST
+before the swap, separate buffer) → in-session re-verification →
+both-copy swap legs (sequential per copy) → post-swap re-read →
+owner-started menu verify.** Nothing persists except the host-verified
+log; the hook is restored and verified every round; drivers return to
+fail-closed. **Any live step is Tier 3 with its own go** (exact
+payload/driver hashes pinned; a camera-side change voids the go).
+
+**Ordering note (go/no-go vs swap).** The swap itself is the riskiest
+write in the sitting. The go/no-go leg reads only already-mapped PL1-RW
+words (no fault expected on the held map) and runs **LAST among the
+new-address reads** (T-420 §2.2): the composed order is
+`R0 baseline → scan → R-final context → in-session re-verification
+reads → GO/NO-GO leg (separate buffer) → (only if GO) swap legs →
+post-swap re-read → restore/verify → final stability double-read`.
+A go/no-go fault can then only destroy its own six words, never the
+scan evidence already harvested. The swap proceeds **only** on a GO
+(§5); a NO-GO/AMBIGUOUS/FAULT ends the sitting with no remap.
+
+### 4.1 Step 0 — priming (the proven Step-0, same power-on)
+
+Carried from T-420 §4.1 (T-421 deltas) and **proven live on
+2026-12-15**: the T-427 sitting ran the priming → cable → 62-round
+sweep to completion (`62/62`, `status 1`, `hook_restore PASS` on every
+round; commit `db2b284`). The swap session reuses the sequence
+verbatim (the owner's procedure change — *file stays on the card through
+the session* — is already reflected in the lead's card text):
+
+1. **Card (owner):** `EnablePTPAP.txt` (2 B) at root **plus** genuine
+   stock `FPUPDATE.DAT` (host-verified `3c1c6629…5d68`, 165,795,434 B)
+   as `D:\FPUPDATE.DAT`. **No `.brn` of any name.** Day-of attestation
+   covers the priming file's presence during the session; the `.brn`
+   attestation + PTP guard continue to apply.
+2. **Navigate** to the firmware-update menu; start the update from
+   `D:\FPUPDATE.DAT`. **Wait ~20 s staging + verify** (`copy` →
+   cross-core verify `0x40583FC0 → 0xFC000200`). The verify reads the
+   key per the validated §1.2 path — **this populates R40 + R60** the
+   scan will later find.
+3. **Receive the EXPECTED OlderVer warning** (equal-version refuse:
+   candidate 2.00.06 vs running 2.00.06; the version gate's UI-screen
+   arm; no flash worker). **Back out of the dialog. Cable in with the
+   camera never powering off.** Do **not** remove `FPUPDATE.DAT`
+   mid-sitting; it is removed only after the final power-off.
+4. **Abort (NO SESSION, no cable):** any unexpected dialog (`BrokenFW`,
+   `Check FW file FAILED`, `Please turn OFF camera`, `FAIL, turn OFF
+   camera`, `Copy Failed`, `BtTimeout`, any install-offer path), any
+   power-state change, hash mismatch, or any non-OlderVer outcome.
+
+### 4.2 Own-boot scan leg (full PAs + pattern class — O1)
+
+**Design: the T-427 sweep driver's in-payload pattern sweep extended
+with full-PA + pattern-class reporting** (the composed procedure's scan
+mode, T-417 §5/§10 as amended by T-420 §3.2). One read-only leg:
+
+- **Coverage:** in-payload sweep over `[0x78000000,0x7FC00000)` (124 MiB),
+  62 × 2 MiB chunks, fixed round list, resume index, 30 s per-round
+  host wall-clock ceiling (FWVerify 30 s precedent; breach ⇒ session
+  abort, hook restored and verified). In-payload (not driver brute
+  force: 124 MiB at 352 B/invocation is ~370k invocations — not a
+  session).
+- **Patterns (exact, from the T-427 sweep source):** PEM header 26 B
+  (`-----BEGIN PUBLIC KEY-----`), DER prefix 24 B
+  (`30 82 01 22 30 0D 06 09 2A 86 48 86 F7 0D 01 01 01 05 00 03 82 01 0F 00`),
+  base64 prefix 32 B (`MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A`). A hit is an
+  exact match of the chosen pattern; the payload stores the **PA**.
+- **Required fix over the T-427 driver (O1, builder requirement):**
+  per hit the payload emits `{full PA (32-bit), pattern class (PEM /
+  DER / B64), L1 idx}` and the driver **logs all three verbatim** plus
+  the chunk base and the `+27` separation. The T-427 log's low-byte
+  sentinel (`[h&0xFF]`) and absent pattern class are **not** carried —
+  this session's scan must surface the full PAs and the pattern class
+  (R40 must be `{PEM, B64}`, R60 must be `{PEM, B64}`, no DER hits
+  except a classify-and-report OTHER). The PA words already sit at
+  `OUT+0x40+4*i` in the T-427 payload layout (up to 72 words); the
+  builder adds the pattern-class byte per hit (one byte per hit alongside
+  the PA word — exact layout is the builder's Tier-1 detail, the
+  *reporting duty* is this design's). Until the builder provides it,
+  there is no swap go.
+- **R0 baseline + R-final (context/neighbours), read-only, unmasked:**
+  R0 = CPU/MMU pins (`MIDR/MPIDR/CTR/CLIDR/SCTLR/ACTLR/PRRR/NMRR/VBAR/
+  CONTEXTIDR`, `TTBR0/TTBCR/DACR`, `L1[0x780..0x7FB]` full-window dump,
+  `L1[0x3F0]` + L2 leaf, hook family + COLDDATA tail). R-final =
+  per-hit ±256 B context, first 64 B of the containing 4 KiB page,
+  64 B around each candidate span, preceding 64 B (page-cache /
+  fragment-entry headers); `L1[idx±1]` full words per hit (blast-radius
+  neighbours); stability double-reads. R-final.b pointer reads
+  (`msblk+0x10` array, inode-mapping flags) are **confirmatory only**
+  (T-420 §3.2(a): the VAs are not fixed in advance; sweep hits supply
+  the functional PAs de facto; residency/LRU is not a go-critical
+  proof).
+- **Hit classification (pre-declared, T-420 §3.2(b)):** **PAGE** (451 B
+  at page offset 0 of one 4 KiB page), **FRAGMENT** (451 B at fragment
+  offset 86846 of the 130,658 B fragment-0 plaintext), **HEAP (stale —
+  excluded)**: freed 1 MiB buffers retain PEM bytes after each verify;
+  recorded, **never selected**; a session whose only hits are HEAP is an
+  abort. **OTHER/UNKNOWN**: recorded, never selected. **≤4 total hits
+  required; >4 total or any OTHER hit with no PAGE+FRAGMENT pair →
+  abort (ambiguous)**, not RESIDENT. **KEY-NOT-RESIDENT** (sweep
+  completes, zero PAGE/FRAGMENT hits) is its own outcome row,
+  distinct from FAULT (§8).
+- **Live fingerprint required to proceed (all, or abort):** exactly one
+  PAGE pair + one FRAGMENT pair; chunk-consistent with the validated
+  structure (R40 low `00/1b`, R60 low `3e/59` on the 2026-12-15 boot,
+  but the **full-PA** check is the gate, not the chunk — see §4.4);
+  `+27` PEM→B64 separations; straddle placement recorded (boundary
+  position of each `[hit,hit+451)` span).
+
+### 4.3 Go/no-go re-run — on the swap's own boot (O2)
+
+**The T-420 leg, re-run in this sitting; the 2026-12-15 GO is not
+carried.** The SMP question is **boot-scoped** (the critic's F2b gate /
+SMP boot-bound; T-427 sign-off wording): a GO on one boot proves nothing
+about the next. The swap session re-measures it in the same sitting:
+
+- **Six CPU0-only reads** (T-420 §2.1, re-derived there from APP
+  bytes; the payload never decides the branch): gate `[0x40E48C2C]` (4 B),
+  result `[0x40E48C30]` (4 B), blob-A ACTLR `[0x40E48D20]` (4 B),
+  state byte `[0x40E48D58]` (1 B, len honored exactly), mailbox
+  `[0x5FC04000]` (4 B), blob-B ACTLR `[0x5FC041B0]` (4 B). Separate
+  output buffer from the scan buffer; **LAST among new-address reads**
+  (before the swap only if GO); fault-as-fault (a fault is INCONCLUSIVE,
+  never SMP=0 / never a negative).
+- **Quiescent snapshot** (T-420 B6): boot quiesced, update flow not
+  mid-flight, no `0x20B`/`0x208` post or ack-poll in flight. A mid-read
+  transient that mixes rows is AMBIGUOUS, never forced.
+- **Interpretation (Row 5 FIRST, T-420 B6):** both markers
+  (`result==1` **and** `mailbox==0x308`), `gate==0 & result==1`
+  (impossible under the static model — never infer NORMAL from it),
+  `result∉{0,1}` ⇒ **AMBIGUOUS** (record raw, NO-GO). Then: `result==1`
+  ⇒ RESTORE-A (live value at blob-A field, inspect bit 6);
+  `mailbox==0x308` ⇒ RESTORE-B (live value at blob-B field, bit 6);
+  `gate≠0 & result==0` ⇒ RELEASE-FAILED (no restore proven);
+  `gate==0 & result==0` ⇒ NORMAL (static `ACTLR=0x6040`, SMP=1).
+  `state==1` alone is never B evidence; any non-`0x308` mailbox is no B
+  (mailbox reuse named).
+- **Go rule (§5):** GO iff live CPU1 `ACTLR` bit 6 = 1 (provenance from
+  the table) **AND** CPU0 `ACTLR` bit 6 = 1 (`0x6040`) **AND** the
+  target is shareable/cacheable **AND** caches enabled. NO-GO otherwise.
+  There's no SCU bit to read (A7: `ACTLR.SMP` + cache enable; §7.2 SCU
+  has no SW map; `PERIPHBASE+0x0000` Reserved; CBAR is the GIC base).
+
+### 4.4 In-session re-verification before any write (O3)
+
+The swap payload re-locates **both** copies in-session and verifies
+them against the scan-captured PAs — a stale PA fails closed but wastes
+the sitting, so the re-verify is required (T-420 §3.1, the "settles
+everything" replacement). **Any mismatch ⇒ refusal code, NO table write,
+abort (no retry-blind-loop):**
+
+1. **Low-12 invariants (the abort-if-mismatched gate):**
+   `R40_hit & 0xFFF == 0x000` **and** `R60_hit & 0xFFF == 0x33E`.
+   Both are invariants of the derived geometry (T-429 V4), not
+   coincidences; they held live as `00/1b` and `3e/59` (low-8-bit
+   projections).
+2. **Target-byte check:** first 26 B of each span == the PEM header
+   (`-----BEGIN PUBLIC KEY-----`), byte 26 == `0x0A`, bytes 27–58
+   match the expected SPKI base64 prefix; the full 451 B hash == the
+   **stock** `51527686…` (proves it is Fujifilm's key about to be
+   replaced, not stale HEAP or OTHER bytes).
+3. **Descriptor check:** `L1[idx] == (idx<<20)|0x1D406` **full word**
+   (base included) for each copy's `idx`; `TTBR0==0x3F00404A` whole-word,
+   `TTBCR==0x21`, `DACR==1`, L2 leaf `0x3F005415`. Any mismatch ⇒ no
+   swap.
+4. **Bound checks:** each `[hit,hit+451)` lies within its section and
+   within `[0x78000000,0x7FC00000)`; **kernel-span abort**: either copy
+   in `[0x78000000,0x78400000)` ⇒ abort; **span-straddle abort**:
+   either span crossing a 1 MiB section / page / fragment boundary the
+   computed PoC loop cannot cover as written, or `P_frag` not
+   4 KiB-aligned/contiguous ⇒ abort pre-write (no two-section split).
+5. **Owner-key length gate (pre-write refusal):** `len_owner == 451`
+   **and** `len_DER == 294`; any mismatch ⇒ abort before any remap
+   (regenerate the keypair until the length matches; §6). A 450/452 B
+   key (modulus leading-zero/DER INTEGER padding) is never written.
+
+### 4.5 Swap legs (per copy, sequential)
+
+For each copy in order **R40 then R60** (or either order the builder
+pins — the order is not load-bearing, the *sequential + never
+overlapping* is): per-copy steps 1–9 of §3.1 (counter guard + pre-checks
+§4.4 → record → remap → write → PoC clean → memcmp → restore +
+verify → CPSR/hook). **Never two RW windows overlapping.** The 451 B
+both copies are the **only** Linux-memory writes; the fragment's other 130,207
+B (64 other files) are byte-untouched. **Pinning is rejected as
+primary** (T-417 §2: `struct page*`/`pfn` mapping not in the held facts;
+CPU0 physical writes bypass `PG_dirty`; SquashFS has no `writepage` —
+pinning would only delay reclaim unpredictably). The ramfs single-page
+degenerate branch does **not** apply unless the scan proves it (§4.2
+degenerate L5).
+
+### 4.6 Post-swap re-read + complete-PEM rule (V7-4) and the torn-key analysis
+
+**After both restores, a read-only re-read round** (no remap — both
+sections are RO again, PL1-legal) reads the 451 B at each `hit` and
+checks: (a) **byte-exact `memcmp` vs the owner PEM** on both copies;
+(b) **parse-valid**: the bytes are a complete SPKI PEM the `0xD66FC`
+wrapper accepts (header + `\n` + base64 decoding to 294 B DER with the
+SPKI prefix — the host-side check is spec layout + base64 decode; the
+in-payload/validator check is byte-exactness to the verified owner
+PEM). **Either check failing ⇒ abort the verify step** (the owner does
+not start the menu update); recovery is a power cycle + re-prime (§8).
+
+**Torn-key false-pass — handled explicitly (T-429 §5 bound).** What a
+torn key does at verify, from the **confirmed fail path** (T-429 V5):
+
+- *Torn that breaks the parse:* the key loader returns **5**
+  (`mov r3,#5` at `0x754AC`/`0x75508`) on parse failure; the STA-side
+  `FUN_405AE02C` gate sees nonzero → returns 1; the notify
+  (`ldrb r1,[r0,#0x80]` → `movne r1,#1`) normalizes **any nonzero
+  Result to 1** on queue `0xFC000200`; the UI handler's `cmp r0,#2 /
+  bne` (plus the pre-gate Result-byte-zero `beq`) takes the **fail
+  branch**: logs `*** Check FW file FAILED ***`, draws `Check FW file
+  FAILED` + `Please turn OFF camera`, returns. **No flash write.**
+- *Torn that parses but yields a wrong key:* RSA verify fails → the
+  same nonzero → same fail branch. The live X115 refusal of the
+  stock-signed-vs-mod container bounds this direction independently.
+- *The one unobserved link (carried UNKNOWN):* the writer of the
+  `+0x80` Result byte (T-413's named UNKNOWN). The byte-proven part is
+  **nonzero Result ⇒ benign fail**. If the unobserved link broke the
+  other way (*parse failure ⇒ Result stays 0*) the consequence would be
+  a **false pass**, not a false fail. The design bounds it by never
+  letting a torn key reach verify: the 451 B write + PoC clean +
+  memcmp re-read happen **before** the verify, and a torn re-read
+  aborts the verify step. "Torn key = benign" is therefore held with
+  **high confidence, not certainty** — stated plainly as the residual
+  (§9).
+
+### 4.7 Minimising the swap→verify gap (V7-3): the actual gap, stated
+
+**The payload-side gap is zero extra steps by construction:** the second
+copy's restore-verify is immediately followed by the post-swap re-read
+(a read-only round), and the owner — already at the camera with the
+card in place — then starts the menu update immediately. There is no
+driver delay between each copy's write and its restore (the torn-read
+window §8 F5 is minimised), no extra scan round between the swap and
+the verify trigger, and no cable/box change.
+
+**The unavoidable interval is the owner navigation** (back out of any
+dialog, enter the firmware-update menu, start the update from
+`D:\FPUPDATE.DAT`, wait ~20 s staging + verify) — **seconds to tens of
+seconds**, dominated by the human, not the payload. **Why this is
+minimal:** every payload-side step that could interpose is already
+required (restore-verify and the §4.6 re-read are safety steps, not
+dwell); the only remaining lever would be pre-arming the menu before
+the swap, which the procedure forbids (the swap session must prove the
+re-verification and GO before any write, and the menu verify must see
+the swapped RAM — it cannot be staged before the swap).
+
+**Boundedness (why seconds are enough):** the window is bounded by
+**one page-cache reclaim** (R40: clean, unmapped, LRU-reclaimable; no
+`writepage`) **and 3 distinct other fragment loads** (R60: 3-entry
+`msblk+0x10` cache; `squashfs_cache_put` only decrements the refcount,
+never frees contents; exact replacement order PROVISIONAL, bound =
+3 entries). Missing it yields the **benign refuse** (§8), never a
+flash. The session log records the actual wall-clock from second-copy
+restore to verify start.
+
+---
+
+## 5. Coherence gate (unchanged — V7-5)
+
+Both sides are Normal **shareable** (CPU0 Linux window `S=1`; CPU1
+kernel `writealloc` `S=1` + forced S bit), so the attributes **permit**
+hardware coherency. The key read is a **data** access (I-cache
+coherency not involved). The writer's PoC clean (`DCCIMVAC by MVA to
+PoC + DSB + ISB`, §3.1 step 6) pushes to the point of coherency so any
+snooping core — or a later reader invalidate — observes the new bytes.
+`DCCMVAU(PoU)` alone is a **named insufficiency** (stops at the inner
+shareable domain; insufficient as a cross-core statement) and appears
+in the failure table (F6). The small-scope note carries: the clean
+covers only the lines touched by the 451 B writes (R40: 8 lines; R60:
+lines 12–20 of page 21), never the fragment's 130 KiB.
+
+**CPU1 `ACTLR.SMP` / SCU / L2 state is a named runtime UNKNOWN.**
+The go rule is the A7's own semantics (DDI0464F §2.5/§4.3.31: `ACTLR.SMP`
+bit 6 enables coherent requests; §7.2 SCU has no SW register map; T-418
+X118): **GO iff** live CPU1 `ACTLR` bit 6 = 1 (provenance from the §4.3
+table) **AND** CPU0 `ACTLR` bit 6 = 1 (`0x6040`) **AND** the target is
+cacheable + shareable **AND** caches enabled; **NO-GO otherwise**
+(AMBIGUOUS/FAULT → record raw, NO-GO; P2 visibility proof remains the
+heavier DECISIVE fallback, not designed here beyond naming).
+
+**Settling path (T-417 §3, validator fix 3b, carried verbatim in
+substance):** the scan is CPU0-executable and reads CPU0's CP15 only.
+`ACTLR.SMP` is per-core; **no CPU0-executable read of CPU1's `ACTLR`
+exists**. Checked before claiming (negative): the held live L1 map
+(`0x100..0x104` MMIO, `L1[0x3F0]` table, `0x400..0x7FF` identities) and
+the held kernel maps (`spca6500_internal_map` `0xF1000000 → PA
+0x3F000000` DPRAM per T-134/T-321) show **no proven SCU control PA
+mapped and readable from CPU0 at PL1**. Consequently **abort is the
+DEFAULT absent positive coherence evidence**: the §4.2 scan captures
+the CPU0-side reads but the SMP-on branch has **no CPU0-only
+"established" condition** beyond the §4.3 leg's branch evidence + live
+field read. The route proceeds only with that positive evidence; until
+then the swap is **aborted at the scan stage** (INCONCLUSIVE), never
+"probably coherent". The validator should attack this point hardest
+(§12).
+
+**Reader side — two scoped branches (T-417 §3, unchanged):**
+
+| Branch | Condition (scan-established) | Writer | Reader |
+|---|---|---|---|
+| **SMP-on** (expected) | Positive coherence evidence beyond the CPU0-only scan (§4.3 GO) | DCCIMVAC-to-PoC + DSB + ISB from CPU0 suffices; CPU1's next L1 miss/snoop hits PoC. | Next `read` after the clean observes owner bytes; the pre-existing stale CPU1 L1 line is snooped by the shared L2 (A7 requirement) — load-bearing assumption (PROVISIONAL until the live GO + the post-swap verify observes the owner key). |
+| **SMP-off / SCU-off / unknown** | mismatch or unestablished | Same writer clean, **plus** a reader-side `DCCIMVAC`/`DCIMVAC` before the next verify is **required but not CPU0-executable**. | CPU0 cannot invalidate CPU1's L1. The design **does not claim** visibility; the live swap is **aborted** (no remap) unless a future experiment proves a CPU1-executable invalidate or a shared-buffer rendezvous (P2). |
+
+**Ordering is load-bearing:** clean **after** write and **before** any
+reader access; DSB separates the clean from restore; TLB invalidate
+happens **before** the write, PoC clean **after** the write and
+**before** restore. A reader invalidate before the clean is a named
+ordering mutant (T-417 D5).
+
+---
+
+## 6. The signing pipeline (spec, carried from T-417 §7 — NO BUILD in this task)
+
+Held verbatim in substance; the T-417 validator fix 2 corrections
+(retired `pkeyutl -in signed.bin` forms fail in LibreSSL) are already
+applied. This task produces **no image**; the pipeline below is the
+spec the builder must implement after validation.
+
+### 6.1 Key-pair generation (owner's, offline)
+
+```sh
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
+  -out owner_priv.pem          # mode 0600, offline, never committed
+openssl rsa -in owner_priv.pem -pubout -out owner_pub.pem
+```
+
+- `pubout` emits **SPKI PEM** (`-----BEGIN PUBLIC KEY-----`) — the
+  format `AbilityWiFi` reads (`BIO_new_mem_buf 0xC9BDC` + wrapper
+  `0xD66FC`). **Do not** use `-RSAPublicKey_out` (PKCS#1
+  `BEGIN RSA PUBLIC KEY`) — wrong format, will fail the verifier's
+  parse (§8 F8 named control).
+- **Length gate:** `owner_pub.pem` **must be 451 B** and its DER
+  (`openssl pkey -pubin -outform DER`) **must be 294 B**. If not,
+  **regenerate** (RSA-2048 DER is 294 B when the modulus INTEGER needs
+  no leading `0x00`; otherwise 295 B / PEM 452 B). The swap payload's
+  pre-write refusal (§4.4) enforces the same check live. Record both
+  SHAs; the private key never enters git.
+
+### 6.2 Signing exactly as T-428/T-405 mapped and validated
+
+`T = u32LE@header[+0x34]` (`data_len`); header =
+`[T+0x100, T+0x500)` (last 0x400 B). **Signed data =
+`[0,T) ‖ [T+0x100, T+0x500)` — everything except `V`
+`[T,T+0x100)`** (CONFIRMED by code + OpenSSL positive/negative set,
+T-405 §2.4, T-428 §2 crypto proof). Header fields to preserve: magic
+`20 1f … 01`, version minor ≠ 0, `data_off=0`, `data_len=T`,
+`sig_off=T`, `sig_len=0x100`, `hash_type=1 (SHA-256)`,
+`crypto_type=1 (RSA)`.
+
+1. **Start from stock** (`3c1c6629…5d68`, re-hashed; 11-part round-trip
+   F117 per T-402) and apply the **version-scheme content edits**
+   (V1 `0x36→0x37` at container `[0x08FE46C0,0x08FE46C1)`, V2
+   `0xE3A02006→0xE3A02000` at `[0x09469DB4,0x09469DB8)`, V3
+   `0xE3530006→0xE3530000` at `[0x09469F48,0x09469F4C)`, plus the
+   functional edit for the intended mod — **each with its own builder
+   check; any other byte change aborts**).
+2. **Recompute the `0x1FC` additive sum** per the validated T-402
+   builder (32-bit LE word sum over `[0, u32@0x10)` zero → store
+   correction at `[0x1FC,0x200)`; two independent implementations + a
+   written-file re-check). **Order is load-bearing:** the correction
+   word lies inside `[0,T)` and is therefore inside the signed data —
+   **fix the sum before signing**.
+3. **Extract signed data** `signed.bin = file[0:T] + file[T+0x100:T+0x500]`
+   (`T` read from the header just written; assert the header fields
+   above at the extracted offsets; end-exclusive).
+4. **Sign (corrected protocol).** `pkeyutl` with `-pkeyopt
+   digest:sha256` expects a **32-byte digest**; feeding the message
+   yields `invalid digest length`. Use the digest-then-sign form (the
+   same operation as the `RSA_verify`-shaped call at `0x757F4`):
+
+   ```sh
+   openssl dgst -sha256 -sign owner_priv.pem -out V.bin signed.bin
+   ```
+
+   Assert `len(V.bin) == 256`. (The `pkeyutl`-on-digest alternative,
+   `dgst -sha256 -binary` → `pkeyutl -sign -pkeyopt digest:sha256
+   -pkeyopt rsa_padding_mode:pkcs1`, is equivalent and also accepted.)
+5. **Splice `V` at `[T,T+0x100)`** in a copy; leave everything else
+   byte-identical (trailer `[0x09E1D16A,0x09E1D66A)` beyond `V` is
+   `0x500` B: `V` + header; the header is already fixed in step 2).
+6. **Offline verification (before anything is ever flashed; executed
+   end-to-end by the T-417 validator on synthetic + stock `b9ef8b7a…`):**
+
+   ```sh
+   openssl dgst -sha256 -verify owner_pub.pem -signature V.bin signed.bin
+   # MUST read "Verified OK" (owner image vs owner's key)
+   openssl dgst -sha256 -verify etc_bpub.pem -signature stock_V.bin stock_signed.bin
+   # MUST read "Verified OK" (control: the anchor is the stock key)
+   # Cross-checks — BOTH MUST FAIL (wrong key / wrong bytes):
+   openssl dgst -sha256 -verify owner_pub.pem -signature stock_V.bin stock_signed.bin
+   openssl dgst -sha256 -verify etc_bpub.pem -signature V.bin signed.bin
+   ```
+
+   T-405 §2.4 is the precedent: stock verifies with the stock key;
+   data-only / whole-file / `arg6=0x100` controls fail (T-417 D6/D7).
+
+### 6.3 What the pipeline never does
+
+Never computes `V` with Fujifilm's key (not held); never embeds the
+private key in git; never builds an image in this task (spec only);
+never treats a signature as proven without the offline verify above on
+the **exact built bytes**.
+
+### 6.4 Flash leg (carried from T-402) — headline first
+
+> **A verifier-reject boot loop is recoverable by NONE of: a power
+> cycle, a battery pull, a menu reflash, or H13.** (T-402 flash plan Rev
+> 4 §Risk headline, verbatim — restated as this leg's opening line.)
+
+Mitigations carried (T-417 §8, verbatim substance): the owner-key
+verify passes **by construction** (owner-signed `V` verified offline vs
+`owner_pub.pem` before flash, §6.2 step 6); the container sum is
+**recomputed** with the T-402 builder discipline (`0x1FC` zeroed, two
+implementations); the **genuine stock `3c1c6629…5d68` is the revert**
+(not a build). The executed-verifier evidence is carried: the APP's
+`0x40000338` routine emulated over stock and mod — **identical on every
+image-driven leg**, in-range flipped-byte negative control
+diverges/bites, blob-region flip inert with boundary documented
+(@ `21504b3`); the ROM-leg bound stands as the **owner-accepted
+residual** (T-399 cross-version diff + T-401 trailer census). The first
+stage (UPD) and the NAND reserved-block header are **never touched**;
+protected regions `P0/P1/P2/P3/P8/P10` byte-identical except the
+sanctioned `0x1FC`.
+
+**Version scheme (carried).** The gate compares **candidate container
+FFSD_BRN** vs **running APP hard-coded CurrVer** (T-392/T-393;
+live-confirmed equal-refuse by the PLAY check, T-402 pattern). Stock is
+2.00.06/2.00.06 → equal refuses. The owner-signed image therefore
+carries the **2.00.07 candidate / 2.00.00 running** asymmetry so that:
+stock(2.00.06) → owner-image(2.00.07) **installs**; owner-image
+running(2.00.00) → genuine stock(2.00.06) **installs (true rollback)**;
+owner-image→owner-image reinstalls; stock→stock refuses. Verify runs
+**before** the version compare (`0x40498EA8` verify → `0x40498ED0`
+gate) — a version-correct but unsigned image fails at verify
+(`BrokenFW`), exactly as the T-402 mod did live (Failure X115).
+**Every future owner-signed mod reuses 2.00.07.**
+
+**Revert sequencing (key-swap-specific).** After the swap, the camera
+trusts `owner_pub`; a Fujifilm-signed stock file will **fail** verify
+there. The revert is therefore **power cycle first** (restores
+Fujifilm's key from NAND), **then** menu-install the genuine stock
+(verify passes vs Fujifilm key; version 2.00.06 > running 2.00.00
+passes). Attempting the revert while the owner key is swapped is a
+defined refusal, not a flash. The log must record which key was trusted
+at flash time.
+
+---
+
+## 7. Recovery story, confirmed (owner's order 4 — full confirmation)
+
+The boxed statement in §0.1 is discharged here against the findings.
+**Verdict: the story holds in full; no part of it fails to hold.**
+
+| Link | Finding | What it proves | Holds? |
+|---|---|---|---|
+| Power-off restores the key in **every** copy (page, fragment, NAND) | T-429 V3 (eviction table: power-off clears both caches; next verify reads the stock original from the compressed block/NAND) | Revert step 1 (power cycle first) is sufficient and necessary; the swap has zero persistence | **Yes.** The swap holds no flash write in any leg (§4/§8), so there is nothing for the NAND to remember. |
+| Cold-boot selection is from **flash, not from RAM** | **F104** (T-297): first-stage cold-boot selection mapped instruction-accurately; the automatic volatile APP-independent route needs a non-`.brn` card file at the strap name; `:DEF_FW2` is APP-dependent (not a recovery route); failures never retry / never try `:DEF_FW1`; a bad NAND RSV suppresses the automatic boot without an attempt | The swap touches none of F104's inputs (no NAND header change, no card file, no strap change), so the recovery boot's selection is the stock selection. The one honest bound — *which* record stock used remains UNKNOWN (HOLDS-SCOPED, F104) — is immaterial: either record boots the APP from flash | **Yes.** The swap cannot divert cold-boot selection because it never writes flash or the card. |
+| Boot-time checks are **unkeyed**, so the rebuilt stock APP boots without a key check | T-428 V3 (B1/B2/B3/B4/B5; hook installer `0x40000918` corrected; no `bpub`/SHA-256 constants in APP/UPD/PA-0) | The post-power-off boot cannot boot-loop on the real key; the swap's kill criterion does not exist (§1.1) | **Yes.** The separate unkeyed-checksum boot-loop class is the *image builder's* duty (T-402), not this swap's — the swap flashes nothing. |
+| First stage is **never rewritten** by the update pipeline either | **F105** (T-302): the card ISP writes Firmware1 = the container's `[0x1C,0x24)` APP bit-for-bit; no write is sourced from the loader region `[0x200,0xA2C00)` | The H13-first-stage preservation (AGENTS.md) holds for both legs (swap + install); the recovery file is the stock file's own bytes | **Yes.** |
+| The menu **offers the genuine stock file** once the owner image runs | CurrVer gate T-392/T-393 + T-402 scheme (candidate `2.00.06` > running `CurrVer 2.00.00`; verify-before-version; T-402 header verbatim: *"the GENUINE STOCK (2.00.06 > 2.00.00) installs again: a true byte-identical rollback — the new 'revert' is not a build; it is the stock file itself"*) | Post-install revert is a menu install of the stock file, not a rebuild; verify passes vs the restored Fujifilm key before the version compare | **Yes.** Pre-install (swap-only) the revert needs **no menu step at all** — the power cycle alone suffices because CurrVer is still `2.00.06`. |
+| The flash-leg headline | T-402 Rev 4 §Risk (§6.4, verbatim-first) | A verifier-reject boot loop is recoverable by **none** of power cycle / battery pull / menu reflash / H13 — hence the prevention gates (offline owner-verify + sum + executed-verifier) are mandatory, and the swap must never present an unverified image as installable | **Stated as the binding prevention duty** (§6.4). The swap design does not relax it. |
+
+*If any part had failed to hold it would be stated here plainly. None
+fails to hold; the only residual in this section is the builder's
+unkeyed-checksum duty for the install leg, which is outside the swap's
+scope and owned by the T-402 pipeline.*
+
+---
+
+## 8. Outcome table (every branch graded, each with its recovery)
+
+Grades below are the *design's* pre-declared meanings for the session
+log. "Seen / refuse / abort" are the three families; every abort is
+pre-write unless stated, and every pre-write abort recovers without a
+power cycle unless the camera is wedged.
+
+| # | Outcome | Pattern | Meaning + grade | Recovery |
+|---|---|---|---|---|
+| O-RES | **RESIDENT** (proceed) | Sweep finds PAGE + FRAGMENT pairs, ≤4 total hits, low-12 invariants hold, full PAs + pattern classes logged | Swap targets captured on this boot | Proceed to §4.3/§4.4. |
+| O-NR | **KEY-NOT-RESIDENT** | Sweep completes, **zero PAGE/FRAGMENT hits** (HEAP-only counts here) | Key not resident in the swept window | Outcome recorded; **swap cannot proceed on this sitting's facts**; the swap decision waits. No write; power cycle not needed. Distinct from FAULT. |
+| O-AMB | **AMBIGUOUS** | >4 total hits, or any OTHER hit with no PAGE+FRAGMENT pair; or §4.3 Row-5 gates (`result==1` **and** `mailbox==0x308`; `gate==0 & result==1`; `result∉{0,1}`) | Cannot classify safely | **Abort; NO-GO.** Record raw. P2 still open (§5). No write. |
+| O-FAULT | **FAULT / ANOMALY** | Refusal code; `NOTHING-COPIED` sentinel intact; hang; 30 s ceiling breach; leg fault | Probe failed; no data; **never evidence of absence**, never zeros | Session aborts with hook restored + verified (except a wedged hook: power cycle; hook cleared by reboot). Record as **INCONCLUSIVE**, never as a negative. |
+| O-NOGO | **NO-GO** (go rule unsatisfied) | §4.3 leg reads cleanly but bit 6 = 0 on either core, or non-shareable/non-cacheable target, or AMBIGUOUS/FAULT | Coherence cannot be asserted | **Abort; no remap.** The sitting ends; the swap decision waits for P2 or a future boot. No write. |
+| O-SEEN | **Swap seen (working)** | Both restores verify; §4.6 re-read `memcmp` exact on both copies; the owner-started menu verify **passes** (confirm screen reached) | The swap is live on this boot within the §4.7 gap | Proceed to confirm/install as designed (Tier-3 install go). The durable consequence is the installed owner-signed image (§6). |
+| O-REF | **Verify refusal (benign)** | §4.6 re-read **fails** (owner does not start the verify — abort), **or** the menu verify returns nonzero → **"Check FW file FAILED" / "Please turn OFF camera"** | Swap missed the window (eviction / replacement / torn / stale-CPU1) or key wrong — **fail-closed, no flash write** (CONFIRMED, T-429 V5) | Power cycle per the dialog; **no flash occurred**. Diagnose (which copy stale? length? coherence?) before any retry; re-prime first. |
+| O-AB | **Abort (pre-write)** | Any §4.4 gate fails (low-12 mismatch, L1 full-word mismatch, stock-hash mismatch, kernel-span / straddle, owner length ≠ 451/294) | No remap, no key write — by design | No write occurred; regenerate keypair or re-scan; power cycle not needed. |
+
+### Failure-mode table (each with recovery; carried from T-417 §11 with T-430 deltas)
+
+| # | Failure | Immediate effect | Persistence / recovery | H13? |
+|---|---|---|---|---|
+| F1 | **Wrong PA / in-image stale base** → wrong 1 MiB remapped; 451 B written into kernel/slab/page-table RAM | Kernel panic / hang during window; possible silent corruption | **Power cycle** clears RAM corruption; no NAND write yet (pre-flash). Post-flash variant = §6.4 boot loop. | No (volatile) |
+| F2 | **Wrong descriptor bit, missed `DCCMVAU`, missed/wrong `TLBIMVA`** → write faults (`0x40001E40`: `[FATAL]dead` → `b .` spin) | One-shot payload spins; USB thread dies; camera unresponsive | **Power cycle** (battery pull if USB thread wedged). No reset is expected from the fault path. | No |
+| F3 | **Restore-verify fails** (read-back ≠ original) → section left RW | 1 MiB exposed; next fault/overlap corrupts RAM | Defined abort: **immediate re-restore attempt once + verify**; if still mismatched, **abort all — power cycle before any menu action; do not install**. | No |
+| F4 | **Owner length ≠ 451 / DER ≠ 294; stock-hash mismatch; low-12 mismatch; span-straddle; copy in kernel span** | Refusal before any remap (by design — T-430 §4.4) | No write occurred; regenerate keypair or re-scan; power cycle not needed. | N/A |
+| F5 | **CPU1 torn read during window** (kernel/verify reads the span mid-write) | Concurrent verify observes torn 451 B → parse/verify failure for that attempt only | Retry verify after restore (next `fread` is per-verify); no persistent effect. Window minimised (no driver delay between write and restore); **not** a flash risk. | N/A |
+| F6 | **SMP-off / `DCCMVAU(PoU)`-only clean** → CPU1 stale (reads Fujifilm key) | Menu install **refuses** (pre-version) — safe refuse | Power cycle; abort swap (no-go per §5 scope). No flash occurred. | N/A (pre-flash) |
+| F7 | **Page eviction and/or 3 fragment loads before menu install** → original returns | Same safe refuse as F6 | Power cycle; redo swap closer to install (the §4.7 gap). No flash occurred. | N/A (pre-flash) |
+| F8 | **DER/parser reject** (wrong PEM format / `0xD66FC` semantics) | Verify fails → refuse. PKCS#1 `RSA PUBLIC KEY` is the named control. | Regenerate SPKI keypair; no flash. | N/A |
+| F9 | **Flash-leg verifier-reject boot loop** (boot-time reject after menu install) | Camera boots into a verifier-reject **loop** | **Recoverable by NONE of power cycle / battery pull / menu reflash / H13** (§6.4 headline). Only prevention: offline owner-verify + sum + executed-verifier gates before flash. | **No — headline** |
+| F10 | **APP loads then crashes post-handoff** (passes menu, crashes in app) | Reboot into the **same crashed APP** (S2 coverage boundary, checkpoint 3 §3.3) | **H13 does NOT cover** (by S2). Power cycle does not help if the crashed APP is in NAND. | **No (S2)** |
+
+### Session stop conditions (any → session ends, no retry-blind-loop)
+
+Refusal code · `NOTHING-COPIED` sentinel intact · `L1[idx]` ≠ full-word
+expectation · TTBR/TTBCR/DACR mismatch · zero hits (O-NR) · >4 hits or
+ambiguous (O-AMB) · either copy in the kernel-image span · span-straddle
+· owner PEM length ≠ 451 B / DER ≠ 294 B · stock-hash mismatch · low-12
+invariant mismatch · **CPU0 `ACTLR` SMP ≠ 1** · AMBIGUOUS/FAULT go/no-go
+(O-AMB/O-FAULT/O-NOGO) · per-round wall-clock > 30 s (F-WD) · any
+unexpected dialog/power-state in priming (§4.1) · **absent positive
+coherence evidence** (abort default, §5). Post-session: hook restored
+and verified, drivers fail-closed.
+
+---
+
+## 9. Bounded residuals (each with its stated handling — not papered over)
+
+| # | Residual | Grade | Handling in this design (bounded, not papered over) |
+|---|---|---|---|
+| R1 | **`0x413DA534` writer enumeration** — which receive path stores the WiFi-registered `H:\<name>` string (T-428's named best next check) | **NOT PROBED** (T-428 §5 table; validator §5; single best remaining check §7) | **Bounded by the `H:/D:` prefix gate + SD-card roots** (T-428 V2): even a user-planted arbitrary name cannot address the installed firmware through this API — non-`H:/D:` names produce an empty filesystem path and fail; both roots are SD-card, never NAND. **Design handling:** the cheap offline pre-check (enumerate the writers of the `0x413DA534` / `+0x56` buffer) is **optional** — included as a bounded Tier-0 task if the lead wants the writer-side proof; the swap proceeds without it because the prefix gate already bounds the worst case (a staged self-signed candidate after power-off is refused as a candidate, never a boot loop — T-428 §4). Carried as **bounded**, never as closed. |
+| R2 | **RAM-resident dispatch INCONCLUSIVE** — runtime-computed function pointers with no ROM constant source | **Formally INCONCLUSIVE** (T-428 V4: pointer / `movw` / `BLX(imm)` / `LDR`-user / copy-caller / getter censuses all PROBED with **0 hits**; RAM-resident pointers NOT PROBED) | **Immaterial to the kill criterion and to this design:** the verifier additionally requires a valid path + IPC; boot never constructs a verify request (Start sole-caller chain complete, T-428 V2/V3). A runtime pointer would itself need a ROM source, and every ROM-source census found none. **Design handling:** carried as a named bound; the swap never depends on indirect dispatch (it uses the direct `0x40583FC0` flows only via the menu verify, §4.6). No live probe is designed for it. |
+| R3 | **`+0x80` Result-byte writer UNKNOWN** (T-413's named UNKNOWN; T-429 §7 U7) | **UNKNOWN** | The APP-side zero/nonzero test, the fail branch, the loader's return-5, the notify normalize-to-1 logic and the live X115 refusal bound the benign conclusion (T-429 V5). The unobserved link is *parse failure ⇒ nonzero Result byte*; the false-pass direction is bounded by the §4.6 complete-PEM + re-read rule ("torn key = benign" with **high confidence, not certainty** — §4.6). **Design handling:** the swap never lets a torn key reach verify; a torn re-read aborts the verify step. No writer-enumeration is designed here (offline, optional — see R1). |
+| R4 | **Full hit PAs on the 2026-12-15 boot** | **UNKNOWN** (unlogged; T-429 §7 U1) | **Not needed and not carried:** the swap boot re-scans (§4.2, O1) and never hardcodes PAs from the T-427 log. The 2026-12-15 full PAs are not reconstructible and the design does not pretend otherwise. |
+| R5 | **Exact fragment-cache replacement order** (which entry a 4th fragment evicts) | **PROVISIONAL** (T-429 V3) | **Not load-bearing:** the bound (3 entries, not page-reclaimable) is the held-code fact; the design treats the window as bounded by 3 loads and verifies promptly (§4.7). |
+| R6 | **CPU1 ACTLR/SCU/L2 runtime state at the swap boot** | **UNKNOWN** until §4.3 reads it | **Handled by the §4.3 re-run + §5 abort default** — never assumed from a prior boot. |
+
+---
+
+## 10. Declared numbers
+
+### 10.1 Session / vehicle numbers (proven vehicle, reused by reference)
+
+| Number | Value | Source |
+|---|---|---|
+| Linux window | `[0x78000000, 0x7FC00000)`, 124 MiB | T-416 §5.1 |
+| Sweep chunks | 62 × 2 MiB (`CHUNK=0x200000`, `NCHUNKS=62`) | T-424/T-427 |
+| L1 table | `0x3F004000`, 8 KiB (2048 entries); `TTBR0=0x3F00404A`, `TTBCR=0x21`, `DACR=1` | T-416 §5.1 |
+| Window slots | `0x780..0x7FB` (124); slot `0x3F004000+4*idx` (`0x3F005E00..0x3F005FEC`); L2 leaf `0x3F005415`; `L1[0x3F0]=0x3F006401` | T-416 §5.1 |
+| Layout B | code from `0x40E4EF10`, output at `0x40E4EB00`; ~0x200 B code + 0x160 B output per round; never `[0x000,0x400)` (COLDDATA) | T-417 §6 |
+| Per-round ceiling | 30 s host wall-clock (FWVerify 30 s precedent); breach ⇒ abort, hook restored | T-420 §2.6 |
+| FWVerify timeout | `0x7530` (30,000) on queue `0xFC000200` | T-429 V5 |
+| Priming wait | ~20 s staging + verify; OlderVer refusal; camera stays on | T-420 §4.1 (proven `db2b284`) |
+| `n==2` second invocation | deterministic **no-op** (counter guard before `cpsid`) | proven H12 |
+
+### 10.2 Swap numbers (this design's new/changed counts)
+
+| Number | Value (§) |
+|---|---|
+| Swapped span per copy | **451 B** `[hit, hit+451)`, UTF-8 SPKI PEM |
+| Owner DER | **294 B** (SPKI); `e=65537`; RSA-2048 |
+| R40 PoC lines | **8** (`ceil(451/64)=8`, span `[0,451)` of the page) |
+| R60 PoC lines | **9** (`86846%64=62`; `62+451=513` B; lines 12–20 within the page, `page_base+0x300..+0x540`; `ceil(513/64)=9`, lines 1356..1364 of the fragment copy — the old 8-line fragment loop would cover only 450 span bytes, leaving the final byte stale) |
+| R60 page position | page **21** (`86846>>12=21`), offset **`0x33E`**; span `0x33E..0x501` (inside one page: `0x501≤0x1000`) |
+| R40 page position | page base, offset **`0x000`**; PEM `0x00`, b64 `+27 → 0x1B` |
+| Fragment 0 | `start_block 0x1782D7`, compressed `0x11A0A` → decompressed **130,658 B**; 65 files share it; swap writes **451 B**, leaves 130,207 B untouched |
+| Descriptor edit | `0x<idx>1D406 → 0x<idx>15406` (bit 15 clear only); restore bit-exact + verify |
+| Commit numbers | T-428 `683b920` + validation `51c1805`; T-429 `6657d27` + validation `d6cc85b`; T-427 sitting `db2b284` |
+
+---
+
+## 11. Vehicle reuse by reference (not redesigned here)
+
+The H12 hook delivery (`+0x890` FreeNode `blx`, k=0 grain; k=1 `0x124A`
+zero-pop variant selectable — `sidc-payload.py` comments, T-239/T-280):
+the payload is a **callee** — preserve `r4–r11`, `sp`, return via `lr`
+(AAPCS; the m2s r4/r5 wedge precedent, T-300). It runs **inside the
+`0x1027` hook window**, never writes window offsets `[0x000,0x400)`
+(COLDDATA record), respects layout-B budget (code from `0x40E4EF10`,
+output at `0x40E4EB00`; ~0x200 B code + 0x160 B output per round),
+honours the `n==2` deterministic second invocation as a **no-op**,
+uses the **merged gadget `0x40002740`** for code publish where code
+publish is needed (not for data PoC), and restores the hook slot
+RMW-verified before reseat. **Masking:** the swap legs mask IRQ/FIQ on
+CPU0 (the C' shape — they perform table writes, unlike the unmasked
+read legs, T-420 §2.2 decision (a)); the **read legs run unmasked**
+(T-420 §2.2: pure already-mapped reads need no masking; unmasked keeps
+the boot-armed software watchdog F69 serviced; masked time 0 ms).
+Pre-flight `.brn` guard + C-3 re-guard, day-of card attestation
+(`EnablePTPAP.txt` at root, no `.brn` of any name), owner at the
+camera, `SESSION_APPROVED` set by the lead only for this session's
+plan, fail-closed drivers, nothing armed afterward. **Unmasked sweep
+note (T-421 Delta 1):** the §4.2 sweep + every read round runs
+unmasked with the op-inventory evidence of T-420 §2.2 (counter guard +
+descriptor checks + already-mapped reads only; no `cpsid`, CPSR
+untouched; no page-table stores, no `TLBIMVA`, no cache maintenance).
+
+---
+
+## 12. Handoff — what the independent validation must check (named targets)
+
+The validator is asked to **attack the following points hardest**,
+with fresh address/base mutants (the T-367 discipline: mutate the
+compared ADDRESS/BASE, not only the branch). Each target states its
+pass condition; a fail on any load-bearing target fails the design.
+
+1. **Descriptor exactness (§3.1).** Re-derive `0x<idx>1D406` /
+   `0x<idx>15406` from the held F99 capture (`a3a49196…`) + the
+   T-416 §5.1 field table; re-check the `AFE=1` gloss (PL1 RO/RW, never
+   PL0 RW) and that the edit is **bit-15-only**. Fresh mutants: bit16
+   clear, `idx±1` base, wrong L1 base `0x3F005000`, wrong `TLBIMVA`
+   MVA — all must fail the full-word checks. Confirm the R40/R60
+   9-line PoC arithmetic (`62+451=513`, lines 1356..1364; 8-line
+   wrong-count mutant covers 450 B and must be caught).
+2. **Two-copy target set + corrected layout (§1.2/§4.5).** Confirm the
+   R40/R60 assignment, the 32×4 KiB page-array layout, the page-21 span
+   `[0x33E,0x501)`, and that `[hit,hit+451)` (not a block base) is the
+   target. Confirm page-only / fragment-only each fail for the stated
+   mechanistic reasons (T-429 V4), and that HEAP/OTHER exclusions +
+   the ≤4-hits rule are the only selection rules.
+3. **Mid-swap death table + power-off proof (§3.3/§3.4).** Attack
+   every S-state (S1–S5): is there any state in which the camera would
+   boot-loop, flash, or stay armed after a power cycle? Confirm the
+   F104/F105/CurrVer links (§7) — is any link overstated? (Particular
+   attention: the F104 UNKNOWN-record bound, the pre-install vs
+   post-install CurrVer distinction, and the "no part fails to hold"
+   claim.)
+4. **O1 scan fix (§4.2).** Confirm the builder requirement is real:
+   the T-427 driver *cannot* report full PAs + pattern class as built
+   (low-byte sentinel only) and the design's requirement (per-hit
+   `{PA, pattern class, idx}` logged) is minimal and sufficient.
+   Mutant: a payload emitting low bytes only must fail O1.
+5. **O2 re-run rule (§4.3).** Confirm the §4.3 table (Row-5-first),
+   the quiescent-snapshot assumption, and the §5 go rule reproduce
+   T-420 §2.3/§2.4 exactly (incl. the B5 AP gloss correction and the
+   `gate==0 & result==1` → AMBIGUOUS rule); confirm the design nowhere
+   carries the 2026-12-15 GO as evidence for the swap boot.
+6. **O3 + torn-key rule (§4.4/§4.6).** Confirm the low-12 invariants
+   + stock-hash + full-word L1 checks are abort-if-mismatched
+   **before** any remap (mutants: low-12 off-by-one, `idx+1`, stale
+   stock hash). Confirm the torn-key analysis (§4.6) against the
+   confirmed fail path — does any torn shape reach verify without the
+   memcmp catching it? Does the false-pass bound ("high confidence,
+   not certainty") follow from T-429 §5?
+7. **Gap claim (§4.7).** Is "payload-side zero extra steps" true of the
+   specified leg order? Is the owner-navigation interval honestly
+   separated from the payload gap? Are the eviction bounds (one reclaim
+   + 3 loads) correctly cited?
+8. **Signing + flash headline (§6).** Re-derive `signed =
+   [0,T)‖[T+0x100,T+0x500)` from `0x75008`/`arg6` + the OpenSSL set
+   (T-428 §2 crypto proof); confirm the `0x1FC`-before-sign order, the
+   SPKI format gate, and that the §6.4 headline is verbatim-first and
+   the power-cycle-before-stock-revert ordering is required, not
+   optional. Confirm the F9/F10 rows and the H13 column.
+
+**Single best next experiment (offline, smallest):** independent
+validation of this design — re-derive the descriptor edit + 9-line PoC
+arithmetic + low-12 invariants from the held capture/bytes with fresh
+address/base mutants (bit16, `idx±1`, wrong MVA, 8-line wrong-count,
+low-12 off-by-one) and re-run the §4.3 interpretation/go-rule models on
+an independent decoder, plus the T-417/T-420 regression gates. It
+settles whether the composed one-session ask (§4) may proceed to the
+plan-critic with the swap legs on the same footing as the validated
+scan.
+
+---
+
+## 13. Result
+
+**PASS (design, Rev 2) / INCONCLUSIVE (live).** The swap-session design
+is specified end to end on the validated T-428/T-429 foundation —
+owner's three requirements + validator's V7 conditions addressed with
+citations, the write path analyzed as its own risk class (exact
+descriptor, intermediate states, mid-swap death table, power-off undo
+proof), the leg-by-leg session procedure and the graded outcome table
+with every failure mode's recovery, the recovery story confirmed
+against F104/F105 + the CurrVer gate, the bounded residuals carried with
+their handling, and the declared numbers pinned. Live readiness depends
+on the independent validation (§12) + the plan-critic + the owner's
+Tier-3 go — none of which this pass ran. **NO BUILD:** no payload bytes,
+no update image, nothing deployed were produced; `tests/` write-denial
+deviation is N/A (no harness was built or run for this design-only
+task; the T-417/T-420/T-427 harnesses are cited as regression gates,
+not re-run).
+
+*Offline, read-only. Report defects; do not fix. The lead owns
+canonical grades and the Linear record.*
+
+---
+
+## Appendix — citation index (for the validator)
+
+| This design cites | Commits / hashes |
+|---|---|
+| T-428 census (kill criterion) | `683b920`; validation `51c1805` (`research/validation/T-428.md`) |
+| T-429 structure (two copies, refill, benign fail) | `6657d27`; validation `d6cc85b` (`research/validation/T-429.md`) |
+| T-417 base design (validated) | `research/patches/T-417-key-swap-design.md` (PASS @ `6f8161d`) |
+| T-420 go/no-go + amendments (incl. T-421 deltas) | `research/patches/T-420-gonogo-design.md` |
+| T-416 facts (descriptor decode, L1 map) | `research/disassembly/T-416-key-swap-facts.md` §5.1; capture `a3a49196…` |
+| T-427 sweep sitting (priming proven; driver limitation) | `db2b284`; log `98af6e5a…` |
+| Version scheme (CurrVer 2.00.00 < 2.00.06 rollback) | T-402 (`scripts/images/t402_build_mod.py` header; T-392/T-393 gate) |
+| F104 cold-boot selection (H13) | T-297 (validation `6ee64f7`; runbook §60) |
+| F105 recovery matrix / card ISP (first stage never rewritten) | T-302 (checkpoint 2026-12-04-feasibility-map) |
+| F69 watchdog (unmasked reads) | T-420 §2.6 (consumer `0x401EEDF4`, period 4,000,000) |
