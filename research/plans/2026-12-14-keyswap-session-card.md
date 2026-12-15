@@ -86,9 +86,13 @@ driver `a1d30888…`.
   a PEM-header candidate followed by its base64-DER continuation in the same block
   counts as **ONE candidate** (the executable "both" per the C2 ruling), never two —
   a single resident key cannot spuriously trip the >4 OTHER-abort.
-- **KEY-NOT-RESIDENT** (its own outcome, distinct from a fault): the sweep completes
-  with **zero PAGE/FRAGMENT hits** — no address captured; the swap session cannot
-  proceed on this sitting's facts; recorded; the swap decision waits.
+- **NO HIT: not resident OR live matcher failure (undistinguished)** (the owner's
+  grading rule, added before the sitting, 2026-12-14): a full sweep with zero
+  PAGE/FRAGMENT hits. **NOT a clean KEY-NOT-RESIDENT** — there is no live positive
+  control (the payload's descriptor gate admits only the Linux window, which the APP
+  cannot write), so "not resident" and "the live matcher failed" cannot be
+  distinguished from a zero-hit sweep alone. Hits are reported as candidate PAs with
+  their pattern class; the 26/24/32 B exact matches stand as the evidence.
 
 ## What it does NOT license
 
