@@ -352,3 +352,91 @@ gate as "59/60 + 7/7, sole failure the provenance pin" rather than a bare
 
 *The critic does not fix the plan. The lead answers each finding in
 writing; unresolved points travel with the package to the owner.*
+
+---
+
+## Re-verification appendix (2026-12-15, lead's fixes @ `e8b626c`)
+
+**Scope of the diff re-read:** `git diff de279ee..e8b626c` — one file
+(`research/patches/T-430-swap-design-rev2.md`, 24 insertions, 10 deletions),
+four hunks only: §4.1 go-gate paragraph, §8 rows (O-FORBID, O-VIOL, new
+O-GATEFAIL/O-COPYFAIL, O-BROKENFW precedence), §12 target-10 count,
+Appendix B invariant sentence. No §3/§5/§7/§9/§10 substance, no S-row,
+no O-SEEN/O-CANCEL text, no gate, descriptor, or recovery-link change.
+Harness re-run by me on the fixed tree: `t432-validate.py` **59/60, sole
+FAIL `W6-worktree-eq-commit`** (the provenance pin — expected, the tree
+has moved past the validated `f11bbc5` blob to the corrected state);
+`--self-test` 68/69 with **7/7 mutants caught**; the validator's pinned
+tokens ("defined violation", "STOP. Do not proceed.", "treat as a live
+incident") are present in the new O-VIOL text, so the substantive
+design-text checks stay green.
+
+- **F1 — ADDRESSED.** The O-VIOL row is split exactly as specified:
+  (a) on eStage=3 with OK unpressed — STOP, do not press OK, CANCEL via
+  the write-free chain from eStage=3, power off, report; (b) OK pressed,
+  engine fired — **DO NOT POWER OFF WHILE THE ENGINE RUNS**, let the
+  camera reach its own terminal state (Done/eStage=5 "wait PWR key" or
+  the fail drawer), then power off per the screen, live incident, with
+  the worst-case honesty (completed install of the re-signed-stock
+  candidate = stock reinstall recoverable via §0.1; the mid-write cut is
+  the only unrecoverable outcome). No instruction on the record now
+  prescribes a mid-install power cut. The (b) "STOP. Do not proceed."
+  reads with the following sentence as "no further presses / do not
+  continue the sitting", not "freeze the camera" — unambiguous in
+  context.
+- **F2 — ADDRESSED.** O-GATEFAIL (verify-pass + non-OlderVer gate
+  failure) is explicitly NOT O-REF, abort + no flash + report the exact
+  wording; O-COPYFAIL (Copy Failed / BtTimeout) is abort + no engine +
+  card diagnosis. Precedence is clean: OlderVer wording → O-OLDERVER,
+  verify-pass + other gate wording → O-GATEFAIL, verify-nonzero →
+  O-REF/O-BROKENFW. No new ambiguity: neither row can be satisfied by a
+  wrong file or an install, and both end in no-install + a named
+  recovery. *Minor imprecision (note, non-blocking):* O-COPYFAIL's
+  pattern says BtTimeout occurs "before any verify ran" — by the census
+  (T-431 §2.2) BtTimeout is the verify cross-core timeout (`r7==2`),
+  i.e. after the copy. The grading/abort/no-engine recovery is still
+  correct; the dry-run plan may gloss BtTimeout as the verify-timeout
+  branch.
+- **F3 — ADDRESSED (grading conservative; one rationale clause
+  overstated — note below).** Return at eStage=2/3 is now a forbidden
+  press and a double-OK during the in-flight verify is a stop/report
+  (unmodeled re-entry). Forbidding Return is the right conservative
+  default regardless of mapping. *Correction I record for honesty:*
+  Return was in fact mapped — the census/T-431 validation list
+  `0x4047CDEC` among the cancel-closure roots (it posts `0xF1000035`
+  identically) — so the row's "was not mapped as write-free" should
+  read "is not the authorized press in this design". The grading stands
+  either way; this is record wording, not a gate, and I do not hold the
+  sign-off for it.
+- **F4 — ADDRESSED.** Appendix B's invariant now says §9's R1 is
+  updated by its own row ("'§9 untouched' would be false") and the
+  hygiene words are N1/N2/N3 (three); §12 target 10 now reads
+  "the four-part core plus the two closing requirements — six in full".
+  Both verified in the diff.
+- **F5 — ADDRESSED.** §4.1 now states the sitting-1 go gate as a
+  distinct sentence: the built candidate must pass the §6.2 offline
+  verify before the sitting-1 go; flash-readiness remains the
+  sitting-2 gate.
+- **F6 — ADDRESSED.** O-BROKENFW carries the precedence rule (more
+  specific wins; SetupMenu fail-screen = O-BROKENFW; O-REF = re-read
+  failure + non-screen refusals; priming-time BrokenFW = O-PRIME).
+- **F7/F8 — as specified.** F7 remains the dry-run plan's duty (C2
+  visual criterion + key-leave residual as go-blocking bench items);
+  F8's harness reproduction is acknowledged on the record. Nothing
+  further is owed from the design on either.
+
+**No drift beyond the F-fixes.** The four hunks are the F1–F6 changes
+above and nothing else; the validated substance (write path, descriptor,
+O1/O2/O3, recovery story, D1–D11 sentinels) is byte-untouched in this
+diff.
+
+### Final verdict
+
+**SIGNED OFF.** The blocking flaw (F1) is removed, F2–F6 are applied as
+specified, and the two imprecisions noted above (the Return rationale
+clause; BtTimeout's placement in O-COPYFAIL) are record wording on the
+safe side that do not change any gate, grading, or recovery. The package
+may proceed to the owner's dry-run plan (the sitting-1 session plan with
+its own Tier-3 go request). The Tier-1 build chain may start on the
+owner's word per XHF-677; flash-readiness stays the sitting-2 gate, and
+C2/key-leave travel into the plan as go-blocking bench items per F7.
