@@ -14,7 +14,11 @@ plainly — the one spec-vs-bytes contradiction that stops the payload.
 > **logic-complete but does NOT fit the proven writer-safe span**
 > (688 B vs 472 B) and is therefore **not built as a deployable
 > artifact** — it is quarantined as `t433_swap_code-OVERSIZE.bin`
-> with a STOP manifest. That is the design's own stop condition
+> with a STOP manifest. (That sentence describes the **one-shot**
+> payload only. The two-phase variance below made both phases
+> buildable, and T-434 (Appendix D of the design) completed the
+> driver; the grades at the end of this file carry the current
+> numbers.) That is the design's own stop condition
 > ("a contradiction between the design's spec and the bytes"),
 > reported below with measured numbers and the three variance
 > options for the lead. **Nothing in this report is represented as
@@ -26,10 +30,10 @@ plainly — the one spec-vs-bytes contradiction that stops the payload.
 |---|---|---|---|
 | Candidate tooling (builder + verifier) | `scripts/patches/t433_candidate_build.py` | `build/images/t433-unsigned.dat`, `build/images/t433-signed-data.bin`, `build/payloads/t433-manifest.json` | **COMPLETE** (`--self-test` green; `build` green) |
 | Swap payload, phase-1 (steps 1-6) | `scripts/patches/t433_swap_p1.s`, `scripts/patches/t433_swap_build.py` | `build/payloads/t433_swap_p1.bin` (472 B) | **COMPLETE** (fits; gates green on real-stream emulation) |
-| Swap payload, phase-2 (steps 7-9) | `scripts/patches/t433_swap_p2.s` | `build/payloads/t433_swap_p2.bin` (456 B) | **COMPLETE** (fits; gates green) |
+| Swap payload, phase-2 (steps 7-9) | `scripts/patches/t433_swap_p2.s` | `build/payloads/t433_swap_p2.bin` (472 B) | **COMPLETE** (fits; gates green) |
 | Swap payload, one-shot (quarantined) | `scripts/patches/t433_swap.s` | `build/payloads/t433_swap_code-OVERSIZE.bin` (688 B) | **STOP (size contradiction, §3)** |
 | Session driver | `scripts/patches/t433_session_driver.py` | — (driver file committed) | **COMPLETE** (`--simulate` 19/19, `--self-test` green) |
-| Gates | `scripts/patches/t433_gates.py` | — (gates file committed) | **74/74** (every gate green incl. G6 two-phase emulation) |
+| Gates | `scripts/patches/t433_gates.py` | — (gates file committed) | **75/75** (every gate green incl. G6 two-phase emulation + tamper probe) |
 
 ## 2. The candidate tooling (two-phase; the owner's keypair stays his)
 
@@ -96,7 +100,7 @@ row; the inter-round gap is the seconds-wide inter-round interval
 the phase-2 memcmp → the F0 restore + window-missed grade).
 
 **Measured (assembled, disassembly-verified):** phase-1 **472 B** +
-phase-2 **456 B**, each within `[0x40E4EF10,0x40E4F0E8)` (the T-433
+phase-2 **472 B**, each within `[0x40E4EF10,0x40E4F0E8)` (the T-433
 builder's size/writer-safe FAIL-CLOSED checks green). Both are
 branch-clean (zero unresolved `b`/`bl`, zero `bl`), guard-first (no
 `msr` in the first 12 instructions), MCR-ordered per phase
@@ -155,11 +159,11 @@ it — the L1 gate is not driver-tautological).
   string, 30 s ceiling (strict), 4-word `write16` contract,
   COLDDATA refusal, `.brn` guard + C-3 re-guard wired through the
   proven tooling (read-only import, never edited).
-- **`--simulate` 20/20 PASS** (the O1 low-byte-only mutant, the
+- **`--simulate` 24/24 PASS** (the O1 low-byte-only mutant, the
   low-12 mutants and the refusal mutants all bite; the R60 test PAs
   are true low-12 `0x33E`).
 
-## 5. The gates (`t433_gates.py` — 74 PASS, 0 FAIL)
+## 5. The gates (`t433_gates.py` — 75 PASS, 0 FAIL)
 
 G1 (candidate: pins, sums, diff map, versions, gate matrix, mutants) —
 PASS. G2 (descriptor XOR + WORD mutants) — PASS. G3 (PoC counts,
@@ -185,8 +189,8 @@ ignored) — PASS.
    keypair commands; the outcome rows) → the owner's Tier-3 go.
 
 **Grades:** candidate tooling — PASS (build + self-test green);
-driver — PASS (simulate 20/20); gates — **PASS (74/74)**; swap
-payload — **two-phase PASS (472 B + 456 B, each fitting, branch-clean,
+driver — PASS (simulate 24/24); gates — **PASS (75/75)**; swap
+payload — **two-phase PASS (472 B + 472 B, each fitting, branch-clean,
 model-emulated end to end)**; one-shot payload — STOP preserved as the
 quarantined record (688 B, never placed, never sent).
 *Offline, read-only. Report defects; do not fix. The lead owns
@@ -201,9 +205,29 @@ canonical grades and the Linear record.*
 | Unsigned candidate | `build/images/t433-unsigned.dat` | in `build/payloads/t433-manifest.json` |
 | Signed data | `build/images/t433-signed-data.bin` | in `build/payloads/t433-manifest.json` |
 | Swap phase-1 binary | `build/payloads/t433_swap_p1.bin` | `60abdfb69bb9903ca1583f34f0509b2b9830aa12895a4419e02b7f65af8e33ed` (472 B) |
-| Swap phase-2 binary | `build/payloads/t433_swap_p2.bin` | `0ef5affb60ae18c47a4582d63ce3ca0b3708c4f7153be543a1fd8350322ec91b` (456 B) |
+| Swap phase-2 binary | `build/payloads/t433_swap_p2.bin` | `66147bc298052ff823e894661c355116153483cc9776230bdfa9ffa30ed2c7e4` (472 B) |
 | Swap source (quarantined image) | `build/payloads/t433_swap_code-OVERSIZE.bin` | `cddd9610e63763c8709323627fee2698b70889f63a31091710c14a08f269001c` (688 B) |
 | Candidate builder | `scripts/patches/t433_candidate_build.py` | — |
 | Swap builder | `scripts/patches/t433_swap_build.py` | — |
 | Session driver | `scripts/patches/t433_session_driver.py` | — |
 | Gates | `scripts/patches/t433_gates.py` | — |
+
+## Appendix — T-434 driver completion + hygiene (2026-12-15, XHF-681)
+
+This report's hashes/sizes above now name the frozen file truth
+(phase-1 472 B `60abdfb6…`, phase-2 472 B `66147bc2…`, gates 75/75,
+simulate 24/24). **No payload bytes were changed by T-434.** The
+driver now runs its full session for real (design Appendix D):
+pre-arm slot table fixed (`desc_for(slot_va)`) with
+`TableConstructionRefused → PREARM_REFUSE`; the `stock_pem =
+owner_pem` placeholder deleted (stock PEM pinned, fail-closed);
+`tests/t433-roundtrip.py` transports BOTH phases through
+`wr_data_exact` with readback and drives `run_round` (no
+re-injection, no direct-RAM reseed); the payload verdict is read at
+OUT+0x24 with the real restore result recorded; `real_run` executes
+R0 → SCAN → REVERIFY → GONOGO → SWAP → REREAD with
+`classify_hits` on the harvested context and aborts on any non-1
+verdict; §4.4 states the TOCTOU honestly (a quantified residual, not
+a bound-by-low-12). Evidence: `python3 tests/t433-roundtrip.py`,
+`python3 tests/t434_fake.py`, `python3 tests/t434-session.py`
+(all offline, no camera). Nothing here ran live.

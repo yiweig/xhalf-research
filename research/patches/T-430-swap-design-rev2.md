@@ -332,7 +332,7 @@ split below):
 > class, widened to the round interval, fail-closed.
 > Ordered per copy as **R40-P1, R40-P2, R60-P1, R60-P2** (each copy's
 > two phases sequential; §4.5 restated for the two-phase shape).
-> Measured: phase-1 **448 B** + phase-2 **420 B**, each within
+> Measured: phase-1 **472 B** + phase-2 **472 B**, each within
 > `[0x40E4EF10,0x40E4F0E8)` (T-433 builder manifest).
 
 ### 3.2 What else shares the section (blast radius)
@@ -782,30 +782,86 @@ everything" replacement). **Any mismatch in the authoritative check
    coincidences; they held live as `00/1b` and `3e/59` (low-8-bit
    projections).
 2. **Target-byte check (RE-SCOPED, T-433 Appendix C — driver-side
-   advisory).** The payload implements **no in-payload PEM-header
-   compare** (the 472 B span budget admits the §3.1 sequence with the
-   load-bearing gates; the header + full-hash compare does not fit —
-   T-433 validator F4). The stock identity is instead established by
-   the **driver's advisory pre-arm round** (the proven read vehicle
-   reads the 451 B span before arming and compares it against the
-   stock `51527686…` + the PEM-header bytes): a mismatch is an
-   advisory REFUSAL before phase-1 is ever armed. The payload's own
-   authoritative set (below) is what *gates the remap*; the byte
-   identity is established pre-arm (seconds earlier, same boot) and
-   the TOCTOU window is bounded by the payload's low-12 + L1
-   full-word checks. (Validator: this re-scope is the T-433 F4
-   resolution — the full set was costed at +80 B against a span with
-   zero free bytes.)
+   BLOCKING pre-arm, not advisory).** The payload implements **no
+   in-payload PEM-header compare** (the 472 B span budget admits the
+   §3.1 sequence with the load-bearing gates; the header + full-hash
+   compare does not fit — T-433 validator F4). The stock identity is
+   instead established by the **driver's blocking pre-arm round**
+   (`t433_session_driver.pre_arm`, per copy immediately before that
+   copy's phase-1): the proven read vehicle reads the L1 slot word +
+   the 451 B span through the live translation and compares the slot
+   against the held descriptor **and** the span byte-exact against
+   the stock `etc/.bpub.pem` (`51527686…`, loaded and SHA-pinned in
+   `real_run`, T-434 — the owner key is never the contrast). A
+   mismatch is a REFUSAL **before any swap round is armed** (T-434,
+   fake-link proven both directions: PASS on stock, REFUSE on
+   non-stock). This is the blocking check; the REVERIFY leg above
+   is the advisory one — the two are not conflated. **There is no
+   in-payload "PEM-head" layer**: a look at the shipped bytes
+   (no CP15 reads, no span-content compare — T-433c V1 census) shows
+   the payload never examines the span's content. What is true
+   about the re-scope, and what is not, is stated as the TOCTOU
+   analysis below.
+   **TOCTOU (quantified residual, T-434).** The validator's probe
+   case — *a non-stock span at a low-12-valid PA whose L1 full word
+   is stock passes P1+P2* (emulated on the shipped bytes: initial
+   span `0x00`/`0xAA` reports `1`/`1`) — **is a real state**: a
+   post-pre-arm eviction that *reallocates* the page to another
+   file's cached copy presents exactly that state, and the payload's
+   authoritative set (magic/len/low-12/bounds/straddle/L1 full-word)
+   does not and cannot detect it. The claim "the TOCTOU window is
+   bounded by the payload's low-12 + L1 checks" is **withdrawn** for
+   the content case: low-12 + L1 bind the *location and section*,
+   never the *bytes*. The residual is instead bounded as follows,
+   and accepted as a quantified risk under the plan's stop
+   discipline (the validator's own offered resolution, T-433c
+   item 5):
+   (a) *Narrowing.* The pre-arm runs immediately before each copy's
+   phase-1 (pre-arm → P1 → P2, one round of transport/trigger
+   between pre-arm and remap — the same seconds-wide window as
+   §4.7), and reads through the live translation, so a wrong
+   TTBR0 base that unmakes the slot read refuses at the pre-arm.
+   (b) *Eviction alone is harmless.* The T-429 refill path
+   (pagecache miss → squashfs → NAND) returns **stock** bytes, so an
+   evict+refill of the key copy re-presents stock — the payload's
+   checks pass on the right bytes. The residual requires the page
+   to be *reallocated* to a different file's cache.
+   (c) *Worst case of that residual.* The swap writes 451 B of
+   owner PEM into another file's in-RAM cache page: a transient
+   corruption of one 4 KiB page (the fragment's other 130,207 B
+   and every NAND page untouched), discarded on reclaim (no
+   `writepage`, no flash write on any path). The verify then reads
+   the page-cache copy first and may PASS on it (an owner key
+   visible in the *wrong* page) or, after a further eviction,
+   refuse benignly (O-REF/O-BROKENFW). A change between P1 and P2
+   fails the P2 memcmp → the F0 restore-first path (T-434 fake-link
+   gap-evict case: restore + abort, slot stock). A power cycle
+   clears RAM to the stock key; nothing persists. The probability
+   is bounded by the §4.7 hard bounds (one page-cache reclaim /
+   3 fragment loads in the seconds-wide window) and is **not
+   rated** (§4.7).
+   (d) *Why this form and not a byte restore.* Closing it in-payload
+   needs the full compare the budget cannot hold (+80 B against the
+   ceiling-exact 472 B span, T-433 F4). The pre-arm narrowing +
+   the payload's location gates + the F0 restore path are the
+   fail-closed layers that exist; the content swap between pre-arm
+   and remap is the stated residual.
 3. **Descriptor check:** `L1[idx] == (idx<<20)|0x1D406` **full word**
    (base included) for each copy's `idx` — **in-payload, live**
    (the payload compares the LIVE word it reads, not a driver echo).
    **TTBR0/TTBCR/DACR (RE-SCOPED, Appendix C):** the payload performs
    **no CP15 MRC reads** (same span budget). They are **not payload-
-   enforced** — bounded removal, recorded plainly: the L1 full-word
-   check subsumes the table base (`0x3F004000` reachability), and the
-   R0 gate's host-side full-window dump (the T-422 table discipline)
-   retains the descriptor pins. L2 leaf `0x3F005415` is likewise
-   host-side (R0), not payload. Any mismatch ⇒ no swap.
+   enforced** — bounded removal, recorded plainly: the subsumption
+   argument ("the L1 full-word check subsumes the table base") holds
+   **only at pre-arm time** — the pre-arm reads the slot word
+   through the live translation, so a wrong TTBR0 base that moves
+   the table refuses there; a wrong base *after* the pre-arm is
+   invisible to the payload (zero `mrc` in the bytes) and is part of
+   the same quantified window as item 2. The R0 gate's host-side
+   full-window dump (the T-422 table discipline — every word in
+   [0x780, 0x7FB] vs the held map) retains the descriptor pins. L2
+   leaf `0x3F005415` is likewise host-side (R0), not payload. Any
+   mismatch ⇒ no swap.
 4. **Bound checks:** each `[hit,hit+451)` lies within its section and
    within `[0x78000000,0x7FC00000)`; **kernel-span abort**: either copy
    in `[0x78000000,0x78400000)` ⇒ abort; **span-straddle abort**:
@@ -1602,7 +1658,7 @@ preserved as the STOP record, not edited.
 
 | # | Delta | Location | Substance vs validated D1–D11 |
 |---|---|---|---|
-| Two-phase variance | **§3.1 split at the PoC-clean boundary:** phase-1 = steps 1-6 (guard, CPSR, pre-checks, record, one-bit remap, maintenance, 451 B write, PoC clean); phase-2 = steps 7-9 (memcmp, bit-exact restore + maintenance + verify, CPSR restore + tail-call). Per-copy legs ordered **R40-P1, R40-P2, R60-P1, R60-P2**; **every phase-2 refusal after a passed live-check restores first, then refuses (F0/F1); a failed live-check refuses without any write.** Measured: **472 B + 456 B**, each within `[0x40E4EF10,0x40E4F0E8)` | §3.1, §4.5 | **Sequence shape only** — the gates, orderings and recoveries are unchanged |
+| Two-phase variance | **§3.1 split at the PoC-clean boundary:** phase-1 = steps 1-6 (guard, CPSR, pre-checks, record, one-bit remap, maintenance, 451 B write, PoC clean); phase-2 = steps 7-9 (memcmp, bit-exact restore + maintenance + verify, CPSR restore + tail-call). Per-copy legs ordered **R40-P1, R40-P2, R60-P1, R60-P2**; **every phase-2 refusal after a passed live-check restores first, then refuses (F0/F1); a failed live-check refuses without any write.** Measured: **472 B + 472 B**, each within `[0x40E4EF10,0x40E4F0E8)` | §3.1, §4.5 | **Sequence shape only** — the gates, orderings and recoveries are unchanged |
 | Two-phase variance | **Inter-phase state stated plainly:** the hook restored per round; the L1 remap live across the seconds-wide inter-round gap (CPU0-RW exposure UNMEASURED — the S6a honest bound; the APP writes nowhere on this path, but no cited map proves it cannot touch the section mid-gap); the copies evictable in the gap (T-429); an in-gap eviction fails the phase-2 memcmp → the F0 restore + window-missed grade | §3.1 variance box, §3.3 S6a (new row) | **New failure mode only** — its recovery (power cycle) is the established one |
 | Two-phase variance | **Header verdict + §0 re-stated** (the one-shot → the two-phase shape); the garbled "third revision" fragment repaired | Header, §0 | **Prose only** |
 
@@ -1620,8 +1676,30 @@ retired as evidence and kept only as a secondary check).
 | F1 | **Low-12 compare repaired** (`0x33E` vs the AND result, not vs `0xFFF`): P1 R60 no longer refuses outright (the byte defect that made R60 every-time E1) | `t433_swap_p1.s` | **Byte fix** |
 | F2 | **r0-clobber repaired:** the write loop destroys REQ base in r0; the clean now recovers PA arithmetically (`PA+451 − 451`) instead of reloading via the clobbered base (the F2 spin class eliminated) | `t433_swap_p1.s` | **Byte fix** |
 | F3 | **OUT/REQ overlap removed:** the PEM is split (336 B PLACE + 115 B OUT spare) and the REQ narrowed to a 32 B header in the HDR gap — no pre-write store lands in the PEM span | `t433_swap_p1.s`, `t433_swap_p2.s`, driver | **Byte + layout fix** |
-| F4 | **§4.4 re-scoped (design amendment, lead's variance):** the TTBR0/TTBCR/DACR + stock-byte checks move to the driver-side pre-arm (they cost +80 B against a span with zero free bytes — the full set was costed and cannot fit with the §3.1 sequence); the in-payload authoritative set is magic/len/low-12/bounds/straddle/L1 full-word (live); the **L1 original is payload-recorded** (OUT+0x34) and phase-2 restores from it — the L1 gate is no longer driver-tautological | §4.4 items 2–3/5, §3.1 step 2 (design); `t433_swap_p1.s` (record), `t433_swap_p2.s` (restore from record) | **Amendment + byte fix** |
+| F4 | **§4.4 re-scoped (design amendment, lead's variance):** the TTBR0/TTBCR/DACR + stock-byte checks move to the driver-side pre-arm (they cost +80 B against a span with zero free bytes — the full set was costed and cannot fit with the §3.1 sequence); the in-payload authoritative set is magic/len/low-12/bounds/straddle/L1 full-word (live); the **L1 original is payload-recorded** (OUT+0x34) and phase-2 **restores the CONSTANT stock word `(idx<<20)|0x1D406` while comparing the record against REQ+8** (the tautology kill — any tampered/zero record restores stock and refuses F0, T-433c V2; the word "restores from it" does not describe the shipped phase-2) | §4.4 items 2–3/5, §3.1 step 2 (design); `t433_swap_p1.s` (record), `t433_swap_p2.s` (restore constant, compare record vs REQ+8) | **Amendment + byte fix** |
 | F5 | **O1 implemented exactly** (§4.2): low-12 provisional → R-final context decides (fragment-continuity vs page/heap surroundings; malloc-header + zero-run; indeterminate ⇒ OTHER; HEAP counts toward ≤4 but satisfies nothing; window-range check makes low-byte-only input fail) | driver `classify_hits` | **Implementation** |
 | F6 | **Cross-check two-directional + fail-closed:** candidate-vs-OWNER must PASS and candidate-vs-STOCK must FAIL; any missing input (final, owner key, stock PEM) is a refusal, never a skip; the go line prints only after both directions | `t433_candidate_build.py` `cmd_verify` | **Tooling fix** |
 | F7 | **`real_run` wired through `run_round`** (the per-round hook restore the design assumes IS the path that runs); **S6a reworded** (inertness → UNMEASURED exposure, bounded unknown; the recovery/no-flash claims stand) | driver `real_run`; §3.3 S6a | **Wiring + honesty** |
 | Quarantine | **Preserved** (the oversize binary + the STOP record — the history is not to be cleaned up) | manifest | **Preserved** |
+
+## Appendix D — change log: the driver completion (2026-12-15, T-434 / XHF-681)
+
+**Invariant honored:** no payload byte changes (phase-1 `60abdfb6…`,
+phase-2 `66147bc2…`, both 472 B — the interpreter-proven frozen
+artifacts); no §3.1/§4.5 sequence, descriptor, or recovery substance;
+no §4.6/§4.8 session changes. What changes is that the driver claims
+in §§4.2–4.6 now name code that exists and has run.
+
+| # | Delta | Location | Evidence |
+|---|---|---|---|
+| 1 | **Pre-arm slot descriptor fixed:** the pre-arm's first read-table entry now uses `desc_for(slot_va)` (the slot address's own descriptor, `0x3F006401`), not `desc_for(idx<<20)` (the target section's descriptor, which always raised `TableConstructionRefused`); table construction sits inside the guarded region and maps `TableConstructionRefused → PREARM_REFUSE` (no traceback) | driver `pre_arm` (+ `_read_round` shared by all read legs) | fake-link pre-arm on the real slot set (R40 + R60): the driver's own table construction builds and the contract-model read vehicle returns the held slot word |
+| 2 | **Stock-PEM wiring fixed:** the `stock_pem = owner_pem` placeholder is deleted; the pre-arm's span comparison is against the real stock `etc/.bpub.pem` (451 B, `51527686…`, SHA-pinned + fail-closed in `real_run`) | driver `load_stock_pem`, `real_run` | fake-link pre-arm both directions: PREARM_PASS on a stock span, PREARM_REFUSE on a non-stock (owner) span — the old wiring did the opposite |
+| 3 | **Round-trip transports both phases:** `tests/t433-roundtrip.py` writes P1 *and* P2 through the real `wr_data_exact` transport with readback, drives `run_round` for both, emulates the *transported* bytes from RAM (no file re-injection), and reseeds only through the driver's per-round seed (no direct-RAM writes) | `tests/t433-roundtrip.py`, `tests/t434_fake.py` (harness) | round-trip PASS: P1 status=1 remap-live, P2 status=1 restored-stock, span==PEM, both images byte-exact vs the files |
+| 4 | **Session wired + status gated:** `run_round` reads the payload verdict at OUT+0x24 (verified against the shipped bytes: both phases store `[ip,#0x24]` with OUT `0x40E4EB00`) and records the REAL hook-restore result (the `restore_ok=True` hardcode and the `OUT_OFF` status misread are gone); `real_run` runs the design's legs in design order — R0 (host-side L1 window pins; the CP15 pins have no proven vehicle and are not read — stated, never silent) → SCAN (T-424 sweep over 62 chunks + R-final harvest + `classify_hits`) → REVERIFY (advisory) → GONOGO (T-420 §2.4, Row-5-first, LAST) → SWAP (pre-arm + P1/P2 per copy in the pinned order) → REREAD (memcmp + complete-PEM before any menu step) — and aborts on any non-1 payload verdict | driver `run_round` + leg functions + `real_run` | fake-link full session (`tests/t434-session.py`): every leg executes in order, classification harvested, status gated; negatives bite (two-PAGE → rc 7 no-swap; NO-GO → rc 8; in-gap corruption → P2 F0 + restored + rc 5; non-stock → pre-arm rc 6; P2-alone E1 → PAYLOAD_REFUSED; failed restore → recorded FAIL) |
+| 5 | **§4.4 TOCTOU stated honestly:** the "bounded by low-12 + L1" claim is withdrawn for the content case; the probe case (a non-stock span at a low-12-valid PA with a stock L1 word passes P1+P2) is analyzed by name as a real, quantified residual under the stop discipline (pre-arm adjacency, eviction-alone-is-harmless, realloc-bounded worst case, F0 restore path, no-flash invariant). Also corrected: "advisory pre-arm" → **blocking** pre-arm (the §4.4 REVERIFY leg is the advisory one), and the TTBR subsumption is bounded to pre-arm time | §4.4 items 2–3 | the validator's own offered resolution (T-433c item 5) |
+| 6 | **Pin hygiene:** every prose size/hash now names the file truth — **phase-1 472 B `60abdfb6…` / phase-2 472 B `66147bc2…`** (§3.1's stale 448/420, Appendix C's stale 472+456, the build report's stale P2 pin + gate counts, the driver/round-trip docstrings' stale "496 B blob" / "472/456 B") | design §§3.1/C, build report, driver docstrings | `grep` sweep for the stale literals: no remaining pin claims (the only surviving occurrences are this changelog's own description, plus T-420 citation text); the manifest (already correct) remains the pin source |
+
+**What is still NOT claimed:** nothing here ran on a camera; the
+payloads remain the interpreter-proven frozen bytes; the session
+has never executed live. The fourth validation pass is the lead's
+to launch on this handoff.
