@@ -1,0 +1,12 @@
+reconnect: the T-424 key-swap read session: open a session
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/3)
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 20 enumerated card objects (best-effort: the PTP listing is format-filtered)
+R1: wrote code 496B + REQ chunk base 0x78000000 + readback PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R1 REFUSED/STALE (status 224, counter 1515847682, count 0)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+SWEEP RECORD offset 0x78000000 {"start": 1797304300.569904, "end": 1797304300.597709, "duration": 0.027804851531982422, "status": 224, "count": 0, "sentinel": null, "hook_restore": "PASS"}
+T424 REFUSED/FAILED (fail-closed, rc 1): SWEEP aborted (see log); hook restored; no retry
