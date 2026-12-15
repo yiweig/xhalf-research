@@ -1,0 +1,33 @@
+{
+  "task": "T-424 (XHF-669)",
+  "tier": 1,
+  "deployed": false,
+  "note": "Build artifact provenance only. Sweep payload bytes are git-ignored in build/payloads/ (hashes recorded here); nothing was sent to any camera. The T-422 read payload (79f8e71d...) and its driver remain the validated legs for R0/Rfinal/GONOGO/DOUBLEREAD.",
+  "manifest_location": "Manifest kept at research/patches/T-424-build-manifest.json (alongside the committed build sources for traceability); build payload bytes remain git-ignored in build/payloads/.",
+  "sweep_payload": {
+    "code_path": "build/payloads/t424_sweep_code.bin (git-ignored)",
+    "code_sha256": "ad41a50ae5977f0210e6379ecb3f067c7a7a0f2979ceb12b338d2b59508bb5a1",
+    "code_len": 488,
+    "span": 512,
+    "req_blob": "128 B at 0x40E4ECE0 (output-adjacent gap; verified clear of canary/output/code)",
+    "req_blob_sha256": "273bb3de3149696ec790eba0e7084d535b9b088516c1c0f6bb4086db7c70e325",
+    "chunk": 2097152,
+    "nchunks": 62,
+    "patterns": {"pem_len": 26, "der_len": 24, "b64_len": 32}
+  },
+  "driver": {
+    "path": "scripts/patches/t424_session_driver.py",
+    "sha256": "a1d308888b62f0d13c3648b56c4a707db1660a80f433a14cca21760d3e6c8396",
+    "sweep_leg": "chunks armed with REQ (base/len) + 2-section host pair descriptors; resume advances by CHUNK; per-round log + 30s ceiling + restore-and-verify unchanged",
+    "go_string": "OWNER-GO-T422-KEYSWAP-READ"
+  },
+  "declared_numbers": {
+    "per_round_est_s": 0.25,
+    "per_round_basis": "payload scan est. ~0.2s for 2MiB + ~21ms measured overhead (T-422 live run)",
+    "rounds": 62,
+    "sweep_total_est_s": 15,
+    "sitting_est": "5-15 min incl. priming/R0/Rfinal/GONOGO/DOUBLEREAD",
+    "host_timeout_min_s": 1800
+  },
+  "gates": "scripts/patches/t424_gates.py (22 checks)"
+}
