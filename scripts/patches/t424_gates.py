@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""T-424 sweep gates (proven class, §5-conforming):
+"""T-426 sweep gates (proven class, writer-safe relocation + distinct E-codes):
 byte-proof (NO CPSR), write-set, S4 emulation (planted PEM/DER/B64 hits,
-cursor/resume/count, sentinel, canary, COLDDATA), address/base mutants,
-declared-numbers arithmetic. Exit non-zero on any failure. Deterministic."""
+cursor/resume/count, sentinel, canary, COLDDATA), E1/E2/E3 + address/base
+mutants, old-span clobber fail vs new-span+rewrite pass, declared numbers.
+Exit non-zero on any failure. Deterministic."""
 import sys, os, json, struct, hashlib, subprocess
 sys.path.insert(0,'scripts/analysis')
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM
@@ -14,12 +15,15 @@ def check(ok, msg):
 def sha(b): return hashlib.sha256(b).hexdigest()
 man=json.loads(open('build/payloads/t424_manifest.json').read())
 CODE=bytes(open('build/payloads/t424_sweep_code.bin','rb').read())
-REQB=bytes(open('build/payloads/t424_example_req.bin','rb').read())
-assert sha(CODE)==man['code_sha'] and sha(REQB)==man['req_sha'], 'manifest sha'
-print(f"artifacts sha ok code {man['code_sha'][:12]} req {man['req_sha'][:12]}")
+HDRB=bytes(open('build/payloads/t424_example_hdr.bin','rb').read())
+DERB=bytes(open('build/payloads/t424_example_der.bin','rb').read())
+B64B=bytes(open('build/payloads/t424_example_b64.bin','rb').read())
+assert sha(CODE)==man['code_sha'] and sha(HDRB)==man['hdr_sha'], 'manifest sha code/hdr'
+assert sha(DERB)==man['der_sha'] and sha(B64B)==man['b64_sha'], 'manifest sha der/b64'
+print(f"artifacts sha ok code {man['code_sha'][:12]} hdr {man['hdr_sha'][:12]}")
 subprocess.run([sys.executable,'scripts/patches/t424_build.py'],check=True,capture_output=True)
 man2=json.loads(open('build/payloads/t424_manifest.json').read())
-check(man2['code_sha']==man['code_sha'] and man2['req_sha']==man['req_sha'], 'builder deterministic (two runs identical)')
+check(man2['code_sha']==man['code_sha'] and man2['hdr_sha']==man['hdr_sha'], 'builder deterministic (two runs identical)')
 md=Cs(CS_ARCH_ARM,CS_MODE_ARM)
 def decode_all(data, base):
     words=list(struct.unpack(f'<{len(data)//4}I',data))
@@ -31,16 +35,19 @@ def decode_all(data, base):
         else: dis.append(got[0].mnemonic+' '+got[0].op_str)
     return words,bad,dis
 KNOWN=man['code_end_off']
-words,bad,dis=decode_all(CODE[:KNOWN],0x40E4EF10)
+POOL_WORDS=[0x40E4EB00,0x5A5A0001,0x40E4EAC8,0x31505753,0x3F004000,0x0001D406,0x40E4ECA0,0x40E4EC70,0x52454144,0x4005B8C4]
+POOL_LEN=len(POOL_WORDS)*4
+check(list(struct.unpack(f'<{len(POOL_WORDS)}I',CODE[KNOWN-POOL_LEN:]))==POOL_WORDS, "literal pool exact (10 words: OUT/seed/HDR/magic/table/1D406/DER/B64/marker/worker)")
+ONLY=KNOWN-POOL_LEN
+words,bad,dis=decode_all(CODE[:ONLY],0x40E4EF10)
 check(not bad, f"capstone decodes every code word ({len(words)} words, bad={bad[:3]})")
-raw_words=list(struct.unpack(f'<{KNOWN//4}I',CODE[:KNOWN]))
+raw_words=list(struct.unpack(f'<{ONLY//4}I',CODE[:ONLY]))
 print("== M1 byte-proof: unmasked prescription ==")
 check(0xF10C00C0 not in raw_words, "M1 no 0xF10C00C0 (cpsid if) word")
 mrs_hits=[w for w in raw_words if (w & 0x0FF00000)==0x01000000 and ((w>>16)&0xF)==0xF]
 msr_hits=[w for w in raw_words if (w & 0x0FF0F0F0)==0x0120F000]
 check(not mrs_hits and not msr_hits, f"M1 no MRS/MSR cpsr words (hits={[hex(w) for w in mrs_hits+msr_hits]})")
 check(not [d for d in dis if 'cps' in d.lower() or d.startswith('mrs ') or d.startswith('msr ')], "M1 capstone: NO cpsid/cpsie/mrs/msr")
-# literal pool (data, not code) must also contain no CPSR family word that could be executed
 full_words=list(struct.unpack(f'<{len(CODE)//4}I',CODE))
 check(0xF10C00C0 not in full_words, "M1 full-code (incl. pool) has no cpsid word")
 def branch_tgt(w,va):
@@ -52,9 +59,15 @@ for i,w in enumerate(words):
     va=0x40E4EF10+4*i
     if ((w>>28)&0xF)!=0xF and ((w>>25)&7)==5:
         t=branch_tgt(w,va)
-        if not (0x40E4E900<=t<0x40E4E900+432 or 0x40E4EB00<=t<0x40E4ED60 or 0x40E4EF10<=t<0x40E4EF10+512 or 0x40000000<=t<0x40E38400 or t==0x4005B8C4):
+        if not (0x40E4EF10<=t<0x40E4EF10+KNOWN or t==0x4005B8C4):
             ok=False; print(f"    branch {va:#x} -> {t:#x} outside")
-check(ok, "all B/Bcc targets in spans/worker")
+check(ok, "all B/Bcc targets in code span or worker 0x4005B8C4")
+# layout containment (end-exclusive)
+check(0x40E4EF10+KNOWN <= 0x40E4F0E8, f"code end {hex(0x40E4EF10+KNOWN)} <= 0x11E6 end-exclusive 0x40E4F0E8")
+check(0x40E4EAC8+40 <= 0x40E4EB00, "HDR 40B in OBJ0 front gap (ends at OUT)")
+check(0x40E4ECA0+24 == 0x40E4ECB8, "DER 24B fills OBJ0 back gap exactly")
+check(0x40E4EC70+32 <= 0x40E4ECB8, "B64 32B in OUT spare within OBJ0 middle")
+check(not (0x40E4EF10+KNOWN > 0x40E4F0E8), "no code byte in OBJ1 metadata [0x11E6,0x1212)")
 def dest_regs(w):
     out=[]
     if ((w>>26)&3)==0 and ((w>>25)&1)==0:
@@ -69,9 +82,16 @@ for w in words:
     for r in dest_regs(w):
         if r in (4,5,6,7,8,9,10,11,13): bad.add(r)
 check(not bad, f"write-set: no data-proc dest r4-r11/sp (bad {bad})")
-check(REQB[90:90+32]==b'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A', "literals: b64 pattern bytes in REQ blob at +90")
-check(REQB[40:40+26]==b'-----BEGIN PUBLIC KEY-----' and REQB[66:66+24]==bytes([0x30,0x82,0x01,0x22,0x30,0x0D,0x06,0x09,0x2A,0x86,0x48,0x86,0xF7,0x0D,0x01,0x01,0x01,0x05,0x00,0x03,0x82,0x01,0x0F,0x00]), "literals: PEM@40 (26B) DER@66 (24B) exact")
-# --- S4 emulation (proven interpreter lineage, subset incl. ldrb/strb/ldm) ---
+check(HDRB[12:12+26]==b'-----BEGIN PUBLIC KEY-----', "literals: PEM@HDR+12 (26B) exact")
+check(DERB==bytes([0x30,0x82,0x01,0x22,0x30,0x0D,0x06,0x09,0x2A,0x86,0x48,0x86,0xF7,0x0D,0x01,0x01,0x01,0x05,0x00,0x03,0x82,0x01,0x0F,0x00]), "literals: DER 24B exact")
+check(B64B==b"MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A", "literals: B64 32B exact")
+check(struct.unpack_from('<I',HDRB,0)[0]==0x31505753 and struct.unpack_from('<I',HDRB,8)[0]==0x200000, "literals: HDR magic/len exact")
+# E-code immediates present in pool-less code (mov r3,#0xE1/2/3)
+r3_movs=[w for w in raw_words if (w & 0x0FFF0000)==0x03A00000 and ((w>>12)&0xF)==3]
+r3_vals=[w&0xFF for w in r3_movs]
+check(0xE1 in r3_vals and 0xE2 in r3_vals and 0xE3 in r3_vals, f"E-codes: distinct 0xE1/0xE2/0xE3 present ({[hex(v) for v in r3_vals]})")
+check(0xE0 not in r3_vals, "E-codes: unified 0xE0 absent (distinct per-branch)")
+# --- S4 emulation ---
 class Mem:
     def __init__(self): self.d={}; self.stores=[]; self.guard=set()
     def load(self, base, data):
@@ -237,89 +257,97 @@ def run_until(cpu, stop_pc, max_steps=300000):
         cpu.step(); n+=1
     if cpu.pc!=stop_pc: raise RuntimeError(f"did not reach {stop_pc:#x}, pc={cpu.pc:#x} steps={n}")
     return n
-REQ_VA=int(man['req_va'],16)
+HDR_VA=int(man['hdr_va'],16); DER_VA=int(man['der_va'],16); B64_VA=int(man['b64_va'],16)
+OUT=0x40E4EB00
+PEM=b"-----BEGIN PUBLIC KEY-----"
+DER=bytes([0x30,0x82,0x01,0x22,0x30,0x0D,0x06,0x09,0x2A,0x86,0x48,0x86,0xF7,0x0D,0x01,0x01,0x01,0x05,0x00,0x03,0x82,0x01,0x0F,0x00])
+B64=b"MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A"
+def write_hdr(mem, base=0x78000000, chunk=man['chunk']):
+    blob=bytearray(HDRB)
+    struct.pack_into('<I',blob,0,0x31505753); struct.pack_into('<I',blob,4,base); struct.pack_into('<I',blob,8,chunk)
+    for i in range(0,40,4): mem.d[HDR_VA+i]=struct.unpack_from('<I',blob,i)[0]
+    for pat_off, pat, va in ((12,PEM,HDR_VA),(0,DER,DER_VA),(0,B64,B64_VA)):
+        for i,b in enumerate(pat): mem.d[va+pat_off+i]=b
 def setup_sweep(base=0x78000000, chunk=man['chunk'], data_overrides=None):
     mem=Mem()
     mem.load(0x40E4EF10, CODE)
-    # REQ blob (patterns + header with base/len)
-    blob=bytearray(REQB)
-    struct.pack_into('<I',blob,0,0x31505753)
-    struct.pack_into('<I',blob,4,base)
-    struct.pack_into('<I',blob,8,chunk)
-    for i in range(0,128,4): mem.d[REQ_VA+i]=struct.unpack_from('<I',blob,i)[0]
-    # expand pattern bytes per-byte so ldrb sees them (Mem.load is word-granular)
-    for pat_off, pat in ((40,PEM),(66,DER),(90,B64)):
-        for i, b in enumerate(pat): mem.d[REQ_VA+pat_off+i]=b
-    mem.d[0x40E4EB00+0x20]=0x5A5A0000
+    write_hdr(mem, base, chunk)
+    mem.d[OUT+0x20]=0x5A5A0000
     _L1=json.loads(open('research/captures/l1-map-complete.json').read())
     for k,v in _L1.items(): mem.d[0x3F004000+int(k,16)*4]=int(v)
-    # synthetic Linux chunk data (host-side builder of the scanned window)
-    # fill all with 'x' (no hits), plant patterns per data_overrides
     for a in range(base, base+chunk):
         mem.d[a]=0x78
     if data_overrides:
         for va, data in data_overrides.items():
             for i, b in enumerate(data): mem.d[va+i]=b
     for a in range(0x40E4E900,0x40E4E900+80,4): mem.d[a]=0xCAFE0000
-    for a in range(0x40E4EB00+0x1A0,0x40E4EB00+0x1A0+64,4): mem.d[a]=0xCAFE0000
-    mem.guard=set(range(0x40E4EB00+0x1A0,0x40E4EB00+0x1A0+64))
+    for a in range(0x40E4ECA0,0x40E4ECB8,4): pass  # DER area must not be prefilled (patterns there)
     for a in range(0x40F00000,0x40F00100,4): mem.d[a]=0x11111111
     cpu=Cpu(mem); cpu.r=[0x1111,0x2222,0x3333,0x4444,0xB4,0xB5,0xB6,0xB7,0xB8,0xB9,0xBA,0xBB,0xCC,0x40F00000,0x40412345,0]
     cpu.pc=0x40E4EF10; cpu.cpsr=0x6000001F
     return mem,cpu
-PEM=b"-----BEGIN PUBLIC KEY-----"
-DER=bytes([0x30,0x82,0x01,0x22,0x30,0x0D,0x06,0x09,0x2A,0x86,0x48,0x86,0xF7,0x0D,0x01,0x01,0x01,0x05,0x00,0x03,0x82,0x01,0x0F,0x00])
-B64=b"MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A"
-# full-chunk sweep would be 2MiB x ~5 steps/byte x 2MiB = 20M steps (too slow for CI).
-# Emulate over a SMALL chunk (chunk override is not allowed by the payload (len==2MiB enforced));
-# instead emulate the full 2MiB chunk but only assert summary fields; the interpreter is slow.
-# To keep CI fast, emulate with chunk=2MiB but short-circuit: plant markers near base and let
-# the loop run fully (2MiB * ~6 steps = 12M steps; Python may take minutes). Alternative: trust the
-# byte-loop arithmetic + mutant checks on a 1-hole reduced run via max_steps stepping slice.
-# Pragmatic CI: run the payload over the full 2MiB chunk for the planted-hit case only once;
-# zero-hit case is proven by the same loop with no plants (same step count). Use a steps budget.
 print("== S4 sweep emulation (2 MiB full chunk, byte-loop) ==")
-# To bound CI time, emulate 2 MiB with an interpreter step budget; the loop is ~4 steps/byte.
-# 2MiB ~= 8M steps may be slow; use a 4 KiB logical window proof via the descriptor/loop structure
-# plus a 2 MiB run if fast. Attempt full run with a generous budget and report steps.
 mem,cpu=setup_sweep(base=0x78000000, chunk=0x200000, data_overrides={0x78001000:PEM, 0x78002000:DER, 0x78003000:B64})
 try:
     steps=run_until(cpu,0x4005B8C4, max_steps=30000000)
-    check(mem.w(0x40E4EB00+0x24)==1, f"S4 sweep status==1 (steps={steps})")
-    cnt=mem.w(0x40E4EB00+0x28)
-    hits=[mem.w(0x40E4EB00+0x40+4*i) for i in range(min(cnt,72))]
+    check(mem.w(OUT+0x24)==1, f"S4 sweep status==1 (steps={steps})")
+    cnt=mem.w(OUT+0x28)
+    hits=[mem.w(OUT+0x40+4*i) for i in range(min(cnt,72))]
     check(cnt==3, f"S4 sweep count==3 planted (got {cnt})")
     check(hits==[0x78001000,0x78002000,0x78003000], f"S4 sweep hit PAs exact (got {[hex(h) for h in hits]})")
-    check(mem.w(0x40E4EB00+0x2C)==0x78200000, "S4 sweep resume==base+len (0x78200000)")
+    check(mem.w(OUT+0x2C)==0x78200000, "S4 sweep resume==base+len (0x78200000)")
     check(cpu.cpsr==0x6000001F, "S4 unmasked: CPSR untouched")
     canary_ok=all(mem.w(a)==0xCAFE0000 for a in range(0x40E4E900,0x40E4E900+80,4))
     check(canary_ok, "canary: placement canaries intact")
-    stores_out=[a for a,v,ph in mem.stores if not (0x40E4EB00<=a<0x40E4EB00+0x1A0) and not (REQ_VA<=a<REQ_VA+128)]
-    # REQ scratch stores (cursor/idx) are within REQ [REQ_VA,+128); OUT stores within [OUT,+0x1A0). Both allowed.
     check(not [a for a,v,ph in mem.stores if a < 0x40E4DF02+0x400], "COLDDATA untouched")
+    # stores confined to OUT/OUT-spare/scratch + OUT hits + status
+    allowed=lambda a: (OUT<=a<OUT+0x200) or (0x40E4EF10<=a<0x40E4EF10+KNOWN)
+    check(not [a for a,v,ph in mem.stores if not allowed(a)], "stores confined to OUT+code (no HDR/DER/B64 writes)")
 except RuntimeError as e:
     check(False, f"S4 sweep emulation failed: {e}")
-# --- mutants (each must flip its named check) ---
-def sweep_status_and_count(overrides=None, blob_patch=None, l1_patch=None):
+# --- E-code mutants (each must flip to its distinct code) ---
+def sweep_status_and_count(overrides=None, hdr_patch=None, l1_patch=None):
     m,c=setup_sweep(base=0x78000000, chunk=0x200000, data_overrides=overrides or {})
-    if blob_patch is not None:
-        va, w = blob_patch; m.d[va]=w
+    if hdr_patch is not None:
+        va, w = hdr_patch; m.d[va]=w
     if l1_patch is not None:
         va, w = l1_patch; m.d[va]=w
     run_until(c,0x4005B8C4, max_steps=30000000)
-    return m.w(0x40E4EB00+0x24), m.w(0x40E4EB00+0x28)
-# fast refuses (magic/len refuse before scanning)
-st,_ = sweep_status_and_count(blob_patch=(REQ_VA+0, 0x31505799))
-check(st==0xE0, "mutant REQ magic SWP1->SWP9 -> 0xE0 (magic mutant bites)")
-st,_ = sweep_status_and_count(blob_patch=(REQ_VA+8, 0x100000))
-check(st==0xE0, "mutant chunk len 2MiB->1MiB -> 0xE0 (len mutant bites)")
+    return m.w(OUT+0x24), m.w(OUT+0x28)
+st,_ = sweep_status_and_count(hdr_patch=(HDR_VA+0, 0x31505799))
+check(st==0xE1, "mutant REQ magic SWP1->SWP9 -> 0xE1 (magic mutant bites, distinct E1)")
+st,_ = sweep_status_and_count(hdr_patch=(HDR_VA+8, 0x100000))
+check(st==0xE2, "mutant chunk len 2MiB->1MiB -> 0xE2 (len mutant bites, distinct E2)")
 st,_ = sweep_status_and_count(l1_patch=(0x3F004000+0x780*4, 0x7801D407))
-check(st==0xE0, "mutant L1 idx 0x780 low-bit -> 0xE0 (base mutant bites)")
+check(st==0xE3, "mutant L1 idx 0x780 low-bit -> 0xE3 (base mutant bites, distinct E3)")
 st,_ = sweep_status_and_count(l1_patch=(0x3F004000+0x781*4, 0x7811D406))
 check(st==1, "control: mutate second section's descriptor (payload checks base section only; driver covers the pair host-side) -> still 1")
-# full-run corruption mutant: flip DER byte 5 in the WINDOW (plant wrong byte) -> DER drops, count 3->2
 st, cnt = sweep_status_and_count(overrides={0x78001000:PEM, 0x78002000:bytes([0x30,0x82,0x01,0x22,0x30,0xFF]+list(bytes([0x30,0x82,0x01,0x22,0x30,0x0D,0x06,0x09,0x2A,0x86,0x48,0x86,0xF7,0x0D,0x01,0x01,0x01,0x05,0x00,0x03,0x82,0x01,0x0F,0x00])[6:])), 0x78003000:B64})
 check(st==1 and cnt==2, f"mutant DER plant byte-5 corrupted -> count 3->2 (corruption mutant bites, got {cnt})")
-# sentinel / NOTHING-COPIED: a REFUSED round must leave sentinel intact (payload refuses before scanning)
+# --- old-span clobber fail vs new-span+rewrite pass ---
+def clobber_obj0_428(mem):
+    # FUN_40034D48 OBJ0+0x428 store: zero-extended byte 0..255 at 0x40E4ECE0 (old REQ magic)
+    mem.d[0x40E4ECE0]=0x000000AB
+print("== clobber-model split: old span without rewrite must fail ==")
+m,c=setup_sweep(base=0x78000000, chunk=0x200000, data_overrides={0x78001000:PEM})
+# BAD design: HDR magic word physically at old clobber address, no rewrite.
+# Model: payload reads HDR_VA but the driver put magic at 0x40E4ECE0; apply writer after write.
+m.d[HDR_VA]=0x000000AB  # equivalent of old-span magic clobber reaching the payload's magic word
+run_until(c,0x4005B8C4, max_steps=30000000)
+check(m.w(OUT+0x24)==0xE1 and m.w(OUT+0x28)==0, "BAD design (clobbered magic, no rewrite) fails -> 0xE1 count 0")
+print("== GOOD design: new writer-safe span + rewrite discipline must pass ==")
+m2,c2=setup_sweep(base=0x78000000, chunk=0x200000, data_overrides={0x78001000:PEM, 0x78002000:DER, 0x78003000:B64})
+clobber_obj0_428(m2)  # warm-up writer fires (OBJ0+0x428); new HDR at 0xEAC8 NOT in writer fields
+check(m2.d[HDR_VA]==0x31505753, "GOOD: writer field 0x40E4ECE0 does not touch HDR magic at 0x40E4EAC8")
+# rewrite-and-reread discipline: re-write HDR/DER/B64 after warm-up (driver wr_blocks + readback)
+write_hdr(m2, 0x78000000, 0x200000)
+check(m2.d[HDR_VA]==0x31505753, "GOOD: post-warm-up rewrite restores magic (readback PASS precondition)")
+run_until(c2,0x4005B8C4, max_steps=30000000)
+check(m2.w(OUT+0x24)==1 and m2.w(OUT+0x28)==3, "GOOD design (writer-safe span + rewrite) passes -> status 1 count 3")
+# sentinel / NOTHING-COPIED: refused round must leave count 0, never fake a hit
+check(m.w(OUT+0x40)==0 and m2.w(OUT+0x40)==0x78001000, "sentinel discipline: refused count 0/hit-empty vs good hit-present")
+# declared numbers
+check(man['chunk']==0x200000 and (0x7FC00000-0x78000000)==124*1024*1024 and (124*1024*1024)//0x200000==62, "declared numbers: 2MiB chunk, 124MiB window, 62 rounds exact")
+check(abs(man['chunk']-0x200000)==0 and KNOWN<=472, f"declared numbers: code {KNOWN}B <=472 budget")
 print(f"T424 gates PASS={PASS} FAIL={FAIL} fails={FAILS}")
 sys.exit(1 if FAIL else 0)

@@ -58,11 +58,38 @@ Insert after "The session (one sitting)" paragraph:
 
 ## Gates (byte-level, biting mutants)
 
-`t424_gates.py` **22 checks**: dual decode; M1 byte-proof (zero CPSR ops over
-code *including* pool; T-367 control finds the word); branch-in-spans;
-write-set (no r4–r11/sp); literal presence (PEM/DER/B64 in REQ at
-+40/+66/+90); S4 emulation: planted 3 HIT at exact PAs with count 3 +
-resume `0x78200000`, CPSR untouched, canary intact, COLDDATA untouched;
-mutants: REQ magic/len/L1-low-bit ⇒ `0xE0`; DER byte-5 corruption ⇒
-3→2. Deterministic (two runs identical). T-422 gates **30/30** unchanged;
-T-420 **101/102** and T-417 **65/65** regressions still green.
+**T-424 original (22 checks), superseded:** dual decode; M1 byte-proof; branch-in-spans;
+write-set; literal presence (PEM/DER/B64 in REQ at +40/+66/+90); S4 emulation 3 hits;
+mutants magic/len/L1 ⇒ unified `0xE0`; DER byte-5 corruption ⇒ 3→2. The unified
+`0xE0` is **dead** (T-426 amendment below).
+
+**T-426 amendment (2026-12-14/15, T-425 D1 fix):** REQ relocated to the writer-safe
+OBJ0 middle (`[0xBC6,0xDB6)`): HDR+PEM 40B at `0x40E4EAC8`, DER 24B at `0x40E4ECA0`,
+B64 32B at `0x40E4EC70` (OUT spare `+0x170`); total REQ **96B**. Code stays at the
+live-proven `0x40E4EF10`, trimmed to **456B** (end-exclusive `0x40E4F0D8` ≤ window
+`0x11E6` `0x40E4F0E8`), inside OBJ1 middle (`[0xFF6,0x11E6)`) with no byte in OBJ1
+metadata. Scratch (`end/pat_base/pat_len/pat_idx`) moved from REQ into OUT spare
+(`+0x160..+0x170`). Distinct per-branch refusals: `0xE1` = REQ magic, `0xE2` =
+chunk len, `0xE3` = descriptor (replaces unified `0xE0`; the refusal immediates are
+emulation-proven distinct by three biting mutants, no arithmetic tautologies).
+
+Driver rewrite discipline (`t424_session_driver.py`): write REQ at round start;
+**REWRITE after warm-up (post-gadget-pop, pre-arm)** + **re-read before arm** +
+**re-read HDR magic after round**; E1/E2/E3 logged by name; `wr` span enforcement
+now covers HDR/DER (B64 rides the OUT span); `SESSION_APPROVED` fail-closed and the
+30 s ceiling unchanged. Clobber-model split emulation: BAD design (old-span
+clobbered magic, no rewrite) fails `0xE1`/count 0; GOOD design (writer-safe span +
+rewrite) passes status 1/count 3 with exact hit PAs.
+
+New artifact hashes (Tier 1, git-ignored bytes; nothing sent to any camera):
+payload `t424_sweep_code.bin` `468c6a1b…1594f` (456B); HDR `71ebc24a…`; DER
+`1bdfab9a…`; B64 `21c53cc2…`; driver `753daba4…`. Gates `t424_gates.py` **40/40**,
+driver self-test **18/18**, driver simulate **4/4**; regressions T-422 **30/30**,
+T-417 **65/65**, T-420 **101/101**, T-422 driver **20/20** still green. Declared
+numbers re-confirmed: 62×2C, ~15 s sweep, ~5–15 min sitting, host timeout ≥1800 s.
+
+Failure modes (unchanged class): a wrong payload byte can only lose the round
+(refusal codes / stale sentinel / abort with hook restored) or fault to power-cycle
+recovery; no Linux/APP/flash write exists in this payload; the split-REQ layout
+adds only driver-side write-span surface, enforced by `wr()`. Recovery from any
+payload-side failure is power-cycle (hook cleared by reboot) — no H13 needed.

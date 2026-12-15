@@ -1,24 +1,33 @@
 {
-  "task": "T-424 (XHF-669)",
+  "task": "T-426 (T-424 fix; XHF-671)",
   "tier": 1,
   "deployed": false,
-  "note": "Build artifact provenance only. Sweep payload bytes are git-ignored in build/payloads/ (hashes recorded here); nothing was sent to any camera. The T-422 read payload (79f8e71d...) and its driver remain the validated legs for R0/Rfinal/GONOGO/DOUBLEREAD.",
+  "note": "Build artifact provenance only. Sweep payload bytes are git-ignored in build/payloads/ (hashes recorded here); nothing was sent to any camera. REQ relocated to writer-safe OBJ0 middle (T-425 D1) with distinct E1/E2/E3 refusals and post-warm-up rewrite discipline. The T-422 read payload (79f8e71d...) and its driver remain the validated legs for R0/Rfinal/GONOGO/DOUBLEREAD.",
   "manifest_location": "Manifest kept at research/patches/T-424-build-manifest.json (alongside the committed build sources for traceability); build payload bytes remain git-ignored in build/payloads/.",
   "sweep_payload": {
     "code_path": "build/payloads/t424_sweep_code.bin (git-ignored)",
-    "code_sha256": "ad41a50ae5977f0210e6379ecb3f067c7a7a0f2979ceb12b338d2b59508bb5a1",
-    "code_len": 488,
-    "span": 512,
-    "req_blob": "128 B at 0x40E4ECE0 (output-adjacent gap; verified clear of canary/output/code)",
-    "req_blob_sha256": "273bb3de3149696ec790eba0e7084d535b9b088516c1c0f6bb4086db7c70e325",
+    "code_sha256": "468c6a1b3fbcf11e8ff017938e90fcfe25a68534a6b028baec371a18c9d1594f",
+    "code_len": 456,
+    "code_va": "0x40E4EF10",
+    "code_end_va": "0x40E4F0D8",
+    "code_max_end_va": "0x40E4F0E8 (window 0x11E6 end-exclusive)",
+    "span": 496,
+    "req_total_len": 96,
+    "hdr_va": "0x40E4EAC8 (40B HDR+PEM, OBJ0 front gap)",
+    "der_va": "0x40E4ECA0 (24B DER, OBJ0 back gap)",
+    "b64_va": "0x40E4EC70 (32B B64, OUT spare +0x170)",
+    "hdr_sha256": "71ebc24a89ee16abf53b12d8a3f694fb3adb488d64a001f599c2e2adcc5d2b12",
+    "der_sha256": "1bdfab9a657d2ef25ff540bef938b0fb78808ee5f95b611df832f4f589d570b8",
+    "b64_sha256": "21c53cc2da50ff3fb1421a608026d76b71a286006dde0f28e8a965eadff42bdf",
+    "refusals": {"0xE1": "REQ magic", "0xE2": "chunk len", "0xE3": "descriptor"},
     "chunk": 2097152,
     "nchunks": 62,
     "patterns": {"pem_len": 26, "der_len": 24, "b64_len": 32}
   },
   "driver": {
     "path": "scripts/patches/t424_session_driver.py",
-    "sha256": "a1d308888b62f0d13c3648b56c4a707db1660a80f433a14cca21760d3e6c8396",
-    "sweep_leg": "chunks armed with REQ (base/len) + 2-section host pair descriptors; resume advances by CHUNK; per-round log + 30s ceiling + restore-and-verify unchanged",
+    "sha256": "753daba43e059b12928e45ce915258e4feb9dfd3bbb959b341c7e6bceecf0522",
+    "sweep_leg": "chunks armed with split REQ (base/len) + 2-section host pair descriptors; REWRITE post-warm-up pre-arm + re-read before arm + HDR re-read after round; distinct E1/E2/E3 logging; resume advances by CHUNK; per-round log + 30s ceiling + restore-and-verify unchanged",
     "go_string": "OWNER-GO-T422-KEYSWAP-READ"
   },
   "declared_numbers": {
@@ -29,5 +38,5 @@
     "sitting_est": "5-15 min incl. priming/R0/Rfinal/GONOGO/DOUBLEREAD",
     "host_timeout_min_s": 1800
   },
-  "gates": "scripts/patches/t424_gates.py (22 checks)"
+  "gates": "scripts/patches/t424_gates.py (40 checks)"
 }

@@ -11,89 +11,76 @@ read_start:
     ldr r2, =0x5A5A0001
     cmp r3, r2
     bne exit_tail
-    ldr r0, =__REQ_VA__
+    ldr r0, =__HDR_VA__
     ldr r1, [r0]
     ldr r2, =0x31505753
     cmp r1, r2
-    bne refuse
+    bne refuse_e1
     ldr r2, [r0, #8]
     ldr r3, =0x200000
     cmp r2, r3
-    bne refuse
+    bne refuse_e2
     ldr r1, [r0, #4]
     lsr r3, r1, #20
     lsl r3, r3, #2
     ldr r2, =0x3F004000
-    add r2, r2, r3
-    ldr r2, [r2]
-    lsr r3, r3, #2
-    lsl r3, r3, #20
+    ldr r2, [r2, r3]
+    lsl r3, r3, #18
     ldr r1, =0x1D406
     orr r1, r3, r1
     cmp r2, r1
-    bne refuse
-    ldr r0, =__REQ_VA__
+    bne refuse_e3
     ldr r1, [r0, #4]
-    str r1, [r0, #12]
-    ldr r3, [r0, #4]
     ldr r2, [r0, #8]
-    add r3, r3, r2
-    str r3, [r0, #16]
-    mov r3, #0
-    str r3, [ip, #0x28]
+    add r2, r1, r2
+    str r2, [ip, #0x160]
+    mov r2, #0
+    str r2, [ip, #0x28]
 scan_loop:
-    ldr r2, [r0, #16]
+    ldr r2, [ip, #0x160]
     cmp r1, r2
     bhs scan_done
     ldrb r2, [r1]
     cmp r2, #0x2D
-    beq cmp_pem
+    beq is_pem
     cmp r2, #0x4D
-    beq cmp_b64
+    beq is_b64
     cmp r2, #0x30
-    beq cmp_der
+    beq is_der
     add r1, r1, #1
     b scan_loop
-cmp_pem:
-    mov r2, #40
-    str r2, [r0, #20]
-    mov r2, #26
-    str r2, [r0, #24]
-    mov r2, #1
-    str r2, [r0, #32]
-    b compare
-cmp_der:
-    mov r2, #66
-    str r2, [r0, #20]
-    mov r2, #24
-    str r2, [r0, #24]
-    mov r2, #1
-    str r2, [r0, #32]
-    b compare
-cmp_b64:
-    mov r2, #90
-    str r2, [r0, #20]
-    mov r2, #32
-    str r2, [r0, #24]
-    mov r2, #1
-    str r2, [r0, #32]
+is_pem:
+    add r2, r0, #12
+    mov r3, #26
+    b setup_cmp
+is_der:
+    ldr r2, =__DER_VA__
+    mov r3, #24
+    b setup_cmp
+is_b64:
+    ldr r2, =__B64_VA__
+    mov r3, #32
+setup_cmp:
+    str r2, [ip, #0x164]
+    str r3, [ip, #0x168]
+    mov r3, #1
+    str r3, [ip, #0x16C]
     b compare
 compare:
-    ldr r2, [r0, #32]
-    ldr r3, [r0, #24]
+    ldr r2, [ip, #0x16C]
+    ldr r3, [ip, #0x168]
     cmp r2, r3
     bhs emit_hit
-    ldr r3, [r0, #20]
+    ldr r3, [ip, #0x164]
     add r3, r3, r2
-    add r3, r3, r0
     ldrb r3, [r3]
     add r2, r1, r2
     ldrb r2, [r2]
     cmp r2, r3
     bne fail_adv
-    ldr r2, [r0, #32]
+    ldr r2, [ip, #0x16C]
     add r2, r2, #1
-    str r2, [r0, #32]
+    str r2, [ip, #0x16C]
     b compare
 fail_adv:
     add r1, r1, #1
@@ -113,15 +100,22 @@ emit_nostore:
     add r1, r1, #1
     b scan_loop
 scan_done:
-    ldr r1, [r0, #16]
+    ldr r1, [ip, #0x160]
     str r1, [ip, #0x2C]
     ldr r3, =0x52454144
     str r3, [ip, #0x30]
     mov r3, #1
     str r3, [ip, #0x24]
     b exit_tail
-refuse:
-    mov r3, #0xE0
+refuse_e1:
+    mov r3, #0xE1
+    b refuse_common
+refuse_e2:
+    mov r3, #0xE2
+    b refuse_common
+refuse_e3:
+    mov r3, #0xE3
+refuse_common:
     str r3, [ip, #0x24]
 exit_tail:
     ldr r1, [ip, #0x1C]
