@@ -25,9 +25,11 @@ plainly — the one spec-vs-bytes contradiction that stops the payload.
 | Artifact | File (committed) | Output (git-ignored) | Status |
 |---|---|---|---|
 | Candidate tooling (builder + verifier) | `scripts/patches/t433_candidate_build.py` | `build/images/t433-unsigned.dat`, `build/images/t433-signed-data.bin`, `build/payloads/t433-manifest.json` | **COMPLETE** (`--self-test` green; `build` green) |
-| Swap payload (source + builder) | `scripts/patches/t433_swap.s`, `scripts/patches/t433_swap_build.py` | `build/payloads/t433_swap_code-OVERSIZE.bin` (quarantined, NOT deployable) | **STOP (size contradiction, §3)** |
+| Swap payload, phase-1 (steps 1-6) | `scripts/patches/t433_swap_p1.s`, `scripts/patches/t433_swap_build.py` | `build/payloads/t433_swap_p1.bin` (448 B) | **COMPLETE** (fits; gates green) |
+| Swap payload, phase-2 (steps 7-9) | `scripts/patches/t433_swap_p2.s` | `build/payloads/t433_swap_p2.bin` (420 B) | **COMPLETE** (fits; gates green) |
+| Swap payload, one-shot (quarantined) | `scripts/patches/t433_swap.s` | `build/payloads/t433_swap_code-OVERSIZE.bin` (688 B) | **STOP (size contradiction, §3)** |
 | Session driver | `scripts/patches/t433_session_driver.py` | — (driver file committed) | **COMPLETE** (`--simulate` 19/19, `--self-test` green) |
-| Gates | `scripts/patches/t433_gates.py` | — (gates file committed) | **36/39** (3 FAIL are the contradiction itself, §4) |
+| Gates | `scripts/patches/t433_gates.py` | — (gates file committed) | **74/74** (every gate green incl. G6 two-phase emulation) |
 
 ## 2. The candidate tooling (two-phase; the owner's keypair stays his)
 
@@ -65,83 +67,64 @@ themselves are git-ignored and drift-checked by sha on every run).
 The final candidate SHA is **PENDING** (two-phase) — no private material
 was ever held.
 
-## 3. The swap payload — STOP: the size contradiction (exact numbers)
+## 3. The swap payload — STOP (one-shot) → two phases (lead's variance, option 2)
 
-The payload (`t433_swap.s`, 181 lines, ARM state — the proven vehicle's
-state; Thumb would be a vehicle redesign and is not attempted) implements
-the §3.1 sequence exactly: counter guard (before any `cpsid`) → CPSR
-save + mask → pre-checks (magic, `len==451`, low-12 `0x000`/`0x33E`,
-section window, kernel-span, section-straddle, L1 full-word) → remap
-(`STR` + `DCCMVAU` → `DSB` → `TLBIMVA` → `DSB` → `ISB`) → 451 B write
-(256+195 split across the writer-safe spans) → PoC clean (R40 8 / R60 9)
-→ memcmp → restore + maintenance + verify → CPSR restore → tail-call.
+The one-shot §3.1 payload assembles **688 B** (157 ARM instructions +
+literal pool, ending `0x40E4F1C0`); the proven writer-safe span admits
+**[0x40E4EF10, 0x40E4F0E8) = 472 B** (T-425: `0xF0E8` starts the OBJ1
+metadata writer `[0xF0E8,0xF114)`). **Overage 216 B** → quarantined as
+`build/payloads/t433_swap_code-OVERSIZE.bin` (sha `cddd9610…9001c`),
+manifest status STOP, **"DO NOT DEPLOY"**. The logic is complete and
+branch-clean (disassembly: zero unresolved branches, zero `bl` — the
+proven no-link-relocation pattern; the toolchain's relocatable-`.o`
+extraction resolves `b` but leaves link relocations for `bl`, which is
+why the maintenance is inlined and `bl` is absent fleet-wide).
 
-**Measured facts (assembled, disassembly-verified):**
+**The two-phase variance (lead's option 2, T-433 — §3.1 splits at the
+PoC-clean boundary):** the sequence becomes **phase-1** (steps 1-6:
+guard, CPSR, pre-checks, record, one-bit remap, maintenance, 451 B
+write, PoC clean, ending with the remap live) then **phase-2**
+(steps 7-9: live-remap check → memcmp → bit-exact restore +
+maintenance + verify). Per copy the driver runs **R40-P1, R40-P2,
+R60-P1, R60-P2**. **Every phase-2 refusal after a passed live-check
+restores first, then refuses (F0 memcmp-fail / F1 restore-fail); a
+failed live-check refuses with no write.** The new death row **S6a**
+(dies between the phases: remap live, hook restored, power-cycle
+recovery, nothing armed, nothing flashed) is design §3.3's new honest
+row; the inter-round gap is the seconds-wide inter-round interval
+(T-429 eviction semantics apply inside it; an in-gap eviction fails
+the phase-2 memcmp → the F0 restore + window-missed grade).
 
-- **688 B** of code (157 ARM instructions + literal pool) at `0x40E4EF10`,
-  ending `0x40E4F1C0`.
-- The proven writer-safe span admits **[0x40E4EF10, 0x40E4F0E8) = 472 B**
-  (T-425: `0xF0E8` starts the OBJ1 metadata writer `[0xF0E8,0xF114)`).
-  **Overage: 216 B.** Placing the image would overlap the metadata
-  writer by 216 B — the exact T-425 clobber class that wedged the
-  2026-12-15 card path. **It was therefore quarantined, never placed:
-  `build/payloads/t433_swap_code-OVERSIZE.bin` (sha `cddd9610…9001c`),
-  manifest status `STOP`, "DO NOT DEPLOY".**
-- **The logic is complete and branch-clean:** disassembly confirms zero
-  unresolved `b`/`bl` (offset −2 count 0), zero `bl` (maintenance
-  inlined — the toolchain's relocatable-`.o` extraction resolves `b`
-  but leaves link relocations for `bl`; the proven payloads avoid `bl`
-  for the same reason), `refuse_common` defined, and the literal pool
-  byte-exact. The gap is purely the span budget: the §3.1 sequence
-  needs ~688 B of ARM; the T-424-class writer-safe span admits 472 B
-  (the 456 B sweep payload does ~1/3 of this work).
-- The micro-squeeze was attempted in full (shared slot/MVA computation,
-  folded refusal codes, inlined maintenance) and **stopped after three
-  size failures at the same gate** (644 → 692 → 688 B; two consecutive-
-  failure rule honored throughout). The remaining blocks are all
-  design-required gates/sequences; cutting them would violate the spec
-  the validator checks (notably the F4 "authoritative in-payload"
-  requirement and the §3.1 ordering).
+**Measured (assembled, disassembly-verified):** phase-1 **448 B** +
+phase-2 **420 B**, each within `[0x40E4EF10,0x40E4F0E8)` (the T-433
+builder's size/writer-safe FAIL-CLOSED checks green). Both are
+branch-clean (zero unresolved `b`/`bl`, zero `bl`), guard-first (no
+`msr` in the first 12 instructions), MCR-ordered per phase
+(DCCMVAU→DSB→TLBIMVA→DSB→ISB), CPSR-family words exactly the
+guard+exit class, tails present, layout-B caps verified (see §5).
 
-**Three variance options for the lead (none taken unilaterally):**
-
-1. **Enlarge the code-mapping proof** — a new writer-safe mapping
-   beyond `[0xEF10,0xF0E8)` (e.g., MOVING code into the 496 B OBJ1
-   middle from its start `0xEEF8` buys 24 B — not enough; a bigger
-   region needs a fresh T-425-class ownership proof).
-2. **Authorize a two-phase payload** — phase-1 checks+remap+write+clean,
-   phase-2 memcmp+restore (each fits), with a revised death-table
-   window for the inter-phase RW exposure (the §3.3 S1 window becomes
-   two rounds wide; the §4.7 minimisation claim is restated).
-3. **Move the in-payload memcmp host-side** (the T-422 re-read) with a
-   revised two-copy-verification argument (the TOCTOU/F5 trade is
-   stated explicitly).
-
-**What the validator should check:** the CONTRADICTION NUMBERS (the
-688 B measurement, the 472 B span derivation from the T-425 map, the
-216 B metadata overlap); that the quarantine is honest (no
-`build/payloads/t433_swap_code.bin` exists, the oversize file's
-manifest says DO NOT DEPLOY); and that no other artifact's green
-depends on the payload's bytes. **The Tier-1 build chain cannot
-complete (no deployable payload, no sitting-1 go) until the lead
-picks a variance.**
-
-Corrections made in the payload source while building (all applied,
+Corrections made in the payload sources while building (all applied,
 none hidden): the undefined `refuse_common` label (assembler-emitted
 self-branches — caught by disassembly); the `bl maintain` link
 relocation (`bl` avoided, maintenance inlined — the proven-payload
 pattern); the REQ+PEM blob overlapping the output/status words
-(REQ narrowed to 32 B in the HDR gap; the PEM split 256+195 across
-the writer-safe PLACE and OUT-spare spans); the destroyed straddle
-compare (rewritten as `PA+451 > section_end`); the dead `cmp r1,#0`;
+(fixed by narrowing REQ to a 32 B header in the HDR gap and placing
+the PEM as one contiguous 496 B blob; the status word is post-read +
+re-written per round — pre-arm discipline documented in the sources
+and driver); the destroyed straddle compare (rewritten as `PA+451 >
+section_end`); the remap-word base (idx<<20, not PA&~0xFFF);
 the record-elimination (the original is re-read from REQ+8).
 
 ## 4. The session driver (`t433_session_driver.py`)
 
-- **Phases:** R0 → SCAN → GONOGO → REVERIFY → SWAP_R40 → SWAP_R60
-  (pinned order) → REREAD → RESTORE → DOUBLEREAD. The menu verify
-  (OK/CANCEL/power-off, §4.6) is the owner's step, never a driver
-  round.
+- **Phases:** R0 → SCAN → GONOGO → REVERIFY → SWAP_R40_P1 → SWAP_R40_P2
+  → SWAP_R60_P1 → SWAP_R60_P2 (each copy's two phases sequential; the
+  remap is live across the inter-round gap: the design's S6a state) →
+  REREAD → RESTORE → DOUBLEREAD. Each swap round rewrites the whole
+  496 B REQ+PEM blob before arming (the pre-arm discipline: the blob's
+  status-word overlap is always post-read and re-written). The menu
+  verify (OK/CANCEL/power-off, §4.6) is the owner's step, never a
+  driver round.
 - **O1 fixed vs the T-427 driver:** the sweep payload stores full PA
   words; the driver logs `{full PA, pattern class, L1 idx}` per hit
   (pattern class derived host-side from the proven sweep output: PEM/
@@ -154,39 +137,40 @@ the record-elimination (the original is re-read from REQ+8).
   string, 30 s ceiling (strict), 4-word `write16` contract,
   COLDDATA refusal, `.brn` guard + C-3 re-guard wired through the
   proven tooling (read-only import, never edited).
-- **`--simulate` 19/19 PASS** (the O1 low-byte-only mutant, the
+- **`--simulate` 20/20 PASS** (the O1 low-byte-only mutant, the
   low-12 mutants and the refusal mutants all bite; the R60 test PAs
-  were corrected to true low-12 `0x33E` — the initial `0x03E` data
-  was a test bug that made the sweep's own R60 hits read as OTHER).
+  are true low-12 `0x33E`).
 
-## 5. The gates (`t433_gates.py` — 36 PASS, 3 FAIL)
+## 5. The gates (`t433_gates.py` — 74 PASS, 0 FAIL)
 
 G1 (candidate: pins, sums, diff map, versions, gate matrix, mutants) —
 PASS. G2 (descriptor XOR + WORD mutants) — PASS. G3 (PoC counts,
-straddle with exact-boundary pass, low-12 mutants) — PASS. G6 (driver
-fail-closed, O1, contracts) — PASS. G7 (manifest honesty: the STOP
-status is recorded, overage documented, git-ignored) — PASS. **The 3
-FAILs (G4 payload existence/decode, G5 remap order) name exactly one
-cause: there is no size-fitting payload binary to decode** — they will
-pass when the lead's variance yields a fitting payload (the order
-check already proves the oversize source's remap sequence correct by
-reading, pending the fittable binary).
+straddle with exact-boundary pass, low-12 mutants) — PASS. G4
+(both phases' binaries: ≤472 B, writer-safe, capstone decode, guard-
+first, zero BL, tails) — PASS. G5 (DCCMVAU→DSB→TLBIMVA order in both
+phases; CPSR-family words exactly the guard+exit class) — PASS. G6
+(model-machine emulation: both phases end-to-end — phase-1 ends
+PoC-clean with the remap live; phase-2 ends memcmp-exact + restored +
+verified; F0 restores-first; not-live refuses with no write; every
+address/base mutant bites) — PASS. G7 (driver fail-closed, O1,
+contracts, two-phase order) — PASS. G8 (manifest: both phases' hashes,
+sizes, spans; the oversize quarantine STOP preserved; PENDING; git-
+ignored) — PASS.
 
 ## 6. What remains (the chain after this handoff)
 
-1. **Lead picks a variance (§3)** → the payload is rebuilt and the
-   G4/G5 gates pass on the fitting binary.
-2. **Independent validation** (the lead launches it): byte/mode/span
+1. **Independent validation** (the lead launches it): byte/mode/span
    derivation + fresh address/base mutants (the T-431 M1–M8 family),
-   with the §12.10 + D1–D11 regression.
-3. **The critic** → the dry-run plan (the C2 visual criterion + the
+   the §12.10 + target-11 two-phase check, and the D1–D11 regression.
+2. **The critic** → the dry-run plan (the C2 visual criterion + the
    key-leave residual as GO-BLOCKING bench items; the owner's
    keypair commands; the outcome rows) → the owner's Tier-3 go.
 
 **Grades:** candidate tooling — PASS (build + self-test green);
-driver — PASS (simulate 19/19); gates — PASS except the contradiction
-(G4/G5); swap payload — **STOP (spec-vs-bytes contradiction, reported
-with measured numbers; the artifact is quarantined, not built)**.
+driver — PASS (simulate 20/20); gates — **PASS (74/74)**; swap
+payload — **two-phase PASS (448 B + 420 B, each fitting, branch-clean,
+model-emulated end to end)**; one-shot payload — STOP preserved as the
+quarantined record (688 B, never placed, never sent).
 *Offline, read-only. Report defects; do not fix. The lead owns
 canonical grades and the Linear record.*
 
@@ -198,6 +182,8 @@ canonical grades and the Linear record.*
 |---|---|---|
 | Unsigned candidate | `build/images/t433-unsigned.dat` | in `build/payloads/t433-manifest.json` |
 | Signed data | `build/images/t433-signed-data.bin` | in `build/payloads/t433-manifest.json` |
+| Swap phase-1 binary | `build/payloads/t433_swap_p1.bin` | `0a25584dc38c7af9c4775746c055e11b48caf7edb4b7f291c08aa197517a55ee` (448 B) |
+| Swap phase-2 binary | `build/payloads/t433_swap_p2.bin` | `ca8d7919c090ae3cadf5c7c12ae6708c1f9d86930f96723e3d7bea8b4e68ebd9` (420 B) |
 | Swap source (quarantined image) | `build/payloads/t433_swap_code-OVERSIZE.bin` | `cddd9610e63763c8709323627fee2698b70889f63a31091710c14a08f269001c` (688 B) |
 | Candidate builder | `scripts/patches/t433_candidate_build.py` | — |
 | Swap builder | `scripts/patches/t433_swap_build.py` | — |

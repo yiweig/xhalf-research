@@ -29,14 +29,18 @@ supersessions).
 > necessarily touches the session flow** (§4.1/§4.6/§4.7/§8). The
 > T-430b re-validation's citation corrections (its section 9, applied
 > by the lead) corrected the priming entry's handler to the SetupMenu
-> path. This
-> third revision (owner's split, T-432 / XHF-679; census T-431 @
-> `be3a671`): **the swap is split from the install into sitting 1
+> path. The owner's split (T-432 / XHF-679; census T-431 @ `be3a671`):
+> **the swap is split from the install into sitting 1
 > (the dry run: verify to the confirm screen, CANCEL, power off, no
 > install) and sitting 2 (the install, its own Tier-3 go)** (§4.6/§4.8).
 > The write path, descriptor, O1/O2/O3 mechanics and recovery story are
 > untouched; only the session ending, the outcome table, the S6 row
-> and the new sitting-2 charter change. Change logs: Appendices A+B.
+> and the new sitting-2 charter change. **Two-phase variance
+> (2026-12-15, T-433 lead decision, option 2 — Appendix C):** the §3.1
+> one-shot sequence splits at the PoC-clean boundary into phase-1
+> (steps 1-6) + phase-2 (steps 7-9) after the 688 B one-shot payload
+> measured larger than the proven 472 B span (the T-433 STOP,
+> `df3ea3b`). Change logs: Appendices A+B+C.
 > Validated-census citation for the split: T-431 (eStage state machine,
 > write-free post-verify cancel, stage-1 divergence, UI-only
 > verify→confirm interval).
@@ -269,7 +273,9 @@ dormant→mapped), so the full-word `L1[idx]==0x<idx>1D406` gate includes
 base bits; `TLBIMVA` targets the **section MVA (`idx<<20`)**, not 0;
 descriptor clean is PoU but **data clean is PoC** (§5); masking CPU0
 IRQ does **not** quiesce CPU1 (per-core tables isolate the *edit* from
-CPU1 faults, but the *data* race remains — §5/F5). The order, per copy:
+CPU1 faults, but the *data* race remains — §5/F5). The order, per copy
+**in one one-shot payload** (design Rev 2, amended by the two-phase
+split below):
 
 ```
 1  Counter guard (n==2 no-op, before cpsid) + CPSR save + cpsid i,f
@@ -287,6 +293,43 @@ CPU1 faults, but the *data* race remains — §5/F5). The order, per copy:
    (DCCMVAU → DSB → TLBIMVA → DSB → ISB) → verify read-back == original.
 9  CPSR restore + tail-call; hook RMW restore + verify (driver-side); n==2 no-op re-entry.
 ```
+
+> **Two-phase variance (2026-12-15, T-433 lead decision, option 2 —
+> Appendix C).** The one-shot payload assembles 688 B; the proven
+> writer-safe span admits 472 B (the T-433 STOP, `df3ea3b`). The
+> sequence above therefore **splits at the PoC-clean boundary into
+> two one-shot phases**, each ≤ 472 B, driven as **two rounds** of
+> the proven vehicle (one invocation per phase per copy, in the
+> pinned R40→R60 order):
+>
+> ```
+> PHASE-1 (steps 1-6): guard + CPSR save/mask + pre-checks (authoritative)
+>    + record + one-bit STR remap + maintenance + 451 B write + PoC clean
+>    + CPSR restore + tail-call. ENDS PoC-clean with the remap live.
+> PHASE-2 (steps 7-9): guard + CPSR save/mask + live-remap check
+>    (L1[slot] must equal (idx<<20)|0x15406 — a failed live-check
+>    refuses WITHOUT any write: nothing to restore) + 451 B memcmp
+>    + bit-exact restore + maintenance + verify read-back + CPSR
+>    restore + tail-call. EVERY refusal AFTER a passed live-check
+>    restores first, then refuses (F0 = memcmp mismatch; F1 =
+>    restore-verify mismatch).
+> ```
+>
+> **Inter-phase state (stated plainly, new failure mode S6a, §3.3):**
+> the hook is restored per round (the vehicle's per-round discipline),
+> and the **L1 remap stays live across the seconds-wide inter-round
+> gap** (RAM state; inert for the camera — CPU0's view of the Linux
+> window is RW; the APP never writes there). The copies may be evicted
+> by Linux inside the gap (the T-429 semantics) — an eviction in the
+> phase-1→phase-2 gap fails the phase-2 memcmp → the F0 restore +
+> window-missed grade (an honest outcome, no flash).
+> **The in-payload memcmp stays** (in phase-2): the write→memcmp gap
+> becomes one round (~seconds); the torn-read F5 window is the same
+> class, widened to the round interval, fail-closed.
+> Ordered per copy as **R40-P1, R40-P2, R60-P1, R60-P2** (each copy's
+> two phases sequential; §4.5 restated for the two-phase shape).
+> Measured: phase-1 **448 B** + phase-2 **420 B**, each within
+> `[0x40E4EF10,0x40E4F0E8)` (T-433 builder manifest).
 
 ### 3.2 What else shares the section (blast radius)
 
@@ -324,6 +367,7 @@ hook lives in RAM, cleared by reboot).
 | **S3** — dies after restore-verify of copy A, before copy B remap | Copy A = owner PEM (RAM-only); copy B = stock; L1 fully stock | Power-off clears copy A → stock restored from NAND on the next verify regardless | **Power cycle.** Same as S2. (A is always R40, §4.5 pin — the "next verify would read the page-cache owner copy" branch is therefore always-true if no power cycle were taken; but the session is dead, so this branch is moot; the design does not rely on it.) |
 | **S4** — dies after copy B's write + clean, before its restore | Both copies = owner PEM; one section still RW | Same as S1/S2: L1 rebuilt, RAM cleared, stock back | **Power cycle.** The complete-but-unrestored swap never persists. |
 | **S5** — dies after both restores, before the post-swap re-read / verify | Both copies = owner PEM; L1 fully stock; left fully-armed for the owner to start the menu verify | RAM holds the owner key **until** a power cycle — the only **fully-armed** state (S3 also holds the owner PEM pre-power-cycle, with the hook already restored — identical recovery), and it is cleared by any power cycle (the SetupMenu fail state carries no power-off instruction; powering off is the owner's recovery, not a forced step) | **Power cycle** if the window is abandoned; **or** the owner proceeds immediately to the menu verify + CANCEL (§4.6) while the sitting continues. Either way no flash was written. |
+| **S6a** — dies **between the phases** (phase-1 PoC-clean with the remap live; the hook restored; phase-2 never ran) | Normal operation + CPU0's view of the Linux window RW (inert — the APP never writes the Linux window); the written copies hold the owner PEM in RAM, evictable by Linux at any time (the T-429 semantics) | The L1 table is RAM → rebuilt from flash on the next boot; RAM clears → the stock key refills from NAND | **Power cycle** (or battery pull). No flash written; nothing armed. If the inter-round gap exceeds the plan's bound, the sitting's stop discipline applies (abort; the window-missed grade) |
 | **S6** — dies during the owner menu verify (after the swap completed) | Verify in flight; fail → `BrokenFW!` at the SetupMenu state (no flash); pass → the eStage=2 screen is reached (sitting 1: CANCEL per §4.6; the install is **never** offered — "proceed to install" is **sitting-2-only**) | Same RAM-only undo | **Sitting 1: power cycle** (the S6 fail = the post-swap `BrokenFW`, the O-BROKENFW row; the S6 pass = power off after CANCEL). No partial flash exists by construction (verify precedes the version compare and the engine; T-428 A2a). |
 
 The S1/S2/S4 "section left RW" is **not** a persistent hazard: the
@@ -757,24 +801,26 @@ everything" replacement). **Any mismatch in the authoritative check
    remap. The 294 B half is a host/validator duty, the 451 B half is
    enforced twice (host + payload).
 
-### 4.5 Swap legs (per copy, sequential — order pinned, critic F5)
+### 4.5 Swap legs (per copy, sequential — order pinned, two-phase per §3.1)
 
-**Pinned order: R40 first, then R60.** Reason: R40 is the verify's
-direct source while resident (verified first — the fastest feedback
-on whether the swap is visible at all); R60 is the refill source
-(second). Pinning makes the §3.3 S3 row deterministic: A is always
-R40 (S3 is thereby always-true in its parenthetical — the live
-S3 parenthetical always holds after pinning; the S3 *recovery* is
-unchanged). Per-copy steps 1–9 of §3.1 (counter guard + authoritative
-checks §4.4 → record → remap → write → PoC clean → memcmp → restore +
-verify → CPSR/hook). **Never two RW windows overlapping.** The 451 B
-both copies are the **only** Linux-memory writes; the fragment's other 130,207
-B (64 other files) are byte-untouched. **Pinning is rejected as
-primary** (T-417 §2: `struct page*`/`pfn` mapping not in the held facts;
-CPU0 physical writes bypass `PG_dirty`; SquashFS has no `writepage` —
-pinning would only delay reclaim unpredictably). The ramfs single-page
-degenerate branch does **not** apply unless the scan proves it (§4.2
-degenerate L5).
+**Pinned order: R40 first, then R60; and per copy P1 then P2.**
+Reason: R40 is the verify's direct source while resident (verified
+first — the fastest feedback on whether the swap is visible at all);
+R60 is the refill source (second). Within each copy, phase-1 (steps
+1-6) then phase-2 (steps 7-9): the legs are **R40-P1, R40-P2,
+R60-P1, R60-P2** — each copy's two phases sequential, **never two RW
+windows overlapping** (one copy's window is fully restored before the
+next copy's phase-1 remaps). Pinning makes the §3.3 S3 row
+deterministic: A is always R40 (S3 is thereby always-true in its
+parenthetical — the live S3 parenthetical always holds after pinning;
+the S3 *recovery* is unchanged). The 451 B both copies are the **only**
+Linux-memory writes; the fragment's other 130,207 B (64 other files)
+are byte-untouched. **Pinning is rejected as primary** (T-417 §2:
+`struct page*`/`pfn` mapping not in the held facts; CPU0 physical
+writes bypass `PG_dirty`; SquashFS has no `writepage` — pinning would
+only delay reclaim unpredictably). The ramfs single-page degenerate
+branch does **not** apply unless the scan proves it (§4.2 degenerate
+L5).
 
 ### 4.6 Post-swap re-read, the menu-verify leg (F1: SAME pinned candidate) + complete-PEM rule (V7-4) and the torn-key analysis — SITTING 1 ENDS AT CANCEL (T-432 split)
 
@@ -1404,12 +1450,20 @@ pass condition; a fail on any load-bearing target fails the design.
     part of O-SEEN); the eStage=3 OK = O-VIOL (defined violation, with
     the fired/not-fired recovery split); sitting 2 is its own go with
     content pinned (§4.8).
+11. **The two-phase payload (§3.1 variance, T-433).** Confirm each
+    phase ≤ 472 B in the proven span (`[0x40E4EF10,0x40E4F0E8)`),
+    the split point (PoC-clean boundary), the phase-2 refusal rule
+    (F0/F1 restore FIRST; a failed live-check refuses with no write),
+    the new S6a row (remap live across the inter-round gap;
+    power-cycle recovery), the R40-P1→R40-P2→R60-P1→R60-P2 leg order,
+    and the one-shot quarantine STOP preserved (`cddd9610…9001c`).
 
 **Single best next experiment (offline, smallest):** independent
 validation of the split touch (new target 10: the eStage/cancel model
 + the candidate-aware O-SEEN/O-CANCEL/O-FORBID/O-VIOL grading model)
-plus a re-run of the D1–D11 regression gates to prove the split left
-the validated substance intact (descriptor, death table except S6,
+plus target 11 (the two-phase payload model + the S6a row) plus a
+re-run of the D1–D11 regression gates to prove the split left
+the validated substance intact (descriptor, death table except S6/S6a,
 recovery, O1/O2/O3 mechanics unchanged). This validation must
 confirm: O-SEEN is satisfiable only by the eStage=2 screen + CANCEL
 + power off with the pinned hash (no install path remains inside
@@ -1514,3 +1568,19 @@ cited, not re-derived.
 | R1 closure | §9 R1 grade updated to **writer-side CLOSED by T-428b (`6daf07a`)** (sole writer = `0x9040` memset+memcpy, hardcoded `H:\`; the traversal caveat carried as out-of-phase-scope); the design handling (candidate-only bound) is unchanged | §9 R1, Appendix index | **Grade only** |
 | §12/§13 | New validation target **10** (the split + cancel census + D1–D11 regression); result re-stated as Rev 2 + revision + split, PASS(design)/INCONCLUSIVE(live) | §§12–13 | **Procedure only** |
 | Declined | None. | — | — |
+
+## Appendix C — change log: the two-phase variance (2026-12-15, T-433)
+
+**Invariant honored:** the descriptor (§3.1 word + field decoding),
+the leg order (R40→R60 pinned), O1/O2/O3 mechanics, the recovery story
+(§§0.1/§7) and §9 residuals are **untouched**. Only the §3.1 sequence
+shape (split at the PoC-clean boundary), the new S6a row, the §4.5
+order restatement and the header verdict change. The one-shot 688 B
+quarantine (`t433_swap_code-OVERSIZE.bin`, `cddd9610…9001c`) is
+preserved as the STOP record, not edited.
+
+| # | Delta | Location | Substance vs validated D1–D11 |
+|---|---|---|---|
+| Two-phase variance | **§3.1 split at the PoC-clean boundary:** phase-1 = steps 1-6 (guard, CPSR, pre-checks, record, one-bit remap, maintenance, 451 B write, PoC clean); phase-2 = steps 7-9 (memcmp, bit-exact restore + maintenance + verify, CPSR restore + tail-call). Per-copy legs ordered **R40-P1, R40-P2, R60-P1, R60-P2**; **every phase-2 refusal after a passed live-check restores first, then refuses (F0/F1); a failed live-check refuses without any write.** Measured: **448 B + 420 B**, each within `[0x40E4EF10,0x40E4F0E8)` | §3.1, §4.5 | **Sequence shape only** — the gates, orderings and recoveries are unchanged |
+| Two-phase variance | **Inter-phase state stated plainly:** the hook restored per round; the L1 remap live across the seconds-wide inter-round gap (inert — CPU0's view of the window is RW; the APP never writes there); the copies evictable in the gap (T-429); an in-gap eviction fails the phase-2 memcmp → the F0 restore + window-missed grade | §3.1 variance box, §3.3 S6a (new row) | **New failure mode only** — its recovery (power cycle) is the established one |
+| Two-phase variance | **Header verdict + §0 re-stated** (the one-shot → the two-phase shape); the garbled "third revision" fragment repaired | Header, §0 | **Prose only** |

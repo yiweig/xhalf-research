@@ -3,11 +3,15 @@
 
 Order: R0 -> SCAN (own-boot, full-PA+pattern-class) -> GONOGO (six-address,
 LAST, separate buffer) -> REVERIFY (authoritative in-payload low-12 gate
-via the swap payload's own pre-checks) -> SWAP R40 -> SWAP R60 (pinned order)
--> REREAD (post-swap memcmp) -> RESTORE/VERIFY (hook) -> DOUBLEREAD.
+via phase-1's own pre-checks) -> SWAP P1->P2 per copy in the pinned order
+(R40-P1, R40-P2, R60-P1, R60-P2 — each copy's two phases sequential; the
+remap is live across the inter-round gap: the design's S6a state) ->
+REREAD (post-swap memcmp) -> RESTORE/VERIFY (hook) -> DOUBLEREAD.
 Sitting 1 ends after the swaps + re-read; the menu verify (the owner's
 OK/CANCEL/power-off sequence, design §4.6) is the OWNER's step, not a
-driver round — the driver never presses keys.
+driver round — the driver never presses keys. Each swap round rewrites
+the whole 496B REQ+PEM blob before arming (the pre-arm discipline:
+the blob's status-word overlap is always post-read and re-written).
 
 O1 (the T-427 driver limitation FIXED): the sweep payload stores full PA
 words at OUT+0x40+4*i; the driver logs {full PA, pattern class, L1 idx}
@@ -56,7 +60,9 @@ CODE_VA = 0x40E4EF10
 SWEEP_CODE_SHA = "468c6a1b3fbcf11e8ff017938e90fcfe25a68534a6b028baec371a18c9d1594f"
 READ_CODE_SHA = "79f8e71d"  # prefix pin (full in manifest)
 GONOGO = [(0x40E48C2C, 4), (0x40E48C30, 4), (0x40E48D20, 4), (0x40E48D58, 1), (0x5FC04000, 4), (0x5FC041B0, 4)]
-PHASES = ["R0", "SCAN", "GONOGO", "REVERIFY", "SWAP_R40", "SWAP_R60", "REREAD", "RESTORE", "DOUBLEREAD"]
+PHASES = ["R0", "SCAN", "GONOGO", "REVERIFY", "SWAP_R40_P1", "SWAP_R40_P2",
+          "SWAP_R60_P1", "SWAP_R60_P2", "REREAD", "RESTORE", "DOUBLEREAD"]
+SWAP_LEGS = ["SWAP_R40_P1", "SWAP_R40_P2", "SWAP_R60_P1", "SWAP_R60_P2"]
 WRITE_SPANS = [(PLACE_OFF, PLACE_OFF + 336, "trampoline (unused, asserted)"),
                (OUT_OFF, OUT_OFF + 416, "output"),
                (INST_OFF, INST_OFF + 512, "code"),
@@ -267,6 +273,7 @@ def simulate():
     chk("fail-closed", SESSION_APPROVED is False)
     chk("go string pinned", GO_REQUIRED == "OWNER-GO-T433-DRYRUN")
     chk("62 chunks", NCHUNKS == 62)
+    chk("two-phase legs pinned", SWAP_LEGS == ["SWAP_R40_P1", "SWAP_R40_P2", "SWAP_R60_P1", "SWAP_R60_P2"])
     chk("4-word contract", (lambda: (lambda: True)() )())
     try:
         wr(object(), 0, [1])
