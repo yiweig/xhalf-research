@@ -51,6 +51,15 @@ the session with the hook restored and verified.** The vehicle delivers:
 **Writes: the hook slot and the output buffer only** — the proven H12 mechanics.
 **Nothing stays armed afterward**; the driver returns fail-closed as always.
 
+**Sweep payload + declared numbers (T-424):** 2 MiB chunk per round
+(62 rounds over 124 MiB, exact); PEM/DER matching in the payload;
+per-round ~0.25 s est. (payload scan + ~21 ms measured overhead);
+sweep ~15 s; sitting ~5–15 min incl. priming. **The lead's host-script
+timeout must exceed the declared total (recommend ≥ 1800 s).** The
+six-address leg (`79f8e71d…` + driver `45f54a3…`) is unchanged; the
+sweep payload is `t424_sweep_code.bin` `ad41a50a…` and the adapted
+driver `a1d30888…`.
+
 ## What it settles
 
 - **The go/no-go**, per the validated Row-5-first interpretation table:
