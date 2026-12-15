@@ -320,8 +320,10 @@ split below):
 > **Inter-phase state (stated plainly, new failure mode S6a, §3.3):**
 > the hook is restored per round (the vehicle's per-round discipline),
 > and the **L1 remap stays live across the seconds-wide inter-round
-> gap** (RAM state; inert for the camera — CPU0's view of the Linux
-> window is RW; the APP never writes there). The copies may be evicted
+> gap** (RAM state; the inter-phase state's CPU0-RW exposure is
+> UNMEASURED — the APP writes nowhere on this path, but no cited map
+> proves it cannot touch the section mid-gap; see the S6a row for the
+> honest bound). The copies may be evicted
 > by Linux inside the gap (the T-429 semantics) — an eviction in the
 > phase-1→phase-2 gap fails the phase-2 memcmp → the F0 restore +
 > window-missed grade (an honest outcome, no flash).
@@ -1600,8 +1602,8 @@ preserved as the STOP record, not edited.
 
 | # | Delta | Location | Substance vs validated D1–D11 |
 |---|---|---|---|
-| Two-phase variance | **§3.1 split at the PoC-clean boundary:** phase-1 = steps 1-6 (guard, CPSR, pre-checks, record, one-bit remap, maintenance, 451 B write, PoC clean); phase-2 = steps 7-9 (memcmp, bit-exact restore + maintenance + verify, CPSR restore + tail-call). Per-copy legs ordered **R40-P1, R40-P2, R60-P1, R60-P2**; **every phase-2 refusal after a passed live-check restores first, then refuses (F0/F1); a failed live-check refuses without any write.** Measured: **448 B + 420 B**, each within `[0x40E4EF10,0x40E4F0E8)` | §3.1, §4.5 | **Sequence shape only** — the gates, orderings and recoveries are unchanged |
-| Two-phase variance | **Inter-phase state stated plainly:** the hook restored per round; the L1 remap live across the seconds-wide inter-round gap (inert — CPU0's view of the window is RW; the APP never writes there); the copies evictable in the gap (T-429); an in-gap eviction fails the phase-2 memcmp → the F0 restore + window-missed grade | §3.1 variance box, §3.3 S6a (new row) | **New failure mode only** — its recovery (power cycle) is the established one |
+| Two-phase variance | **§3.1 split at the PoC-clean boundary:** phase-1 = steps 1-6 (guard, CPSR, pre-checks, record, one-bit remap, maintenance, 451 B write, PoC clean); phase-2 = steps 7-9 (memcmp, bit-exact restore + maintenance + verify, CPSR restore + tail-call). Per-copy legs ordered **R40-P1, R40-P2, R60-P1, R60-P2**; **every phase-2 refusal after a passed live-check restores first, then refuses (F0/F1); a failed live-check refuses without any write.** Measured: **472 B + 456 B**, each within `[0x40E4EF10,0x40E4F0E8)` | §3.1, §4.5 | **Sequence shape only** — the gates, orderings and recoveries are unchanged |
+| Two-phase variance | **Inter-phase state stated plainly:** the hook restored per round; the L1 remap live across the seconds-wide inter-round gap (CPU0-RW exposure UNMEASURED — the S6a honest bound; the APP writes nowhere on this path, but no cited map proves it cannot touch the section mid-gap); the copies evictable in the gap (T-429); an in-gap eviction fails the phase-2 memcmp → the F0 restore + window-missed grade | §3.1 variance box, §3.3 S6a (new row) | **New failure mode only** — its recovery (power cycle) is the established one |
 | Two-phase variance | **Header verdict + §0 re-stated** (the one-shot → the two-phase shape); the garbled "third revision" fragment repaired | Header, §0 | **Prose only** |
 
 ### Fix pass (2026-12-15, validator F1–F7, T-433 RE-VALIDATION)

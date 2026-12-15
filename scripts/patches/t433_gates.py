@@ -502,6 +502,19 @@ try:
     chk("G6 F0 restores first",
         mp2.rd32(0x3F004000 + 4 * 0x7CE) == 0x7CE1D406 and
         [s[0] for s in mp2.stores].index(0x3F004000 + 4 * 0x7CE) < [s[0] for s in mp2.stores].index(0x40E4EB24))
+    # Tamper probe (the tautology kill): OUT+0x34 = 0xDEADBEEF between
+    # phases -> P2 must restore the CONSTANT stock word and refuse F0.
+    ramt, _ = base_ram(0x7CE00000, PEM)
+    tm1 = emulate(p1b, ramt)
+    ramt[0x40E4EB34] = 0xEF
+    ramt[0x40E4EB35] = 0xBE
+    ramt[0x40E4EB36] = 0xAD
+    ramt[0x40E4EB37] = 0xDE
+    for k, b in enumerate((0x5A5A0000).to_bytes(4, "little")):
+        ramt[0x40E4EB20 + k] = b
+    tm2 = emulate(p2b, ramt)
+    chk("G6 tamper probe restores-stock+F0",
+        tm2.rd32(0x40E4EB24) == 0xF0 and tm2.rd32(0x3F004000 + 4 * 0x7CE) == 0x7CE1D406)
     # P2 not-live: slots stock (phase-2 without phase-1) -> E1, no write.
     ramn, _ = base_ram(0x7CE00000, PEM)
     mn = emulate(p2b, ramn)
@@ -566,11 +579,11 @@ try:
         0x7CE00000: {"before": b"\x00" * 64, "after": b"\x11" * 256, "pagebase_ok": True, "zerorun": False},
         0x7F60033E: {"before": b"\x22" * 64, "after": b"\x33" * 256, "pagebase_ok": True, "zerorun": False},
     }
-    r40, r60, other, labels = D.classify_hits([0x7CE00000, 0x7F60033E], ctx)
+    r40, r60, other, labels, _amb = D.classify_hits([0x7CE00000, 0x7CE0001B, 0x7F60033E, 0x7F600359], ctx)
     chk("G7 O1 full-PA", r40 == 0x7CE00000 and r60 == 0x7F60033E)
-    r40b, r60b, _, _ = D.classify_hits([0x7CE00000], ctx)
-    chk("G7 O1 unpaired fails", r40b == 0x7CE00000)  # context present: classifies PAGE
-    r40c, _, _, _ = D.classify_hits([0x7CE00000], {})
+    r40b, r60b, _, _, _amb = D.classify_hits([0x7CE00000], ctx)
+    chk("G7 O1 unpaired fails", r40b is None)  # unpaired (no B64) is OTHER
+    r40c, _, _, _, _amb = D.classify_hits([0x7CE00000, 0x7CE0001B], {})
     chk("G7 O1 low-byte/no-context fails", r40c is None)
     for label, fn in [("1-word", lambda: D.wr(object(), 0, [1])),
                       ("COLDDATA", lambda: D.wr(object(), D.RECORD_HI - 4, [1, 2, 3, 4]))]:

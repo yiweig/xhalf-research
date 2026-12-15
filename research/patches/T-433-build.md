@@ -186,7 +186,7 @@ ignored) — PASS.
 
 **Grades:** candidate tooling — PASS (build + self-test green);
 driver — PASS (simulate 20/20); gates — **PASS (74/74)**; swap
-payload — **two-phase PASS (448 B + 420 B, each fitting, branch-clean,
+payload — **two-phase PASS (472 B + 456 B, each fitting, branch-clean,
 model-emulated end to end)**; one-shot payload — STOP preserved as the
 quarantined record (688 B, never placed, never sent).
 *Offline, read-only. Report defects; do not fix. The lead owns

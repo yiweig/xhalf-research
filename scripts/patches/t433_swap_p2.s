@@ -58,6 +58,14 @@ read_start:
     ldr r1, [r1]
     cmp r2, r1
     bne refuse_e
+    /* record-vs-expected (the tautology kill): the payload-recorded
+     * original at OUT+0x34 must EQUAL the expected stock descriptor
+     * REQ+8; on a mismatch restore the EXPECTED word and refuse F0
+     * (a tampered record can never restore itself and report 1). */
+    ldr r1, [ip, #0x34]
+    ldr r2, [r0, #8]
+    cmp r1, r2
+    bne do_restore_f0
     /* memcmp 451B (part1 336B PLACE + part2 115B OUT spare) */
     ldr r1, [r0, #4]
     ldr r2, =0x40E4E900
@@ -80,9 +88,23 @@ cmp2:
     bne do_restore_f0
     subs r3, r3, #1
     bne cmp2
-    /* restore (payload-recorded original at +0x34) + maintenance + verify */
+    /* restore (the CONSTANT expected word REQ+8 — never the record,
+     * so a tampered record cannot restore itself) + maintenance + verify.
+     Success (memcmp exact) and F0 (mismatch) share the body; the verdict
+     is carried in [ip+0x3C] (1=verify, 0=refuse-F0). */
+    ldr r0, =0x40E4EAC8
+    mov r3, #1
+    str r3, [ip, #0x3C]
+    b do_restore
+do_restore_f0:
+    /* memcmp mismatch (or record-vs-expected mismatch) with the remap
+     * LIVE: restore the CONSTANT first, then refuse (F0). */
+    ldr r0, =0x40E4EAC8
+    mov r3, #0
+    str r3, [ip, #0x3C]
+do_restore:
     ldr r1, [ip, #0x30]
-    ldr r2, [ip, #0x34]
+    ldr r2, [r0, #8]
     str r2, [r1]
     ldr r2, [ip, #0x38]
     ldr r3, [ip, #0x30]
@@ -91,27 +113,19 @@ cmp2:
     mcr p15, 0, r2, c8, c7, 1
     mcr p15, 0, r2, c7, c10, 4
     mcr p15, 0, r2, c7, c1, 0
+    ldr r3, [ip, #0x3C]
+    cmp r3, #0
+    bne do_verify
+    mov r3, #0xF0
+    str r3, [ip, #0x24]
+    b exit_tail
+do_verify:
     ldr r1, [ip, #0x30]
     ldr r2, [r1]
-    ldr r1, [ip, #0x34]
+    ldr r1, [r0, #8]
     cmp r2, r1
     bne refuse_f1
     mov r3, #1
-    str r3, [ip, #0x24]
-    b exit_tail
-do_restore_f0:
-    /* memcmp mismatch with the remap LIVE: restore first, then refuse. */
-    ldr r1, [ip, #0x30]
-    ldr r2, [ip, #0x34]
-    str r2, [r1]
-    ldr r2, [ip, #0x38]
-    ldr r3, [ip, #0x30]
-    mcr p15, 0, r3, c7, c11, 1
-    mcr p15, 0, r3, c7, c10, 4
-    mcr p15, 0, r2, c8, c7, 1
-    mcr p15, 0, r2, c7, c10, 4
-    mcr p15, 0, r2, c7, c1, 0
-    mov r3, #0xF0
     str r3, [ip, #0x24]
     b exit_tail
 refuse_e: mov r3, #0xE1
