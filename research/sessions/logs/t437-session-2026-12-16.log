@@ -1,0 +1,17 @@
+The T-437 dry-run sitting — RUN 6 (under OWNER-GO-T437-DRYRUN). A NEW log; never appended to a refused sitting's.
+
+THE SIXTH GO (the owner, 2026-12-16): sitting 1 only; the plan @ e45f6d2 (the wedge protocol folded; the critic's conversion READY cf2ce2d). THE OWNER'S HARD RULE carried: any host-side failure before the link opens = stop and report; no fixing and re-running under this go.
+
+THE PINS (stated before the first round):
+- The swap payload, SLICE (the real-ISB rebuild): 0414a29477781aaa8f56c8152cbb46d68550a024151e3dc293bef72e3382a0e0 (468 B)
+- The swap payload, VERIFY (read-only, never remaps): 1b6877c5052e99c6ae0f820e01e9fee409cd73c2b39ed3b11b316fe9c8f82eda (316 B)
+- The session driver: 90330acdc62e497cfbe04a8b6fe8593ef32e34a739cc2211b3462d15b22ec152 (the T-437 S6a rebuild: per copy S1 [0,336) -> S2 [336,451) -> VERIFY; no successful/E1/F0 round ends remapped)
+- The live wrapper: aff14dd531aeaca651059c13dc2613be39222f38e1d25b0bb006b35405f34541 (THE ONLY ENTRY POINT; enforces the payload hashes before sending)
+- The candidate tooling: 606f629b68c4e40a2c66b989b5389a739198245311ac4490d01b8f44fec8d6bd
+- THE CANDIDATE: 866dbd8d6282f62ffb2de8c33daf83035d96583f5b307ca48d6d6d30da021d92 (the owner's signature; the card unchanged)
+- The frozen ICIALLUIS payloads: RETIRED as the census's failing reference
+- The host session kill: 3600 s
+
+THE WEDGE PROTOCOL (the owner's standing rule): if the sitting WEDGES, record EXACTLY which round and phase it hit (from the log's last lines — the leg, the round index, the op) and STOP — no re-run that night; the recovery the power-off/battery-pull; the round+phase the datum for the wedge record.
+
+THE STOP CONDITIONS: any refusal, any abort, any pre-arm mismatch, any restore failure, any unexpected screen or state — STOP, no patch-and-rerun. NO INSTALL under any outcome. The only flash path = the forbidden O-VIOL engine firing (the do-not-power-off rule).
