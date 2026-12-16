@@ -21,8 +21,8 @@ cases = [
     ("session ALL", ["tests/t434-session.py"], "t434-session ALL PASS"),
     ("counterproof 19/19", ["tests/t434-counterproof.py"], "counter-proof: 19 PASS, 0 FAIL"),
     ("round-trip", ["tests/t433-roundtrip.py"], "round-trip PASS"),
-    ("simulate 24/24", ["scripts/patches/t433_session_driver.py", "--simulate"], "simulate: 24 pass, 0 fail"),
-    ("gates 75/75", ["scripts/patches/t433_gates.py"], "GATES: 75 PASS, 0 FAIL"),
+    ("simulate 28/28", ["scripts/patches/t433_session_driver.py", "--simulate"], "simulate: 28 pass, 0 fail"),
+    ("gates 77/77", ["scripts/patches/t433_gates.py"], "GATES: 77 PASS, 0 FAIL"),
     ("fake self-check", ["tests/t434_fake.py"], "self-check PASS"),
 ]
 fails = []
