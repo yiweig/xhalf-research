@@ -728,6 +728,13 @@ def _sweep_round(mod, io, link, guarded_at, chosen, base, code, der, b64, print_
 
 
 def _sweep_round_body(mod, io, link, guarded_at, chosen, base, code, der, b64, t0, print_fn=print):
+    try:
+        # Entry validation (T-424 wires this at every round: 1 MiB
+        # alignment + in-window + both endpoint descriptors held).
+        sweep_pair_descs(base)
+    except TableConstructionRefused as e:
+        print_fn(f"T433 SWEEP REFUSED: chunk refused: {e}")
+        return "SCAN_CHUNK", []
     if not guard(mod, io, print_fn):
         return "SCAN_GUARD", []
     # Pre-gadget write of the code image + the sweep REQ material;
@@ -771,28 +778,32 @@ def _sweep_round_body(mod, io, link, guarded_at, chosen, base, code, der, b64, t
         restore_and_verify(mod, io, print_fn); return "SCAN_ARM", []
     if not warm_pop(io, chosen):
         restore_and_verify(mod, io, print_fn); return "SCAN_POP", []
+    st = rd(link, OUT_OFF + 0x20)
+    _ctr = st[0] if st is not None else None
+    _status = st[1] if st is not None else None
+    _count = st[2] if st is not None else None
+    if _status != 1 or _ctr == COUNTER_SEED:
+        return "SCAN_STATUS", []
     if breach(time.time() - t0):
         print_fn(f"T433 SWEEP REFUSED: round exceeded {CEILING_S}s "
                  f"(fail-closed, hook restored+verified)")
         return "SCAN_CEILING", []
-    st = rd(link, OUT_OFF + 0x20)
-    if st is None or st[1] != 1:
-        return "SCAN_STATUS", []
-    cntw = rd(link, OUT_OFF + 0x28)
-    if cntw is None:
-        return "SCAN_READFAIL", []
-    count = cntw[0]
-    if count > 72:
+    _res_blk = rd(link, OUT_OFF + 0x2C)
+    _resume = _res_blk[0] if _res_blk else (base + CHUNK)
+    if _count is None or _count > 72:
         return "SCAN_CAP", []
     hits = []
     off = OUT_OFF + 0x40
-    while len(hits) < count:
+    while len(hits) < _count:
         w = rd(link, off)
         if w is None:
             return "SCAN_READFAIL", []
         hits.extend(w)
         off += 16
-    return "SCAN_OK", hits[:count]
+    hits = hits[:_count]
+    if _resume != base + CHUNK:
+        return "SCAN_RESUME", []
+    return "SCAN_OK", hits
 
 
 def _harvest_context(mod, io, link, guarded_at, chosen, pa, print_fn=print):

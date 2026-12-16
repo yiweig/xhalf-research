@@ -234,6 +234,8 @@ class FakeLink:
         for i, h in enumerate(hits):
             wr32_of(self.ram, 0x40E4EB40 + 4 * i, h)
         wr32_of(self.ram, 0x40E4EB28, len(hits))
+        wr32_of(self.ram, 0x40E4EB20, 0x5A5A0001)
+        wr32_of(self.ram, 0x40E4EB2C, base + chunk)
         wr32_of(self.ram, 0x40E4EB24, 1)
 
 
