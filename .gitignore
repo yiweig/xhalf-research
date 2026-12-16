@@ -33,3 +33,8 @@ __pycache__/
 # their provenance reports are committed under research/images/ and research/patches/.
 /build/images/
 /build/payloads/
+
+# The owner's public key + the signature blob (2026-12-16 hygiene): never committed.
+# (V.bin is already covered by *.bin above; named here for intent.)
+owner_pub.pem
+V.bin
