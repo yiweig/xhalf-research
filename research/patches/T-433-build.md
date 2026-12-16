@@ -146,8 +146,10 @@ L1 gate is not driver-tautological and is tamper-evident).
   GONOGO (LAST among new-address reads) → SWAP_R40_P1 → SWAP_R40_P2
   → SWAP_R60_P1 → SWAP_R60_P2 (each copy's two phases sequential; the
   remap is live across the inter-round gap: the design's S6a state) →
-  REREAD (the sitting ends here; there is no RESTORE/DOUBLEREAD leg —
-  restores happen per round inside the vehicles). Each swap round
+  REREAD → DOUBLEREAD (the final stability double-read: both spans
+  re-read once more, byte-exact + parse-valid, recorded — implemented
+  in T-434; the sitting ends there; the RESTORE name is dead: restores
+  happen per round inside the vehicles). Each swap round
   writes the 32 B REQ
   header (HDR gap) + the split PEM (336 B PLACE + 115 B OUT spare)
   before arming (the pre-arm discipline). The menu
