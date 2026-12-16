@@ -293,3 +293,14 @@ Every gate the next sitting will pass has now either passed live (R0 +2/exact, s
 Residuals: M3/M4/C-3 bench items (unchanged); the pairs-present logging carries the spurious population; the swap legs' first live run past a pairs-classified scan. (Cosmetic, not blocking: the wrapper's printed invocation line still reads `driver @ 2bb75143…` — PIN PASS lines carry the correct hashes.)
 
 *Reproduce (this review):* `python3 tests/t434c-page-v1.py` · `python3 scripts/patches/t434_pairs_present.py` · `python3 tests/t434c-v6.py` · `sha256sum scripts/patches/t433_session_driver.py scripts/patches/t433_live_wrapper.py` · `git show f0a3dd4` · `git show eac1a79` · `grep -n e745c61a research/plans/2026-12-16-dryrun-sitting1.md`
+
+---
+
+## Mechanical close (2026-12-16, re-pin `0491789`)
+
+**Verdict: EDITS REQUIRED (one line — the ask's Changed summary still carries the fourth go's chain; no behavior change, no HOLD).**
+
+Verified in the `0491789` diff and by re-hashes (this critic, ground truth): the driver pin row now carries the file's full `13f423f03d4e51d…` and the wrapper pin row the file's full `78c5eda51acde…` — both byte-verified from `sha256sum` (the lead's guessed-tail correction landed); payloads/tooling/candidate match; the why paragraph correctly presents the fifth go (classifier signal priority, prior go void, every gate live-evidenced). **But the ask's `**Changed:**` summary was not updated** — it still reads verbatim the fourth go's delta (`the driver hash (6dca25a8… → e745c61a…) + the wrapper re-pin (023be782… → 390bd65c…) + your gate amendment`), contradicting the pin rows and why directly above it. The owner's diff-at-a-glance currently names old hashes under "Changed".
+*Required change (one line, no re-validation):* rewrite the Changed summary to the fifth chain — `the driver hash (e745c61a… → 13f423f0…) + the wrapper re-pin (390bd65c… → 78c5eda5…) + the classifier's signal priority (low-12 primary, surroundings veto retired)` — leaving unchanged the pin rows (authoritative, verified) and the unchanged list. That closes the fifth proposal.
+
+*Reproduce (this close):* `git show 0491789` · `sha256sum scripts/patches/t433_session_driver.py scripts/patches/t433_live_wrapper.py build/payloads/t433_swap_p1.bin build/payloads/t433_swap_p2.bin scripts/patches/t433_candidate_build.py build/images/t433-resigned-stock.dat` · `grep -n "Changed:" research/plans/2026-12-16-dryrun-sitting1.md`
