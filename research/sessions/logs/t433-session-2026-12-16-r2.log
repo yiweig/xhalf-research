@@ -16,3 +16,31 @@ THE PINS (stated before the first round):
 THE FIRST-ROUND LIVE GATES (the driver's real log tokens): no ARM-FAIL line; the acceptance triple exact (status 1 / the counter advanced / the count exact); the R0 128-slot window dump PASS; the BRN GUARD PASS under the anchored generation.
 
 THE STOP CONDITIONS: any refusal, any abort, any pre-arm mismatch, any restore failure, any unexpected screen or state — STOP, no patch-and-rerun. NO INSTALL under any outcome. The only flash path = the forbidden O-VIOL engine firing (the do-not-power-off rule).
+THE INVOCATION (stated in the log per the plan): the import path real_run(mod, io, link, owner_pem) — NOT --run (the critic's E3); the t433 driver @ 2bb75143…; the host kill 3600 s (the watchdog).
+PIN PASS: build/payloads/t433_swap_p1.bin 60abdfb69bb9903c…
+PIN PASS: build/payloads/t433_swap_p2.bin 66147bc298052ff8…
+PIN PASS: scripts/patches/t433_session_driver.py 2bb75143f3ee7568…
+PIN PASS: scripts/patches/t433_candidate_build.py 606f629b68c4e40a…
+PIN PASS: build/images/t433-resigned-stock.dat 866dbd8d6282f62f…
+PIN PASS: tools/h12/sidc-payload.py 5cc2c9b599256aa9…
+PRE-FLIGHT PASS — opening the link.
+reconnect: the T-433 dry-run sitting (sitting 1): open a session
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/3)
+owner_pub.pem: 451 B (the 451 B gate)
+leg R0
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 20 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+T433 READ REFUSED: vehicle did not enter acceptably (status/counter/count mismatch — no-op/stale class): [1515847682, 1, 352, 0]
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 20 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+T433 READ REFUSED: vehicle did not enter acceptably (status/counter/count mismatch — no-op/stale class): [1515847682, 1, 160, 0]
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R0 FAILED: window read READ_STATUS/READ_STATUS
+R0 FAILED: R0_FAIL
+real_run rc=10 in 0.2s
