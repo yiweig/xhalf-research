@@ -19,7 +19,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 cases = [
     ("session ALL", ["tests/t434-session.py"], "t434-session ALL PASS"),
-    ("counterproof 17/17", ["tests/t434-counterproof.py"], "counter-proof: 17 PASS, 0 FAIL"),
+    ("counterproof 19/19", ["tests/t434-counterproof.py"], "counter-proof: 19 PASS, 0 FAIL"),
     ("round-trip", ["tests/t433-roundtrip.py"], "round-trip PASS"),
     ("simulate 24/24", ["scripts/patches/t433_session_driver.py", "--simulate"], "simulate: 24 pass, 0 fail"),
     ("gates 75/75", ["scripts/patches/t433_gates.py"], "GATES: 75 PASS, 0 FAIL"),

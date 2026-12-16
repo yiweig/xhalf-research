@@ -165,8 +165,8 @@ _mut_st = []
 for _kind in ("frozen", "resume"):
     _l = _mutant_world(_kind)
     _m, _io, _ga, _ch = F.bootstrap(_l)
-    _sc, _sd, _sb = D.load_sweep_inputs()
-    _st, _hits, _ok = D._sweep_round(_m, _io, _l, _ga, _ch, 0x78000000, _sc, _sd, _sb, lambda *a: None)
+    _sc, _sh, _sd, _sb = D.load_sweep_inputs()
+    _st, _hits, _ok = D._sweep_round(_m, _io, _l, _ga, _ch, 0x78000000, _sc, _sh, _sd, _sb, lambda *a: None)
     _mut_st.append(_st)
 chk("V2 sweep mutants bite (counter-frozen -> SCAN_STATUS; resume-wrong -> SCAN_RESUME)",
     _mut_st[0] == "SCAN_STATUS" and _mut_st[1] == "SCAN_RESUME")
@@ -237,8 +237,8 @@ F.plant(ram3, R40, STOCK)
 F.plant(ram3, R60, STOCK)
 link3, _ = F.make_link(ram3)
 mod3, io3, ga3, ch3 = F.bootstrap(link3)
-scode, sder, sb64 = D.load_sweep_inputs()
-ev3, res3 = run_with_trace(lambda: D._sweep_round(mod3, io3, link3, ga3, ch3, 0x78000000, scode, sder, sb64, lambda *a: None))
+scode, shdr, sder, sb64 = D.load_sweep_inputs()
+ev3, res3 = run_with_trace(lambda: D._sweep_round(mod3, io3, link3, ga3, ch3, 0x78000000, scode, shdr, sder, sb64, lambda *a: None))
 print("sweep events:", ev3, res3)
 chk("V2 sweep event order exact",
     ev3 == ["POP", "ARM_GADGET", "POP", "RESTORE",
