@@ -1,8 +1,8 @@
 # The alias-route dry-run sitting (sitting 1 of the swap phase, the seventh live sitting) — the session plan + the Tier-3 go request (2026-12-16)
 
-**Status:** Rev 1 — the owner's ladder decision (c) recorded (XHF-652); the T-440 alias build
-validated **PASS with corrections** (`d21368e`) with the wrapper pin fix applied (`0cc351c`);
-the plan-critic's review of this plan in flight. **This plan is the Tier-3 proposal: NOTHING runs
+**Status:** Rev 2 — the plan-critic's EDITS REQUIRED (F1–F6, prose-only; no pin or artifact
+change) applied; the critic's pre-commitment: after F1–F6 the package is READY. The build
+validated **PASS with corrections** (`d21368e`); the wrapper pin fix applied (`0cc351c`). **This plan is the Tier-3 proposal: NOTHING runs
 without the owner's explicit go for this exact plan and its pins. The camera stays off and stock
 until that go, with the owner at it.**
 
@@ -15,8 +15,11 @@ coherent. The novelty is the combination plus the alias VA — and the design re
 common to both wedge hangs (the live entry's RW->RO restore): **the live Linux-window entry is
 never written, in any round, by construction.** Not (a): run-5 P1 already survived the same
 maintenance classes on the live entry after its remap STR — low information for a sitting's
-wedge risk. **The contingency (the owner's own): if this sitting wedges — stop, record, and
-option (b), his remap+restore discriminator, comes back to him as its own decision.**
+wedge risk. **The contingency (the owner's own, qualified to the leg): if the ALIAS LEG wedges — stop,
+record, and option (b), his remap+restore discriminator, comes back to him as its own decision.
+A READ-leg wedge is NOT (c)'s test result — it leaves the alias class untested (INCONCLUSIVE)
+and (b) still held (the run-5 warm-pop precedent keeps the unexplained wedge class in scope
+for any leg).**
 
 ## The pins (the go's coverage; any camera-side change voids the go)
 
@@ -31,6 +34,11 @@ option (b), his remap+restore discriminator, comes back to him as its own decisi
 | **The candidate (SIGNED — the owner's signature; unchanged from every prior sitting)** | `866dbd8d6282f62ffb2de8c33daf83035d96583f5b307ca48d6d6d30da021d92` (`build/images/t433-resigned-stock.dat`) — the two-directional offline verify re-run in the sitting's pre-flight (PASS vs `owner_pub.pem`, the required refusal vs the stock key) |
 | **The sidc tool (read-only, wrapper-pinned)** | `5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3` (`tools/h12/sidc-payload.py`) |
 | **The superseded payloads (retained as the census's failing reference / the retired route)** | the frozen `60abdfb6…`/`66147bc2…` (the ICIALLUIS-class reference the decode gate FAILS) and the T-437 slice `0414a294…` (the real-ISB live-entry route, retired by this alias route — the live entry is no longer written at all) |
+
+**The pin arithmetic (the critic's F6): 7 wrapper-enforced files + the wrapper itself = the
+8 package pins of this go.** Transitively covered: the vehicle payloads (the read/sweep/HDR/
+DER/B64 images) pinned by SHA inside the pinned driver; the stock-PEM constants it carries;
+the L1 map evidence (`a3a49196…`, the absent-range claim's source).
 
 ## The validator's corrections, carried (validation §11, binding on this plan's statements)
 
@@ -48,27 +56,36 @@ option (b), his remap+restore discriminator, comes back to him as its own decisi
 ## The sitting's shape (the legs and the round composition)
 
 **R0 -> SCAN -> REVERIFY -> GONOGO -> SWAP(alias) -> REREAD -> DOUBLEREAD** — the validated order
-unchanged; every read leg identical to the six prior sittings (live-proven clean in every one of
-them). **The SWAP leg is the alias route: 16 composed rounds — 8 per copy (2 pre-arm read
+unchanged; every read leg identical to the six prior sittings — **the vehicle and the leg logic
+live-proven through GONOGO in runs 1–6 (and the composed T-426 sitting); the REREAD/DOUBLEREAD
+legs' first live execution follows the completed swap leg** (their targets exist only
+post-swap). **The SWAP leg is the alias route: 16 composed rounds — 8 per copy (2 pre-arm read
 rounds + 3 swap RunRounds + 3 invariant read rounds); 4 alias-payload armed pops (A1/A2 x 2
-copies) + 2 verify pops.** Fewer armed pops than the T-437 structure's six. Each swap round is
+copies) + 2 verify pops.** **The armed-pop count is UNCHANGED from the T-437 structure: 4 alias pops + 2 verify pops = 6
+total (the T-437 shape: 4 slice pops + 2 verify pops); the class NEW, the per-pop risk
+UNKNOWN; the +6 invariant read rounds net-new.** Each swap round is
 self-contained (the S6a property): install -> write -> clean -> clear -> read-back — **no round
 ends with the alias installed, and the live entry is never written in any round** (the three-layer
 gate: the decode census — no store with any live-slot base; the emulation — zero stores to any
 live slot, zero live-VA write attempts; the driver's per-round read-only live-slot invariant).
 
 **The refusal map (the named exits):** the read legs unchanged (R0->10, SCAN->7, REVERIFY->9,
-GONOGO->8, REREAD->9, DOUBLEREAD->9); the alias leg's own exits — the pre-arm alias-nonzero ->
-**E1, the payload refuses with no table writes**; the clear's read-back non-zero -> **F1, the
-loud abort** (the driver aborts; the power cycle clears); a dropped write -> **the VERIFY's F0**;
+GONOGO->8, REREAD->9, DOUBLEREAD->9); the alias leg's own exits, **split by token**: the DRIVER's pre-arm refusals (the alias-slot
+non-zero; the descriptor-mapping refusal) -> `PREARM_REFUSE`/`SWAP_PREARM_FAIL` -> **rc 6, no
+swap round armed**; the PAYLOAD's in-image refusals -> `SWAP_REFUSED` -> **rc 5** (E1: the alias
+pre-check refusal, no table writes; F1: the clear's read-back non-zero — the loud abort, the
+driver aborts, the power cycle clears); a dropped write -> the VERIFY's F0 -> **rc 5**; the
+per-round live-slot invariant -> `SWAP_LIVE_SLOT_FAIL` -> **rc 5**; the SHA/restore failures ->
+**rc 5**;
 the in-round fault -> the power-cycle/battery-pull recovery (**a model claim**, T-430 §3.4,
 consistent with the five observed recoveries). **Any refusal, abort, pre-arm mismatch, or
 restore failure = STOP — no patch-and-rerun in the sitting** (the owner's standing rule); the
 drivers lock fail-closed. **THE WEDGE PROTOCOL (the owner's standing rule): if the sitting
 WEDGES, record EXACTLY which round and phase it hit (from the log's last lines — the leg, the
 round index, the pop: which copy, A1 or A2, the op) and STOP — no re-run that night; the
-recovery the power-off/battery-pull; the round+phase the datum for the wedge record — and
-option (b) returns to the owner as its own decision.**
+recovery the power-off/battery-pull; the round+phase the datum for the wedge record — and if the wedge is in the ALIAS LEG, option
+(b) returns to the owner as its own decision (a read-leg wedge instead leaves (c) untested,
+INCONCLUSIVE, and (b) still held).**
 
 ## Step 0 — the priming, the owner's offline preparation, and the button card (ALL UNCHANGED from the sixth sitting's plan)
 
@@ -86,6 +103,19 @@ afterward, any camera-side change voids the go)** — all carried verbatim from
 supersedes ONLY in its SWAP leg and its pins. If any statement here conflicts with that plan's
 priming/card/outcome sections, that plan's text governs and this plan's conflict is an error to
 report.
+
+**The sixth plan's statements RETIRED for this sitting (the critic's F3):** (a) the 3600 s
+kill's "~93 rounds" justification — the kill stays 3600 s (the owner's standing statute),
+restated for THIS sitting's composition (the read legs + the ~16-round alias leg); (b) the S6a
+inter-phase residual (the remap live across inter-round gaps) — OBSOLETE: the alias leg has NO
+inter-round table state at all (no round ends installed; the live entry never written); (c) the
+"first live round = the first hardware proof of the session flow" split — RETIRED: the session
+flow is live-proven across six sittings; **the first live alias pop is the first hardware test
+of the ALIAS CLASS itself**; (d) the M3/M4/C-3 bench residuals — SETTLED live in runs 2–6 (the
+handle value, the silent-arm proof, the reconnect path all ran live repeatedly). **The bench
+items that REMAIN: the detach landing after a completed swap leg (never yet observed live —
+every prior sitting ended at or before the swap leg), the C2 visual criterion, the key-leave
++0x44 residual.**
 
 ## Sitting 2 — NOT licensed by this go
 
@@ -115,11 +145,13 @@ signature) + the tooling unchanged. **The risk in your own framing, accepted wit
 UNKNOWN as a sequence, composed of live-sampled parts** (C' x9; run-5 P1's write+PoC through an
 RW mapping; PIPT same-attribute alias) — with the live entry never written, the one step common
 to both hangs removed by construction, and the validator's four corrections carried above. **4
-alias armed pops + 2 verify pops — fewer than the sixth sitting's six; the wedge cause UNKNOWN
-either way. THE WEDGE PROTOCOL STANDING: a wedge records the exact round + phase (the copy, A1
+alias pops + 2 verify pops = 6 total — the count UNCHANGED from the sixth sitting (4 slice + 2
+verify); the class NEW; the per-pop risk UNKNOWN; 16 composed rounds (+6 net-new invariant
+reads); the wedge cause UNKNOWN either way. THE WEDGE PROTOCOL STANDING: a wedge records the exact round + phase (the copy, A1
 or A2, the op) and STOPS — no re-run that night; the recovery the power-off/battery-pull
-(in-RAM only, nothing flashed; the power-cycle recovery a model claim). If it wedges: option
-(b) comes back to you as its own decision.** The sitting: the button card's eight steps
+(in-RAM only, nothing flashed; the power-cycle recovery a model claim). If the ALIAS LEG wedges: option
+(b) comes back to you as its own decision — a read-leg wedge instead leaves (c) untested
+(INCONCLUSIVE) and (b) still held.** The sitting: the button card's eight steps
 (unchanged), a NEW log, the day-of attestation, you at the camera, the 3600 s kill, the stop
 conditions, sitting 1 only, NO INSTALL under any outcome, the only flash path the forbidden
 O-VIOL engine firing. Your go for this sitting, on the day you choose.*
