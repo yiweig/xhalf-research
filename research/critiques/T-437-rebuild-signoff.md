@@ -274,3 +274,34 @@ pinned fatal spin (T-414) as the in-round fault class.
 *Offline, review-only. No Linear/Notion writes; no firmware bytes changed; nothing
 executed on any camera; frozen payloads untouched. The lead answers each point in
 writing; unresolved points go to the owner WITH the package.*
+
+---
+
+## Conversion check (lead's pass @ `dc225e3`) — 2026-12-16
+
+**Converted verdict: SIGNED OFF — the decision packages proceed to the owner.**
+
+The `dc225e3` diff touches one file (`research/plans/2026-12-16-dryrun-sitting1.md`,
++6/−3): the pin table and the ask. Verified against the files (full SHAs
+re-hashed: slice `0414a294…`, verify `1b6877c5…`, driver `90330acd…`,
+wrapper `aff14dd5…` — all match the plan rows exactly):
+
+| Item | Status | Evidence in `dc225e3` |
+|---|---|---|
+| **E1** (consequence CONFIRMED, number INCONCLUSIVE) | **CARRIED** | Ask (line 202): "4 B spare — the consequence CONFIRMED; the per-slice-memcmp infeasibility NUMBER graded INCONCLUSIVE, not claimed as measured" |
+| **E2** (qualified S6a rule) | **CARRIED** | Slice pin row (line 15): "no successful/E1/F0 round ends remapped; the F1 path is the LOUD failure report (the driver aborts; the power cycle clears)"; verify row (line 16) adds the honesty chain verbatim: "a slice's status 1 is NOT content proof — the verify + the REREAD are" |
+| **E3** (re-pin) | **CARRIED** | Driver/wrapper rows replaced with the T-437 full SHAs; frozen payloads retained as the superseded ICIALLUIS-class reference (line 17); ask reframed as the two decision packages; "THE SIXTH SITTING IS ITS OWN TIER-3 GO — NOT licensed by these packages; its go string will be `OWNER-GO-T437-DRYRUN`" |
+| **E4** (round-count exposure) | **CARRIED** | Ask: "6 swap rounds (8 run_rounds incl. pre-arms) doubles the pops and PEM-writes against the UNEXPLAINED run-5 wedge class, which the ISB/S6a fixes do not remove"; driver row (line 14) carries the 6-leg structure; wedge UNKNOWN + "neither proven — the next live round is the test" |
+| **E6** (recovery as model claim) | **CARRIED** | Ask: "The power-cycle recovery is a model claim, not a hardware proof" |
+| **E5** (cite the L-based census) | **ABSENT from the plan — NON-BLOCKING** | The plan carries no census citation (grep: no "L-based"/"MRC" census authority). The citation chain nonetheless exists in the record: validation `400b844` V1 carries the validator's own L-based decoder as authority, the build's fails-the-frozen gate is cited in the frozen-reference row (line 17), and this review's third decode is on file. No package text over-cites the builder's vacuous MRC-like branch. The lead may add the citation later as Tier 0; it does not hold the packages. |
+
+Two non-blocking residuals noted for the record (not edits): (1) the build report §2
+and Appendix F F-3 still contain the pre-correction "measured +48 B" string — the
+packages now carry the INCONCLUSIVE grade, which was this review's condition; a future
+errata line in Appendix F would close the loop for readers who go straight there.
+(2) The original phase-1/phase-2 pin rows remain in the table above the new rows; the
+superseded-reference row (line 17) now disambiguates them.
+
+The two decisions the packages ask for — the new payload pins and the S6a
+restructure's confirmation — are ready for the owner. The sixth sitting remains a
+separate Tier-3 proposal with its own go.
