@@ -26,7 +26,7 @@ def sha(p):
 pins = {
     "build/payloads/t433_swap_p1.bin": "60abdfb69bb9903ca1583f34f0509b2b9830aa12895a4419e02b7f65af8e33ed",
     "build/payloads/t433_swap_p2.bin": "66147bc298052ff823e894661c355116153483cc9776230bdfa9ffa30ed2c7e4",
-    "scripts/patches/t433_session_driver.py": "6dca25a8375eea34e502fefca5dbaf8aad3b3b076a77b7f9c67b007461e95016",
+    "scripts/patches/t433_session_driver.py": "e745c61a90483c10bd1e18003beae2f6d428ebb9113546212c60b90405829835",
     "scripts/patches/t433_candidate_build.py": "606f629b68c4e40a2c66b989b5389a739198245311ac4490d01b8f44fec8d6bd",
     "build/images/t433-resigned-stock.dat": "866dbd8d6282f62ffb2de8c33daf83035d96583f5b307ca48d6d6d30da021d92",
     "tools/h12/sidc-payload.py": "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3",

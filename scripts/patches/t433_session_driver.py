@@ -854,7 +854,10 @@ def leg_scan(mod, io, link, guarded_at, chosen, print_fn=print):
     classify_hits on the harvested bytes (the design's operational
     rule: low-12 provisional, context decides, indeterminate ->
     OTHER). Requires exactly one PAGE pair + one FRAGMENT pair
-    (not ambiguous, nothing OTHER the rule cannot resolve)."""
+    (not ambiguous); OTHERs are recorded and do not block once both
+    pairs are classified (the pairs-present rule, owner's disposition
+    XHF-652 @ acd4b324 — the >4-OTHER abort remains for the no-pairs
+    case, the genuine ambiguity)."""
     inputs = load_sweep_inputs()
     if inputs is None:
         print_fn("SCAN FAILED: sweep vehicle / pattern bytes unpinned (fail-closed)")
@@ -885,8 +888,16 @@ def leg_scan(mod, io, link, guarded_at, chosen, print_fn=print):
     if ambiguous or r40 is None or r60 is None:
         return {"status": "SCAN_AMBIGUOUS",
                 "hits": hits, "other": other, "labels": labels}
-    if len(hits) > 4:
-        return {"status": "SCAN_AMBIGUOUS", "hits": hits, "other": other}
+    # Pairs-present rule (owner's disposition, XHF-652 @ acd4b324):
+    # both pairs classified => proceed to the swap legs regardless of
+    # the OTHER count; the OTHER count + the spurious addresses are
+    # recorded in the log line below. The >4-OTHER abort remains for
+    # the no-pairs case above (the genuine ambiguity).
+    if len(hits) > 4 or other:
+        print_fn(f"scan: pairs present PAGE={r40:#x} FRAGMENT={r60:#x}; "
+                 f"{len(other)} OTHER/spurious hit(s) "
+                 f"{[hex(h) for h in other]} recorded — proceeding to swap legs "
+                 f"(pairs-present rule; >4-OTHER abort applies only to the no-pairs case)")
     return {"status": "SCAN_OK", "r40": r40, "r60": r60,
             "hits": hits, "other": other, "labels": labels}
 
