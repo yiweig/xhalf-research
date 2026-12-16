@@ -1,0 +1,17 @@
+The T-433 dry-run sitting — RUN 3 (under the THIRD FRESH GO). A NEW log; never appended to a refused sitting's.
+
+THE THIRD FRESH GO (the owner, 2026-12-16): sitting 1 only. THE OWNER'S HARD RULE carried: any host-side failure before the link opens = stop and report; no fixing and re-running under this go.
+
+THE PINS (stated before the first round):
+- The swap payload phase-1: 60abdfb69bb9903ca1583f34f0509b2b9830aa12895a4419e02b7f65af8e33ed (472 B)
+- The swap payload phase-2: 66147bc298052ff823e894661c355116153483cc9776230bdfa9ffa30ed2c7e4 (472 B)
+- The session driver: 6dca25a8375eea34e502fefca5dbaf8aad3b3b076a77b7f9c67b007461e95016 (the run-2 acceptance fix: the proven T-422 shape — refuse only the unadvanced counter; the fakes' +2 live datum; the owner's two revisions)
+- The live wrapper: 023be7820f4ac0ea3045b3316491fb87636e965036a93ad3e75b73c382481ea6 (THE ONLY ENTRY POINT)
+- The candidate tooling: 606f629b68c4e40a2c66b989b5389a739198245311ac4490d01b8f44fec8d6bd
+- THE CANDIDATE: 866dbd8d6282f62ffb2de8c33daf83035d96583f5b307ca48d6d6d30da021d92 (the owner's signature; the card unchanged)
+- The host session kill: 3600 s
+
+THE FIRST-ROUND LIVE GATES (the driver's real tokens): no ARM-FAIL; the acceptance triple (status 1 / the counter advanced — the +2 live datum / the count exact); the R0 128-slot window dump PASS; the BRN GUARD PASS.
+THE ONE NEW SURFACE: the sweep rounds' first live run (the acceptance T-424-proven; the first SWEEP round is its live proof).
+
+THE STOP CONDITIONS: any refusal, any abort, any pre-arm mismatch, any restore failure, any unexpected screen or state — STOP, no patch-and-rerun. NO INSTALL under any outcome. The only flash path = the forbidden O-VIOL engine firing (the do-not-power-off rule).
