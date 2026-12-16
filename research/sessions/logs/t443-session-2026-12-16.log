@@ -22,3 +22,541 @@ THE WEDGE PROTOCOL (the owner's standing rule): if the sitting WEDGES, record EX
 THE LEG-QUALIFIED READOUTS: the SLICE leg completing = the FIRST CONFOUND-FREE LIVE-ENTRY SAMPLE (the lr hypothesis strongly supported at n=1, honestly not single-variable; the n=3 confound broken, scoped round/boot n=1). The SLICE leg wedging = lr refuted as sufficient; Option 2 returns to the owner as its own decision (its readout at n=1: a completed alias round would be that class's FIRST live sample, not proof of the class). A READ-leg wedge = INCONCLUSIVE, the decision unchanged.
 
 THE STOP CONDITIONS: any refusal, any abort, any pre-arm mismatch, any restore failure, any unexpected screen or state — STOP, no patch-and-rerun. NO INSTALL under any outcome. The only flash path = the forbidden O-VIOL engine firing (the do-not-power-off rule).
+THE INVOCATION (stated in the log per the plan): the import path real_run(mod, io, link, owner_pem) — NOT --run (the critic's E3); the t443 driver (pin above); the host kill 3600 s (the watchdog).
+PIN PASS: build/payloads/t443_slice.bin 03ca7e22149e5e9d…
+PIN PASS: build/payloads/t443_verify.bin 7d57610cd00a88a8…
+PIN PASS: scripts/patches/t443_session_driver.py b8075dd1b40c6b2c…
+PIN PASS: scripts/patches/t437_session_driver.py 90330acdc62e497c…
+PIN PASS: build/payloads/t422_read_code.bin 79f8e71daf5b2e62…
+PIN PASS: build/payloads/t424_sweep_code.bin 468c6a1b3fbcf11e…
+PIN PASS: scripts/patches/t433_candidate_build.py 606f629b68c4e40a…
+PIN PASS: build/images/t433-resigned-stock.dat 866dbd8d6282f62f…
+PIN PASS: tools/h12/sidc-payload.py 5cc2c9b599256aa9…
+PIN PASS: owner_pub.pem 14a06c8310712d48…
+PRE-FLIGHT PASS — opening the link.
+reconnect: the T-443 dry-run sitting (sitting 1): open a session
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/3)
+owner_pub.pem: 451 B (the 451 B gate)
+leg R0
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+R0: 128-slot window dump PASS (L1[0x3F0]=0x3f006401)
+leg SCAN
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+scan: hits=[('0x7cf31000', 1999, 'PAGE'), ('0x7cf3101b', 1999, None), ('0x7f79633e', 2039, 'FRAGMENT'), ('0x7f796359', 2039, None)] -> PAGE=2096304128 FRAGMENT=2138661694 other=[] ambiguous=False
+leg REVERIFY (advisory)
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+REVERIFY (advisory): {'0x7cf31000': True, '0x7f79633e': True} -> PASS
+leg GONOGO
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+GONOGO: NORMAL cpu1=24640 -> GO
+leg SWAP (Option 1, lr-clean)
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+pre-arm 0x7cf31000: {'slot_vs_held': True, 'span_vs_stock': True, 'span_len': True} -> PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+pre-arm 0x7f79633e: {'slot_vs_held': True, 'span_vs_stock': True, 'span_len': True} -> PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+leg REREAD
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+REREAD: {'0x7cf31000': True, '0x7f79633e': True} -> PASS
+leg DOUBLEREAD
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 21 enumerated card objects (best-effort: the PTP listing is format-filtered)
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+RESTORE 0x124A: PASS - read back as the installed k1 worker, dword3 0x40e4f3f8
+RESTORE+VERIFY: PASS
+DOUBLEREAD: {'0x7cf31000': True, '0x7f79633e': True} -> PASS
+session complete: swap legs + re-read + double-read verified (6 swap rounds, all payload_status=1, all hook restores PASS)
+real_run rc=0 in 12.4s
