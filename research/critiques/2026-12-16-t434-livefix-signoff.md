@@ -257,3 +257,39 @@ The driver `e745c61a…` carries exactly two changes (starved REQ template + pai
 All of H1 verified in the `a55fd14` diff and by re-hashes (this critic, ground truth): the driver pin row now `e745c61a…` (starved-REQ fix + pairs-present rule, validation `b507784` cited); the wrapper pin row now `390bd65c…`; the ask now presents **THE FOURTH FRESH GO** with the complete chain (driver `6dca25a8… → e745c61a…` + wrapper `023be782… → 390bd65c…`, the two changes named — starved-REQ fix and the owner's pairs-present rule — prior go void by the pinning rule, unchanged list including the candidate "your signature already on it", new-log rule). File re-hashes MATCH the plan (driver `e745c61a…`, wrapper `390bd65c…`, P1 `60abdfb6…`, P2 `66147bc2…`, tooling `606f629b…`, candidate `866dbd8d…`). The fourth-go delta is now minimal and decidable at a glance. Residuals stand as in the pairs-present sign-off (swap legs' first live run past the pairs-present scan; M3/M4/C-3 bench items). No HOLD items remain.
 
 *Reproduce (this close):* `git show a55fd14` · `sha256sum scripts/patches/t433_session_driver.py scripts/patches/t433_live_wrapper.py build/payloads/t433_swap_p1.bin build/payloads/t433_swap_p2.bin scripts/patches/t433_candidate_build.py build/images/t433-resigned-stock.dat`
+
+---
+
+## PAGE-classifier sign-off (2026-12-16, fix `f0a3dd4` + validation `eac1a79`)
+
+**Packages:** run-4 sitting (`c685eb2` — both pairs found live: `0x7cf34000` low-12 `0x000` + `+27`, `0x7f7a933e` low-12 `0x33E` + continuation, the fragment classifying FRAGMENT, the page misjudged HEAP, the gate stopping correctly); classifier fix `f0a3dd4` (driver + wrapper + design §4.2/AppE-9 + `research/patches/T-434-page-classifier-fix.md` + probes); validation `eac1a79` (PAGE section + `tests/t434c-page-v1.py` + re-pinned `tests/t434c-v6.py`).
+**Re-runs (this critic, ground truth):** `t434c-page-v1.py` **15/15**, `t434_pairs_present.py` **7/7** (incl. run-4-shaped + singleton-mutant), `t434c-v1.py` **61/61**, `t434c-v2.py` **21/21**, `t434c-pairs-v1.py` **19/19**, `t434c-v4.py` 10 + 2 INCONCLUSIVE, `t434c-v6.py` **6/6** (session ALL, counterproof 19/19, round-trip, simulate 28/28, gates 77/77, fake self-check). **Re-hashes from files (this run):** driver `13f423f03d4e51d8c9e9d53ebe1b3cbb7afcfa8ffd55fad4838f7cbf3323dac1`, wrapper `78c5eda51acde0954a25d62d52d6c39425612a23f28dd4acf8055893fcb475bd`, P1 `60abdfb6…`, P2 `66147bc2…`, tooling `606f629b…`, candidate `866dbd8d…` — payloads/tooling/candidate match plan; **driver + wrapper do NOT match the plan's pin rows (see H2).**
+**Verdict: EDITS REQUIRED (narrow — re-pin the plan to the new driver + wrapper, then signed off; no classifier/driver/fake/validation behavior change, no HOLD).** The unified rule, residue rating, design faithfulness, and suites are all verified. The package for the owner is not yet decidable: the plan still presents the fourth go.
+
+### H2 — Blocking: the plan still pins the fourth go (the wrapper is correct, the plan is stale)
+
+*Evidence:* `research/plans/2026-12-16-dryrun-sitting1.md:14–15` still pins driver `e745c61a…` / wrapper `390bd65c…` and `:199` still asks for **THE FOURTH FRESH GO**. The files are driver `13f423f0…` / wrapper `78c5eda5…` (re-hashed above); the wrapper's internal pins were correctly updated in `f0a3dd4`, so the fifth sitting would *run* — but the owner is asked to approve pin rows that do not describe it.
+*Required change (mechanical, no re-validation):* update the two pin rows to `13f423f0…` / `78c5eda5…` and the ask to the fifth go (why fresh: the classifier's signal priority — low-12 primary + PEM-head confirmation, surroundings veto retired; unchanged list; changed = driver hash + wrapper pin; one new live surface = the page classification on the run-4 shapes; new log file). Include the disclosed absent-camera probe for the new wrapper, same as G1/H1.
+
+### Q1 — Unified rule sound against the live data: concur
+
+- **Invariant + verified head ⇒ class** is exactly what the run-4 log demands: `0x7cf34000` (`&0xFFF == 0x000`) was misjudged HEAP by surroundings that describe page-cache metadata, not a heap. No surroundings consulted post-fix; `_looks_like_malloc` absent from `classify_hits` (retained only as provenance); invariant hit without continuation or with unverified/absent head ⇒ OTHER fail-closed; the pair rule + exactly-one guard intact.
+- **Residue re-rating — concur:** zero residues observed across both sittings (2 PEM-headed pairs per boot: run 3's continuations + run 4's headers, at per-boot PAs); the compound requirement (aligned 4K residue + `+27` companion + sole page-headed hit, against the observed exactly-one ambush when the real copy is also paired) plus the loader's memset, and the bounded worst case (transient RAM-only page, owner menu verify disagrees, no flash, power cycle clears). The residue case is now the single named cost of the retired veto — honestly bounded, not dismissed.
+- **Exactly-one guard real; pre-arm correct for the pre-swap state** (live page span vs STOCK — the pre-swap page holds the stock key; the owner's PEM is not there yet).
+- **Head harvest:** `"head": data2[64:]` is the existing second-round 64 B at PA (entries `(page,64),(pa,64)` unchanged) — no new camera ops; behaviorally the head's first 26 B are `-----BEGIN PUBLIC KEY-----` (matches the stock PEM head byte-verified this run).
+
+### Q2 — Design faithfulness: concur (KEEPS included)
+
+§4.2 restated per Appendix E #9 (invariant primary + pairing + head confirmation + non-invariant ⇒ OTHER; surroundings veto retired; HEAP retired); E-9 row present; O-NR HEAP sentence retired to OTHER-classification. The three `(HEAP included)` parentheticals describe a retired class whose hits are now OTHER but **still count toward the >4 total exactly as the parenthetical says** — the operative triggers are character-identical (verified by re-run). Deletion is optional hygiene; it must not block the fifth go.
+
+### Q3 — Fifth proposal's delta: substance minimal, statement incomplete (H2) — see above.
+
+### Q4 — End-to-end profile: concur, one new rule left
+
+Every gate the next sitting will pass has now either passed live (R0 +2/exact, sweep at scale, pairs discovery + fragment classification live in run 4) or is the one new rule (page: invariant + head on the run-4 shapes — the validator's run-4-shaped world classifies PAGE+FRAGMENT and runs the swap legs). Remaining shapes that could stop it, honestly ordered: extra third PEM pair ⇒ ambiguous; harvest miss ⇒ OTHER/FAULT; pre-arm stock mismatch on this boot; GONOGO-not-GO; payload E1/F0/F1; plus the §4.4 item-2 residue (wasted sitting at worst, never a flash). None re-feeds any fixed class.
+
+### Q5 — Nothing else for the owner
+
+Residuals: M3/M4/C-3 bench items (unchanged); the pairs-present logging carries the spurious population; the swap legs' first live run past a pairs-classified scan. (Cosmetic, not blocking: the wrapper's printed invocation line still reads `driver @ 2bb75143…` — PIN PASS lines carry the correct hashes.)
+
+*Reproduce (this review):* `python3 tests/t434c-page-v1.py` · `python3 scripts/patches/t434_pairs_present.py` · `python3 tests/t434c-v6.py` · `sha256sum scripts/patches/t433_session_driver.py scripts/patches/t433_live_wrapper.py` · `git show f0a3dd4` · `git show eac1a79` · `grep -n e745c61a research/plans/2026-12-16-dryrun-sitting1.md`
