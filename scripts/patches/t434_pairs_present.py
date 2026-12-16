@@ -21,6 +21,12 @@ This file proves against the fake harness (tests/t434_fake.py):
   * clean-boot world (2 true pairs, no spurious) -> unchanged (rc 0,
     no pairs-present log line)
   * no-hit world (zeros, no spurious) -> abort (rc 7), unchanged
+  * run-4-shaped world (live-like page-cache surroundings: malloc-shaped
+    preceding 64 B + non-zero file-data tail — the datum the retired
+    surroundings rule misjudged HEAP) -> both pairs classify + swap
+    legs run (rc 0)
+  * singleton mutant (R40's +27 B64 continuation zeroed: the invariant
+    hit is a singleton) -> never a class (rc 7; the pair rule intact)
 
   python3 scripts/patches/t434_pairs_present.py
 """
@@ -64,10 +70,22 @@ assert D._spki_ok(OWNER) and OWNER != STOCK
 SPURIOUS = [0x7D001000 + i * 0x10000 for i in range(7)]
 
 
+# The live page-cache page's surroundings (the run-4 datum, T-433 run 4 @
+# c685eb2 + T-429 §2): the page IS the cached file page; its preceding
+# 64 B are the cache's own page-metadata class — the first word satisfies
+# the (retired) malloc-shape heuristic, which is how the live page was
+# misjudged HEAP. The 256 B after the span are non-zero file data (the
+# following cached pages), never a zero run. Every probe world now models
+# this live shape: the fake's surroundings match the camera's.
+LIVE_BEFORE = b"\x40\x08\x00\x00" + b"\xA5" * 60
+assert D._looks_like_malloc(LIVE_BEFORE) is True, \
+    "LIVE_BEFORE must satisfy the retired malloc-shape heuristic (the run-4 datum)"
+
+
 def build_world(ram, r40_bytes=None, r60_bytes=None):
     F.plant_l1(ram)
     F.plant_slot(ram)
-    F.plant(ram, R40 - 64, b"\x00" * 64)          # R40 before (not malloc)
+    F.plant(ram, R40 - 64, LIVE_BEFORE)            # R40 before (page metadata)
     F.plant(ram, R40, r40_bytes if r40_bytes is not None else STOCK)
     F.plant(ram, R40 + 451, b"\x11" * 256)        # R40 after (non-zero)
     F.plant(ram, R60 - 64, b"A" * 64)             # R60 before (not malloc)
@@ -150,11 +168,47 @@ def run_no_hit():
     print("no-hit PASS: rc=7, unchanged")
 
 
+def run_run4_shaped():
+    """The run-4-shaped world: live-like surroundings (malloc-shaped page
+    metadata before, non-zero file data after) with the aligned-base pair
+    + its +27 continuation + verified PEM head. The retired surroundings
+    rule classified this HEAP (the live verdict); the amended signal
+    priority must classify PAGE + FRAGMENT and run the swap legs."""
+    ram = {}
+    build_world(ram)
+    link, _ = F.make_link(ram)
+    lines = []
+    rc = D.real_run(F.FakeMod(), F.FakeIO(link), link, OWNER, lines.append)
+    assert rc == 0, f"run-4-shaped session rc={rc} (expected 0)"
+    assert F.rd_bytes(ram, R40, 451) == OWNER, "R40 span != owner PEM"
+    assert F.rd_bytes(ram, R60, 451) == OWNER, "R60 span != owner PEM"
+    assert any("'PAGE'" in ln for ln in lines), "PAGE label missing from the scan line"
+    assert any("'FRAGMENT'" in ln for ln in lines), "FRAGMENT label missing from the scan line"
+    assert any(f"PAGE={R40}" in ln for ln in lines), "PAGE pair PA not recorded"
+    print("run-4-shaped PASS: rc=0, live-like surroundings classify PAGE+FRAGMENT, swap legs run")
+
+
+def run_singleton_mutant():
+    """The singleton mutant: R40's +27 B64 continuation zeroed, so the
+    invariant (aligned-base) hit stands alone — a singleton is never a
+    class (the pair rule intact): rc 7 even with a valid R60 pair."""
+    ram = {}
+    build_world(ram, r40_bytes=STOCK[:27] + b"\x00" * 32 + STOCK[59:])
+    link, codes = F.make_link(ram)
+    rc = D.real_run(F.FakeMod(), F.FakeIO(link), link, OWNER, lambda *a: None)
+    assert rc == 7, f"singleton-mutant session rc={rc} (expected 7)"
+    assert F.rd_bytes(ram, R60, 451) == STOCK, "singleton session swapped R60 anyway"
+    assert F.rd_bytes(ram, 0x40E4EF10, 472) != codes["p1"], "P1 written despite singleton"
+    print("singleton-mutant PASS: invariant hit without its continuation is not PAGE (rc 7)")
+
+
 if __name__ == "__main__":
     run_pairs_present()
     run_no_pairs_flood()
     run_pair_broken_mutant()
     run_clean_boot()
     run_no_hit()
+    run_run4_shaped()
+    run_singleton_mutant()
     print("t434-pairs-present ALL PASS")
     sys.exit(0)

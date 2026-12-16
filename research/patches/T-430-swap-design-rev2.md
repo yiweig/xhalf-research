@@ -676,47 +676,60 @@ mode, T-417 §5/§10 as amended by T-420 §3.2). One read-only leg:
   `L1[0x3F0]` + L2 leaf, hook family + COLDDATA tail). R-final =
   per-hit ±256 B context, first 64 B of the containing 4 KiB page,
   64 B around each candidate span, preceding 64 B (page-cache /
-  fragment-entry headers); `L1[idx±1]` full words per hit (blast-radius
-  neighbours); stability double-reads. R-final.b pointer reads
+  fragment-entry headers), plus the span's first 64 B at the hit (the
+  PEM-head confirmation the amended classification consumes);
+  `L1[idx±1]` full words per hit (blast-radius neighbours); stability
+  double-reads. R-final.b pointer reads
   (`msblk+0x10` array, inode-mapping flags) are **confirmatory only**
   (T-420 §3.2(a): the VAs are not fixed in advance; sweep hits supply
   the functional PAs de facto; residency/LRU is not a go-critical
   proof).
 - **Hit classification (pre-declared, T-420 §3.2(b) + the operational
-  decision rule, critic F3).** The owner reads every hit's class from
-  the log's `{PA, pattern class, idx}` plus the R-final context reads.
-  The rule is applied in the driver's post-processing on the harvested
-  bytes; the payload never decides. Steps: **(i)** `low-12 ==
-  0x33E` ⇒ provisional FRAGMENT; **(ii)** `low-12 == 0x000` ⇒
-  provisional PAGE/HEAP (ambiguous by bytes alone — a stale heap copy
-  of the same stock PEM satisfies every §4.4 byte check identically);
-  **(iii)** the R-final context decides. **FRAGMENT** requires
-  *fragment-continuity*: the 256 B after the span (within the same
-  4 KiB buffer) are non-zero fragment-0 plaintext (further file
-  contents, not zero-fill) AND the 64 B before the buffer are
-  fragment-buffer interior (not a page-cache header, not a malloc
-  chunk header). A `0x33E` hit with zero-fill after the span is
-  **not** FRAGMENT (OTHER). **PAGE** (provisional `0x000`) requires
-  *page surroundings*: no malloc chunk header (uClibc chunk
-  size/links pattern) in the preceding 64 B and no 1 MiB-zero-run
-  (the loader memsets the full 1 MiB heap buffer to zero before the
-  `fread`, so a heap copy's following pages are zero across the
-  allocation); the R-final page-base read (first 64 B of the
-  containing page == hit) must hold. **HEAP** (provisional `0x000`)
-  requires *heap surroundings*: a malloc chunk header immediately
-  preceding the hit and/or the following 256 B zero across the
-  allocation (the memset tail). **If the preceding/following bytes
-  cannot distinguish PAGE from HEAP (both absent or both present),
-  the hit is OTHER/UNKNOWN** — never defaulted to PAGE. **Cap
-  counting:** HEAP hits **do count** toward the `≤4 total` output
-  cap (the cap protects the layout-B output budget and counts every
-  emitted hit); they **do not** satisfy the PAGE requirement.
-  **PAGE** means "the page-cache copy", **FRAGMENT** means "the
-  fragment-cache page-21 copy", and HEAP means "freed-heap residue,
-  recorded and never selected"; **only PAGE + FRAGMENT may be
-  selected**. A session whose only hits are HEAP (or whose PAGE and
-  FRAGMENT pairs do not each contain one hit) is KEY-NOT-RESIDENT or
-  AMBIGUOUS per §8.
+  decision rule, critic F3 — AMENDED 2026-12-16, Appendix E #9, from
+  the run-4 live datum: the low-12 invariant is the PRIMARY class
+  signal; the R-final context is the CONFIRMATION, not the override).**
+  The owner reads every hit's class from the log's `{PA, pattern
+  class, idx}` plus the R-final context reads. The rule is applied in
+  the driver's post-processing on the harvested bytes; the payload
+  never decides. Steps: **(i)** pairing first (unchanged): PEM hits
+  pair with their B64 companions at `+27`; an unpaired hit is a
+  **singleton — never a class** (OTHER; the pair rule is intact).
+  **(ii)** the **low-12 invariant decides the class**:
+  `R40 & 0xFFF == 0x000` ⇒ the PAGE class; `R60 & 0xFFF == 0x33E` ⇒
+  the FRAGMENT class — when the hit is paired (the `+27` continuation
+  present) **AND** the span's PEM head is verified (the harvested 64 B
+  at the hit begin with `-----BEGIN PUBLIC KEY-----`). An invariant
+  hit without its continuation, or whose PEM head does not verify (or
+  has no head harvest), is OTHER (fail-closed). **(iii)** non-invariant
+  low-12 hits ⇒ OTHER (the design's OTHER class, unchanged).
+  **The surroundings veto is retired.** The run-4 live datum (T-433
+  run 4 @ `c685eb2`): the page-cache copy at the perfectly
+  4 KiB-aligned `0x7CF34000` (low-12 `0x000`, `+27` continuation
+  present) was misjudged **HEAP** by the retired surroundings rule,
+  because the preceding 64 B (the page IS the cached file page — its
+  neighbors are the cache's own page-metadata class, T-429 §2)
+  satisfied the old malloc-header heuristic; the fragment copy at
+  exactly `+0x33E` (`0x7F7A933E`) classified FRAGMENT on the same
+  surroundings. The old surroundings model described a heap, not a
+  real cache page — the same fake-vs-live class as the `trigger()` and
+  starved-REQ divergences. Surroundings are still harvested and
+  logged (records, not signals). The HEAP class is therefore **retired**
+  (no longer emitted): what was "HEAP" is now PAGE/FRAGMENT (head-
+  verified invariant pairs) or OTHER (head unverifiable / singleton);
+  every emitted hit still counts toward the `≤4 total` output cap (the
+  cap protects the layout-B output budget and counts every emitted
+  hit). **Safety of dropping the veto:** (a) the PA must still pair
+  (+27) with a verified PEM head; (b) BOTH pairs must classify before
+  any swap leg (pairs-present rule); (c) the driver-side pre-arm
+  refuses on any non-stock span/slot (§4.4); (d) the in-payload
+  low-12/L1 full-word checks govern the write; (e) a heap residue at
+  an aligned base with a valid PEM head is the bounded §4.4 item-2
+  residual (one transient +4 KiB page, RAM-only, power cycle clears;
+  no flash write). **PAGE** means "the page-cache copy",
+  **FRAGMENT** means "the fragment-cache page-21 copy"; **only PAGE +
+  FRAGMENT may be selected**. A session whose only hits are OTHER (or
+  whose PAGE and FRAGMENT pairs do not each contain one hit) is
+  KEY-NOT-RESIDENT or AMBIGUOUS per §8.
 - **Live fingerprint required to proceed (all, or abort):** exactly one
   PAGE pair + one FRAGMENT pair; chunk-consistent with the validated
   structure (R40 low `00/1b`, R60 low `3e/59` on the 2026-12-15 boot,
@@ -1355,7 +1368,7 @@ power cycle unless the camera is wedged.
 |---|---|---|---|---|
 | O-PRIME | **Priming verify-fail (EXPECTED, §4.1)** | Candidate = pinned owner-signed hash; the SetupMenu verify returns nonzero → **`BrokenFW!` at the SetupMenu state `0x40498F00`, return `0x404992E8`** (stock key applied; §4.1.2; the boot handler's fail dialog applies only to the boot/offer entry, not this one) | Priming populated R40/R60; camera stayed on; session continues | Dismiss dialog, back out, cable in. **Powering off is the defined abort** (voids priming). |
 | O-RES | **RESIDENT** (proceed) | Sweep finds PAGE + FRAGMENT pairs (both pairs classified, low-12 invariants hold, full PAs + pattern classes logged) — **regardless of the OTHER/spurious count** (pairs-present rule, §4.2; the OTHER count + spurious addresses recorded in the log line) | Swap targets captured on this boot; a resident key can never spuriously trip the abort | Proceed to §4.3/§4.4. |
-| O-NR | **KEY-NOT-RESIDENT** | Sweep completes, **zero PAGE/FRAGMENT hits** (HEAP-only counts here; HEAP counts toward the ≤4 cap but satisfies nothing) | Key not resident in the swept window | Outcome recorded; **swap cannot proceed on this sitting's facts**; the swap decision waits. No write; power cycle not needed. Distinct from FAULT. |
+| O-NR | **KEY-NOT-RESIDENT** | Sweep completes, **zero PAGE/FRAGMENT hits** (HEAP retired by Appendix E #9: heap-surroundings hits are OTHER-classified) | Key not resident in the swept window | Outcome recorded; **swap cannot proceed on this sitting's facts**; the swap decision waits. No write; power cycle not needed. Distinct from FAULT. |
 | O-AMB | **AMBIGUOUS** | **>4 total hits (HEAP included) with no PAGE+FRAGMENT pair classified, or any OTHER hit with no PAGE+FRAGMENT pair** (the no-pairs ambiguity, preserved verbatim — the >4-OTHER abort remains for the no-pairs case only; with both pairs classified, OTHERs do not trigger O-AMB but O-RES); or §4.3 Row-5 gates (`result==1` **and** `mailbox==0x308`; `gate==0 & result==1`; `result∉{0,1}`) | Cannot classify safely | **Abort; NO-GO.** Record raw. P2 still open (§5). No write. |
 | O-FAULT | **FAULT / ANOMALY** | Refusal code; `NOTHING-COPIED` sentinel intact; hang; 30 s ceiling breach; leg fault | Probe failed; no data; **never evidence of absence**, never zeros | Session aborts with hook restored + verified (except a wedged hook: power cycle; hook cleared by reboot). Record as **INCONCLUSIVE**, never as a negative. |
 | O-NOGO | **NO-GO** (go rule unsatisfied) | §4.3 leg reads cleanly but bit 6 = 0 on either core, or non-shareable/non-cacheable target, or AMBIGUOUS/FAULT | Coherence cannot be asserted | **Abort; no remap.** The sitting ends; the swap decision waits for P2 or a future boot. No write. |
@@ -1754,6 +1767,7 @@ guards already demand (the validator's single defect).
 | 6 | **Run-3 REQ-shell defect corrected (the sweep's HDR carried zeros, not the template PEM):** the scan round's header was 12 bytes of control words followed by 28 zero bytes — the 26-byte PEM pattern never reaches the payload's in-payload comparison, so PEM matching is impossible (the run-3 profile: 9 B64 hits, 0 PEM hits, key pairs Other-classified → SCAN_AMBIGUOUS, fail-closed). `load_sweep_inputs` now loads the pinned T-424 HDR *template* (40 B, `71ebc24a…`) and each round packs magic/base/len into it (`make_sweep_reqs`); the fake's sweep model reads its PEM pattern from the actual HDR bytes, and an M1-class truncated-request probe bites (0 PEM hits / B64 still hits, hence no pair). | driver `load_sweep_inputs`/`_sweep_round_body`; the fake's REQ model | session, counterproof (19/19), round-trip, simulate, gates all green; nothing re-sent. |
 | 7 | **Run-2 acceptance loosened to the live datum (over-tight acceptance corrected) + owner revisions:** the read (and swap) acceptance demands only "the counter ADVANCED" (`_ctr == COUNTER_SEED` ⇒ refuse) — the T-422 `run_one_round` shape verbatim (the live rounds read back SEED+2: one `0x1008` = 2 k=1 AllocNode hook invocations, T-283/X122; status 1 and the exact counts stand). The fakes' vehicle counter model is re-derived from that datum (seed → seed+2, both read and sweep). `leg_r0` gates on round 1's restore before running round 2 (any restore failure ends all camera traffic at once), and `restore_and_verify`'s exception path prints instead of returning silently (fail closed, visible). | driver `_read_round_body`/`run_round` acceptances, `leg_r0`, `restore_and_verify`; the fakes | suites re-run green; M1/M2-class mutants re-proven biting on the corrected fakes (dead vehicle refuses on the unadvanced counter; the fake restore's failure never presents as OK). |
 | 8 | **Pairs-present amendment (2026-12-16, owner's disposition, Linear XHF-652 @ `acd4b324`):** the run-3 boot's ~9 spurious B64/DER matches are GENUINE memory occurrences — the fixed scan (#6) finds both true pairs **and still trips the >4-OTHER abort**; the owner decided the pairs-present rule: both pairs classified ⇒ proceed to the swap legs regardless of the OTHER count (the OTHER count + spurious addresses recorded in the scan log line); the no-pairs >4-OTHER abort remains unchanged (the genuine ambiguity). **Invariant honored:** the classification (`classify_hits`), the pair rule and the low-12 invariants are untouched; payloads stay frozen (phase-1 `60abdfb6…`, phase-2 `66147bc2…`). The §4.2 classification-rule paragraph is amended, §8 O-RES/O-AMB restated (the no-pairs ambiguity preserved verbatim), and the driver's `leg_scan` gate implements the rule. Fakes + probes: the run-3-shaped world (2 true pairs + 7 planted spurious) PASSES to the swap legs; the no-pairs + spurious-flood still aborts; the pair-broken mutant (one pair corrupted + flood) still aborts; clean-boot and no-hit unchanged. | §4.2 pairs-present bullet, §8 O-RES/O-AMB, driver `leg_scan`, `scripts/patches/t434_pairs_present.py` (5 probes: pairs-present / no-pairs-flood / pair-broken mutant / clean-boot / no-hit) | session, counterproof (19/19), round-trip, simulate 24/24, gates 75/75 all green on the new driver hash. |
+| 9 | **Classification signal priority (2026-12-16, the run-4 live datum, T-433 run 4 @ `c685eb2`; the design's §4.2 rule refined + the classifier's signal priority):** the scan found BOTH true pairs live for the first time — the page-cache copy at the perfectly 4 KiB-aligned `0x7CF34000` (low-12 `0x000`) with its +27 continuation, the fragment copy at exactly `+0x33E` (`0x7F7A933E`) with its continuation, the spurious population gone. The fragment pair classified FRAGMENT; the page pair was classified **HEAP** by the retired surroundings rule (page-cache page metadata satisfies the old malloc-shape heuristic), and the pairs-present gate correctly stopped fail-closed (rc 7, nothing written). **Fix:** the low-12 invariant is the PRIMARY class signal when it matches (`R40 & 0xFFF == 0x000` ⇒ PAGE, `R60 & 0xFFF == 0x33E` ⇒ FRAGMENT) with the context harvest as the CONFIRMATION (the +27 continuation present + the span's PEM head verified) rather than the override; the surroundings veto (and the HEAP class) are retired; the override remains only for the indeterminate cases (no-invariant hits with no context ⇒ OTHER, unchanged). The pair rule, the pairs-present gate, the §4.4 low-12 invariants, the stock pre-arm and the payloads (frozen `60abdfb6…`/`66147bc2…`) are untouched; the only code changes are the classifier, the head it now consumes (already read by the page-base round), and the fakes' surroundings model (preceding 64 B = page-metadata class, the live datum). The §4.2 classification paragraph is restated (the HEAP definition and the surroundings tests replaced by the confirmation rule), the R-final bullet names the span-head harvest, §8 O-NR's HEAP sentence is retired (heap-shaped hits are now OTHER); the "(HEAP included)" parentheticals in §8 O-AMB and the pairs-present bullet are RETAINED VERBATIM as a parenthetical history — the operative no-pairs triggers are preserved character-for-character, and heap-shaped hits, now OTHER-classified, still count toward the >4 total exactly as the parenthetical says. **Failure modes:** a span that verifies a PEM head at an invariant PA but is not one of the two caches is that PA's stock copy (pre-arm would pass); swapping it is the bounded §4.4 item-2 residual (one transient page, RAM-only, power cycle clears, no flash). **Recoverability:** host-side only — nothing here runs on a camera; disable by reverting the driver commit; no reflash touches anything. | §4.2 classification + R-final bullets, pairs-present bullet, §8 O-NR/O-AMB, Appendix E #9, driver `classify_hits`/`_harvest_context`, `scripts/patches/t434_pairs_present.py` (live-like surroundings + run-4-shaped + singleton-mutant probes), `scripts/patches/t433_gates.py` G7 | session (+ 7 restore-negatives), counterproof 19/19, round-trip, simulate 28/28, gates 77/77, pairs probes 7/7 all green on the new driver hash; validator + critic next for the fifth fresh-go proposal. |
 **Plan-carried notes for the dry-run plan (flagged, not designed
 here):** (a) the vehicle SHAs may be pinned now; session behavior
 is pinned only on the counter-aware re-proof (`t434-counterproof.py`

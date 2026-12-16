@@ -575,9 +575,10 @@ try:
     chk("G7 62 chunks", D.NCHUNKS == 62)
     chk("G7 two-phase legs", D.SWAP_LEGS == ["SWAP_R40_P1", "SWAP_R40_P2", "SWAP_R60_P1", "SWAP_R60_P2"])
     chk("G7 ceiling strict", not D.breach(30.0) and D.breach(30.0001))
+    HEAD = b"-----BEGIN PUBLIC KEY-----" + b"A" * 38  # harvested span head
     ctx = {
-        0x7CE00000: {"before": b"\x00" * 64, "after": b"\x11" * 256, "pagebase_ok": True, "zerorun": False},
-        0x7F60033E: {"before": b"\x22" * 64, "after": b"\x33" * 256, "pagebase_ok": True, "zerorun": False},
+        0x7CE00000: {"before": b"\x00" * 64, "after": b"\x11" * 256, "head": HEAD, "pagebase_ok": True, "zerorun": False},
+        0x7F60033E: {"before": b"\x22" * 64, "after": b"\x33" * 256, "head": HEAD, "pagebase_ok": True, "zerorun": False},
     }
     r40, r60, other, labels, _amb = D.classify_hits([0x7CE00000, 0x7CE0001B, 0x7F60033E, 0x7F600359], ctx)
     chk("G7 O1 full-PA", r40 == 0x7CE00000 and r60 == 0x7F60033E)
@@ -585,6 +586,20 @@ try:
     chk("G7 O1 unpaired fails", r40b is None)  # unpaired (no B64) is OTHER
     r40c, _, _, _, _amb = D.classify_hits([0x7CE00000, 0x7CE0001B], {})
     chk("G7 O1 low-byte/no-context fails", r40c is None)
+    # The run-4 live datum (Appendix E #9): malloc-shaped surroundings +
+    # zero tail + verified head => PAGE (surroundings never override).
+    ctx_live = {
+        0x7CE00000: {"before": b"\x40\x00\x00\x00" + b"\x00" * 60, "after": b"\x00" * 256, "head": HEAD, "pagebase_ok": True, "zerorun": True},
+        0x7F60033E: {"before": b"\x22" * 64, "after": b"\x33" * 256, "head": HEAD, "pagebase_ok": True, "zerorun": False},
+    }
+    r40l, _, _, _, _amb = D.classify_hits([0x7CE00000, 0x7CE0001B, 0x7F60033E, 0x7F600359], ctx_live)
+    chk("G7 run-4 live shape (malloc surroundings + head) -> PAGE", r40l == 0x7CE00000)
+    ctx_nohead = {
+        0x7CE00000: {"before": b"\x40\x00\x00\x00" + b"\x00" * 60, "after": b"\x00" * 256, "pagebase_ok": True, "zerorun": True},
+        0x7F60033E: {"before": b"\x22" * 64, "after": b"\x33" * 256, "pagebase_ok": True, "zerorun": False},
+    }
+    r40n, _, _, _, _amb = D.classify_hits([0x7CE00000, 0x7CE0001B, 0x7F60033E, 0x7F600359], ctx_nohead)
+    chk("G7 no head harvest fails closed", r40n is None)
     for label, fn in [("1-word", lambda: D.wr(object(), 0, [1])),
                       ("COLDDATA", lambda: D.wr(object(), D.RECORD_HI - 4, [1, 2, 3, 4]))]:
         try:

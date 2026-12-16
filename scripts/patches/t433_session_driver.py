@@ -25,7 +25,11 @@ for every hit. The pattern class comes from classify_hits applied to
 the harvested R-final context (PEM/B64 pairs at +27 are the unit; the
 proven sweep payload emits no class byte — the deviation recorded in
 the build report; the derivation remains fail-closed and its
-low-byte-only input provably fails it).
+low-byte-only input provably fails it). Signal priority per the run-4
+amendment (Appendix E #9): the low-12 invariant is primary
+(R40 & 0xFFF == 0x000 => PAGE, R60 & 0xFFF == 0x33E => FRAGMENT) with
+the +27 continuation + verified PEM head as confirmation — surroundings
+never override.
 Scan honours the proven payload bytes (sha-pinned T-424 sweep + T-422
 read payloads — reused by reference, not rebuilt).
 
@@ -138,26 +142,34 @@ def sweep_pair_descs(base):
     return desc_for(base), desc_for(base + 0x100000)
 
 
+PEM_HEAD = b"-----BEGIN PUBLIC KEY-----"  # 26 B (the sweep PEM pattern prefix)
+
+
 def classify_hits(hits, context=None):
-    """O1 pattern class — the design §4.2 decision rule EXACTLY (fail-closed).
+    """O1 pattern class — the design §4.2 decision rule as AMENDED by
+    Appendix E #9 (run-4 live datum, T-433 run 4 @ c685eb2; fail-closed).
 
-    hits: list of full PAs in scan order (pattern class comes from the
-    R-final context reads, never from PA spacing alone).
-    context: dict PA -> {"before": bytes (preceding 64B), "after": bytes
-    (following 256B)} harvested by the R-final rounds. Without context
-    (or any PA outside the Linux window, or any low-12 that is neither
-    0x000 nor 0x33E) the hit is OTHER.
-
-    Steps (design §4.2): (i) low-12 provisional (0x33E -> FRAGMENT;
-    0x000 -> PAGE/HEAP); (ii) the R-final context decides. FRAGMENT
-    requires fragment-continuity (non-zero plaintext after the span +
-    buffer-interior before). PAGE requires page surroundings (no malloc
-    chunk header before, no 1 MiB zero-run after, page-base read holds).
-    HEAP requires heap surroundings (malloc chunk header before and/or
-    the 1 MiB zero-run after). Indeterminate -> OTHER (never defaulted
-    to PAGE). HEAP counts toward the <=4 total but satisfies nothing.
-    Returns (page_pair, frag_pair, other_list, labels) where labels maps
-    each PA to PAGE/FRAGMENT/HEAP/OTHER.
+    Signal priority: the low-12 invariant is the PRIMARY class signal
+    when it matches the design's invariants; the R-final context harvest
+    is the CONFIRMATION, never the override:
+      * (p & 0xFFF) == 0x000 with its +27 continuation AND the span's PEM
+        head verified (head[:26] == PEM_HEAD) => PAGE;
+      * (p & 0xFFF) == 0x33E with its +27 continuation AND the span's PEM
+        head verified => FRAGMENT;
+      * an invariant hit WITHOUT its +27 continuation is a singleton —
+        never a class (the pair rule); an invariant hit whose PEM head
+        does not verify (or has no head harvest) is OTHER (fail-closed);
+      * non-invariant low-12 paired hits => OTHER (the design's OTHER
+        class, unchanged). Without context the hit is OTHER.
+    Surroundings (malloc-shape / zero-run / page-base) never override the
+    invariant — they are harvested and logged as records. The retired
+    surroundings rule misjudged the live run-4 page at 0x7CF34000
+    (low-12 0x000) as HEAP because page-cache page metadata reads as a
+    malloc chunk header: the surroundings described a heap, not the real
+    cached-file page. The +27 pair + verified PEM head + pairs-present
+    gate + stock pre-arm carry the safety instead.
+    Returns (page_pair, frag_pair, other_list, labels, ambiguous) where
+    labels maps each PA to PAGE/FRAGMENT/OTHER (HEAP is retired).
     """
     context = context or {}
     labels = {}
@@ -178,51 +190,34 @@ def classify_hits(hits, context=None):
         if pa not in consumed:
             labels[pa] = "OTHER"
             other.append(pa)
-    # Low-12 provisional + R-final context decides (design §4.2 exactly).
+
+    def head_ok(pa):
+        """The span's PEM head verifies against the harvested 64 B at PA."""
+        ctx = context.get(pa)
+        if ctx is None:
+            return False
+        head = ctx.get("head", b"")
+        return (len(head) >= len(PEM_HEAD)
+                and bytes(head[:len(PEM_HEAD)]) == PEM_HEAD)
+
     frs = [p for p, _ in pairs if (p & 0xFFF) == 0x33E]
     phs = [p for p, _ in pairs if (p & 0xFFF) == 0x000]
     badlow = [p for p, _ in pairs if (p & 0xFFF) not in (0x000, 0x33E)]
     for pa in badlow:
         labels[pa] = "OTHER"
         other.append(pa)
-    # FRAGMENT discrimination (fragment-continuity).
     for pa in frs:
-        if not (LINUX_LO <= pa < LINUX_HI):
+        if not (LINUX_LO <= pa < LINUX_HI) or not head_ok(pa):
             labels[pa] = "OTHER"
             other.append(pa)
             continue
-        ctx = context.get(pa)
-        if ctx is None:
-            labels[pa] = "OTHER"
-            other.append(pa)
-            continue
-        after, before = ctx["after"], ctx["before"]
-        if any(after) and not _looks_like_malloc(before):
-            labels[pa] = "FRAGMENT"
-        else:
-            labels[pa] = "OTHER"
-            other.append(pa)
-    # PAGE/HEAP discrimination (surroundings).
+        labels[pa] = "FRAGMENT"
     for pa in phs:
-        if not (LINUX_LO <= pa < LINUX_HI):
+        if not (LINUX_LO <= pa < LINUX_HI) or not head_ok(pa):
             labels[pa] = "OTHER"
             other.append(pa)
             continue
-        ctx = context.get(pa)
-        if ctx is None:
-            labels[pa] = "OTHER"
-            other.append(pa)
-            continue
-        after, before = ctx["after"], ctx["before"]
-        pagebase = ctx.get("pagebase_ok", False)
-        if _looks_like_malloc(before) or (not any(after) and ctx.get("zerorun")):
-            labels[pa] = "HEAP"
-            other.append(pa)
-        elif pagebase:
-            labels[pa] = "PAGE"
-        else:
-            labels[pa] = "OTHER"
-            other.append(pa)
+        labels[pa] = "PAGE"
     page = [p for p, _ in pairs if labels.get(p) == "PAGE"]
     frag = [p for p, _ in pairs if labels.get(p) == "FRAGMENT"]
     # Exactly-one: two pairs of one kind -> AMBIGUOUS (never silent-first).
@@ -234,8 +229,10 @@ def classify_hits(hits, context=None):
 
 def _looks_like_malloc(before):
     """uClibc chunk-header shape: a plausible size word + links in the 64B
-    before the hit. Heuristic, fail-open to OTHER (never to PAGE): a hit
-    whose surroundings are ambiguous is OTHER, not PAGE."""
+    before the hit. RETIRED from classification by Appendix E #9 (the
+    run-4 live page-cache metadata satisfies this shape, so it cannot
+    discriminate page from heap) — retained only so probes can document
+    the surroundings datum live produced."""
     if len(before) < 16:
         return False
     size = before[0] | (before[1] << 8) | (before[2] << 16) | (before[3] << 24)
@@ -827,8 +824,9 @@ def _sweep_round_body(mod, io, link, guarded_at, chosen, base, code, hdr_t, der,
 
 def _harvest_context(mod, io, link, guarded_at, chosen, pa, print_fn=print):
     """R-final context for one hit (before 64 B, after 256 B, the
-    page-base read), or None on any failure (fail-closed: the hit is
-    never classified without its context). Never authorizes."""
+    page-base read, head = 64 B at PA: the span's first 64 B, the PEM-head
+    confirmation), or None on any failure (fail-closed: the hit is never
+    classified without its context). Never authorizes."""
     try:
         st, data, ok = _read_round(mod, io, link, guarded_at, chosen,
             [(pa - 64, 64, desc_for(pa - 64)),
@@ -842,6 +840,7 @@ def _harvest_context(mod, io, link, guarded_at, chosen, pa, print_fn=print):
         if st2 != "READ_OK" or not ok2:
             return None
         return {"before": before, "after": after,
+                "head": data2[64:],
                 "pagebase_ok": data2[:64] == data2[64:],
                 "zerorun": not any(after)}
     except TableConstructionRefused:
@@ -851,13 +850,15 @@ def _harvest_context(mod, io, link, guarded_at, chosen, pa, print_fn=print):
 def leg_scan(mod, io, link, guarded_at, chosen, print_fn=print):
     """SCAN (design §4.2): the T-424 sweep over [LINUX_LO, LINUX_HI)
     in 62 two-MiB chunks, R-final context harvest per hit, then
-    classify_hits on the harvested bytes (the design's operational
-    rule: low-12 provisional, context decides, indeterminate ->
-    OTHER). Requires exactly one PAGE pair + one FRAGMENT pair
-    (not ambiguous); OTHERs are recorded and do not block once both
-    pairs are classified (the pairs-present rule, owner's disposition
-    XHF-652 @ acd4b324 — the >4-OTHER abort remains for the no-pairs
-    case, the genuine ambiguity)."""
+    classify_hits on the harvested bytes (the amended operational rule,
+    Appendix E #9: the low-12 invariant is primary — R40 & 0xFFF ==
+    0x000 => PAGE, R60 & 0xFFF == 0x33E => FRAGMENT — with the +27
+    continuation + verified PEM head as confirmation; indeterminate ->
+    OTHER; surroundings never override). Requires exactly one PAGE pair
+    + one FRAGMENT pair (not ambiguous); OTHERs are recorded and do not
+    block once both pairs are classified (the pairs-present rule,
+    owner's disposition XHF-652 @ acd4b324 — the >4-OTHER abort remains
+    for the no-pairs case, the genuine ambiguity)."""
     inputs = load_sweep_inputs()
     if inputs is None:
         print_fn("SCAN FAILED: sweep vehicle / pattern bytes unpinned (fail-closed)")
@@ -1146,13 +1147,16 @@ def simulate():
         chk("wr refuses COLDDATA", False)
     except RuntimeError:
         chk("wr refuses COLDDATA", True)
-    # O1 classification (design §4.2): low-12 provisional + R-final context.
-    # Full PAs (low-12): R40 page base (0x000); R60 page-21 span (0x33E).
-    # Each hit rides with its B64 companion at +27 (the pair is the unit).
+    # O1 classification (design §4.2 as amended, Appendix E #9): the low-12
+    # invariant is primary; the +27 continuation + the harvested PEM head
+    # confirm. Full PAs (low-12): R40 page base (0x000); R60 page-21 span
+    # (0x33E). Each hit rides with its B64 companion at +27 (the pair is
+    # the unit).
+    HEAD = b"-----BEGIN PUBLIC KEY-----" + b"A" * 38  # harvested span head
     hits = [0x7CE00000, 0x7CE0001B, 0x7F60033E, 0x7F600359]
     ctx = {
-        0x7CE00000: {"before": b"\x00" * 64, "after": b"\x11" * 256, "pagebase_ok": True, "zerorun": False},
-        0x7F60033E: {"before": b"\x22" * 64, "after": b"\x33" * 256, "pagebase_ok": True, "zerorun": False},
+        0x7CE00000: {"before": b"\x00" * 64, "after": b"\x11" * 256, "head": HEAD, "pagebase_ok": True, "zerorun": False},
+        0x7F60033E: {"before": b"\x22" * 64, "after": b"\x33" * 256, "head": HEAD, "pagebase_ok": True, "zerorun": False},
     }
     r40, r60, other, labels, _amb = classify_hits(hits, ctx)
     chk("O1 R40 from full PAs", r40 == 0x7CE00000 and labels[0x7CE00000] == "PAGE")
@@ -1161,20 +1165,41 @@ def simulate():
     # Low-byte-only datum FAILS O1 (the T-427 limitation, fixed): PAs outside
     # the window classify OTHER even with a +27 spacing.
     r40b, r60b, otherb, labelsb, _amb = classify_hits([0x00, 0x1B], {
-        0x00: {"before": b"\x00" * 64, "after": b"\x11" * 256, "pagebase_ok": True, "zerorun": False},
-        0x1B: {"before": b"\x00" * 64, "after": b"\x11" * 256, "pagebase_ok": True, "zerorun": False},
+        0x00: {"before": b"\x00" * 64, "after": b"\x11" * 256, "head": HEAD, "pagebase_ok": True, "zerorun": False},
+        0x1B: {"before": b"\x00" * 64, "after": b"\x11" * 256, "head": HEAD, "pagebase_ok": True, "zerorun": False},
     })
     chk("low-byte-only fails O1", r40b is None and r60b is None)
     # No-context input is OTHER (indeterminate => OTHER, never PAGE).
     r40c, _, otherc, labelsc, _amb = classify_hits([0x7CE00000, 0x7CE0001B], {})
     chk("no-context fails O1", r40c is None and otherc != [])
-    # HEAP counts toward the <=4 total but satisfies nothing.
+    # The run-4 live shape: malloc-shaped surroundings (the live
+    # page-cache page's preceding bytes) + zero tail + a VERIFIED head
+    # now classifies PAGE — the surroundings never override the invariant.
     ctxh = {
-        0x7CE00000: {"before": b"\x40\x00\x00\x00" + b"\x00" * 60, "after": b"\x00" * 256, "pagebase_ok": True, "zerorun": True},
-        0x7F60033E: {"before": b"\x22" * 64, "after": b"\x33" * 256, "pagebase_ok": True, "zerorun": False},
+        0x7CE00000: {"before": b"\x40\x00\x00\x00" + b"\x00" * 60, "after": b"\x00" * 256, "head": HEAD, "pagebase_ok": True, "zerorun": True},
+        0x7F60033E: {"before": b"\x22" * 64, "after": b"\x33" * 256, "head": HEAD, "pagebase_ok": True, "zerorun": False},
     }
     r40h, r60h, otherh, labelsh, _amb = classify_hits([0x7CE00000, 0x7CE0001B, 0x7F60033E, 0x7F600359], ctxh)
-    chk("HEAP satisfies nothing", r40h is None and labelsh[0x7CE00000] == "HEAP")
+    chk("run-4 live shape (malloc surroundings + head) -> PAGE",
+        r40h == 0x7CE00000 and labelsh[0x7CE00000] == "PAGE")
+    # The same surroundings without a harvested head fail closed (OTHER).
+    ctxn = dict(ctxh)
+    ctxn[0x7CE00000] = {"before": b"\x40\x00\x00\x00" + b"\x00" * 60, "after": b"\x00" * 256, "pagebase_ok": True, "zerorun": True}
+    r40n, _, _, _, _amb = classify_hits([0x7CE00000, 0x7CE0001B, 0x7F60033E, 0x7F600359], ctxn)
+    chk("no head harvest fails O1", r40n is None)
+    # A wrong PEM head (head bytes verify as another file's) fails closed.
+    ctxw = dict(ctx)
+    ctxw[0x7CE00000] = {"before": b"\x00" * 64, "after": b"\x11" * 256, "head": b"\x00" * 64, "pagebase_ok": True, "zerorun": False}
+    r40w, _, _, labels_w, _amb = classify_hits([0x7CE00000, 0x7CE0001B, 0x7F60033E, 0x7F600359], ctxw)
+    chk("wrong PEM head fails O1", r40w is None and labels_w[0x7CE00000] == "OTHER")
+    # A singleton invariant hit (no +27 continuation) is never a class.
+    r40s, _, others, labels_s, _amb = classify_hits([0x7CE00000], ctx)
+    chk("singleton invariant hit is not PAGE", r40s is None and labels_s[0x7CE00000] == "OTHER" and 0x7CE00000 in others)
+    # A non-invariant low-12 paired hit is OTHER (the OTHER class, unchanged).
+    _r2, _, _, labels_x, _amb = classify_hits([0x7CE00100, 0x7CE0011B], {
+        0x7CE00100: {"before": b"\x00" * 64, "after": b"\x11" * 256, "head": HEAD, "pagebase_ok": True, "zerorun": False},
+    })
+    chk("non-invariant pair is OTHER", _r2 is None and labels_x[0x7CE00100] == "OTHER")
     # Exactly-one: two PAGE pairs -> AMBIGUOUS (never silent-first).
     _r, _, _, _, amb2 = classify_hits(
         [0x7CE00000, 0x7CE0001B, 0x7CE01000, 0x7CE0101B],
