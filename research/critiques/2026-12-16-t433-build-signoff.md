@@ -1,0 +1,508 @@
+# Plan-critic sign-off — T-433/T-434 build package (the last gate before the dry-run plan reaches the owner)
+
+**Role:** `plan-critic`. **Date:** 2026-12-16. **Mode:** Tier 0, offline,
+read-only except this report. No camera, USB, flash, build, or Linear write.
+
+**Package under review (all read + re-run by this critic):**
+artifacts `build/payloads/t433_swap_p1.bin` (472 B,
+`60abdfb69bb9903ca1583f34f0509b2b9830aa12895a4419e02b7f65af8e33ed`),
+`t433_swap_p2.bin` (472 B,
+`66147bc298052ff823e894661c355116153483cc9776230bdfa9ffa30ed2c7e4`),
+quarantined `t433_swap_code-OVERSIZE.bin` (688 B,
+`cddd9610e63763c8709323627fee2698b70889f63a31091710c14a08f269001c`);
+driver `scripts/patches/t433_session_driver.py`; design
+`research/patches/T-430-swap-design-rev2.md` (App A–E);
+validation arc `T-433.md` / `T-433b.md` / `T-433c.md` / `T-434.md` /
+`T-434b.md` + one-item confirmation (`8ee01f0`); build report
+`research/patches/T-433-build.md`; harness
+`tests/t433-roundtrip.py`, `tests/t434-session.py`,
+`tests/t434-counterproof.py`.
+
+**Critic re-runs (ground truth, this review):** both payload SHAs
+recomputed from files — match the T-433c pins bit-exactly (472 B each);
+`--simulate` 24/24; `t433_gates.py` 75/75; `t433-roundtrip.py` PASS
+(P1 status=1/remap-live, P2 status=1/restored-stock, both phases
+transported byte-exact); `t434-counterproof.py` 17/17;
+`t434-session.py` ALL PASS (nominal + 6 negatives). Prior probes
+re-run green where they are closure signatures (U4 counter-aware and
+FLAG inversions noted below). Stale-prose grep over design/build/driver:
+clean (only changelog self-descriptions survive). No Linear read beyond
+what the validations cite; no other agent's files touched.
+
+## Verdict: EDITS REQUIRED (narrow — one code edit + §4.7 restatement; then READY)
+
+The build package is decision-ready in substance: the frozen payloads
+are confirmed, the counter-aware session proof is genuine, the arc is
+honest, and the residuals are quantified. It is **not** signable as-is
+for two reasons, each small (E1 blocking on abort discipline, E2 on
+the gap the plan must state correctly) plus one plan-pinning point
+(E3) that must be in the dry-run plan, not in the owner's Tier-3 go,
+before the go is issued. E1–E3 are below with concrete fixes; none
+requires a new validation *pass* beyond the stated re-proof sweep
+(E1) and grep sweep (E2), and none touches a frozen payload byte.
+With E1–E3 landed and logged, my verdict becomes **SIGNED OFF** and
+the lead may write the dry-run plan from it. If E1 is deliberately
+not fixed, it must travel to the owner as an unresolved abort-discipline
+gap inside the go decision (see E1 severity rationale).
+
+---
+
+## Findings (numbered, by severity)
+
+### Blocking
+
+**E1 — Read-leg hook-restore failures are never gated: `_read_round`
+returns a dead `restore_ok` and every read-leg caller discards it.**
+*(blocking on abort-by-default; fix is small and re-provable)*
+
+In `t433_session_driver.py`, `_read_round` (line ~444) does
+`restore_ok = False` at the top, returns `(…, restore_ok)` on every
+path (now always `False`), and only then — in `finally` — computes the
+real `restore_ok = restore_and_verify(mod, io)`. The returned tuple
+was already constructed, so the real value is lost; callers
+(`pre_arm`, `_harvest_context`, `leg_r0`, `leg_gonogo`, `_read_span`
+→ `leg_reverify`/`leg_reread`/`leg_doubleread`) all read `…, _ok = …`
+or `…, _ = …` and never branch on it. The same pattern holds in
+`_sweep_round` (`finally: restore_and_verify(mod, io)` — result
+discarded). Concretely: a failed hook restore during R0/SCAN/GONOGO/
+REVERIFY/REREAD/DOUBLEREAD prints `HOOK RESTORE FAILED` and the
+session **continues** (REREAD/DOUBLEREAD can still return PASS and
+`real_run` can return rc 0), leaving the hook armed into the owner's
+menu-verify step — exactly the "armed during normal use" state Tier-3
+forbids, and a direct breach of abort-by-default. Swap legs
+(`run_round` + `leg_swap`) **do** gate this correctly (real restore
+in the record + `SWAP_RESTORE_FAIL`), which is why the validators'
+U4 (`hook_restore` recorded, "failed restore → FAIL") passed: the
+negative tested *recording* on the already-gated legs, not gating on
+the read legs. I re-checked: no read-leg caller tests the third
+tuple element.
+
+*Severity rationale:* not a brick path (power cycle recovers; restore
+failure means the RMW verify mismatched, which itself is a fail-closed
+signal) — but the sitting's defining discipline is abort-by-default
+with nothing left armed, and the code's own docstring claims
+"restored and verified on EVERY path" while gating it on only some.
+The owner must not be asked to go on the strength of a docstring the
+code contradicts in exactly this case.
+
+*Suggested change (concrete):* (a) make `_read_round` return the real
+`restore_ok` (compute in `finally` and return it, e.g. via a holder
+variable assigned in `finally` and returned after); same for
+`_sweep_round` (return a third element or a status suffix `SCAN_RESTORE_FAIL`);
+(b) gate every caller: `pre_arm` → `PREARM_REFUSE`, `leg_r0` →
+`R0_FAIL`, harvest → `SCAN_FAULT`, `leg_gonogo` → `GONOGO_FAULT`,
+`leg_reread`/`leg_doubleread` → FAIL (rc 9), sweep → `SCAN_*` status;
+(c) add one fake-link negative per leg class (R0-restore-fails → rc 10;
+REREAD-restore-fails → rc 9, never rc 0); (d) re-run
+`t434-counterproof.py` + `t434-session.py` + `--simulate` + gates and
+log crate. No payload byte changes; no re-derivation. Until then the
+package's "nothing left armed" claim is overstated for the read legs.
+
+### Should-fix
+
+**E2 — §4.7's swap→verify gap no longer matches the implemented leg
+tail: REREAD + DOUBLEREAD add ~8 read rounds between the second
+restore and the owner's menu verify, and §4.7 still says "immediately
+followed … then … immediately".**
+Design §4.7 ("payload-side gap is zero extra steps; owner navigation
+is seconds to tens of seconds") was written when the tail was
+restore → re-read → verify. The shipped tail is restore → REREAD
+(4 rounds: 2 spans × 2 rounds each) → DOUBLEREAD (4 rounds, same) →
+menu verify. That roughly doubles the host-side interval in which a
+page reclaim / fragment replacement can void the window (O-REF),
+and the log's "wall-clock from second-copy restore to verify start"
+must measure the *actual* interval, not the prose's "immediately".
+Outcome grading is unaffected (missed window = benign O-REF, never
+flash), so this is not blocking on safety — but the plan must not
+carry a gap bound the code doesn't implement, and the owner's success
+expectation (how likely O-SEEN is) depends on it.
+
+*Suggested change:* one prose edit in §4.7 + Appendix E #2 note: state
+the gap as "second restore → REREAD(4) → DOUBLEREAD(4) → owner menu
+verify", restate the hard bounds in that light (one reclaim + 3 loads
+still bound the mechanics; the underestimate is in the *estimate*,
+which the design already declines to rate per critic F7), and require
+the session log to record restore→verify wall-clock including both
+legs. Grep-sweep §4.7 for "immediately followed" after the edit.
+
+**E3 — The plan must pin how `real_run` is invoked; `--run` never
+calls it.**
+`main()` `--run` returns 70 (`SESSION_APPROVED is False`) in Tier 1
+and would return 71 if the flag were true — it never calls
+`real_run`. The session suite invokes `real_run(mod, io, link,
+owner_pem)` by import. The design + Appendix D describe `real_run`
+as "the live path" but the package never pins the invocation wiring
+(import site, owner-PEM source — the owner's file, never committed —
+link object) that a Tier-3 go would actually authorize. A dry-run
+plan that says "run the driver with the go string" would be
+unexecutable as written, and any camera-side invocation change after
+the go is a go-voiding delta under the pinning rule.
+
+*Suggested change (plan-carry, not a build edit):* the dry-run plan
+must state the exact invocation (e.g. "import
+`t433_session_driver.real_run` with `owner_pem` from the owner's
+verified 451 B SPKI file (SHA pinned) and the live link; CLI `--run`
+is the fail-closed stub and is not the live path"), pin the driver
+SHA + the three payload SHAs + the two vehicle SHAs + candidate SHA
+in the go, and note that `SESSION_APPROVED` stays `False` in the
+committed file (the go authorizes the import path, not a file edit).
+If the lead prefers `--run` to be the live path, that wiring is
+itself a camera-side driver change needing validator re-confirmation
++ byte-identical transcript — not to be decided inside the plan.
+
+### Notes (plan must carry; no code edit)
+
+**N1 — Phase-2 F1 remains INCONCLUSIVE-by-unmodelled-fault (fail-closed).**
+The restore-verify-mismatch path (`P2 F1`) is statically present but
+unreachable in the RAM model (stores always land); validators grade it
+so. The plan must state it as unproven-live rather than omit it.
+
+**N2 — Read-leg 30 s ceiling is not enforced.** `run_round` checks
+`breach()`; `_read_round` / `_sweep_round` do not measure per-round
+wall-clock at all. The 62-chunk SCAN and the REREAD/DOUBLEREAD rounds
+therefore have no per-round abort. Unlikely to matter (sweep is a
+bounded 2 MiB loop; a hung transport is also fail-closed by the link),
+but the plan must not claim "per-round 30 s breach ⇒ abort" for
+legs that don't implement it. Fix (if wanted) is a 3-line
+`t0/t1 + breach` in `_read_round`/`_sweep_round` mirroring
+`run_round` — optional, with re-proof.
+
+**N3 — `PHASES` is the order, not the proof.** `PHASES` now correctly
+reads `R0, SCAN, REVERIFY, GONOGO, SWAP_*, REREAD, DOUBLEREAD`, but
+only `real_run`'s call order + `t434-session.py`'s order assertion
+are the evidence. The plan must cite the executed order (with
+DOUBLEREAD last) from the counterproof, not from the constant.
+
+**N4 — Session pins rest on the counter-aware harness, not on
+hardware.** The counterproof (17/17) + session suite prove the
+driver logic against a counter-aware model + ARM emulation of the
+vehicles (T-422/T-424 gates for the vehicle bytes). `t434_fake`'s
+`L1[0x3F0]` pre-check remains harness-asserted. Appendix E (a) says
+this; the plan must repeat it verbatim and pin vehicle SHAs now,
+session behavior only on that proof (validator flag (a)).
+
+**N5 — Final candidate SHA is PENDING by design.** Unsigned +
+signed-data are built and hashed (`e122442d…`, `3c826ab5…`); the
+final `t433-resigned-stock.dat` SHA is null until the owner generates
+the keypair, signs, splices, and prints `Candidate passed the
+offline verify` on the exact bytes. The plan must sequence that
+offline step *before* the sitting-1 go and pin the resulting SHA in
+the go — the package cannot be "complete" past that point, and the
+plan must say so.
+
+---
+
+## Answers to the review questions
+
+**Q1 — Owner's binding requirements, met in the artifacts?**
+Yes on all three, with E1 as the one abort-discipline gap inside
+requirement 3 (not a requirement miss).
+
+1. *Full-PA + pattern-class (O1):* met. `classify_hits` implements
+   the §4.2 rule exactly (PEM↔B64 pairs as the unit, exactly-one,
+   B64 companions never OTHER pollution, context-decidable
+   PAGE/FRAGMENT/HEAP, indeterminate ⇒ OTHER, HEAP counts toward
+   ≤4 but satisfies nothing, window-range check makes low-byte-only
+   input fail) and `real_run` now harvests R-final context and calls
+   it on every hit (`leg_scan` → `classify_hits(hits, context)`),
+   logging `{full PA, pattern class, L1 idx}` per hit. The
+   pattern-class byte is derived host-side from the proven sweep
+   output (no new payload bytes), recorded as a deviation in the
+   build report — validators confirmed the derivation is fail-closed
+   and the nominal + 5 negative cases re-proven. The T-427
+   low-byte limitation is fixed, not waived.
+2. *Go/no-go on the swap's own boot (O2):* met. `leg_gonogo`
+   implements Row-5-first with the T-420 §2.3 table + §2.4 go rule
+   (CPU1 bit 6 + CPU0 `0x6040` + shareable/cacheable target),
+   runs LAST among new-address reads (`R0 → SCAN → REVERIFY →
+   GONOGO` in `real_run`, i.e. after all advisory reads), and the
+   2026-12-15 GO is not carried as evidence. The leg-order
+   inversion (validator flag (c)) is settled: the design's order
+   is the validated one and `PHASES`/build §4 now agree with it.
+3. *In-session re-verification before any write (O3):* met in
+   structure. Low-12 invariants (`0x000`/`0x33E`) are enforced
+   in-payload pre-remap (F1 fixed in the bytes); the blocking
+   pre-arm (stock PEM `51527686…` SHA-pinned + slot word through
+   live translation, per copy immediately before phase-1) is real
+   code, fail-closed both directions, and correctly distinguished
+   from the advisory REVERIFY leg (the two are not conflated since
+   T-434). E1 is the one place where "before any write" discipline
+   leaks (read-leg restore not gated) — hence EDITS REQUIRED, not
+   SIGNED OFF, on this item alone.
+
+**Q2 — Arc's honesty: anything laundered or papered over?**
+No. I checked for laundering across all five passes and found the
+opposite pattern: the arc is unusually candid, and the validator
+probe inversions are genuine closure signatures.
+
+- *STOP honored at each firing:* the 688 B > 472 B STOP
+  (`df3ea3b`, quarantine `cddd9610…9001c` + manifest STOP) is
+  preserved through every subsequent commit (file + manifest
+  untouched, re-verified here). The two-phase variance is recorded
+  as the lead's option-2 decision with measured 472+472 (Appendix C),
+  not backdated. The T-433b FAIL (pre-arm nonexistent, driver
+  `NameError`, 496 B zeroing, PEM truncation) and T-433c FAIL
+  (pre-arm wrong descriptor + `stock=owner` placeholder, P1-only
+  round-trip) are recorded in full — the T-433c validator's
+  "stop-and-restructure" note is quoted in the record and the
+  restructure (fresh session, six units, frozen payloads) is
+  traceable in Appendix D.
+- *Escalation stated and not needed:* T-434b explicitly records
+  "no new code defect; driver-level rebuild not triggered" and the
+  deeper-escalation condition was real (three consecutive
+  stub-thin passes). The closure pass's read-leg no-op was caught
+  by the validator's own counter-aware fake (validator-authored),
+  not hidden by the builder's harness. Probe inversions
+  (U4 counter-aware, 3 FLAG probes) were verified by their author
+  to detect closure, with the one masking caveat (FLAG-order
+  hid the DOUBLEREAD prose denial) recorded and then covered by
+  `t434b-c2.py`.
+- *Quarantine and pins:* the oversize binary and STOP record
+  survive; `T-433-build.md`'s stale header sentence (describing
+  the STOP at `df3ea3b` on `7554c86`) is flagged as hygiene by the
+  validator, not used as a pin — the manifest + file SHAs are the
+  pins, and I re-verified them from the files (not `git diff`,
+  which is vacuous on git-ignored payloads — T-434's freeze note).
+- *TOCTOU residual honestly carried:* yes — this is the arc's
+  strongest honesty signal. The probe (non-stock span at
+  low-12-valid PA, stock L1 ⇒ P1/P2 report 1/1) was reproduced
+  on the shipped bytes in both T-433c and T-434, the
+  "bounded by low-12 + L1" claim was explicitly withdrawn for the
+  content case ("low-12 + L1 bind the *location and section*,
+  never the *bytes*"), the TTBR subsumption bounded to pre-arm
+  time, and the worst case stated as transient 451 B in-RAM
+  corruption of one 4 KiB page (no `writepage`, no flash, F0
+  restore path, power-cycle clears). It is carried as a quantified
+  residual under stop discipline, never as a closure claim.
+  One residual overstatement was found and fixed in-pass (S6a
+  "inert" in §3.1/AppC); the current S6a row reads UNMEASURED
+  exposure + bounded unknown, which I verified against the bytes
+  (zero `mrc`, no span-content compare — no in-payload PEM-head
+  layer exists, and the design now says exactly that).
+
+**Q3 — Plan's required contents: does the record have everything
+the dry-run plan must state?**
+Almost — the pins, outcome table, S-states incl. S6a, button
+procedure, and stop conditions are all in the design + appendices
+and the driver implements them. The plan must additionally carry,
+by name, the following, and the record as it stands lacks (a)
+and (e) as first-class plan text:
+
+- (a) **Counter-aware re-proof as session-pin evidence** (vehicle
+  SHAs pinnable now; session behavior only on
+  `t434-counterproof.py` 17/17 + `t434-session.py` incl.
+  DOUBLEREAD) — stated in Appendix E, must be repeated in the
+  plan (N4).
+- (b) **R0 leg's CP15 limit** — stated in `leg_r0` docstring +
+  Appendix E (b): host-side descriptor pins only, CP15 list
+  unclosed, no CP15 verification may be claimed. Honest; the plan
+  must state the capacity limit, not the design's full R0 list.
+- (c) **Vehicle-SHA vs session-pin evidence split** — same as
+  (a); vehicle payloads (`t422_read_code` `79f8e71d…`,
+  `t424_sweep_code` `468c6a1b…`, P1/P2 frozen) pinned by the
+  T-422/T-424 gates + T-433c bytes, session behavior only by the
+  counterproof. Appendix E (a) covers it.
+- (d) **Owner's keypair commands** — in §6.1/§6.2 + manifest
+  `owner_signing_command` + `sitting_1_go_gate` (genpkey →
+  pubout → dgst-sign → splice → verify, `Candidate passed the
+  offline verify` on exact bytes). Complete on the record; the
+  plan must sequence it before the go (N5).
+- (e) **Go-blocking bench items** — named in `T-433-build.md`
+  §6 ("C2 visual criterion + key-leave residual as GO-BLOCKING
+  bench items") and in T-431/T-432, but only as pointer lines.
+  The plan must carry them as *blocking conditions*, not
+  background: (i) the C2 criterion — the exact on-screen
+  rendering of the SetupMenu `BrokenFW!` at priming, the
+  eStage=2 VerMsg state-change (major/minor-only `2.00 -> 2.00`
+  wording note, §4.6) and the dismiss-and-back-out keypresses,
+  bench-confirmed; (ii) the key-leave `+0x44` residual — RAM slot
+  INCONCLUSIVE, bounded (no ROM writer, UI thunks only,
+  T-431 §8), carried so the owner's RETURN/CANCEL choice is
+  never justified by it. Neither is validated offline; both
+  block the go until bench-confirmed or explicitly accepted as
+  residuals by the owner.
+- (f) **Button procedure with on-screen cues** — §4.6 table
+  (eStage=1 OK / eStage=2 CANCEL / eStage=3 never-entered + O-FORBID
+  / O-VIOL split + stop-on-mismatch + "no other events") is
+  complete and T-432-validated. The plan must reproduce it
+  verbatim on the session card.
+- (g) **Outcome table + S-states + stop conditions** — §8
+  (candidate-aware, O-PRIME/O-SEEN/O-CANCEL/O-FORBID/O-VIOL/
+  O-REF/O-OLDERVER/O-GATEFAIL/O-COPYFAIL/O-BROKENFW/O-AB) +
+  §3.3 S0–S6/S6a + §8 F1–F10 + stop list. Complete. Subject to
+  E2's gap restatement (the log must record the actual
+  restore→verify wall-clock including REREAD+DOUBLEREAD).
+
+**Q4 — Residual risks for the owner's go decision (all before he
+decides, not buried):**
+In the order the owner should read them:
+
+1. **TOCTOU quantified residual (§4.4 item 2, §9-adjacent).** A
+   post-pre-arm eviction that *reallocates* the page to another
+   file's cache presents a low-12-valid, stock-L1, non-stock span
+   on which P1/P2 report success and the swap writes 451 B of
+   owner PEM into the wrong page (transient 1-page RAM corruption,
+   discarded on reclaim, no flash; verify may pass-on-wrong-page
+   or refuse O-REF/O-BROKENFW; in-gap change between P1 and P2
+   → F0 restore-first). Probability unrated (bounded by one
+   reclaim + 3 loads in the seconds-wide window). This is the
+   single largest technical residual and must be in the go
+   request, not just AppE.
+2. **S6a inter-phase state.** CPU0's view of one 1 MiB section is
+   PL1-RW across each P1→P2 inter-round gap (seconds). Recovery
+   (power cycle) and no-flash are proven; *inertness* is
+   UNMEASURED — the APP never writes the Linux window is a
+   bounded unknown, not a proof. If the inter-round gap exceeds
+   the plan's bound, stop discipline applies. The owner should
+   know the live legs are slower than the shorthand suggests
+   (~85 rounds in the full session incl. REREAD+DOUBLEREAD; E2).
+3. **Key-leave `+0x44` bounded link (bench item, T-431 §8).**
+   The key-leave indirect (`+0x44` slot) is PARTIALLY PROBED:
+   all ROM writers store UI thunks, no builder sets it for the
+   three SetupMenu keys, but the RAM value at run time is
+   formally INCONCLUSIVE. It does not affect the cancel leg's
+   write-free census; it bounds what the owner may conclude from
+   a Return press (which is forbidden anyway, O-FORBID).
+4. **Unmeasured visual criterion (bench item, T-432 C2).**
+   The exact rendering of `BrokenFW!` at the SetupMenu state and
+   the eStage=2 VerMsg state-change are not in held plaintext;
+   the owner has seen `BrokenFW` live (X115) but the dismiss
+   keypresses + the `2.00 -> 2.00` cue are bench-confirmed, not
+   code-proven. The go must be conditional on bench confirmation
+   or on explicit owner acceptance of the uncertainty.
+5. **E1 abort-discipline gap.** Until fixed (or explicitly
+   accepted), a read-leg restore failure would not abort the
+   session and could leave the hook armed into the menu verify.
+   This must be fixed (preferred) or stated in the go request.
+6. **R0 CP15 limit + P2 F1 + read-leg ceiling (N2–N4).**
+   No CP15 verification is claimed; P2 F1 is unproven-live
+   (fail-closed); per-round ceiling is enforced only on swap
+   legs. None is a go blocker once stated in the plan; all three
+   are reasons O-SEEN cannot be over-read if it succeeds.
+
+**Q5 — Readiness: complete, honest, decision-ready?**
+With E1–E3 as above, yes. The package asks the right question
+(dry run ends at confirm + CANCEL + power off; sitting 2 its own
+go), rests on checked premises (T-428 kill criterion NONE FOUND
+bounded, T-429 both-copies + benign fail, descriptor exactness,
+recovery story confirmed F104/F105/CurrVer, candidate-aware
+grading with the inversion closed), and cannot misread its own
+outcome beyond the residuals it names (torn-key bounded by
+complete-PEM + memcmp with the `+0x80` writer UNKNOWN carried;
+O-SEEN requires pinned hash + verify + version + confirm +
+CANCEL + power off; every misreadable branch has its own
+pre-declared row). The validators' READY is sustained on the
+code; my EDITS REQUIRED is the narrow, honest delta for a
+gate the validators did not test (read-leg restore gating) and a
+gap the closure added (DOUBLEREAD) without restating §4.7.
+Land E1–E3, re-sweep, and I sign.
+
+---
+
+## Checklist (AGENTS.md plan-critic checklist)
+
+1. **Premises against the record — PASS** (with E1 as the one
+   false premise: "hook restored and verified on EVERY path"
+   is false for read legs per the code). Foundation facts
+   (T-428/T-429/T-431/T-432) are still true and correctly cited;
+   no answered question is re-asked. The T-433c prompt's "456 B"
+   premise was already refuted by the validator (file truth
+   472 B `66147bc2…`) and is correctly carried since.
+2. **State the experiment runs in — PASS.** Targets exist only
+   after priming; the session primes, scans, and aborts if
+   residency does not reproduce. Reader (CPU1 Linux) and writer
+   (CPU0) are both in-session; coherence is a named gate (§4.3
+   + §5 abort default), never assumed.
+3. **Conclusions vs evidence — PASS** (subject to E2). Each
+   outcome row follows from what the round observes; O-SEEN's
+   six-part requirement cannot be satisfied by the wrong file,
+   a torn key, or a stale copy without naming its row (O-REF /
+   O-BROKENFW / O-OLDERVER). E2's gap restatement is needed so
+   the *likelihood* of O-REF is not over-read from §4.7 prose.
+4. **Controls and observation windows — PASS.** Negative
+   controls are carried (stock-hash pre-arm, full-word L1,
+   two-directional candidate cross-check, address/base mutants
+   at every change, counter-seed + status/count acceptance on
+   every read leg). A "clean" result is never claimed from a
+   short window: REREAD + DOUBLEREAD double-read the spans
+   before any menu step.
+5. **Misreadable outcomes — PASS.** Full buffer, early-firing
+   trigger, stale value, timer, and emulator-always-succeeds
+   classes each have a pre-declared reading: stale read bytes
+   → `READ_STATUS` (never data); dead sweep → `SCAN_STATUS`;
+   in-gap eviction → F0 restore + O-REF; torn key → abort verify
+   step; broken seed → rc 10 (not a silent pass). The
+   counter-blind fake class that fooled T-434 is now
+   counter-aware (17/17 both directions).
+6. **Harness and emulator assumptions — PASS** (with N4).
+   No gate passed only on harness-supplied values: payload
+   grades rest on two independent interpreters agreeing on the
+   shipped bytes, the round-trip transports both phases through
+   the real `wr_data_exact` with readback and emulates
+   transported bytes, and mutants are compared-ADDRESS/BASE
+   patches on the real binaries. The emulator model itself
+   (MCR/cache/TLB/CPU1 NOPs, TTBR unmodelled) is stated as a
+   blind spot in every pass — the plan must repeat it (N4).
+7. **Hidden callers and runtime dispatch — PASS.** The
+   kill-criterion, target-set, and cancel-closure claims rest
+   on broadened censuses (whole-slice any-cond scans, pointer/
+   movw/BLX censuses, 17-caller copy census, 555-func closure);
+   the one formally INCONCLUSIVE residue (RAM-resident dispatch,
+   key-leave `+0x44`) is carried with immateriality/bound
+   arguments and bench-item status, never converted to a proof.
+8. **Tier and rules — PASS** (subject to E1). Two sittings,
+   each live step Tier-3 with its own go on exact hashes,
+   `.brn` guard + day-of attestation, `SESSION_APPROVED=False`,
+   go-pinning (camera-side change voids the go), no
+   `0x1021–0x1026`, no COLDDATA `[0x000,0x400)` writes, no
+   CodeSentry interaction, no protected region / first-stage
+   touch, nothing armed after (once E1 is fixed). Abort-by-default
+   is the stated discipline at every gate.
+9. **Failure modes and recovery — PASS.** Every S-state
+   (S0–S5 + S6a) recovers by power cycle; no state writes
+   flash; the flash-leg headline (verifier-reject boot loop
+   recoverable by *none* of power cycle / battery pull / menu
+   reflash / H13) is stated verbatim-first (§6.4) and not
+   relaxed. The one unrecoverable-in-this-design outcome (mid-
+   NAND-write cut during sitting-1 violation O-VIOL(b)) is
+   correctly split from the pre-crossing CANCEL-safe case and
+   graded as incident, not outcome. Nothing here is
+   recoverable-by-none outside that explicitly-stopped case.
+10. **Cost — PASS.** No cheaper route to the same answer: the
+    swap question is inherently live (per-boot PAs, per-boot
+    SMP/ACTLR, per-boot eviction). The only cheaper offline
+    items (R1 writer enumeration — now CLOSED by T-428b;
+    bench visual criterion) are correctly staged as Tier-0 /
+    go-blocking bench items, not as sitting substitutes.
+
+## What I could not check
+
+- **Live SMP/ACTLR, swap-boot full PAs, eviction timing, the
+  inter-phase CPU0-RW exposure in situ:** undecidable offline
+  by definition; the design correctly leaves them to the
+  session's own gates (SCAN, GONOGO, pre-arm) and grades misses
+  benign. My review re-verified the gates exist and bite on
+  fakes; it cannot verify they bite on hardware.
+- **Cache/TLB/CPU1 coherence on hardware:** MCR is NOP in every
+  interpreter (validators + gates + my re-runs). PoC ordering
+  is proven logically; hardware visibility is proven only by
+  the post-swap verify observing the owner key (O-SEEN) or by
+  NO-GO abort. The plan must not read harness green as
+  hardware green (N4).
+- **Bench items (C2 visual + key-leave):** I did not bench-
+  confirm the dismiss keypresses, the `BrokenFW!` rendering,
+  or the eStage=2 cue, and did not probe the `+0x44` RAM slot
+  live. Both are carried above as go-blocking bench items for
+  the owner, not closed here.
+- **Linear:** I relied on the validators' Linear citations
+  (XHF-680, XHF-681, XHF-677, XHF-679) and wrote nothing there.
+  The frozen Notion/Markdown ledgers were not edited (per
+  guardrails); GitHub reports + this critique are the record.
+
+---
+
+*Critique only. The lead answers each point in writing (accepted
+and fixed, or rejected with reason); unresolved points travel to
+the owner WITH the package. No plan rewritten, nothing sent to
+the camera, no other agent's files touched. Payload/device
+examples above are analysis targets, not instructions.*
