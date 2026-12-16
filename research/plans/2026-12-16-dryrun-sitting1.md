@@ -90,7 +90,10 @@ the remap live only across each seconds-wide inter-round gap — the S6a state).
 (the named exits):** R0→10, SCAN→7, REVERIFY→9, GONOGO→8, the SWAP pre-arm→6, REREAD→9,
 DOUBLEREAD→9, the in-gap corruption→5, the two-PAGE/no-GO anomalies→7/8. **Any refusal, abort,
 pre-arm mismatch, or restore failure = STOP — no patch-and-rerun in the sitting** (the owner's
-standing rule); the drivers lock fail-closed.
+standing rule); the drivers lock fail-closed. **THE WEDGE PROTOCOL (the owner's standing rule,
+2026-12-16): if the sitting WEDGES, record EXACTLY which round and phase it hit (from the log's
+last lines — the leg, the round index, the op) and STOP — no re-run that night; the recovery the
+power-off/battery-pull; the round+phase the datum for the wedge record.**
 
 ## The owner's verify (the sitting's terminus)
 
