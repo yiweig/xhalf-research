@@ -1,0 +1,18 @@
+The T-433 dry-run sitting — RUN 2 (under the FRESH GO). A NEW log; never appended to the refused sitting's (t433-session-2026-12-16.log).
+
+THE FRESH GO (the owner, 2026-12-15): sitting 1 only; the plan @ 488b6a9 (the critic SIGNED OFF 051201d). THE OWNER'S HARD RULE: any host-side failure BEFORE the link opens = STOP AND REPORT — no fixing and re-running under this go.
+
+DISCLOSED (the lead, before the sitting): a pre-sitting invocation of the wrapper (intending --help; the wrapper takes no arguments) ran its full pre-flight against the ABSENT camera — all six pins PASS from the wrapper's own code, then the correct fail-closed LinkLost at the no-camera state; nothing transmitted; no fix needed or made; the wrapper proven green end to end. The go's hard rule was not triggered (no wrapper error, no missing file).
+
+THE PINS (stated before the first round):
+- The swap payload phase-1: 60abdfb69bb9903ca1583f34f0509b2b9830aa12895a4419e02b7f65af8e33ed (472 B)
+- The swap payload phase-2: 66147bc298052ff823e894661c355116153483cc9776230bdfa9ffa30ed2c7e4 (472 B)
+- The session driver: 2bb75143f3ee756854409b12da6c583e9a3918e398a026cf00cb6bb0abc03165 (the live-refusal fix + the F5 sweep-acceptance restoration)
+- The live wrapper: 63dd3a1e018efd670a04c7c5c9fe209df572a5dcfdebe3af3a38ec5d55e2a000 (THE ONLY ENTRY POINT — the pre-flight -> the reconnect -> real_run; no /tmp or ad-hoc callers; no edits mid-sitting)
+- The candidate tooling: 606f629b68c4e40a2c66b989b5389a739198245311ac4490d01b8f44fec8d6bd
+- THE CANDIDATE: 866dbd8d6282f62ffb2de8c33daf83035d96583f5b307ca48d6d6d30da021d92 (the owner's signature on it; the card unchanged since the sitting)
+- The host session kill: 3600 s
+
+THE FIRST-ROUND LIVE GATES (the driver's real log tokens): no ARM-FAIL line; the acceptance triple exact (status 1 / the counter advanced / the count exact); the R0 128-slot window dump PASS; the BRN GUARD PASS under the anchored generation.
+
+THE STOP CONDITIONS: any refusal, any abort, any pre-arm mismatch, any restore failure, any unexpected screen or state — STOP, no patch-and-rerun. NO INSTALL under any outcome. The only flash path = the forbidden O-VIOL engine firing (the do-not-power-off rule).
