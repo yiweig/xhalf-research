@@ -31,7 +31,9 @@ P2_SHA = "66147bc298052ff823e894661c355116153483cc9776230bdfa9ffa30ed2c7e4"
 def main():
     ram = {}
     F.plant_l1(ram)
+    F.plant_slot(ram)
     link, codes = F.make_link(ram)
+    mod, io, guarded_at, chosen = F.bootstrap(link)
     assert D._sha(codes["p1"]) == P1_SHA and D._sha(codes["p2"]) == P2_SHA, \
         "frozen payload bytes drifted (fail-closed)"
     assert len(codes["p1"]) == 472 and len(codes["p2"]) == 472, "frozen phase sizes drifted"
@@ -42,7 +44,7 @@ def main():
 
     # PHASE-1 through run_round: transport (wr_data_exact + readback)
     # + driver counter seed + emulation of the transported image.
-    rec1, _ = D.run_round(link, F.FakeIO(), F.FakeMod(), 0, codes["p1"], pa, pem)
+    rec1, _ = D.run_round(link, io, mod, guarded_at, chosen, codes["p1"], pa, pem)
     assert rec1["status"] == "OK", f"P1 round failed: {rec1}"
     assert F.rd_bytes(ram, 0x40E4EF10, 472) == codes["p1"], \
         "P1 transported window != file bytes (transport broke)"
@@ -54,7 +56,7 @@ def main():
     # PHASE-2 through run_round: P2 is transported through the same
     # wr_data_exact path (not loaded from file into RAM); run_round
     # reseeds the counter itself; the transported P2 bytes execute.
-    rec2, _ = D.run_round(link, F.FakeIO(), F.FakeMod(), 0, codes["p2"], pa, pem)
+    rec2, _ = D.run_round(link, io, mod, guarded_at, chosen, codes["p2"], pa, pem)
     assert rec2["status"] == "OK", f"P2 round failed: {rec2}"
     assert F.rd_bytes(ram, 0x40E4EF10, 472) == codes["p2"], \
         "P2 transported window != file bytes (P2 never transported)"
@@ -63,7 +65,7 @@ def main():
     assert st2 == 1, f"P2 status {st2:#x} != 1 (P2 restore failed)"
     assert slot == stock_slot, f"slot {slot:#x} != stock {stock_slot:#x}"
     assert F.rd_bytes(ram, pa, 451) == pem, "span != PEM"
-    assert link.triggers == 2, f"expected 2 triggers, got {link.triggers}"
+    assert link.pops >= 2, f"expected pops >= 2, got {link.pops}"
     # Each round's counter seed went through the driver path (a write
     # to the +0x20 seed block per round — the test never reseeds RAM).
     seeds = [e for e in link.log if e[0] == "write" and e[1] == D.OUT_OFF + 0x20]

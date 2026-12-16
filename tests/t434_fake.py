@@ -1,38 +1,28 @@
 #!/usr/bin/env python3
-"""T-434 fake-link harness (offline; no hardware).
+"""T-434 fake-link harness (offline; no hardware) — POP-based model.
 
-One shared RAM byte dict backs both the driver's link (word-addressed,
-offset = VA - REC_BASE) and the payload emulation. The fake trigger
-dispatches on the *transported* window image:
+The live vehicle fires through `io.cmd_data(0x1008, [chosen])` after
+the driver's `arm()` hook-slot write — there is no `trigger` API
+(the T-433 live-smoke divergence: the driver had a hasattr no-op
+there and the payload never ran). This harness mirrors the shipped
+vehicle contract exactly:
 
-  * swap phase images (p1/p2) -> ARM emulation of the transported
-    bytes read back from RAM (the validator's transfer gate: no file
-    re-injection ever touches the emulated bytes),
-  * read vehicle image        -> contract model of the proven T-422
-    vehicle: walk the driver's table from RAM, check each entry's
-    live L1 word against the table descriptor, copy entries
-    consecutively to OUT+0x40 (its ARM execution is established by
-    the T-422/T-424 gates; this models its observable contract),
-  * sweep vehicle image       -> contract model of the proven T-424
-    vehicle: exact-pattern scan of the sparse planted world for the
-    three pinned patterns, PAs to OUT+0x40, count at OUT+0x28,
-    status 1 at OUT+0x24,
-  * anything else             -> RuntimeError (fail-closed test).
+  * `FakeLink` — the raw REC-window word map (offsets from REC_BASE)
+    shared RAM; `read16`/`write16` in Link shapes.
+  * `FakeIO` — the _ZpLinkIO-shaped IO: `read16`/`write16` in the
+    io shapes (4-word blk), `generation()`, and `cmd_data`:
+      0x1007 → a handle blob (`FakeMod._go_parse_handles` decodes),
+      0x1008 → the pop: dispatch on the hook slot's current word0
+        (MERGED_GADGET → no-op; CODE_VA → run the transported image
+        from RAM; anything else (baseline ZP_WORKER, un-armed) → the
+        JPG discovery reply, fileType 0x3801).
+  * `FakeMod` — `brn_guard` (True), `_go_parse_handles` (scripted
+    handle), `_zp_restore(io, emit)` returning (ok, back) with the
+    real read→write-back→verify semantics.
 
-The hook always restores (FakeMod). `on_trigger` callbacks fire after
-each trigger so a test can emulate inter-round state (e.g. a Linux
-eviction in the phase-1->phase-2 gap).
-
-The read/sweep contract models MIRROR the shipped vehicles' guards
-(T-434): with vehicle="aware" (the default) the model enters ONLY
-if the counter at OUT+0x20 is exactly COUNTER_SEED, and then
-advances it to COUNTER_SEED+1, writes status 1 at OUT+0x24 and the
-byte count at OUT+0x28 — exactly the bytes' behavior (validator-
-proven). With vehicle="dead" the model never acts (stale status/
-counter/data remain), standing in for the unseeded live no-op: the
-driver must refuse there. A driver that skips seeding or the status
-check fails against the aware fake and passes vacuously against a
-counter-blind one — which is why the proof is two-way.
+`vehicle="aware"` (default): the read/sweep contract models also
+enforce the shipped guard (enter only on counter == SEED, else no-op).
+`vehicle="dead"`: the contract models never enter.
 
   python3 tests/t434_fake.py   # self-check (transport + one swap pair)
 """
@@ -43,6 +33,14 @@ sys.path.insert(0, os.path.join(REPO, "scripts", "patches"))
 
 import capstone
 import t433_session_driver as D
+
+CODE_VA = 0x40E4EF10
+MERGED_GADGET = 0x40002740
+ZP_WORKER = 0x4005B8C4
+ZP_HOOK_OFF = 0x124A
+JPG_FILETYPE = 0x3801
+OK = 0x2001
+GEN = 7
 
 
 def rd32_of(ram, a):
@@ -67,12 +65,176 @@ class FakeMod:
     def brn_guard(self, io, print_fn=print):
         return True
 
-    def _zp_restore(self, io):
-        return 1
+    def _go_parse_handles(self, data):
+        return ([0x3801], "fake")
+
+    def _zp_restore(self, io, emit=print):
+        code, blk = io.read16(ZP_HOOK_OFF)
+        if code != OK or blk is None or len(blk) != 4:
+            return False, None
+        words = [ZP_WORKER, 0, 0, int(blk[3]) & 0xFFFFFFFF]
+        code, _ = io.write16(ZP_HOOK_OFF, words)
+        code2, back = io.read16(ZP_HOOK_OFF)
+        ok = (code == OK and code2 == OK and back is not None
+              and list(back) == words)
+        return ok, (tuple(back) if back is not None else None)
 
 
 class FakeIO:
-    pass
+    """The _ZpLinkIO-shaped IO over the fake link."""
+
+    def __init__(self, link=None):
+        # link=None is accepted for construction compatibility; the
+        # live modes need the link before any call. (Sessions pass the
+        # link explicitly: F.FakeIO(link).)
+        self._link = link
+
+    def generation(self):
+        return GEN
+
+    def read16(self, off):
+        code_, params = self._link.read16(off)
+        return code_, [int(w) & 0xFFFFFFFF for w in params[1:5]]
+
+    def write16(self, off, words):
+        assert (off == ZP_HOOK_OFF
+                or 0x9FE <= off < 0x9FE + 0x600
+                or 0xBFE <= off < 0xBFE + 64 * 16), f"fake io write window {off:#x}"
+        return self._link.write16(off, list(words))
+
+    def cmd_data(self, op, params, byte_cap=None):
+        # The driver pops (0x1008) after each 0x1007 discovery call.
+        if op == 0x1007:
+            return (OK, None, struct.pack("<4I", 1, 0x3801, 0, 0))
+        if op == 0x1008:
+            self._link.pop()
+            # Post-pop reply; the payload's verdict is its OUT block.
+            return (OK, None, b"\0" * 4 + struct.pack("<H", JPG_FILETYPE))
+        raise RuntimeError(f"fake io refuses op {op:#x}")
+
+
+class FakeLink:
+    """Word-addressed fake link over shared RAM. Events are logged."""
+
+    def __init__(self, ram, read_code, sweep_code, p1, p2, vehicle="aware"):
+        self.ram = ram
+        self.log = []
+        self.on_popup = []
+        self.triggers = 0
+        self.pops = 0
+        self.vehicle = vehicle
+        self._read_code = read_code
+        self._sweep_code = sweep_code
+        self._p1, self._p2 = p1, p2
+
+    def write16(self, off, words):
+        assert len(words) == 4, f"contract: write16 is exactly 4 words (got {len(words)})"
+        va = D.REC_BASE + off
+        for k, w in enumerate(words):
+            wr32_of(self.ram, va + 4 * k, w)
+        self.log.append(("write", off, tuple(words)))
+        return (0x2001, [])
+
+    def read16(self, off):
+        va = D.REC_BASE + off
+        words = tuple(rd32_of(self.ram, va + 4 * k) for k in range(4))
+        return (0x2001, (0,) + words)
+
+    def pop(self):
+        """The armed pop: execute the window image the slot points at.
+        MERGED_GADGET → the merged-gadget phase does nothing in the
+        fake world (the driver rewrites OUT-window material after it);
+        baseline or anything else → no execution (discovery replies
+        are served by FakeIO.cmd_data)."""
+        self.pops += 1
+        slot0 = rd32_of(self.ram, D.REC_BASE + ZP_HOOK_OFF)
+        img = rd_bytes(self.ram, 0x40E4EF10, 512)
+        if img[:len(self._p1)] == self._p1 or img[:len(self._p2)] == self._p2:
+            code = self._p1 if img[:len(self._p1)] == self._p1 else self._p2
+            arm_run(code, self.ram)
+        elif img[:len(self._read_code)] == self._read_code:
+            self._read_model()
+        elif img[:len(self._sweep_code)] == self._sweep_code:
+            self._sweep_model()
+        for cb in self.on_popup:
+            cb(self, self.pops)
+
+    def _read_model(self):
+        # Table at READ_TABLE_VA: hdr(3 words: magic, n, total) then
+        # n*(va,len,desc). The payload checks L1[0x3F0]==0x3F006401
+        # and per-entry live L1 word == desc, then copies to OUT+0x40.
+        # The shipped guard: on an unseeded counter it never enters —
+        # status/counter/data stay as they were (the stale no-op); on
+        # a refused table it writes 0xE0. Mirrored exactly, so an
+        # unseeded driver is caught by the status acceptance.
+        SEED = 0x5A5A0000
+        if self.vehicle == "dead":
+            return
+        if rd32_of(self.ram, 0x40E4EB20) != SEED:
+            return
+        t = D.READ_TABLE_VA
+        if rd32_of(self.ram, t) != 0x52475431:
+            wr32_of(self.ram, 0x40E4EB24, 0xE0)
+            return
+        n = rd32_of(self.ram, t + 4)
+        assert 0 <= n <= 8
+        if rd32_of(self.ram, 0x3F004FC0) != 0x3F006401:
+            wr32_of(self.ram, 0x40E4EB24, 0xE0)
+            return
+        out = 0x40E4EB40
+        total = 0
+        for i in range(n):
+            e = t + 12 + 12 * i
+            va, ln, desc = rd32_of(self.ram, e), rd32_of(self.ram, e + 4), rd32_of(self.ram, e + 8)
+            if va == 0:
+                break
+            live = rd32_of(self.ram, 0x3F004000 + 4 * ((va >> 20) & 0xFFF))
+            if live != desc:
+                wr32_of(self.ram, 0x40E4EB24, 0xE0)
+                return
+            wr_bytes(self.ram, out, rd_bytes(self.ram, va, ln))
+            out += ln
+            total += ln
+        wr32_of(self.ram, 0x40E4EB20, SEED + 1)
+        wr32_of(self.ram, 0x40E4EB28, total)
+        wr32_of(self.ram, 0x40E4EB24, 1)
+
+    def _sweep_model(self):
+        # Sweep contract: header at HDR_VA (magic 0x31505753, base,
+        # chunk); status at OUT+0x24, count OUT+0x28, PAs at
+        # OUT+0x40+4i. Scan the sparse planted world for the three
+        # pinned patterns inside [base, base+chunk).
+        SEED = 0x5A5A0000
+        if self.vehicle == "dead":
+            return
+        if rd32_of(self.ram, 0x40E4EB20) != SEED:
+            return
+        hdr = 0x40E4EAC8
+        if rd32_of(self.ram, hdr) != 0x31505753:
+            wr32_of(self.ram, 0x40E4EB24, 0xE1)
+            return
+        base, chunk = rd32_of(self.ram, hdr + 4), rd32_of(self.ram, hdr + 8)
+        end = base + chunk
+        hits = []
+        addrs = sorted(k for k in self.ram if base <= k < end)
+        # Group contiguous planted bytes into regions and search them.
+        regions = []
+        for a in addrs:
+            if regions and a == regions[-1][0] + len(regions[-1][1]):
+                regions[-1][1] += bytes([self.ram[a]])
+            else:
+                regions.append([a, bytes([self.ram[a]])])
+        for start, buf in regions:
+            for pat in (PEM_PAT, DER_PAT, B64_PAT):
+                i = buf.find(pat)
+                while i != -1:
+                    hits.append(start + i)
+                    i = buf.find(pat, i + 1)
+        hits.sort()
+        for i, h in enumerate(hits):
+            wr32_of(self.ram, 0x40E4EB40 + 4 * i, h)
+        wr32_of(self.ram, 0x40E4EB28, len(hits))
+        wr32_of(self.ram, 0x40E4EB24, 1)
 
 
 def arm_run(code, ram, maxsteps=200000):
@@ -247,124 +409,21 @@ DER_PAT = bytes([0x30, 0x82, 0x01, 0x22, 0x30, 0x0D, 0x06, 0x09, 0x2A,
 B64_PAT = b"MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A"
 
 
-class FakeLink:
-    """Word-addressed fake link over shared RAM. Events are logged."""
+def plant_slot(ram):
+    """The pristine baseline the first arm() expects: word0=k1 worker,
+    dword1/dword2 zero (dword3 = surviving tail, free)."""
+    wr32_of(ram, D.REC_BASE + ZP_HOOK_OFF, ZP_WORKER)
 
-    def __init__(self, ram, read_code, sweep_code, p1, p2, vehicle="aware"):
-        self.ram = ram
-        self.log = []
-        self.on_trigger = []
-        self.triggers = 0
-        self.vehicle = vehicle
-        self._read_code = read_code
-        self._sweep_code = sweep_code
-        self._p1, self._p2 = p1, p2
 
-    def write16(self, off, words):
-        assert len(words) == 4, f"contract: write16 is exactly 4 words (got {len(words)})"
-        va = D.REC_BASE + off
-        for k, w in enumerate(words):
-            wr32_of(self.ram, va + 4 * k, w)
-        self.log.append(("write", off, tuple(words)))
-        return (0x2001, [])
-
-    def read16(self, off):
-        va = D.REC_BASE + off
-        words = tuple(rd32_of(self.ram, va + 4 * k) for k in range(4))
-        return (0x2001, (0,) + words)
-
-    def trigger(self):
-        self.triggers += 1
-        img = rd_bytes(self.ram, 0x40E4EF10, 512)
-        if img[:len(self._p1)] == self._p1 or img[:len(self._p2)] == self._p2:
-            # Swap phase: emulate the TRANSPORTED bytes from RAM.
-            code = self._p1 if img[:len(self._p1)] == self._p1 else self._p2
-            arm_run(code, self.ram)
-        elif img[:len(self._read_code)] == self._read_code:
-            self._read_model()
-        elif img[:len(self._sweep_code)] == self._sweep_code:
-            self._sweep_model()
-        else:
-            raise RuntimeError("unknown window image (fail-closed test)")
-        for cb in self.on_trigger:
-            cb(self, self.triggers)
-
-    def _read_model(self):
-        # Table at READ_TABLE_VA: hdr(3 words: magic, n, total) then
-        # n*(va,len,desc). The payload checks L1[0x3F0]==0x3F006401
-        # and per-entry live L1 word == desc, then copies to OUT+0x40.
-        # The shipped guard: on an unseeded counter it never enters —
-        # status/counter/data stay as they were (the stale no-op); on
-        # a refused table it writes 0xE0. Mirrored exactly, so an
-        # unseeded driver is caught by the status acceptance.
-        SEED = 0x5A5A0000
-        if self.vehicle == "dead":
-            return
-        if rd32_of(self.ram, 0x40E4EB20) != SEED:
-            return
-        t = D.READ_TABLE_VA
-        if rd32_of(self.ram, t) != 0x52475431:
-            wr32_of(self.ram, 0x40E4EB24, 0xE0)
-            return
-        n = rd32_of(self.ram, t + 4)
-        assert 0 <= n <= 8
-        if rd32_of(self.ram, 0x3F004FC0) != 0x3F006401:
-            wr32_of(self.ram, 0x40E4EB24, 0xE0)
-            return
-        out = 0x40E4EB40
-        total = 0
-        for i in range(n):
-            e = t + 12 + 12 * i
-            va, ln, desc = rd32_of(self.ram, e), rd32_of(self.ram, e + 4), rd32_of(self.ram, e + 8)
-            if va == 0:
-                break
-            live = rd32_of(self.ram, 0x3F004000 + 4 * ((va >> 20) & 0xFFF))
-            if live != desc:
-                wr32_of(self.ram, 0x40E4EB24, 0xE0)
-                return
-            wr_bytes(self.ram, out, rd_bytes(self.ram, va, ln))
-            out += ln
-            total += ln
-        wr32_of(self.ram, 0x40E4EB20, SEED + 1)
-        wr32_of(self.ram, 0x40E4EB28, total)
-        wr32_of(self.ram, 0x40E4EB24, 1)
-
-    def _sweep_model(self):
-        # Sweep contract: header at HDR_VA (magic 0x31505753, base,
-        # chunk); status at OUT+0x24, count OUT+0x28, PAs at
-        # OUT+0x40+4i. Scan the sparse planted world for the three
-        # pinned patterns inside [base, base+chunk).
-        SEED = 0x5A5A0000
-        if self.vehicle == "dead":
-            return
-        if rd32_of(self.ram, 0x40E4EB20) != SEED:
-            return
-        hdr = 0x40E4EAC8
-        if rd32_of(self.ram, hdr) != 0x31505753:
-            wr32_of(self.ram, 0x40E4EB24, 0xE1)
-            return
-        base, chunk = rd32_of(self.ram, hdr + 4), rd32_of(self.ram, hdr + 8)
-        end = base + chunk
-        hits = []
-        addrs = sorted(k for k in self.ram if base <= k < end)
-        # Group contiguous planted bytes into regions and search them.
-        regions = []
-        for a in addrs:
-            if regions and a == regions[-1][0] + len(regions[-1][1]):
-                regions[-1][1] += bytes([self.ram[a]])
-            else:
-                regions.append([a, bytes([self.ram[a]])])
-        for start, buf in regions:
-            for pat in (PEM_PAT, DER_PAT, B64_PAT):
-                i = buf.find(pat)
-                while i != -1:
-                    hits.append(start + i)
-                    i = buf.find(pat, i + 1)
-        hits.sort()
-        for i, h in enumerate(hits):
-            wr32_of(self.ram, 0x40E4EB40 + 4 * i, h)
-        wr32_of(self.ram, 0x40E4EB28, len(hits))
-        wr32_of(self.ram, 0x40E4EB24, 1)
+def bootstrap(link):
+    """Session bootstrap mirroring real_run: (mod, io, guarded_at,
+    chosen) with a generation-anchored guarded_at and a JPG handle."""
+    io = FakeIO(link)
+    mod = FakeMod()
+    guarded_at = [io.generation()]
+    chosen = D.jpg_handle(mod, io)
+    assert chosen is not None, "jpg_handle failed on the fake"
+    return mod, io, guarded_at, chosen
 
 
 def make_link(ram, vehicle="aware"):
@@ -372,8 +431,8 @@ def make_link(ram, vehicle="aware"):
     sweep_code = open(os.path.join(REPO, "build", "payloads", "t424_sweep_code.bin"), "rb").read()
     p1 = open(os.path.join(REPO, "build", "payloads", "t433_swap_p1.bin"), "rb").read()
     p2 = open(os.path.join(REPO, "build", "payloads", "t433_swap_p2.bin"), "rb").read()
-    return FakeLink(ram, read_code, sweep_code, p1, p2, vehicle=vehicle), dict(
-        read_code=read_code, sweep_code=sweep_code, p1=p1, p2=p2)
+    link = FakeLink(ram, read_code, sweep_code, p1, p2, vehicle=vehicle)
+    return link, dict(read_code=read_code, sweep_code=sweep_code, p1=p1, p2=p2)
 
 
 def plant_l1(ram):
@@ -385,6 +444,11 @@ def plant_l1(ram):
         wr32_of(ram, 0x3F004000 + 4 * int(hx, 16), int(w))
 
 
+def plant_hook(ram):
+    """The pristine hook baseline: [ZP_WORKER, 0, 0, 0]."""
+    wr32_of(ram, D.REC_BASE + ZP_HOOK_OFF, ZP_WORKER)
+
+
 def plant(ram, va, data):
     wr_bytes(ram, va, data)
 
@@ -392,13 +456,15 @@ def plant(ram, va, data):
 def self_check():
     ram = {}
     plant_l1(ram)
+    plant_slot(ram)
     link, codes = make_link(ram)
+    mod, io, guarded_at, chosen = bootstrap(link)
     pa = 0x7CE00000
     pem = bytes((i * 11 + 7) & 0xFF for i in range(451))
-    rec, cap = D.run_round(link, FakeIO(), FakeMod(), 0, codes["p1"], pa, pem, print)
-    assert rd32_of(ram, 0x40E4EB24) == 1, f"P1 status {rd32_of(ram, 0x40E4EB24):#x}"
-    rec2, cap2 = D.run_round(link, FakeIO(), FakeMod(), 0, codes["p2"], pa, pem, print)
-    assert rd32_of(ram, 0x40E4EB24) == 1, f"P2 status {rd32_of(ram, 0x40E4EB24):#x}"
+    rec, cap = D.run_round(link, io, mod, guarded_at, chosen, codes["p1"], pa, pem, print)
+    assert rec["status"] == "OK" and rec["payload_status"] == 1, rec
+    rec2, cap2 = D.run_round(link, io, mod, guarded_at, chosen, codes["p2"], pa, pem, print)
+    assert rec2["status"] == "OK" and rec2["payload_status"] == 1, rec2
     slot = rd32_of(ram, 0x3F004000 + 4 * ((pa >> 20) & 0xFFF))
     assert slot == D.l1_word_for(pa), f"slot {slot:#x}"
     assert rd_bytes(ram, pa, 451) == pem, "span != PEM"

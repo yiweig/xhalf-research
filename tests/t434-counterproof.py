@@ -49,6 +49,7 @@ def build_world(ram):
     m = importlib.util.module_from_spec(s)
     # Build the world without running its __main__ assertions.
     F.plant_l1(ram)
+    F.plant_slot(ram)
     F.plant(ram, R40 - 64, b"\x00" * 64)
     F.plant(ram, R40, STOCK)
     F.plant(ram, R40 + 451, b"\x11" * 256)
@@ -87,31 +88,36 @@ def main():
         ram = {}
         build_world(ram)
         link, _ = F.make_link(ram, vehicle=v)
-        return D.leg_r0(F.FakeMod(), F.FakeIO(), link, quiet)["status"]
+        mod, io, ga, ch = F.bootstrap(link)
+        return D.leg_r0(mod, io, link, ga, ch, quiet)["status"]
 
     def leg_scan(v):
         ram = {}
         build_world(ram)
         link, _ = F.make_link(ram, vehicle=v)
-        return D.leg_scan(F.FakeMod(), F.FakeIO(), link, quiet)["status"]
+        mod, io, ga, ch = F.bootstrap(link)
+        return D.leg_scan(mod, io, link, ga, ch, quiet)["status"]
 
     def leg_reverify(v):
         ram = {}
         build_world(ram)
         link, _ = F.make_link(ram, vehicle=v)
-        return D.leg_reverify(F.FakeMod(), F.FakeIO(), link, (R40, R60), STOCK, quiet)["status"]
+        mod, io, ga, ch = F.bootstrap(link)
+        return D.leg_reverify(mod, io, link, ga, ch, (R40, R60), STOCK, quiet)["status"]
 
     def leg_gonogo(v):
         ram = {}
         build_world(ram)
         link, _ = F.make_link(ram, vehicle=v)
-        return D.leg_gonogo(F.FakeMod(), F.FakeIO(), link, (R40, R60), quiet)["status"]
+        mod, io, ga, ch = F.bootstrap(link)
+        return D.leg_gonogo(mod, io, link, ga, ch, (R40, R60), quiet)["status"]
 
     def leg_prearm(v):
         ram = {}
         build_world(ram)
         link, _ = F.make_link(ram, vehicle=v)
-        return D.pre_arm(F.FakeMod(), F.FakeIO(), link, 0, R40, STOCK, quiet)["status"]
+        mod, io, ga, ch = F.bootstrap(link)
+        return D.pre_arm(mod, io, link, ga, ch, R40, STOCK, quiet)["status"]
 
     def leg_reread(v):
         ram = {}
@@ -119,7 +125,8 @@ def main():
         F.plant(ram, R40, OWNER)
         F.plant(ram, R60, OWNER)
         link, _ = F.make_link(ram, vehicle=v)
-        return D.leg_reread(F.FakeMod(), F.FakeIO(), link, (R40, R60), OWNER, quiet)["status"]
+        mod, io, ga, ch = F.bootstrap(link)
+        return D.leg_reread(mod, io, link, ga, ch, (R40, R60), OWNER, quiet)["status"]
 
     legs = [
         ("R0", leg_r0, "R0_PASS", "R0_FAIL"),
@@ -135,8 +142,9 @@ def main():
         F.plant(ram, R40, OWNER)
         F.plant(ram, R60, OWNER)
         link, _ = F.make_link(ram, vehicle=v)
+        mod, io, ga, ch = F.bootstrap(link)
         rr = {"status": "REREAD_PASS"}
-        return D.leg_doubleread(F.FakeMod(), F.FakeIO(), link, (R40, R60), OWNER, rr, quiet)["status"]
+        return D.leg_doubleread(mod, io, link, ga, ch, (R40, R60), OWNER, rr, quiet)["status"]
 
     legs.append(("DOUBLEREAD", leg_doubleread, "DOUBLEREAD_PASS", "DOUBLEREAD_FAIL"))
     for name, fn, want_ok, want_dead in legs:
@@ -150,13 +158,13 @@ def main():
     ram = {}
     build_world(ram)
     link, _ = F.make_link(ram, vehicle="aware")
-    rc = D.real_run(F.FakeMod(), F.FakeIO(), link, OWNER, quiet)
+    rc = D.real_run(F.FakeMod(), F.FakeIO(link), link, OWNER, quiet)
     chk("full session rc==0 on the counter-aware vehicle", rc == 0)
     assert rc == 0, f"aware session rc={rc}"
     ram2 = {}
     build_world(ram2)
     link2, _ = F.make_link(ram2, vehicle="dead")
-    rc2 = D.real_run(F.FakeMod(), F.FakeIO(), link2, OWNER, quiet)
+    rc2 = D.real_run(F.FakeMod(), F.FakeIO(link2), link2, OWNER, quiet)
     chk("full session never proceeds on the dead vehicle (rc!=0)", rc2 != 0)
     chk("full session fails at R0 on the dead vehicle (rc==10)", rc2 == 10)
 
