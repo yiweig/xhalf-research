@@ -127,3 +127,20 @@ The reworded residuals now cite real observables: `R0: 128-slot window dump PASS
 ### Bottom line for the owner
 
 Nothing in the new driver or wrapper changes the recovery story, the button card, the 16-row outcome table, or the stop discipline; the only new refusal codes (`SCAN_CHUNK`, `SCAN_RESUME`, plus the restored `SCAN_STATUS`/`SCAN_CAP`) all map to the existing `SCAN → 7` refusal row. The M3/M4/C-3 residuals remain live-only proofs gated by the first round. **Once the probe hygiene + F3 line + count correction land, this package is signed off to the owner without further code gates.**
+
+---
+
+## Final close (2026-12-16, maintenance round `1fe1789` + F3 fix `488b6a9`)
+
+**Verdict: SIGNED OFF — the fresh-go proposal proceeds to the owner.**
+
+All four required items verified in the diffs and by re-runs (this critic, ground truth):
+
+1. **Four sweep probes updated to positives pinning the F5-restored shapes** — verified in the `1fe1789` diff: `t434c-v1.py` now asserts counter-advance refuse + 72-cap + resume refuse and the `sweep_pair_descs(base) → SCAN_CHUNK` entry; `t434c-v2.py` asserts both drivers carry the T-424 spellings statically *and* bites behaviorally (counter-frozen fake → `SCAN_STATUS`; resume-mismatched fake → `SCAN_RESUME`). The old vacuous-pass labels are gone.
+2. **Re-runs to true 61/61 + 21/21** — re-ran this close: `t434c-v1.py` **61 PASS, 0 FAIL**; `t434c-v2.py` **21 PASS, 0 FAIL**; `t434c-v4.py` 10 PASS + 2 INCONCLUSIVE (unchanged); `t434c-v6.py` 6/6. Exit codes agree with counts.
+3. **Corrected counts / superseded "ALL PASS"** — the maintenance note in `research/validation/T-434c.md` names the true pre-maintenance counts (60/61, 20/21), states the false "ALL PASS" is superseded, re-verifies the driver untouched at `2bb75143…`, and restates READY. Confirmed: the driver hash re-hashes from file to `2bb75143…` and `git diff cf30704..HEAD` over the driver is empty — probe-only round.
+4. **F3 line fixed to real observables** — `488b6a9` now states the arm prints only on failure (`ARM {target:#x} FAIL`), success is silent, and the M4 proof is the round's own record: no `ARM … FAIL` + the acceptance triple exact. This is the observable I demanded (round-level acceptance, not a PASS token that doesn't exist); the other two residuals (`R0: 128-slot window dump PASS`, `BRN GUARD: PASS`) were already literal log lines and stand.
+
+Pins re-hashed from files this close: driver `2bb75143…`, wrapper `63dd3a1e…`, P1 `60abdfb6…`, P2 `66147bc2…`, tooling `606f629b…`, candidate `866dbd8d…` — all MATCH the plan at `cf30704`/`488b6a9`. The Tier-3 fresh-go ask (why fresh, exemption not claimed, unchanged vs changed, new log file) stands as verified in the re-verification. No HOLD items remain: M3/M4/C-3 are live-only proofs gated by the first round; recovery unchanged (power-cycle; re-signed stock; menu revert); no leg writes flash.
+
+*Reproduce (this close):* `python3 tests/t434c-v1.py` · `python3 tests/t434c-v2.py` · `python3 tests/t434c-v4.py` · `python3 tests/t434c-v6.py` · `sha256sum scripts/patches/t433_session_driver.py scripts/patches/t433_live_wrapper.py` · `git show 1fe1789` · `git show 488b6a9`
