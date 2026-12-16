@@ -153,6 +153,28 @@ def main():
         got2 = one(lambda v, fn=fn: fn(v), "dead")
         chk(f"{name} refuses on the dead (never-enter) vehicle", got2 == want_dead)
 
+    # M1-class request corruption: a sweep request whose HDR carries
+    # zeros in place of the 26-byte PEM pattern (the run-3 signature:
+    # 9 B64 hits / 0 PEM hits live) must never produce a PEM pair.
+    ram3 = {}
+    build_world(ram3)
+    F.plant(ram3, R40, STOCK)
+    F.plant(ram3, R60, STOCK)
+    link3, _ = F.make_link(ram3)
+    bad = bytearray(40)
+    struct_root = __import__("struct")
+    struct_root.pack_into("<III", bad, 0, 0x31505753, R40, 0x200000)
+    assert D.wr_data_exact(link3, D.HDR_OFF, bytes(bad)), "corrupt HDR write"
+    F.wr32_of(ram3, 0x40E4EB20, 0x5A5A0000)
+    link3._sweep_model()
+    cnt = F.rd32_of(ram3, 0x40E4EB28)
+    hits = [F.rd32_of(ram3, 0x40E4EB40 + 4 * i) for i in range(cnt)]
+    pem_hits = [h for h in hits if F.rd_bytes(ram3, h, 26) == F.PEM_PAT]
+    b64_hits = [h for h in hits if F.rd_bytes(ram3, h, 32) == F.B64_PAT]
+    chk("M1 truncated-PEM request: zero PEM hits", pem_hits == [])
+    chk("M1 truncated-PEM request: B64 still hits (request-class discrimination)",
+        len(b64_hits) > 0)
+
     # Full session: aware -> rc 0 (every read leg READ_OK on stock);
     # dead -> the sitting must not proceed (fails at R0; never rc 0).
     ram = {}

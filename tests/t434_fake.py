@@ -230,8 +230,14 @@ class FakeLink:
                 regions[-1][1] += bytes([self.ram[a]])
             else:
                 regions.append([a, bytes([self.ram[a]])])
+        # The vehicle compares the payload-supplied PEM pattern at the
+        # HDR (bytes [12, 38)) — read from the actual RAM header, NOT
+        # from the planted world: a sweep request the driver corrupted
+        # (e.g. zeros in place of the pattern) can never match (the
+        # run-3 signature: B64 hits, zero PEM hits).
+        pem_pat = rd_bytes(self.ram, 0x40E4EAC8 + 12, 26)
         for start, buf in regions:
-            for pat in (PEM_PAT, DER_PAT, B64_PAT):
+            for pat in (pem_pat, DER_PAT, B64_PAT):
                 i = buf.find(pat)
                 while i != -1:
                     hits.append(start + i)
