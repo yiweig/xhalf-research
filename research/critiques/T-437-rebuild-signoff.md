@@ -370,3 +370,26 @@ standing; the camera stays off and stock until that go."*
 
 With G1+G2 applied (both Tier-0 plan edits), this check converts to **READY**
 without further review. Nothing else in the delta blocks the go request.
+
+---
+
+## G1+G2 conversion check (lead's pass @ `e45f6d2`) — 2026-12-16
+
+**Final verdict: READY — the go request proceeds to the owner.**
+
+- **G2 CARRIED:** the stop block's structure line now reads the T-437 shape —
+  per-copy S1 [0,336) → S2 [336,451) → VERIFY, six self-contained swap rounds,
+  "no successful or cleanly refused round ever ending remapped" (the qualified rule),
+  the inter-round live-remap state ELIMINATED, F1 the loud abort. The stale P1/P2
+  two-phase line is gone; the block now agrees with the pin rows.
+- **G1 CARRIED:** the closing ask is now the sixth-sitting go request itself —
+  `OWNER-GO-T437-DRYRUN`, "your Tier-3 go for the sixth dry-run sitting on the
+  approved pins" (slice `0414a294…`, verify `1b6877c5…`, driver `90330acd…`,
+  wrapper `aff14dd5…`), candidate/tooling unchanged, wedge UNKNOWN with eyes open,
+  wedge protocol STANDING, button card's eight steps unchanged, a NEW log,
+  day-of attestation, owner at the camera, 3600 s kill, sitting 1 only,
+  NO INSTALL under any outcome, the only flash path the forbidden O-VIOL engine
+  firing. Every element the owner's conditions named is in the ask.
+
+Conversion on the stated path: G1+G2 applied → **READY**, no further review. The
+go request may proceed to the owner as the sixth sitting's own Tier-3 decision.
