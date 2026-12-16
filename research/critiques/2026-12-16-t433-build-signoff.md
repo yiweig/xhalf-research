@@ -593,3 +593,181 @@ With those in the plan, the dry-run plan may proceed.
 *Re-verification only. The lead owns canonical grades and the
 Linear record; nothing here was sent to the camera and no
 other agent's files were touched.*
+
+---
+
+## Dry-run plan review (2026-12-16, the plan @ `3067754` — the
+plan-critic gate before the owner)
+
+**Artifact:** `research/plans/2026-12-16-dryrun-sitting1.md`
+(@ `3067754`, 135 lines, Rev 1). Reviewed as the owner will
+read it, with every hash re-derived from the files and every
+citation spot-checked against the design + critiques above.
+**Verdict: EDITS REQUIRED** (narrow plan-only edits, no code,
+no payload, no re-validation; all pins verified correct — the
+defects are in how the plan tells the owner to execute and
+grade, exactly the class this gate exists to catch).
+
+The plan asks the right question, carries the procedure
+faithfully, and cannot brick the camera on any of its own
+instructions. But it contains one execution gap (the signing
+chain is incomplete as written), one outcome misread
+(opposite direction from the T-430 design inversion), one
+false count, and one evidence statement I required before
+READY that never made it into the plan. Each is small; the
+owner must not be given a plan he cannot execute as written.
+
+### Findings (numbered, by severity)
+
+**F1 (should-fix, execution) — The owner's offline prep is
+incomplete as written: no splice step, no actor, no final
+artifact, no card copy.** The `sh` block (lines 20–28) runs
+`genpkey → pubout → dgst -sign … -out V.bin signed-data.bin`
+and stops. Nobody splices, nobody verifies (line 31 hands
+the verify to "the host" without the command), the final
+candidate path (`build/images/t433-resigned-stock.dat`,
+manifest `final_candidate.path`) is never named, and the
+copy to `D:\FPUPDATE.DAT` is never stated. As written the
+owner cannot produce the pinned candidate: `splice` is the
+host tooling (`t433_candidate_build.py splice V.bin`,
+`len(V)==256` check enforced inside), `verify` reads the
+spliced `OUT_FINAL`, and the signed-data blob lives at
+`build/images/t433-signed-data.bin` (git-ignored) — the plan's
+bare `signed-data.bin`/`V.bin` names and "the owner hands
+the host the signed candidate" muddle who runs what.
+*Concrete:* replace the block with the manifest's exact
+sequence (genpkey+pubout on his machine, host `build`
+already done, owner signs the `build/images/t433-signed-data.bin`
+blob, returns `V.bin` only — never the private key — host
+runs `splice` then `verify`, records the final SHA, copies
+to `D:\FPUPDATE.DAT`), and state the host `verify` command
+explicitly.
+
+**F2 (should-fix, misreadable outcome) — Candidate identity
+is stated ambiguously ("re-signed stock 2.00.06", line 32)
+where the design + manifest + gate matrix pin container
+version 2.00.07.** §4.1.1 step 1 and §4.6 pin candidate
+`2.00.07` vs running `2.00.06` (version-pass = part of
+O-SEEN); the manifest's `ffsd_brn.version` is `2.00.07`.
+The plan's parenthetical ("version field and V differ")
+points the right way, but an owner who reads "2.00.06" as
+the *candidate's* version will grade a post-swap version
+pass as an anomaly (O-GATEFAIL/O-OLDERVER confusion) or,
+worse, expect an equal-version refusal the sitting never
+produces. The misread direction here is benign-to-safe
+(the go gate + verify still refuse the wrong file), but the
+plan's job is to make O-SEEN recognizable. *Concrete:* one
+line — "candidate container version 2.00.07 (stock-sourced
+content; the APP bytes are stock; `2.00.07 > 2.00.06` is what
+passes O-SEEN's version leg)."
+
+**F3 (should-fix, false count) — "14 rows" is wrong; §8 has
+16, and the plan's list omits O-BROKENFW + O-AB.** I counted
+the design table: O-PRIME, O-RES, O-NR, O-AMB, O-FAULT,
+O-NOGO, O-SEEN, O-CANCEL, O-FORBID, O-VIOL, O-REF,
+O-OLDERVER, O-GATEFAIL, O-COPYFAIL, O-BROKENFW, O-AB — 16
+rows. The plan's list names 14 and drops O-BROKENFW — the
+very row line 68 invokes ("Any `BrokenFW!` instead = the
+O-BROKENFW row") — and O-AB. O-BROKENFW's precedence rule
+(more specific wins over O-REF) and O-AB's pre-write-abort
+recovery are both load-bearing rows an owner needs named.
+*Concrete:* correct the count and list all 16 (or state "§8,
+16 rows, cited" and keep the full name list).
+
+**F4 (should-fix, evidence) — The vehicle-SHA vs session-pin
+split (plan-carry (b), AppE (a)) never made it into the plan.**
+The plan pins driver + payloads and asserts "build validated
++ READY" but never states that vehicle bytes are pinnable on
+the T-422/T-424 gates while *session behavior* is pinned only
+on the counter-aware re-proof (`t434-counterproof.py` 17/17 +
+`t434-session.py` incl. DOUBLEREAD). A reader who trusts the
+driver hash alone over-reads what the validation proved
+(harness + ARM emulation, not hardware traffic). *Concrete:*
+one sentence in the pins section, verbatim in substance from
+Appendix E.
+
+**F5 (note) — "NO-HIT rule" and "PEM/B64 merge rule" are
+underspecified jargon.** The PEM/B64 pair-at-`+27` rule
+exists (§4.2) but "merge rule" names no behavior, and I
+found no "NO-HIT rule" in the design, driver, or build
+report. Name the rule (pairs-as-unit + no-context⇒OTHER)
+or delete the phrase. **F6 (note) — "host timeout 3600 s"
+is unsourced.** §8's standing bound is per-round 30 s;
+3600 s appears only in T-424's host-tooling recommendation
+(≥1800 s). State whose total it is (lead-set host kill for
+~93 rounds) and that it is distinct from the per-round
+ceiling. **F7 (note) — "flash is never written by any leg"
+(line 133) needs its qualifier.** Literally true of the
+plan's legs, but the O-VIOL(b) violation path the plan
+itself describes (§"O-VIOL split") *does* write flash via
+the camera's engine. Qualify: "no leg of this plan writes
+flash; the only flash path is the forbidden O-VIOL engine
+firing (do-not-power-off rule)."
+
+### Answers to the review questions
+
+1. **Plan-carry list — (a) E3 carried** (line 14 +
+   "the session log states the exact invocation before the
+   first round" + line 51 `real_run` path; NOT `--run` ✓).
+   **(b) partially carried**: candidate PENDING + two-
+   directional fail-closed go gate ✓ (line 16); vehicle/
+   session split missing (F4); 451+294 regeneration gate
+   omitted (covered live by `real_run`'s SPKI gate rc 6,
+   but the plan should name it beside the keypair commands).
+   **(c) C2/key-leave carried** (lines 78–85, both as
+   before-CANCEL conditions with mismatch = stop; the key-
+   leave operationalization "any unexpected UI behavior at
+   the cancel = stop" is the right bench translation of the
+   `+0x44` bound). **(d) ordered six carried** (TOCTOU,
+   S6a, R0 CP15, P2 F1, key-leave, visual — budget-correct
+   short shorthands whose full text lives in the design +
+   §8; N4's "harness not hardware" sentence is not in the
+   plan — fold it into F4's sentence).
+2. **Pins — ALL CORRECT,** re-derived from files: P1
+   `60abdfb6…` 472 B, P2 `66147bc2…` 472 B, driver
+   `24d18623…`, candidate tooling `606f629b…` — everyled
+   hash `MATCH`. Candidate PENDING honestly stated (null
+   SHA concept carried; "the offline verify is the sitting-
+   1 go gate" ✓; re-signed-stock content + even-installed =
+   stock reinstall ✓ — subject to F2's naming).
+3. **Procedure — FAITHFUL.** Priming/stay-on (lines 41–44),
+   OK-only-at-1/NEVER Cancel-Return-at-1/Return-forbidden/
+   extra-press-stop (lines 45–48) match §4.1/§4.6 exactly;
+   host legs in validated order with E1 gating + named
+   refusal map (R0 10 / SCAN 7 / REVERIFY 9 / GONOGO 8 /
+   pre-arm 6 / REREAD 9 / DOUBLEREAD 9 / in-gap 5 — I
+   re-derived each against `real_run`'s returns, all match);
+   R40→R60 phase order ✓; terminus (eStage=2 = O-SEEN with
+   `2.00 -> 2.00` appearance honesty, CANCEL, power off,
+   NO INSTALL) ✓; O-VIOL split carried with wait-for-Done
+   + stock-reinstall honesty ✓.
+4. **Outcome table + recovery + standing — cited correctly
+   in substance, counted wrong (F3).** Recovery
+   (power-cycle-first, key back in every copy, genuine-stock
+   route, O-VIOL stock-reinstall) matches §0.1/§7/§8; no
+   H13 invented, no H13 needed claimed. Stop rule (any
+   refusal/abort/pre-arm/restore-fail = STOP, no patch-
+   and-rerun, drivers fail-closed) is the owner's rule ✓.
+5. **The ask — UNAMBIGUOUS.** Sitting-1 only, camera
+   stock until the go, owner at it day-of, sitting 2
+   explicitly not licensed with content pinned at THAT go
+   (lines 117–120) ✓; closing line (135) repeats no-install
+   + never-written (subject to F7's qualifier).
+6. **Anything else the plan lacks:** F1–F4 above; plus the
+   plan never names the day-of attestation's second half
+   (the `.brn`-guard tooling + C-3 re-guard wiring is in
+   the driver but the plan's attestation line covers only
+   card state + owner presence). One line — "the driver's
+   `.brn` pre-flight + per-round re-guard run as built" —
+   closes it. Nothing else; no HOLD-level gap found.
+
+**Checklist (compressed):** premises PASS (pins verified);
+state PASS; conclusions PASS (O-SEEN can't be misread
+post-F2); controls/windows PASS (refusal map + REREAD/
+DOUBLEREAD); misreadable outcomes PASS except F2/F3;
+harness PASS (F4 wording); dispatch PASS; tier/rules
+PASS; recovery PASS; cost N/A (plan gate).
+
+*Review only. Lead answers F1–F7 in writing; F1–F4 are the
+edits blocking SIGNED OFF. No plan rewritten, nothing sent
+to the camera, no other agent's files touched.*
