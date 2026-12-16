@@ -305,3 +305,68 @@ superseded-reference row (line 17) now disambiguates them.
 The two decisions the packages ask for — the new payload pins and the S6a
 restructure's confirmation — are ready for the owner. The sixth sitting remains a
 separate Tier-3 proposal with its own go.
+
+---
+
+## Sixth-sitting go-request delta check (`8abd1bf`, since `48a39f4`) — 2026-12-16
+
+**Verdict: EDITS REQUIRED (narrow — two edits; everything else in the delta is ready).**
+
+Delta scope verified: `8abd1bf` touches the plan only (+4/−1, stop-conditions block).
+The pin rows were not touched by this delta and remain at the packages' approved state
+(conversion check above; full SHAs re-verified there).
+
+### (1) Wedge protocol — FAITHFUL, correctly placed ✅
+The protocol sits in the stop-conditions block (plan lines 93–96), immediately after
+the standing "no patch-and-rerun" rule, and carries the owner's rule in substance:
+record EXACTLY which round and phase (leg, round index, op, from the log's last
+lines), STOP, no re-run that night, recovery = power-off/battery-pull, round+phase =
+the datum. This is the right place (the stop block, not an appendix) and the right
+wording. PASS.
+
+### (2) Plan vs approved pins — CURRENT, with one stale structure line ⚠️
+Pin rows: slice/verify/driver/wrapper at the approved SHAs; frozen P1/P2 rows
+disambiguated as the superseded ICIALLUIS-class reference. No stale hashes.
+**But the same stop block still describes the superseded structure** (plan line ~88):
+*"The SWAP leg: R40-P1 → R40-P2 → R60-P1 → R60-P2 (each copy's two phases sequential;
+the remap live only across each seconds-wide inter-round gap — the S6a state)."*
+That is the pre-T-437 shape the owner just replaced with per-copy
+S1 [0,336) → S2 [336,451) → VERIFY and no inter-round remap. The pin rows say the
+new structure; this line says the old one. The go-request plan must not carry both.
+**Edit G2:** restate the SWAP leg line as the six-leg structure
+(R40-S1 → R40-S2 → R40-VERIFY → R60-S1 → R60-S2 → R60-VERIFY; no inter-round remap;
+wedge protocol applies to any round/phase, including pre-arm and read legs).
+
+Button card: **CONFIRMED unchanged and independent** — the `8abd1bf` diff does not
+touch the card (lines 159–177); its eight steps are owner UI/camera steps
+(update screen → refusal → USB → unplug → menu → update → CANCEL → power off) that no
+payload/driver byte change alters. The lead's "confirmed unchanged" holds. The
+standing conditions (day-of attestation, owner at the camera, 3600 s host kill,
+per-round 30 s ceiling, `.brn` ban, fail-closed) are present and current. The
+"~93 rounds" in the kill note is now a slight under/over-count against the 6-round
+swap phase — approximate and non-material; no edit required, but the go-request
+message should not quote it as exact.
+
+### (3) Go-request shape — ELEMENTS PRESENT, ASK MISSING ⚠️
+Present: pins named (pin table, full SHAs) ✅; go string `OWNER-GO-T437-DRYRUN`
+named (ask) ✅; fresh-log commitment ("its own log a NEW file") ✅; owner-at-camera +
+day-of attestation (header + standing conditions) ✅; sitting-1-only / nothing-installs
+scope (line 116 "NO INSTALL UNDER ANY OUTCOME", Sitting-2 section "NOT licensed by
+this go") ✅; own Tier-3 character ("ITS OWN TIER-3 GO") ✅.
+**Missing: the ask itself.** The plan's closing ask (line 202) still asks for the
+already-granted decision packages ("two decisions, NOT a sitting go") and states the
+sixth sitting is "NOT licensed by these packages" — true, but the plan now needs to
+*request* that sitting's go. As written, the owner receiving this plan is asked to
+re-decide the packages, not to grant `OWNER-GO-T437-DRYRUN`. **Edit G1:** close the
+ask with the sixth-sitting go request in the owner's own terms: the four pins, the go
+string, a NEW log, owner at the camera + day-of attestation, sitting-1-only with no
+install under any outcome, and the wedge protocol as a standing condition. Suggested
+closing: *"THE ASK — THE SIXTH SITTING'S GO (`OWNER-GO-T437-DRYRUN`), and why: the
+payload/driver bytes changed since the fifth go (the T-437 S6a rebuild — real ISB,
+self-contained slice/verify rounds), so the prior go is void by the pinning rule;
+the packages above are owner-approved. Your Tier-3 go for this exact plan on these
+exact pins — sitting 1 only, nothing installs under any outcome, the wedge protocol
+standing; the camera stays off and stock until that go."*
+
+With G1+G2 applied (both Tier-0 plan edits), this check converts to **READY**
+without further review. Nothing else in the delta blocks the go request.
