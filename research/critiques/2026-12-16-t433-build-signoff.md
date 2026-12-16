@@ -506,3 +506,90 @@ and fixed, or rejected with reason); unresolved points travel to
 the owner WITH the package. No plan rewritten, nothing sent to
 the camera, no other agent's files touched. Payload/device
 examples above are analysis targets, not instructions.*
+
+---
+
+## Re-verification (2026-12-16, E1/E2 disposition @ `0b376cb`)
+
+**Verdict: READY — the package proceeds to the dry-run plan.**
+The builder's fix (`0b376cb`, 3 files) lands E1 and E2 exactly as
+specified in this critique, with no payload byte changes and no
+new validation pass. I re-verified each item below from the
+diff + by re-running the session scenarios myself (read-only;
+no Linear, camera, or file edits by me beyond this appendix).
+
+**E1 — CONFIRMED fixed structurally, not patched over.** In
+`_read_round`, the body is extracted to `_read_round_body`
+(returning `(status, data)` only); the wrapper runs
+`box["res"] = _read_round_body(…)` in `try`, sets
+`box["restore_ok"] = restore_and_verify(…)` in `finally`, and
+builds the returned tuple *after* the finally from the holder —
+the returned value cannot be lost post-return (the original
+dead-assignment class is eliminated by construction, and
+`_sweep_round` gets the identical treatment with
+`(status, hits, restore_ok)`). I re-derived the holder chain
+in the diff: no caller-visible path constructs a tuple before
+the finally; the only surviving `restore_ok = False` local
+initials are inside `_read_round_body` (data path, not the
+wrapper's return). Caller gating (all confirmed in the diff):
+`pre_arm` → `PREARM_REFUSE` (+`restore` field);
+`_harvest_context` → `SCAN_FAULT` context-None on either
+round's `not ok`; `leg_scan` → `SCAN_RESTORE_FAIL` (rc 7);
+`leg_r0` → `R0_FAIL` rc 10; `_read_span` → `READ_RESTORE`
+(data None) → `REREAD_FAIL`/`DOUBLEREAD_FAIL` rc 9;
+`leg_reverify` → `REVERIFY_FAULT` (hook failure *not*
+advisory) → `real_run` rc 9; `leg_gonogo` → `GONOGO_FAULT`
+rc 8. My own re-runs: `--simulate` 24/24, gates 75/75,
+round-trip PASS, counterproof 17/17, `t434-session.py` ALL
+PASS (nominal 93 rounds + 6 prior negatives +
+`restore-negatives`: one failed restore per leg class aborts —
+R0→rc 10, SCAN→rc 7, REVERIFY→rc 9, GONOGO→rc 8, SWAP pre-arm
+pre-arm→rc 6, REREAD→rc 9, DOUBLEREAD→rc 9, never rc 0).
+The per-leg-class ordinals are calibrated live from a probe
+run (`ProbeMod.first`), not hardcoded — the negatives are
+sensitive in both directions (the never-fail calibration
+returns rc 0). E1 blocking is therefore closed. Caveat
+carried below is not E1-regressing: a body *exception* still
+propagates after the finally (never a silent pass) — same as
+before, fail-closed, and normal failure statuses never raise.
+
+**E2 — CONFIRMED restated to the implemented tail.** §4.7 now
+names restore → REREAD (4) → DOUBLEREAD (4) → owner's menu
+verify, withdraws "immediately followed", and requires the
+session log to record restore→verify wall-clock *including*
+both legs against measured per-round durations (Appendix E
+row 4 records it). `grep "immediately followed"` over the
+design is clean except the AppE row-4 sentence describing the
+withdrawal itself. The estimate/hard-bounds split (one
+reclaim + 3 loads; likelihood unrated) is restated in that
+light as specified. E2 closed.
+
+**Freeze — CONFIRMED.** Diff `2f6cb9b..0b376cb` touches
+exactly 3 files (`T-430-swap-design-rev2.md`,
+`t433_session_driver.py`, `tests/t434-session.py`); both
+payload SHAs recomputed from files at `0b376cb` match the
+frozen pins (`60abdfb6…`/`66147bc2…`, 472 B each). The
+stated path ("one small code edit + §4.7 restatement, then
+READY; no payload byte changes, no new pass") is honored.
+
+**N2 ceiling — CONFIRMED applied in-pattern.** `_read_round`
+and `_sweep_round` now measure `time.time() - t0` post-trigger
+and return `READ_CEILING`/`SCAN_CEILING` on `breach(30s)`
+mirroring `run_round`. My N2 note is closed by implementation,
+not merely promised.
+
+**Plan-carry (unchanged, must be in the dry-run plan):** E3
+(`--run` never calls `real_run` — pin the import invocation
++ SHAs in the go); N1 (P2 F1 INCONCLUSIVE-by-model,
+fail-closed); N3 (`PHASES` ≠ proof — cite executed order +
+counterproof); N4 (session pins = counter-aware harness, not
+hardware); N5 (final candidate SHA PENDING until owner
+offline-sign + `Candidate passed the offline verify` on exact
+bytes); plus the Q3(e) go-blocking bench items (C2 visual
+criterion; key-leave `+0x44`) and the Q4 residuals (§4.4
+TOCTOU, S6a UNMEASURED, R0 CP15 limit) verbatim from above.
+With those in the plan, the dry-run plan may proceed.
+
+*Re-verification only. The lead owns canonical grades and the
+Linear record; nothing here was sent to the camera and no
+other agent's files were touched.*
