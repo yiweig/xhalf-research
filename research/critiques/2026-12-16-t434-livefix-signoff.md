@@ -207,3 +207,43 @@ One cosmetic wart, **not blocking**: the wrapper's printed invocation line still
 Residuals stand as in the run-2 sign-off (sweep first live run; M3/M4/C-3 bench items). No HOLD items remain.
 
 *Reproduce (this close):* `git show 79fe42b` · `sha256sum scripts/patches/t433_live_wrapper.py scripts/patches/t433_session_driver.py build/payloads/t433_swap_p1.bin build/payloads/t433_swap_p2.bin scripts/patches/t433_candidate_build.py build/images/t433-resigned-stock.dat` · `python3 scripts/patches/t433_live_wrapper.py /tmp/t433-probe-close.log` (absent camera → six PIN PASS → LinkLost) · `cat research/sessions/logs/t433-session-live.log`
+
+---
+
+## Pairs-present sign-off (2026-12-16, amendment `714d335` + validation `b507784`)
+
+**Packages:** run-3 sitting (`6b0d444`, the deepest live run — R0 accepted, scan stopped at `SCAN_AMBIGUOUS` with 9 OTHER, key confirmed resident at the continuation offsets); run-3 fix `32c2284` (REQ template; driver `defa7ea6…` then `e745c61a…` after the amendment); run-3 validation `312aa1b` (READY WITH CONDITIONS — profile arithmetic); pairs amendment `714d335` (driver + wrapper + design §4.2/§8/AppE-8 + `scripts/patches/t434_pairs_present.py`); pairs validation `b507784` (`research/validation/T-434c.md` pairs section + `tests/t434c-pairs-v1.py`).
+**Re-runs (this critic, ground truth):** `t434_pairs_present.py` **5/5**, `t434c-pairs-v1.py` **19/19**, `t434c-v1.py` **61/61**, `t434c-v2.py` **21/21**, `t434c-v4.py` 10 + 2 INCONCLUSIVE, `t434c-v6.py` **6/6** (session ALL, counterproof **19/19**, round-trip, simulate 24/24, gates 75/75, fake self-check). **Re-hashes from files (this run):** driver `e745c61a90483c10bd1e18003beae2f6d428ebb9113546212c60b90405829835`, wrapper `390bd65c44f28ebde6b2c35557c5901c8ee714a8b74ca5dc0852e41c213625ca`, P1 `60abdfb6…`, P2 `66147bc2…`, tooling `606f629b…`, candidate `866dbd8d…` — payloads/tooling/candidate match plan; **driver + wrapper do NOT match the plan's pin rows (see H1).**
+**Verdict: EDITS REQUIRED (narrow — re-pin the plan to the new driver + wrapper, then signed off; no amendment/driver/fake/validation behavior change, no HOLD).** The disposition, subsumption, mutants, live profile, and suites are all verified. The package for the owner is not yet decidable: the plan still presents the third go.
+
+### H1 — Blocking: the plan still pins the third go (the wrapper is correct, the plan is stale)
+
+*Evidence:* `research/plans/2026-12-16-dryrun-sitting1.md:14–15` still pins driver `6dca25a8…` / wrapper `023be782…` and `:199` still asks for **THE THIRD FRESH GO** with the run-2 delta. The files are driver `e745c61a…` / wrapper `390bd65c…` (re-hashed above); the wrapper's internal pins were correctly updated in `714d335`, so the sitting would *run* — but the owner is asked to approve pin rows that do not describe it, and the go-pinning rule needs the plan state `@` the go to match the files.
+*Required change (mechanical, no re-validation):* update the two pin rows to `e745c61a…` / `390bd65c…` and the ask to the fourth go (why fresh: starved-REQ fix + pairs-present rule; card/tooling/candidate unchanged; changed = driver + wrapper pins; one new live surface = the swap legs past a pairs-present scan; new log file). One commit, same shape as the G1 close, including the probe re-run.
+
+### Q1 — Owner's disposition faithfully implemented: verified
+
+The driver `leg_scan` reads exactly as ruled: `if ambiguous or r40 is None or r60 is None → SCAN_AMBIGUOUS` (the no-pairs abort) followed by log-then-`SCAN_OK` with count + addresses recorded when `len(hits) > 4 or other` (owner's XHF-652 @ `acd4b324` cited in the docstring comment). The design §4.2 bullet carries the disposition + run-3 rationale + original-intent quote; §8 O-RES restates pairs-proceeding; §8 O-AMB retains both operative no-pairs triggers (the pre/post clause compare in validation V4 passes — verified by re-run). The payload 72-word cap is intact in prose and driver (`_count > 72 → SCAN_CAP`). The NO-HIT undistinguished-ness is intact: all-OTHER with no pairs still aborts at the first gate (probes W2/W5 → rc 7, P1 never armed); the amendment changed no no-pairs path.
+
+### Q2 — Subsumption sound: concur from my own read
+
+I re-read the gate order directly: the deleted `if len(hits) > 4` return sat after the classify gate; post-amendment exactly one `SCAN_AMBIGUOUS` return remains in `leg_scan`, inside that first gate (grep-verified). So the deleted line could only fire from a pairs-present state — the builder's claim holds both statically and behaviorally (validator's W1–W3/W5 + the pair-broken mask-mutant: a flipped R60 PEM byte leaves the B64 singleton but no PEM PA, `r60 is None`, rc 7, P1 never armed — the rule cannot mask a broken pair). The deleted line is now a log line; the no-pairs abort is byte-identical in behavior.
+
+### Q3 — Live profile honestly stated: concur
+
+- **End-to-end:** the run-3-shaped boot (2 PEM headers at the boot's true PAs + genuine spurious OTHERs) now walks past the scan with the pairs-present log line to REVERIFY → GONOGO → SWAP legs. Run 3 itself is the primary data: ~2043 clean sweep rounds (guards PASS, restores verified, F5 checks live-proven at scale) collecting the 9 OTHER hits with the B64 continuations at `0x7cf3401b`/`0x7f789359` — the key confirmed resident before this validation existed.
+- **Remaining abort shapes are standing gates, not re-fed fixed classes:** a third PEM-headed region / extra pair candidate (`ambiguous=True` — run 3 could not see extras it never scanned past; boot-dependent), context-harvest miss (`SCAN_FAULT`), pre-arm stock mismatch, GONOGO-not-GO this boot, payload E/F refusals. Each is fail-closed and named; none re-feeds the three fixed classes (no-op trigger, restore compare, starved REQ, or the pairs-present population).
+- **Extra-PEM residual honestly carried:** the classifier's ambiguity on a third header-shaped hit is stated, not papered.
+
+### Q4 — Fourth proposal's delta: substance minimal, statement incomplete (H1)
+
+The driver `e745c61a…` carries exactly two changes (starved REQ template + pairs-present rule), the wrapper re-pin, and everything else is unchanged (payloads/tooling/candidate/card/stop rules). The wrapper's internal pins were correctly updated; the plan's pins + ask still describe the third go (H1). Once H1 lands, the delta will be stated completely and minimally.
+
+### Q5 — Residuals for the owner's decision, honestly ordered
+
+1. **Swap legs' first live run past a pairs-present scan** — the true remaining live surface: pre-arm → P1 (remap live) → P2 (restore) → REREAD → DOUBLEREAD; GONOGO must GO on this boot's state (boot-dependent).
+2. **Sweep rounds: partially resolved** — run 3 ran them at scale (2043 rounds, F5 counter/resume live-proven), so their first-live-proof status no longer applies; what remains live-only is the pairs-present classification on *this* boot's live memory (PEM headers + spurious OTHERs recorded).
+3. **M3/M4/reconnect bench items** — unchanged from prior sign-offs (real tokens: no `ARM … FAIL` + `R0: 128-slot window dump PASS` + `BRN GUARD: PASS`).
+4. **Nothing else** — recovery, card, kill/ceiling, outcome table stand. (Cosmetic, not blocking: the wrapper's printed invocation line still reads `driver @ 2bb75143…` two cycles stale — logged once, PIN PASS lines carry the correct hashes; fix alongside any future wrapper touch.)
+
+*Reproduce (this review):* `python3 scripts/patches/t434_pairs_present.py` · `python3 tests/t434c-pairs-v1.py` · `python3 tests/t434c-v6.py` · `sha256sum scripts/patches/t433_session_driver.py scripts/patches/t433_live_wrapper.py` · `git show 714d335` · `git show b507784` · `grep -n 6dca25a8 research/plans/2026-12-16-dryrun-sitting1.md`
