@@ -273,3 +273,141 @@ The owner's gate stands: no sixth sitting until the wedge is resolved. If the fi
 8. **Payload semantics** (P1 status 1 = success + remap live; P2 design) are carried from the T-433b/T-433c validations (independently validated), not re-emulated here.
 
 *Offline, read-only, static. Report defects in this report/script; the lead owns canonical grades and Linear integration. No Linear/Notion writes; no firmware bytes changed; nothing executed on any camera.*
+
+---
+
+# Follow-up (T-436b) — what hung at the second payload pop under the P1-left live state?
+
+**Task:** the owner-framed wedge-hypothesis analysis following the T-436 census (`11ac16b`). **Role:** `disassembly-analyst`. **Mode:** offline, read-only, static, Tier 0; nothing runs on any camera. **Script (new):** `scripts/disassembly/t436b_p2_wedge_analysis.py`, SHA-256 `7bbf66eda799cd3fb7f64d124e9688bf805b09bcf9bed304ac0aa1c19e756c99` — `67/67 PASS`, `--self-test` `4/4` mutants caught, deterministic (two runs byte-identical); hash-pins P1/P2, the APP slice, owner/stock PEM, L1 map, driver `13f423f0`, run-5 log.
+
+```sh
+.venv/bin/python3 scripts/disassembly/t436b_p2_wedge_analysis.py             # 67/67 PASS, exit 0
+.venv/bin/python3 scripts/disassembly/t436b_p2_wedge_analysis.py --self-test # 4/4 mutants caught
+```
+
+## 8.0 The starting state (corrected to the log's bytes)
+
+- **The hung P2 round is the R40 copy's phase-2** (pre-arm line 432 `pre-arm 0x7cf34000 … PASS`; only one `pre-arm` line before the timeout, so R60 never started). Its PA is **`0x7cf34000`**, its L1 index `0x7cf`, and its L1 slot is **`0x3F005F3C`** (`0x3F004000 + 4·0x7cf`) — **the same slot P1 wrote**, not an R60 slot and not a `0x3F005F60`-class slot. (The prompt's “R60 descriptor's STR” / “`0x3F005F60`-class” is a slip: R60's slot would be `0x3F005FDC`-class for idx `0x7f7`, and R60-P1 never ran.)
+- **P1-left state** (from the model, §8.1): L1[0x3f005f3c] = `0x7cf15406` (the stock word `0x7cf1d406` with bit 15 / AP[2] cleared: PL1 RO → PL1 RW); the 451-B owner PEM is at PA `0x7cf34000..0x7cf341c3`; P1's record at `OUT+0x34` = `0x7cf1d406`; P1's slot/MVA outputs `OUT+0x30=0x3f005f3c`, `OUT+0x38=0x7cf00000`; the payload's CPSR saved/restored; hook slot `0x124A` restored to the worker by the P1 round's finally.
+- **P2 round before the hung pop:** guard (20 × 0x1008 GetObjectInfo), writes (P2 code at `0x40E4EF10`, REQ 32 B, PLACE 336 B, OUT+0x40 116 B), warm_pop#1, arm `MERGED_GADGET` (0x40002740), warm_pop#2, restore, rewrites, seed `OUT+0x20..0x2F`, `arm(CODE_VA)` (0x124A = 0x40E4EF10), warm_pop#3 → timeout. **The 22 clean 0x1008s of this round (20 guard + 2 warm_pops) ran under the P1-left state.**
+
+## 8.1 The P1/P2 instruction paths re-derived from the frozen bytes
+
+All 472 words of each payload are covered by Capstone; zero `BL/BLX`; every branch target in-image; the two literals pools and the tail `ldr pc` = `0x4005B8C4`. The script executes each payload in its own A32 interpreter (MCR = maintenance no-op + trace; CPSR mask tracked; a section-permission model for 0x7CF) against the run-5 RAM state.
+
+### 8.1.1 P1 (stock → live remap) — the reference path that ran successfully
+
+`counter guard (OUT+0x20 0x5a5a0000 → 0x5a5a0001) → CPSR save (OUT+0x28) + mask I/F (0xC0) → REQ magic/len=451 → low-12 {0x000,0x33E}/idx range/straddle checks → L1[0x3f005f3c] == stock 0x7cf1d406 check → record OUT+0x34 = 0x7cf1d406 → STR L1[0x3f005f3c] = 0x7cf15406 → DCCMVAU(slot), DSB, TLBIMVA(0x7cf00000), DSB, ICIALLUIS → 451-byte write at PA 0x7cf34000 (336 from PLACE + 115 from OUT+0x40) → DCCIMVAC ×8 lines [0x7cf34000, 0x7cf34200), DSB, ICIALLUIS → status=1 → CPSR restore → tail 0x4005b8c4`.
+
+- Model result: **status 1**, slot `0x7cf15406`, record `0x7cf1d406`, span == owner PEM, tail `0x4005b8c4`. Linux-window writes are exactly `[0x7cf34000, 0x7cf341c3)`. `DCCIMVAC` operands exactly `PA + 64k` (k=0..7). `TLBIMVA` MVA = `0x7cf00000` (section base `idx<<20`).
+- Live basis: the run-5 log's P1 round completed (T-436 §4.1): status 1, counter advanced, both hook restores PASS.
+
+### 8.1.2 P2 (under the P1-left state) — every memory/system op
+
+| # | Op (pc) | Address / effect | Value / operand | Under the P1-left state |
+|---:|---|---|---|---|
+| 1 | stores `OUT+0x18,+0x1C` (0x40E4EF14/18) | save hook args r0/r1 | opaque | section 0x40E untouched |
+| 2 | counter (0x40E4EF1C/24) | `OUT+0x20` read/increment/write | 0x5a5a0000 → 0x5a5a0001 | fine |
+| 3 | `mrs`/`str`/`msr` (0x40E4EF34–44) | save CPSR to OUT+0x28; mask IRQ/FIQ (#0xC0) | — | **masked window starts here** |
+| 4 | REQ reads (0x40E4EF4C–6C) | `[0x40E4EAC8+0/4/8/12]` magic, PA, len | 0x53573433, 0x7cf34000, 451 | fine (0x40E section) |
+| 5 | slot/MVA compute (0x40E4EF70–90) | slot = `0x3f004000+4·(PA>>20)`; MVA = `PA & ~0xFFF` | **slot 0x3f005f3c**, MVA **0x7cf34000**; stored OUT+0x30/+0x38 | fine |
+| 6 | live-remap check (0x40E4EF94–B4) | read L1[0x3f005f3c] | expects `0x7cf15406`; sees P1's word | passes; on mismatch → E1 (no write) |
+| 7 | record check (0x40E4EFB8–C4) | read OUT+0x34 vs REQ+8 | `0x7cf1d406 == 0x7cf1d406` | passes; on mismatch → F0 restore-first |
+| 8 | **memcmp 451 B** (0x40E4EFC8–0x40E4F010) | **read `[0x7cf34000, 0x7cf341c3)`**, compare vs PLACE 336 B + OUT+0x40 115 B | owner PEM both sides | section 0x7CF descriptor **0x7cf15406 = PL1 RW, AF=1, Normal WB-WA**; P1 wrote these bytes and DCCIMVAC-cleaned them; read allowed |
+| 9 | verdict word (0x40E4F014–1C) | `OUT+0x3C` = 1 (success) or 0 (F0) | — | fine |
+| 10 | **restore STR** (0x40E4F030–38) | `ldr r1,[OUT+0x30]`; `ldr r2,[REQ+8]`; **STR `[0x3f005f3c]` = `0x7cf1d406`** | constant stock word (not the record) | same slot P1 wrote; L1 table in section 0x3F0 (L2 leaf `0x3F005415`, PL1 RW); permitted |
+| 11 | maintenance (0x40E4F03C–54) | DCCMVAU(slot), DSB, **TLBIMVA(0x7cf34000)**, DSB, **ICIALLUIS** | same 5-op selector quintet as P1 | same op classes P1 executed on the same slot/section; P2's TLBIMVA MVA is the page base `0x7cf34000`, P1's the section base `0x7cf00000` — same VA[31:20]=0x7cf |
+| 12 | verify (0x40E4F058–80) | read L1[0x3f005f3c] vs REQ+8 | `0x7cf1d406 == 0x7cf1d406` | fine (section 0x3F0) |
+| 13 | status (0x40E4F084–88) | `OUT+0x24` = 1 (or 0xE1/0xF0/0xF1) | — | fine |
+| 14 | exit (0x40E4F0A4–B4) | CPSR restore; r1/r0 reload; `ldr pc` = 0x4005B8C4 | — | fine |
+| 15 | second hook invocation (same 0x1008) | counter 0x5a5a0001 → 0x5a5a0002 → `bne exit_tail_nocpsr` → tail | no-op | as in every prior round |
+
+- **Model result:** status **1**, slot **0x7cf1d406**, span unchanged (owner PEM), tail **0x4005b8c4**, CPSR restored. Linux-window reads are **exactly** `[0x7cf34000, 0x7cf341c3)` (451 bytes); **no Linux-window access occurs after the restore STR**. P2's stores are exactly: OUT+0x18, +0x1C, +0x20 (+0x1C/+0x20 as listed), +0x28, +0x30, +0x38, +0x3C, **slot 0x3f005f3c** (once, `0x7cf1d406`), OUT+0x24 (`1`).
+- **Branches in the model:** F0 (one span byte corrupted) → status `0xF0`, slot restored to `0x7cf1d406`, tail; not-live (stock slot) → status `0xE1`, no slot write; tampered record (`OUT+0x34=0xDEADBEEF`) → restores the **constant** `REQ+8`, status `0xF0`, slot write `[0x7cf1d406]`.
+
+### 8.1.3 Byte-level finding: the missing ISB (ICIALLUIS substituted) — validation decode error
+
+Raw selector decode of every CP15 MCR in both payloads (script-asserted):
+
+- **P1:** `DCCMVAU(7,11,1)`, `DSB(7,10,4)`, `TLBIMVA(8,7,1)`, `DSB(7,10,4)`, **`ICIALLUIS(7,1,0)`**, then in the clean loop `DCCIMVAC(7,14,1)`, `DSB(7,10,4)`, **`ICIALLUIS(7,1,0)`**.
+- **P2:** `DCCMVAU(7,11,1)`, `DSB(7,10,4)`, `TLBIMVA(8,7,1)`, `DSB(7,10,4)`, **`ICIALLUIS(7,1,0)`**.
+
+`MCR p15,0,Rt,c7,c1,0` (word `0xEE07?F11`) is **ICIALLUIS** (invalidate all instruction caches to PoU, inner-shareable) — the repo's own decoders say so (`scripts/disassembly/t031_fn.py` mapping `(7,1,0):"ICIALLUIS"`; T-031 `0x81D54 ICIALLUIS (0xEE070F11)`; T-238 `bhi 0x40002730 → ICIALLUIS (c7,c1,0)`). It is **not** `ISB`. The real ISB is word `0xF57FF06F` (as clang assembles `isb sy`; the legacy CP15-encoded ISB is `(7,5,4)`). **Neither payload contains any ISB.** The T-417 design's maintenance contract and the live-proven C' precedent (T-289 payload: `dsb sy; isb sy` = `0xF57FF04F`, `0xF57FF06F`) use `STR → DCCMVAU → DSB → TLBIMVA → DSB → ISB`. The T-433b/T-433c validations' line “`DSB(7,10,4)→TLBIMVA(8,7,1)→DSB(7,10,4)→ISB(7,1,0)`” is a **decode error** (the field tuple is right; the name is wrong). Architectural consequence: after a TLB maintenance instruction, the DSB completes it but the new translation is only guaranteed visible to subsequent instructions after a context-synchronization event (ISB); the payload has none between the maintenance and its next memory accesses. This is a concrete, falsifiable defect in the frozen bytes and the validation; its causal role in the wedge is **UNKNOWN** (see §8.2).
+
+### 8.1.4 P2 vs P1 — what is actually new
+
+Every P2 CP15 selector tuple is in P1's set (`{(7,11,1),(7,10,4),(8,7,1),(7,1,0)}`); the same slot `0x3f005f3c`; the same 1 MiB section `0x7cf`; the same DCCMVAU line (`0x3f005f00`); the restore is the same kind of STR P1 made. The only operations **without a P1 precedent** are:
+
+1. the **451-byte read** of the remapped PA (P1 only wrote it);
+2. the **restore value** (`0x7cf1d406`, RW→RO) rather than the remap value (`0x7cf15406`, RO→RW);
+3. the TLBIMVA MVA is the page base (`0x7cf34000`) rather than the section base (`0x7cf00000`) — same section entry;
+4. P1's extra `DCCIMVAC ×8` loop is absent (P2 performs no payload data writes in the section).
+
+## 8.2 Candidate 1 — the second remap under the first
+
+**Verdict: FAIL as a directly demonstrated fault; the instruction-level path under the P1-left state is deterministic and clean. Two residual mechanisms are real but not derivable from the bytes as faults: the missing ISB (ICIALLUIS substitution) and a synchronous abort inside the masked window (the fault-spin delivery).** Grades: model result **CONFIRMED** (own interpreter on the frozen bytes; 67/67 checks); “P2 cannot hang under the P1-left state in the model” **CONFIRMED for the modeled machine**, **not a hardware proof**; missing-ISB defect **CONFIRMED (bytes + decode)**; causal link to the wedge **UNKNOWN**.
+
+- The P2 path performs no access that violates the P1-left permissions: every Linux-window read is in `[0x7cf34000,0x7cf341c3)` under descriptor `0x7cf15406` (PL1 RW, AF=1), and **no access to section 0x7CF occurs after the restore STR**. The slot STR targets the same L1 entry P1 wrote; the L1 table is CPU0's (self-map leaf `0x3F005415`, PL1 RW), and P1 already read/wrote that slot.
+- The second remap is not a new slot, not a new operation class, and not a new section. The P2 operations that are new (the 451-B memcmp read; the restore value) cannot fault under the modeled state: the section is RW before restore and the read is a normal cached read of lines P1 wrote and cleaned; the restore STR writes a word to a slot accessible via the RW self-map leaf.
+- **The two ways the real machine could still differ from the model:**
+  1. **The maintenance/synchronization contract.** Both payloads omit the architectural ISB and substitute `ICIALLUIS`. P1's post-remap stores (the first place a stale RO translation could fault) did **not** fault on the live run; P1 returned status 1. P2's post-restore window has no section access inside the payload, so a stale TLB entry after P2's TLBIMVA has no in-payload consumer either. Whether the missing ISB can cause a fault/stall on this silicon (e.g., via the CPU0-side TLB/cache or the inner-shareable ICIALLUIS interacting with CPU1) is **UNKNOWN**; it is a real deviation from the validated design and must be corrected before relying on the payload.
+  2. **A synchronous abort inside the IRQ/FIQ-masked critical section** (CPSR masked at `0x40E4EF44` until the restore at `0x40E4F0A8`). If any access inside that window faults (permission/translation/parity/bus), the abort vectors (`0x40000010` data / `0x4000000C` prefetch) reach T-414's pinned fatal path `0x40001E40` → `[FATAL]dead` → repeated fault → `[FATAL]multiple faults` → **`b .` at `0x4000208C`** (raw word `0xEAFFFFFE`, script-confirmed at 0x4000208C; no automatic reset; power cycle/battery pull recovers). That path produces exactly the observed full-system wedge: no USB reply, USB dead, LED solid red, switch unresponsive. The held bytes do not identify an access in P2 that would fault; the model says none should.
+
+## 8.3 Candidate 2 — the 0x1008's APP processing under the P1-left state
+
+**Verdict: FAIL as an independent cause.** Under the P1-left state the **same 0x1008 op** completed cleanly **22 times** in the P2 round before the armed pop (20 guard GetObjectInfo — log line 438 names 20 enumerated card objects — + warm_pop#1 + warm_pop#2), and 3 more times in the P1 round (lines 376/380/408). The script asserts the 0x1008 handler closure (306 functions, T-436) contains **no DualosIpc entry** and **no Linux-window pointer literal**; the handler's open/read/stat/close is APP-side PIMA + APP VFS (FAT/exFAT, `0x4005A428`/`0x4005ECD0` etc.), and its known read map (T-436 §2) is unchanged by the P1-left state. The only state differences at the timed-out pop are: (i) hook slot `0x124A` = `CODE_VA` (P2 payload) — previously `ZP_WORKER` (guard, warm_pop#1) or `MERGED_GADGET` `0x40002740` (warm_pop#2, which itself is a cache-maintenance gadget that ran clean under the P1-left state); (ii) the driver's seed block at `OUT+0x20..0x2F`; (iii) the P2 code at `0x40E4EF10`. The k1 hook fires inside `FsOpenFile_S` (before the writer touches OBJ0), so the payload runs inside the APP's 0x1008 call chain with IRQ/FIQ masked. The APP logic is the carrier, not the change.
+
+## 8.4 Candidate 3 — the Linux-side coherence interaction
+
+**Verdict: FAIL as a hang path. No path from the changed page or CPU0's remap to the hung 0x1008 was found.**
+
+- **What R40 is** (T-429 V1/V3): the `/etc/.bpub.pem` file **page-cache page** — one clean, non-mlocked SquashFS page, `squashfs_aops` has **no writepage**, LRU-reclaimable; R60 is fragment-cache entry 0 page 21. CPU0's physical write to `0x7cf34000` bypassed Linux's PTE/dirty tracking (the page stays clean in the kernel's view; no writeback event reads it).
+- **CPU1's translation tables are its own** (T-417 §4: CPU1 kernel final `0x1140E/0x1141E`; CPU0's TTBR0 `0x3F004000` table is a different table). CPU0's edit to L1[0x7cf] changes only CPU0's view of the section; CPU1's mappings are unchanged (RO still; reads fine). The shareability/PoC question in T-417 was about CPU1 *observing* the new bytes at verify time; it is not a fault path here.
+- **The 0x1008 does not touch the key page.** The handler closure has no DualosIpc call and no Linux-window pointer literal (§8.3). The lead's “0x1008's Linux half via the DualosIpc — the kernel reading the JPG's pages”: the held 0x1008 path is entirely the APP's PIMA/VFS (card JPG open/read/stat/close); even if card block I/O passed through Linux, the kernel would read the JPG's own file/block pages, **not** the `/etc/.bpub.pem` page-cache page. Different inode/page; the bpub.pem page is not in the path. (The JPG path's pages could live in the same 1 MiB section 0x7cf or another, but reading them touches only their own physical pages.)
+- **If Linux evicts/reallocates the page between P1 and P2** (or re-fills it from NAND): P2's memcmp fails → the **F0 restore-first path** restores L1[slot] to `0x7cf1d406`, writes status `0xF0`, restores CPSR, tail-calls (`model confirmed`, §8.1.2). That is a fail-closed refusal, not a hang. If the page is merely still intact in a freed frame, the memcmp passes and the restore proceeds. No Linux-side event reads or writes the page during the 0x1008.
+- Residual UNKNOWN: the design's S6a note (the CPU0-RW exposure of the section mid-gap is UNMEASURED) — e.g., if an APP or DMA master wrote into the section while it was RW, Linux memory in that section could be corrupted. No such access was found in the 0x1008 closure or in the payloads (the payload writes only the 451-B span and the descriptor; the script asserts all P1/P2 stores).
+
+## 8.5 Candidate 4 — wedge-record reconciliation
+
+**The T-371 CodeSentry fence cannot explain tonight.** Live configuration (T-371 R12, runbook S80): regions 0 and 1 enabled (`[0x10015873]=0x03`); region 0 = `[0x40001820, 0x40D5EFD0)` (APP code), region 1 = `[0x40000000, 0x40000950)` (low DRAM); **write mask `0x7FFF` (masters 0–14 monitored), read mask `0x0000` (no read hits)**. Every tonight write is outside both regions: the window writes at `0x40E4E8xx..0x40E4F15C` (window base `0x40E4DF02` is above `0x40D5EFD0`), the L1 slot `0x3F005F3C`, the PA span `0x7cf34000..`; the script asserts this for the payload stores and every driver write span. Reads are unmonitored. So there is **no fence hit**; the T-371 hit→hang delivery (which remains UNKNOWN) is not implicated.
+
+**Phenomenology vs the record's classes:**
+
+| Class / round | Trigger | Onset / signature |
+|---|---|---|
+| CodeSentry / CodeSentry-fence class (T-354 stage 2, T-357a, T-357aw) | store + DCCMVAU/ICIALLU at an APP-code address (inside region 0); **decoded today as the fence** | delayed (≈1 min, ~5 min, <7 min), often after clean returns; wedge with LED red or off |
+| m2s class | — | **REFUTED** statically (T-360) and twice live |
+| Timer class | — | **REFUTED** (T-359 baseline clean through the 5-min boundary; T-354 stage 1 watched 10 min clean) |
+| **Run 5 (this wedge)** | **no write in either fence region**; P1 payload ran clean; the P2 payload was armed at the hung 0x1008; the wedge occurred **synchronously inside the armed pop** (the 0x1008 reply never came; the fail-closed restore's own USB timed out; LED solid red, switch dead; battery pull) | immediate; no code-address write |
+
+**The reconciled hypothesis space:**
+
+1. **Same delivery (CPU0 fatal-abort spin) via a different trigger**: a synchronous data/prefetch abort inside P2's IRQ/FIQ-masked critical section → `0x40001E40` → `[FATAL]dead` → `[FATAL]multiple faults` → `b .` at `0x4000208C`. The phenomenology matches exactly (no reply, USB dead, LED red/switch dead, power-cycle recover, RAM-only). The trigger could be the missing-ISB/TLB/cache interaction, an abort on the restore STR or memcmp read under the real hardware state, or an unmodeled CP15/bus condition. The record cannot narrow it further from the bytes.
+2. **A stall inside the masked window** (e.g., a DSB/TLBIMVA/ICIALLUIS/bus wait, or a cache/TLB maintenance hazard with CPU1 active / the inner-shareable ICIALLUIS) — the payload's IRQ/FIQ are masked, so even a non-fatal stall in the critical section can hang the USB thread; no copy of the wedge signature distinguishes CPU0-spin vs stall.
+3. **Not the old delayed-consumer / code-write class**: tonight has no code write and an immediate onset; it should not be merged with the CodeSentry class without saying so.
+
+**Scope correction for the wedge record:** the old “no arm/pop” wording is already superseded by T-436 §4.1; tonight's datum is “**no remembered code-address write, no fence hit; the wedge at the first live P2 payload execution under the P1-left state**”. The wedge class's trigger scope is broader than the CodeSentry fence (unless one of the two unmodeled mechanisms above is shown to be a fence-independent fault).
+
+## 8.6 Reproducibility verdict and mitigation direction
+
+**Stated plainly: the P1/P2 two-phase execution class is NOT PROVEN SAFE; reproducibility is UNKNOWN (one live sample, a hard wedge, and the modeled code path is clean).** It cannot be dismissed as a transient flake: this was the **first** live execution of a P2 pop under a live P1 remap, and it wedged; the only successful live data point is P1 (remap + 451-B write + clean) and the 22 clean 0x1008s under P1's state. Equally, the deterministic bytes+state model does not predict the hang, so the event is not proven reproducible either. Under the owner's gate (“no sixth sitting until resolved”), the conservative reading is **do not re-attempt this P1→P2 class as-is**. The concrete defects/risks to resolve offline first are: (a) the missing ISB (ICIALLUIS substituted) in both payloads and the validators' mis-decode; (b) the S6a inter-phase live-remap state itself (the design's own UNMEASURED state); (c) the unmodeled fault/stall paths inside the IRQ/FIQ-masked critical section.
+
+**Mitigation directions (analysis only — NO design without the owner):**
+
+1. **Fix the maintenance contract**: use a real `ISB` after `DSB` (`STR → DCCMVAU → DSB → TLBIMVA → DSB → ISB`, as T-417 specified and the C' payload used); prefer the real barrier encodings (`0xF57FF04F` DSB / `0xF57FF06F` ISB) as C' did; re-validate the CP15 decode in T-433b/c (the `ISB(7,1,0)` label must be corrected to `ICIALLUIS`).
+2. **Remove the S6a state**: place the write and the restore in **one** logical phase per copy (no seconds-wide live-remap inter-round gap): remap → write → DCCIMVAC → memcmp → restore → verify under one masked window, or restore the descriptor between rounds. Note the 472-B writer-safe ceiling forced the P1/P2 split; a single-phase payload needs a re-layout (or an explicit per-round restore/verify step), which is a design change for the owner. **Order:** “P2 before the P1 round” is **not viable** — P2's live-remap check (`L1[slot] == (idx<<20)|0x15406`) refuses E1 unless P1's remap is live, so the order is inherent.
+3. **Pop cadence**: already minimal (one armed 0x1008 per phase; two k1 hook invocations per 0x1008 with the second a no-op). No cadence change removes the risk; the phase structure and the maintenance bytes are the axes.
+4. Any further camera work is a Tier-3 new-risk-class decision for the owner after a rebuilt, re-validated payload and a fresh plan/critic review.
+
+## 8.7 Single best next check
+
+**Offline (no camera):** re-audit the frozen P1/P2 CP15 sequence against ARMv7-A and the live-proven C' precedent (`0x4004EFE8..0x4004F000` uses real `dsb sy` + `isb sy`): confirm the `MCR p15,0,Rt,c7,c1,0` = **ICIALLUIS** substitution (and the missing ISB) in the bytes, and correct the T-433b/T-433c validation's `ISB(7,1,0)` decode; then re-derive whether the S6a inter-phase state can be removed (single-phase per copy) or the descriptor restored between rounds. This is deterministic, uses only the held artifacts, and produces the corrected payload pair to re-validate before any question of a sixth sitting. (A prospective live discriminating test — e.g., a payload that executes only P2's pre-restore path and refuses without the STR under the P1-left state — would itself be a new Tier-3 risk class and is not proposed here.)
+
+## 8.8 Honest unknowns
+
+1. **Why the P2 pop hung on silicon**: the modeled P2 path under the P1-left state completes cleanly; no byte-level access is predicted to fault. The missing-ISB defect, the unmodeled CP15/TLB/cache/bus behavior (including inner-shareable `ICIALLUIS` with CPU1 active), and an abort/stall inside the masked window are the candidate mechanisms; the record cannot select among them. **UNKNOWN**.
+2. **CPU1/SCU/shareability state on the run-5 boot** (T-417's T-420/V7-5 gate): the design's CPU0-only scan could not establish CPU1 `ACTLR.SMP`/SCU; the CPU1-observation question was unmeasured and the live swap was only guarded by the CPU0-side checks. Whether any cross-core maintenance effect contributed to the hang is **UNKNOWN**.
+3. **The actual fault-handler behaviour on a fault inside the masked section**: T-414's fatal path (`[FATAL]dead`/`[FATAL]multiple faults`/`b .`) is pinned from the APP slice; whether the live handler reached it (rather than a bus stall) cannot be confirmed from the log (no console capture). **UNKNOWN**; the wedge signature is consistent with it.
+4. **The Linux page state at the hung pop** (still resident/clean vs evicted): not observable post-hoc; only matters to whether P2 would have taken the success or F0 path — both are modelled clean and neither hangs.
+5. **Whether the P1 payload’s DCCIMVAC-cleaned data and the P1-left descriptor were intact at the P2 pop** (e.g., any intervening CPU1/other writer to `0x7cf34000`): a change would have made P2 take F0 (restore + refuse), not hang. The log's absence of the reply cannot distinguish success/F0/hang inside the payload; the wedge signature says the payload (or the 0x1008 under it) did not return.
+6. **The card JPG's pages vs the key page in the same 1 MiB section**: not re-derived (runtime allocation); the T-436 read map shows the 0x1008 does not read the key's page; reading the JPG's own page would not touch `0x7cf34000`. If the Linux side ever accessed `0x7cf34000` during the 0x1008, the section is CPU0-only remapped and CPU1's table is separate, so its mapping is unchanged; no path found.
