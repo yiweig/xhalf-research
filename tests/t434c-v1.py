@@ -162,15 +162,25 @@ chk("V3 SCAN gate rc7", 'if scan["status"] != "SCAN_OK"' in rr_src)
 chk("V3 GONOGO gate rc8", 'if g["status"] != "GONOGO_GO"' in rr_src)
 chk("V3 SWAP prearm rc6 / refused rc5",
     'if swap["status"] == "SWAP_PREARM_FAIL":' in rr_src and "return 5" in rr_src)
-chk("V3 read acceptance is the triple (status/counter/count)",
-    "sb[1] != 1 or sb[0] != COUNTER_SEED + 1 or sb[2] != need" in src)
+# Re-pinned to the run-2 live datum (SEED+2 healthy / unconsumed-seed
+# refusal): acceptance is the T-422 advanced-only shape — status==1 and
+# count==need exact, counter merely advanced past SEED. Derived from both
+# live logs (t433-session-2026-12-16.log run 1 + ...-r2.log run 2).
+chk("V3 read acceptance is the T-422 shape (run-2 live datum)",
+    "sb[1] != 1 or sb[0] == COUNTER_SEED or sb[2] != need" in src
+    and "sb[0] != COUNTER_SEED + 1" not in src)
 chk("V3 sweep acceptance restored: counter-advance refuse + 72-cap + resume refuse",
     "_status != 1 or _ctr == COUNTER_SEED" in src and "_count > 72" in src
     and "_resume != base + CHUNK" in src and "SCAN_STATUS" in src
     and "SCAN_RESUME" in src)
 chk("V3 sweep entry descs restored: sweep_pair_descs(base) -> SCAN_CHUNK",
     "sweep_pair_descs(base)" in src and "SCAN_CHUNK" in src)
-chk("V3 restore gating: leg_r0 fails on restore", "if not (ok1 and ok2)" in src)
+# Re-pinned: leg_r0 gates on EACH round restore separately (owner revision
+# @3cdfada) — round-2 never runs on a failed round-1 restore.
+chk("V3 restore gating: leg_r0 gates on round-1 and round-2 restores separately",
+    "if not ok1:" in src and "if not ok2:" in src
+    and "if not (ok1 and ok2)" not in src
+    and "R0 FAILED: round 1 hook restore failed" in src)
 chk("V3 leg_scan fails on !ok", 'if not ok:' in src and "SCAN_RESTORE_FAIL" in src)
 chk("V3 _read_span maps restore-fail to READ_RESTORE",
     'return "READ_RESTORE", None' in src)
