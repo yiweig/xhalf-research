@@ -1,0 +1,84 @@
+# Plan-critic critique — the T-443 eighth-sitting plan + Tier-3 go request (2026-12-16)
+
+**Target:** `research/plans/2026-12-16-slice-lrclean-sitting1.md` @ `5428cc2` (the slice-route `lr`-clean dry-run sitting, sitting 1 of the swap phase / eighth live sitting; the `OWNER-GO-T443-DRYRUN` Tier-3 proposal).
+**Inputs read:** the plan @ `5428cc2`; the build report (`research/patches/T-443-slice-lrclean-build.md` @ `5ba87e8` + fix `bb98047`); the validation (`research/validation/T-443.md` @ `bf6058d` + delta §9 @ `eb79e24`); the strategy package (`research/plans/2026-12-16-lr-fix-route-decision.md` @ `d55ef2d`) + its critique/conversion (`8f208ae`/`7beb01b`); the sixth sitting's plan (`2026-12-16-dryrun-sitting1.md`) for the inherited sections; XHF-652 (Option-1 decision, HOLD), XHF-688 (T-443), XHF-689 (T-444), XHF-685 (Failure X124). Linear read-only; no live work; nothing else written.
+**Working tree re-hashed** independently for every pinned artifact (see §1).
+
+**Verdict: READY — the go request proceeds to the owner (PROCEED).** No blocking finding. The pins are exact and match validation §9 and the working tree; all five validator corrections and the joint-coverage statement are carried faithfully; the readouts are leg-qualified and correctly scoped; the standing statutes are present and unchanged; the inheritance is sound. One non-blocking improvement (full-length hashes in the pins table) is named at the end; it does not hold the go.
+
+## 1. The pins — complete, exact, matching §9 and the tree
+
+| Artifact | Plan pin (full where given) | §9 final set (`eb79e24`) | Working tree (re-hashed) |
+|---|---|---|---|
+| Slice `t443_slice.bin` 468 B | `03ca7e22…` full in table | `03ca7e22149e5e9d86d9c22fac9c711800662fd85a2a002853e410bc06198629` | MATCH |
+| Verify `t443_verify.bin` 324 B | `7d57610c…` full in table | `7d57610cd00a88a82b7baaf5bb18de104b71fc62a44cbe941c38bce6c13e2ada` | MATCH |
+| Driver `t443_session_driver.py` | `b8075dd1…` full in table | `b8075dd1b40c6b2c350d3c981dea3a7d7fda3810a370c054e59975ee010251f8` | MATCH |
+| Wrapper `t443_live_wrapper.py` | `93afa3ba…` full in table | `93afa3ba517624656469bdb627d633f6124e99e2e5d8f7b316d61197e2a0cc85` | MATCH |
+| Delegated `t437_session_driver.py` | `90330acd…` full in table | `90330acdc62e497cfbe04a8b6fe8593ef32e34a739cc2211b3462d15b22ec152` | MATCH |
+| `owner_pub.pem` 451 B | `14a06c83…` full in table + ask | `14a06c8310712d48f7fb1d01ec760a0bae1d8d206cba5d59e84cfd568cc4b608` | MATCH |
+| Read `t422_read_code.bin` | `79f8e71d…` (8-char prefix) | `79f8e71daf5b2e62441d11e6c72fe4e75520b7fe58a052fe238a976599eefef2` | MATCH (prefix consistent) |
+| Sweep `t424_sweep_code.bin` | `468c6a1b…` (8-char) | `468c6a1b3fbcf11e8ff017938e90fcfe25a68534a6b028baec371a18c9d1594f` | MATCH |
+| `t433_candidate_build.py` | `606f629b…` (8-char) | `606f629b68c4e40a2c66b989b5389a739198245311ac4490d01b8f44fec8d6bd` | MATCH |
+| Candidate `t433-resigned-stock.dat` | `866dbd8d…` (8-char) | `866dbd8d6282f62ffb2de8c33daf83035d96583f5b307ca48d6d6d30da021d92` | MATCH |
+| Tool `sidc-payload.py` | `5cc2c9b5…` (8-char) | `5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3` | MATCH |
+
+The wrapper's `pins` dict (`t443_live_wrapper.py` lines 38–49) holds the same 10 files (wrapper self excluded by construction; its hash is pinned by the plan) and enforces them fail-closed before `link.reconnect` (source order: pin loop before the import/link). The driver's `GO_REQUIRED = "OWNER-GO-T443-DRYRUN"` matches the plan's go string; `SESSION_APPROVED = False` holds. The payload/driver SHAs are duplicated in the driver (`SLICE_SHA`/`VERIFY_SHA`) and re-checked per round in `leg_swap` — defense in depth, stated honestly. **Every sitting dependency is pinned**; build-time-only sources (builder/gates/emulator/fake) are correctly absent from the go's coverage (payloads pre-built, byte-identity proven by the validator's deterministic rebuild, TBD = V4). Two transitive inputs ride code-pinned, not wrapper-pinned: the stock PEM (`STOCK_PEM_SHA` inside the delegated driver, fail-closed rc 6 on drift) and the L1 map (module-load JSON, committed) — same as every prior sitting; the wrapper's import chain is pinned at the driver file, which is the established unit. **Exactness is satisfied by reference:** §9 carries the full hashes, the wrapper enforces them, and the session log will state them. The 8-char prefixes in the plan table are the only aesthetic gap (see Best improvement); they are consistent with §9 and do not mis-pin.
+
+## 2. The corrections and the joint coverage — all carried faithfully
+
+1. **Honest `pre_arm` fixed-state + scoping (no overclaim).** Plan pins row: the escape FIXED and delta-confirmed, pattern-mismatch PA → `PREARM_REFUSE {"table": False}`, with the honest scoping that all 124 scan-window sections pattern-match in practice. This matches the fix (`t443_session_driver.py` lines 302–315: checks dict incl. `l1_word_for(pa)` now inside the `try`) and the delta probe (`eb79e24` §9.1). The plan nowhere claims “no escape path” or “all lookups inside handlers” without the scoping sentence. **Faithfully carried.**
+2. **Option-2 fallback n=1 caveat (residual 2(iii)).** Plan states it three times, in substance verbatim: “a completed alias round would be THAT CLASS’S FIRST LIVE SAMPLE (n=1), not proof of the class” (route section, wedge readout, ask). The strategy critique’s literal cell — “one clean sample, n=1 — class safety not established” — is equivalently expressed, and the §9/v6 requirement (“the go request must carry it”) is met. **Faithfully carried.**
+3. **Fake-clock basis (no nonexistent G4).** The plan cites no timing test at all — crucially, it does not repeat the build report §3’s false “timing consistency test in G4” citation (no such test exists in `t443_gates.py`, per the validation). The timing statement itself (`t1` after `warm_pop()` + `rd(OUT_OFF+0x20)`) is accurate and its basis exists at validation §2.2 (fake-clock CEILING probe). By not citing a test the plan avoids the mis-citation the correction targeted. **Faithfully carried (silent on test name, false citation absent).**
+4. **Prose slips.** None of the four slips appear in the plan: “6 alias legs” is absent (plan says 6 swap rounds, 4 slice + 2 verify); the `t437_verify` lr typo (data byte) is not quoted; the wrapper “alias/slice” docstring line is not quoted (the wrapper itself is fixed); the §7 template leftover is absent. **Closed as recorded at `bb98047`/`eb79e24` §9.5.**
+5. **Gadget-phase double restore.** Plan states it twice as a known residual (pins row + known-residuals list): 2 calls, never an unverified restore (`run_round` lines 217/219 explicit + `finally`). The payload-phase removal is claimed; the gadget-phase remainder is explicitly not claimed fixed. **Faithfully carried.**
+6. **Joint coverage (residual 1).** Plan pins row: “the driver-hash-pin property rests on the wrapper pin + the driver’s `_spki_ok` jointly,” with the two-directional verify stated as NOT substituting (a replacement key passes it). Wrapper docstring (lines 15–20) and build report §2 carry the full discriminant (pin = byte identity, `_spki_ok` = parse validity). This is exactly where the owner asked for it — in the go request’s pin coverage. **Faithfully carried.**
+
+## 3. The readouts — leg-qualified and correctly scoped
+
+- **Slice leg completes:** wedge eliminated with `lr` removed; explicitly “honestly not single-variable” (SBZ + `maint`-call re-encodings ride along); attribution rests on P1’s SBZ exoneration + the complete `lr` mechanism; “`lr` hypothesis strongly supported as the wedge cause (n=1, stated as such)”; confound broken *scoped: one round, one boot, n=1*; criterion = verify memcmp + REREAD + owner CANCEL at `2.00 -> 2.00`, power off. This is precisely E3-converted language (strategy Rev 2 ll. 59–65) and does not claim single-variable purity.
+- **Slice leg wedges:** `lr` refuted *as sufficient* (not refuted wholesale); wedge lives elsewhere in the swap class; Option 2 returns as its own owner decision with the n=1 caveat. This is the correct logical shape — a wedge cannot exonerate `lr` as necessary, only refute sufficiency.
+- **Read-leg wedge:** INCONCLUSIVE for the route, decision unchanged, run-5 warm-pop precedent cited. The exact error the strategy critique’s E1 targeted (any-wedge → refutation) is absent.
+- **Datum format:** wedge protocol records exactly which round + phase (copy, S1/S2/VERIFY, op) from the log’s last lines, STOP, no re-run that night. Present in the sitting shape and the ask.
+
+Two wording notes (non-blocking): the criterion line names REREAD without spelling DOUBLEREAD, though the sitting includes both legs and the build report’s “completes” definition (6/6 + REREAD/DOUBLEREAD + terminus) governs; and the refusal map names the payload-verdict and live-slot paths to rc 5 but does not spell out `SWAP_SHA_FAIL`/`SWAP_RESTORE_FAIL` (also rc 5 by `real_run` lines 598–599). Neither misstates a mapping — the stated mappings are all true — and neither creates a wedge-branch misread.
+
+## 4. The statutes — all present and unchanged
+
+`.brn` guard (per-round via `mod.brn_guard`, pre-flight + C-3 re-guard, `EnablePTPAP.txt` + no `.brn`/`firmware*` day-of attestation); day-of attestation; owner at the camera (plan status + ask); 3600 s host kill restated for *this* composition (read legs + 16-round swap leg) with the kill itself unchanged; NEW log (wrapper log path + ask); sitting-1 scope (sitting 2 NOT licensed, its own Tier-3 go, candidate content pinned at that go); NO INSTALL under any outcome (stated four times incl. the O-VIOL split honoured); go-pinning (any camera-side change voids; go string pinned in driver); wedge protocol with power-off/battery-pull graded a model claim (T-430 §3.4, five observed recoveries); drivers fail-closed afterward (`SESSION_APPROVED=False`). The inherited-section reference preserves every statute verbatim; the plan’s only substitutions are SWAP-leg payloads, pins and the `lr` invariant, as declared.
+
+## 5. The inheritance — sound; the retirements correct
+
+Inherited by reference from `2026-12-16-dryrun-sitting1.md`: keypair/signing flow; candidate identity (2.00.07, stock-sourced — even a completed install is a stock reinstall); card state; priming sequence; the eight-step button card; forbidden presses; O-VIOL split; go-blocking bench items (detach landing, C2 visual, key-leave `+0x44`); the design-§8 outcome table (16 rows); standing conditions. **Nothing in the inherited text depends on the old defective pins or shape:** the candidate is unchanged (`866dbd8d…`), the priming/card/button flow is pin-independent, and the outcome table is design-cited, not payload-cited. The read legs are live-proven through GONOGO (runs 1–6) and honestly scoped as first-live for REREAD/DOUBLEREAD following the completed swap leg — the T-440 F4 scoping, preserved. Retirements correctly applied: the S6a inter-phase residual is OBSOLETE (every round ends slot-stock, restores PASS, gated per invocation — no inter-phase remap exists to retire); the first-hardware-proof split is retired in favour of the true statement that the first live slice pop *is* the first hardware test of the `lr`-clean class (emulation ≠ hardware, residual 2). Residuals legitimately carried forward (LED mapping PROVISIONAL, two samples; VA-0 per-boot UNKNOWN; gadget double restore; `pre_arm` scoping) are stated, not dropped. The sixth plan’s TOCTOU/CP15-limit residuals are not re-listed, but their worst cases are bounded identically in the failure table (transient 451 B in-RAM, F0/restore, no flash path) and the R0 legs delegate to the unchanged, pinned `t437` driver — no concealment.
+
+## 6. Could the owner misread it? (the named traps)
+
+- **“Strongly supported” → “wedge solved.”** Guarded: the same bullet scopes n=1 and one-round/one-boot; the route section and ask both state the wedge cause UNKNOWN until this round; the evidence trail ends “the wedge cause UNKNOWN until this round; the first live slice pop is the test.” The planning chain’s homeostasis is intact.
+- **Delta-confirmed V2 → “no residuals remain.”** Guarded: the status line says V2 residual caught/fixed/delta-confirmed; the “known residuals stated (never hidden)” section lists five, including the gadget-phase and `pre_arm` scoping.
+- **First hardware test of the class missed.** Stated three times (route framing, known residuals (2), evidence trail). Present.
+- **Payload `len>0`/straddle checks read as removing the driver’s compensations.** The plan does not claim removal. In fact both layers exist (driver `make_req_slice` raises `ValueError` on the same classes — see driver `simulate()` refusal set — and the payload gates E1 with zero L1 stores), and both are live; the payload layer is the one the sitting can actually reach (fixed slices + scan PAs mean the driver layer never fires). The plan states the reachable layer and its zero-store consequence; no false “compensations removed” inference is invited. Defense-in-depth wording would be nicer, but its absence does not mislead the go decision.
+
+## Checklist
+
+1. **Premises against the record — PASS.** Option-1 framing matches XHF-652 verbatim in substance; pins match §9/working tree; `lr` mechanism, confound status (CONFOUNDED, safety UNKNOWN), LED/VA-0 grading, and “first confound-free sample” all match the two-layer X124 close-out. Nothing cited CONFIRMED is merely PROVISIONAL.
+2. **The state the experiment runs in — PASS.** The 0x1008 hook fires with entry `lr = 0x4005C6F0` (T-441 verified); the S6a shape and primed state are unchanged; the trigger is live at the planned moment.
+3. **Conclusions vs evidence — PASS.** Completes/wedge/read-leg readouts follow from what the round observes, with the leading alternative (SBZ riding) named and the attribution basis stated; `lr`-as-sufficient refutation is exact.
+4. **Controls and observation windows — PASS.** Frozen-ICIALLUIS control green, `lr`-clobber + address/base mutants biting, entry `lr` modelled + tail assertion on all 64/64 paths; per-round 30 s ceiling on the real end wall (fake-clock proven), 3600 s total for the restated composition; “completes” is a multi-leg criterion, not a single pop.
+5. **Misreadable outcomes — PASS.** Every leg of the refusal map is a named, stopped outcome; wedge = stop with round+phase datum; gadget-phase double restore and `pre_arm` scoping have pre-declared readings; no buffer/timer/stale-value path can masquerade as success (no SWAP_OK without VERIFY).
+6. **Harness and emulator assumptions — PASS.** No gate passes on assumed values: the sentinel gate *observes* `lr` at the tail; PoC line counts independently recomputed; `bl`/`bx` encodings recomputed from the shipped files; the harness sentinel assertion runs per pop.
+7. **Hidden callers and runtime dispatch — N/A.** No cold/unreachable/0-callers claim is made; the census is byte-decoded.
+8. **Tier and rules — PASS.** Correctly framed Tier 3 (first live use of a new payload class; owner decides after design/validation/critic); HOLD stands; `.brn` ban, CodeSentry fence (no code writes; spans writer-safe), COLDDATA exclusion (no hook-window writes into `[0x000,0x400)`), nothing armed during normal use — all respected.
+9. **Failure modes and recovery — PASS.** Every failure row is RAM-only with power-cycle recovery; H13 correctly not called on; nothing persists in flash; NO INSTALL bounds the only flash path to the forbidden O-VIOL firing. Nothing unrecoverable is introduced.
+10. **Cost — PASS.** No cheaper probe exists: the alias fallback is a separate sitting, not a cheaper answer to this round’s question; offline work is exhausted.
+
+## Not checked
+
+- Payload/driver bytes and gate suites were not re-run or re-decoded by the critic; this review relies on the validator’s independent V1–V6 + delta (the right level for a plan review) plus the working-tree re-hashing above. The live behaviour (wedge refutation/support) is by definition untested until the sitting runs — the plan states this honestly.
+- The inherited eighth-button details and design §8 were spot-checked for staleness against the candidate/pins, not re-litigated against the T-435 census.
+
+## Single best improvement (even if READY)
+
+**Print the six truncated hashes at full length in the pins table (read, sweep, candidate-build, candidate, tool).** The go is legally pinned to exact hashes; as printed, verifying six pins requires flipping to §9, and an 8-char prefix is not an exact pin. The hashes are already verified — this is one copy-paste edit that makes the go request self-contained and exact on its face, and eliminates the last possible “which exact bytes?” question at approval.
+
+---
+
+*Plan-critic, fresh context, read-only outside this file; no Linear writes; no live work. The lead applies any edits and answers each point in writing per the plan-critic gate.*
