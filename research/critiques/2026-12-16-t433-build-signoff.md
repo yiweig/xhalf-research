@@ -833,3 +833,69 @@ It proceeds to the owner.
 *Re-verification only. The lead owns canonical grades and
 the Linear record; nothing here was sent to the camera and
 no other agent's files were touched.*
+
+---
+
+## Button-card quick check (2026-12-16, GO condition @ `359681b`)
+
+**Verdict: SIGNED OFF — the plan + the card proceed to the
+owner.**
+
+Verified from `git show 359681b` (plan-only, 47 insertions)
+against the T-435 census (`63511d6`, 54 checks + 7/7
+mutants) and the prior sign-offs, with pins re-hashed
+(P1/P2/driver/tooling all `MATCH`; the pins table untouched):
+
+1. **Owner's condition + correction EXACT.** Step 0 is now
+   his proven sequence: OK at eStage=1 → staging → refusal
+   screen → PRESS NOTHING → cable in with the screen
+   showing; "the camera never powers off between the priming
+   and the cable; no menu-exit step exists or is needed";
+   the stage-1 back path (settings-save) is NEVER TOUCHED.
+   The dismiss/back-out fiction is deleted from Step 0 and
+   the card (step 2: NOTHING — plug in with screen showing).
+   Card step 3 + §"owner's verify" step 0 + bench item 1
+   implement the detach fallback exactly as the owner set
+   it: shooting/playback landing = proceed; anything else
+   = STOP, INCONCLUSIVE, nothing written.
+2. **The card's 8 steps match the census.** Refusal wording
+   "FIRMWARE FILE IS CORRUPTED" / "TURN OFF THE CAMERA" +
+   `BrokenFW!` log-only ✓ (census Target 2 draw-call map);
+   in-flight/file/2.00-cue ✓ (census Target 3/§cancel);
+   cancel drawer "FIRMWARE UPDATE / HAS BEEN CANCELED. /
+   TURN OFF THE CAMERA." ✓ (census drawer section); keys
+   CLEARED/no-op at the cancel state ✓ (`0x4047E928`);
+   inert-keys at refusal ✓; write classes ✓ (card step 5's
+   "may save the camera's own settings file — pre-accepted"
+   matches the census's `B:\USER_RES` pre-accepted class).
+   Forbidden presses unchanged; O-VIOL split cited.
+3. **Detach PROVISIONAL-benign honestly carried, not
+   upgraded.** The plan says "the code's PROVISIONAL-benign
+   verdict" in both §verify step 0 and card step 4, with
+   the bench item + anything-else-STOP fallback. The
+   census's own split (no-reboot/no-power-off static
+   CONFIRMED; landing branches CONFIRMED/on-device
+   PROVISIONAL; swapped-key survival PROVISIONAL) is
+   covered (conservatively — the plan's blanket
+   PROVISIONAL errs toward caution, which is the correct
+   direction for a go decision).
+4. **Signed-off substance untouched.** Pins re-hashed
+   `MATCH`; host legs/order/refusal map, outcome table
+   (16 rows + O-BROKENFW precedence + O-AB), O-VIOL split,
+   standing conditions: no diff lines touch them.
+5. **No internal contradiction.** `grep dismiss/back out`
+   over the plan returns only the post-CANCEL "back out →
+   power off" (line 105), which is the cancel-drawer exit
+   the census maps (keys cleared → power off), not the
+   deleted priming dismiss. Residual six + bench items +
+   standing conditions are consistent (detach lives as
+   bench item 1; the residual six are unchanged and
+   additive).
+
+The amendment does what the owner's GO condition required
+and nothing more; the plan's settled substance is intact.
+It proceeds to the owner.
+
+*Quick check only. The lead owns canonical grades and the
+Linear record; nothing here was sent to the camera and no
+other agent's files were touched.*
