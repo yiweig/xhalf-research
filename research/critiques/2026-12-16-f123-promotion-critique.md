@@ -654,3 +654,33 @@ force HOLD until the title and CONFIRMED core are re-specified).
 
 *Offline, read-only. Report defects; do not fix. The lead owns the canonical
 grades and the Linear record.*
+
+---
+
+## Addendum — E1–E7 conversion check (2026-12-16, lead's final wording)
+
+**Verdict: READY — each of E1–E7 is carried in the final wording supplied for the
+Finding issue; the issue is created with this wording.** No further edits required.
+Checks are of the supplied summary wording (title + two graded parts + cross-task
+paragraph + series note) against the E1–E7 edits above and the underlying record
+(T-441 §1–§11 @ `747ebe5`; T-442 §§1–5 @ `e966669`; T-443 build @ `5ba87e8`;
+T-444 validation @ `bf6058d` + delta @ `eb79e24`; log @ `ff3bf68`).
+
+| # | Edit | Carried? | Evidence in the final wording |
+|---|---|---|---|
+| E1 blocking (title + coverage) | **PASS.** Title now: "…the static mechanism CONFIRMED at two independent layers; the causal sufficiency STRONGLY SUPPORTED by the live differential (… — n=1, scoped, not single-variable)…" — both grade tags travel in the title, adjacent to the causal clause. Body re-graded into two parts (Part 1 CONFIRMED mechanism; Part 2 STRONGLY SUPPORTED n=1 scoped) — the first-paragraph coverage sentence F121-E1 required. "Is" no longer states single-variable proof as fact. |
+| E2 blocking (abort conditionals) | **PASS.** P2: "the Prefetch-Abort class, CONDITIONAL on VA-0 unmapped (the recorded stock `L1[0]==0`; per-boot on 2026-12-16 UNKNOWN — T-441 §8) and on the handler's behavior, never observed." S1: "`r3 = 0` (the 4-aligned-node memset effect) — the Data-Abort class, conditional on the same VA-0 state." No unconditional class remains; mechanisms vs classification split matches T-441 §8 / T-444 §1.5. Handler-never-observed stated once for the pair — reads as applying to both, as intended. |
+| E3 (DSB-only exoneration) | **PASS.** "The DSB-SBZ encoding is exonerated by P1's completion (P1 executed the same DSB MCR form — T-442 §3.3, 'for DSB at least'; the ISB-SBZ encoding is NOT directly exonerated by P1, which executed ICIALLUIS, not ISB — the SBZ re-encoding is hygiene, not a claimed wedge cause)." `maint` riders now enumerated ("the `bl maint`/`bx lr` call-site re-encoding") rather than unnamed. |
+| E4 (path scope) | **PASS.** First sentence of Part 1: "…left `lr` non-restored at the `0x4005B8C4` tail call **on its ACTING paths (the early refusal paths are clean in all payloads — T-442 §1.4)**." E4 as written allowed title and/or first body sentence; the scoped first sentence carries it and bounds every following "every … payload" sentence. |
+| E5 (cross-task) | **PASS.** Paragraph carries all eight reconciliations: T-438 retired scoped ("as the run-5/run-6 wedge EXPLANATION … exonerated on this round/boot, n=1 scoped"); Failure X124 stands; F119 fully separated ("separate confirmed mechanism; whether a CodeSentry-region hit would hang is UNKNOWN — XHF-608; this finding covers only the run-5/run-6 swap-payload class; not conflated"); binaries superseded vs S6a + Rev-2 carried in T-443; T-439 fallback stands, unneeded; co-defects separate (NOT wedge causes); T-245 stands; sitting-2 firewall ("licenses NOTHING live"); "nothing BLOCKED by this finding"; T-444 provenance + hashes (slice `03ca7e22…`, verify `7d57610c…`, driver `b8075dd1…`). F119 regions compressed to "over the APP code region" with the XHF-608 citation — sufficient given the citation; no conflation remains. |
+| E6 (shape/PA/riders, "only" dropped) | **PASS.** "Same cycle SHAPE — … per copy S1 → S2 → VERIFY, at the sitting's own PAs (`0x7CF31000`/`0x7F79633E` this boot; the run-5/6 span-head `0x7CF34000` was a different boot's offset)" + riders enumerated (payload `dsb sy`/`isb sy` + `bl`/`bx` + host Rev-2). Attribution restated as "the removal of the `lr` defect (with the stated riders) eliminated the wedge — n=1, scoped to this round and this boot." ("Only" dropped, as noted.) |
+| E7 (series hygiene) | **PASS.** "Finding F123 (the highest prior is Finding F122, XHF-647); outside the colliding range (F69, F71–F73, F99–F103, F106–F108); fully distinct from Failure X123 (XHF-673 — a different series, fully qualified at first mention)." Dedupe + qualification discipline satisfied. |
+
+No new overclaim was introduced by the conversion: the two-part grading is cleaner
+than the draft's single CONFIRMED label, the conditionals match T-441 §8 / T-444
+§1.5 verbatim in substance, and the attribution sentence keeps the riders attached to
+the eliminated-wedge claim. The earlier ground-truth re-runs and checklist stand
+unchanged. **READY — proceed to create the Finding issue with this wording.**
+
+*Conversion check offline, read-only. No Linear writes. The lead owns the canonical
+record.*
