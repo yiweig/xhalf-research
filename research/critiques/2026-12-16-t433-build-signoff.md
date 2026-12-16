@@ -771,3 +771,65 @@ PASS; recovery PASS; cost N/A (plan gate).
 *Review only. Lead answers F1–F7 in writing; F1–F4 are the
 edits blocking SIGNED OFF. No plan rewritten, nothing sent
 to the camera, no other agent's files touched.*
+
+---
+
+## Plan re-verification (2026-12-16, F1–F7 + wiring @ `5e3ac8b`)
+
+**Verdict: SIGNED OFF — the plan proceeds to the owner.**
+
+Verified from the diff (`git show 5e3ac8b -- research/plans/
+2026-12-16-dryrun-sitting1.md`; 1 file, plan-prose only) and
+by re-hashing the pins (all four `MATCH` from files; the
+pins table untouched by the edit):
+
+- **F1 CONFIRMED as written.** The prep now names every actor:
+  host `build` → owner signs `build/images/t433-signed-data.bin`
+  (`dgst -sign … -out V.bin …`) and returns `V.bin` +
+  `owner_pub.pem` only (private key never leaves his machine)
+  → host `splice` → explicit `python3
+  scripts/patches/t433_candidate_build.py verify` (two-
+  directional, manifest paths, fail-closed) → final SHA in
+  the session log → copy as `D:\FPUPDATE.DAT`. The owner can
+  now execute the sitting's preparation without improvising
+  a step.
+- **F2 CONFIRMED.** "container version 2.00.07 (stock-sourced
+  content: the APP bytes are stock; `2.00.07 > 2.00.06` is
+  what passes O-SEEN's version leg)" with installable
+  content byte-identical to stock 2.00.06 — no remaining
+  `2.00.06`-as-candidate reading.
+- **F3 CONFIRMED.** "16 rows, cited in full" with O-BROKENFW
+  named + precedence rule and O-AB named; my row count
+  (16) now matches the plan's.
+- **F4 CONFIRMED.** Appendix E (a) stated verbatim in
+  substance: vehicle bytes on T-422/T-424 gates; session
+  behavior on the counter-aware re-proof (counterproof
+  17/17 + session incl. DOUBLEREAD); "harness + ARM
+  emulation, not hardware traffic".
+- **F5 CONFIRMED.** "Merge rule"/"NO-HIT rule" gone
+  (`grep` clean); replaced by the classification rule
+  (PEM–B64 pair-at-`+27` = ONE candidate; no-context ⇒
+  OTHER) from §4.2. **F6 CONFIRMED:** "host-side session
+  kill 3600 s (the lead-set total for the sitting's ~93
+  rounds — distinct from the per-round 30 s ceiling)".
+  **F7 CONFIRMED:** "no leg of this plan writes flash — the
+  only flash path is the forbidden O-VIOL engine firing
+  (the do-not-power-off rule)". **Wiring line CONFIRMED:**
+  attestation now states the driver's `.brn` pre-flight +
+  per-round re-guard run as built.
+- **Nothing else drifted.** `git diff 9fd8d53..5e3ac8b
+  --name-only` = the plan file only; all pins re-hashed
+  MATCH; stale-phrase grep clean. The plan's remainder
+  (pins, E3 import pin, procedure, terminus + O-VIOL split,
+  bench items, ordered six, ask, sitting-2 exclusion) is
+  unchanged from my review and remains faithful.
+
+The plan asks exactly what the owner is approving (sitting 1
+only, no install, flash never written by any leg), rests on
+the READY build package with E1/E2 closed and pins verified,
+and can no longer misread its own outcome on any of F1–F7.
+It proceeds to the owner.
+
+*Re-verification only. The lead owns canonical grades and
+the Linear record; nothing here was sent to the camera and
+no other agent's files were touched.*
