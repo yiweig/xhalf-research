@@ -13,3 +13,107 @@ THE PINS (stated before the first round):
 THE BUTTON CARD (the plan's section; any press not on the card = STOP).
 THE STOP CONDITIONS (the owner's standing): any refusal, any abort, any pre-arm mismatch, any restore failure, any unexpected screen or state — STOP, no patch-and-rerun; the drivers lock fail-closed.
 NO INSTALL UNDER ANY OUTCOME. The only flash path = the forbidden O-VIOL engine firing (the do-not-power-off rule).
+THE INVOCATION (stated in the log per the plan): the import path real_run(mod, io, link, owner_pem) — NOT --run (the critic's E3); the t433 driver @ 24d18623…; the host kill 3600 s (the watchdog).
+PIN PASS: build/payloads/t433_swap_p1.bin 60abdfb69bb9903c…
+PIN PASS: build/payloads/t433_swap_p2.bin 66147bc298052ff8…
+PIN PASS: scripts/patches/t433_session_driver.py 24d18623746d352c…
+PIN PASS: scripts/patches/t433_candidate_build.py 606f629b68c4e40a…
+Traceback (most recent call last):
+  File "/tmp/t433_live.py", line 17, in <module>
+    got = sha(p)
+          ^^^^^^
+  File "/tmp/t433_live.py", line 6, in sha
+    return hashlib.sha256(open(p, "rb").read()).hexdigest()
+                          ^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/NO NAME/FPUPDATE.DAT'
+THE INVOCATION (stated in the log per the plan): the import path real_run(mod, io, link, owner_pem) — NOT --run (the critic's E3); the t433 driver @ 24d18623…; the host kill 3600 s (the watchdog).
+PIN PASS: build/payloads/t433_swap_p1.bin 60abdfb69bb9903c…
+PIN PASS: build/payloads/t433_swap_p2.bin 66147bc298052ff8…
+PIN PASS: scripts/patches/t433_session_driver.py 24d18623746d352c…
+PIN PASS: scripts/patches/t433_candidate_build.py 606f629b68c4e40a…
+PIN PASS: build/images/t433-resigned-stock.dat 866dbd8d6282f62f…
+PRE-FLIGHT PASS — opening the link.
+owner_pub.pem: 451 B (the 451 B gate)
+leg R0
+HOOK RESTORE FAILED on read-round exit (fail-closed)
+Traceback (most recent call last):
+  File "/tmp/t433_live.py", line 31, in <module>
+    rc = D.real_run(mod, io, link, owner_pem)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t433_session_driver.py", line 1107, in real_run
+    r0 = leg_r0(mod, io, link, print_fn)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t433_session_driver.py", line 774, in leg_r0
+    st1, d1, ok1 = _read_round(mod, io, link, [(lo, 352, desc_for(lo))], print_fn)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t433_session_driver.py", line 459, in _read_round
+    box["res"] = _read_round_body(mod, io, link, entries, t0, print_fn)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t433_session_driver.py", line 491, in _read_round_body
+    if not guard(mod, io, print_fn):
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t433_session_driver.py", line 342, in guard
+    return mod.brn_guard(io, print_fn)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 2711, in brn_guard
+    code, _params, data = io.cmd_data(0x1007, [0x00010001, 0, 0])
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 4530, in cmd_data
+    raise ProbeAbort("no live transport")
+sidc_payload_mod.ProbeAbort: no live transport
+THE INVOCATION (stated in the log per the plan): the import path real_run(mod, io, link, owner_pem) — NOT --run (the critic's E3); the t433 driver @ 24d18623…; the host kill 3600 s (the watchdog).
+PIN PASS: build/payloads/t433_swap_p1.bin 60abdfb69bb9903c…
+PIN PASS: build/payloads/t433_swap_p2.bin 66147bc298052ff8…
+PIN PASS: scripts/patches/t433_session_driver.py 24d18623746d352c…
+PIN PASS: scripts/patches/t433_candidate_build.py 606f629b68c4e40a…
+PIN PASS: build/images/t433-resigned-stock.dat 866dbd8d6282f62f…
+PRE-FLIGHT PASS — opening the link.
+owner_pub.pem: 451 B (the 451 B gate)
+leg R0
+HOOK RESTORE FAILED on read-round exit (fail-closed)
+Traceback (most recent call last):
+  File "/tmp/t433_live.py", line 31, in <module>
+    rc = D.real_run(mod, io, link, owner_pem)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t433_session_driver.py", line 1107, in real_run
+    r0 = leg_r0(mod, io, link, print_fn)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t433_session_driver.py", line 774, in leg_r0
+    st1, d1, ok1 = _read_round(mod, io, link, [(lo, 352, desc_for(lo))], print_fn)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t433_session_driver.py", line 459, in _read_round
+    box["res"] = _read_round_body(mod, io, link, entries, t0, print_fn)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t433_session_driver.py", line 491, in _read_round_body
+    if not guard(mod, io, print_fn):
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/scripts/patches/t433_session_driver.py", line 342, in guard
+    return mod.brn_guard(io, print_fn)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 2711, in brn_guard
+    code, _params, data = io.cmd_data(0x1007, [0x00010001, 0, 0])
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yiweigao/Code/scratch/xhalf-research/tools/h12/sidc-payload.py", line 4530, in cmd_data
+    raise ProbeAbort("no live transport")
+sidc_payload_mod.ProbeAbort: no live transport
+THE INVOCATION (stated in the log per the plan): the import path real_run(mod, io, link, owner_pem) — NOT --run (the critic's E3); the t433 driver @ 24d18623…; the host kill 3600 s (the watchdog).
+PIN PASS: build/payloads/t433_swap_p1.bin 60abdfb69bb9903c…
+PIN PASS: build/payloads/t433_swap_p2.bin 66147bc298052ff8…
+PIN PASS: scripts/patches/t433_session_driver.py 24d18623746d352c…
+PIN PASS: scripts/patches/t433_candidate_build.py 606f629b68c4e40a…
+PIN PASS: build/images/t433-resigned-stock.dat 866dbd8d6282f62f…
+PRE-FLIGHT PASS — opening the link.
+reconnect: the T-433 dry-run sitting (sitting 1): open a session
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/3)
+owner_pub.pem: 451 B (the 451 B gate)
+leg R0
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 20 enumerated card objects (best-effort: the PTP listing is format-filtered)
+T433 READ REFUSED: vehicle did not enter acceptably (status/counter/count mismatch — no-op/stale class): [1515847680, 2781070245, 0, 0]
+HOOK RESTORE FAILED on read-round exit (fail-closed)
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 20 enumerated card objects (best-effort: the PTP listing is format-filtered)
+T433 READ REFUSED: vehicle did not enter acceptably (status/counter/count mismatch — no-op/stale class): [1515847680, 2781070245, 0, 0]
+HOOK RESTORE FAILED on read-round exit (fail-closed)
+R0 FAILED: hook restore failed (fail-closed)
+R0 FAILED: R0_FAIL
+real_run rc=10 in 0.1s
