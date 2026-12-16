@@ -188,3 +188,22 @@ Once G1 lands, the delta is genuinely small and the record's arc supports it: tw
 3. **Nothing else** — the first live swap (`P1`/`P2` counter behavior) is exercised only through the same accepted advance-only shape with status exactness and is interpreter-proven; it is post-SWEEP, not a separate new surface. Recovery, card, stop rules, and outcome table are unchanged and stand.
 
 *Reproduce (this review):* `python3 tests/t434c-run2-v1.py` · `python3 tests/t434c-run2-v3.py` · `python3 tests/t434c-v1.py` · `python3 tests/t434c-v2.py` · `sha256sum scripts/patches/t433_session_driver.py scripts/patches/t433_live_wrapper.py` · `git show 3cdfada` · `git show ef0050a` · `grep -n 2bb75143 scripts/patches/t433_live_wrapper.py research/plans/2026-12-16-dryrun-sitting1.md`
+
+---
+
+## Mechanical close (2026-12-16, re-pin `79fe42b`)
+
+**Verdict: SIGNED OFF — the third fresh-go proposal proceeds to the owner.**
+
+All of G1 verified in the `79fe42b` diff and by re-hashes/probe (this critic, ground truth):
+
+- **Wrapper pin line:** `t433_live_wrapper.py:29` now pins `"scripts/patches/t433_session_driver.py": "6dca25a8…"`; wrapper file re-hashes to `023be7820f4ac0ea3045b3316491fb87636e965036a93ad3e75b73c382481ea6` (matches the plan's wrapper row exactly).
+- **Plan's two pin rows:** driver row now `6dca25a8…` with the run-2 fix + validation READY citations; wrapper row now `023be782…` naming the G1 re-pin. Payloads/tooling/candidate/tool rows unchanged and re-hash MATCH from file (P1 `60abdfb6…`, P2 `66147bc2…`, tooling `606f629b…`, candidate `866dbd8d…`, tool `5cc2c9b5…`).
+- **Ask's delta header:** now presents the third go's chain (`2bb75143… → 6dca25a8…`, over-tight acceptance named; wrapper re-pin `63dd3a1e… → 023be782…`; unchanged list; changed = driver hash + wrapper pin + the sweep rounds' first live run as the one new surface); exemption still not claimed; new log file required, never appended. The run-1 → run-2 chain is in the plan's history (driver row cites both commits) — decidable at a glance.
+- **Probe re-run (independently re-ran this close with a scratch log):** six PIN PASS on the new hashes → `PRE-FLIGHT PASS — opening the link` → three `reconnect` attempts (`camera not found (04cb:030a)`) → `LinkLost: no session after 3 attempts`. The committed `t433-session-live.log` second block shows the same pre-flight + link-open end-state. This is the correct absent-camera refusal — nothing transmitted, nothing armed, fail-closed before `real_run`.
+
+One cosmetic wart, **not blocking**: the wrapper's printed invocation line still reads `driver @ 2bb75143…` while the PIN PASS line immediately below correctly prints `6dca25a8375eea34…` from the file. The authoritative record (PIN PASS + plan pins) is correct; the stale prose string does not affect the gate, the transcript, or the plan's pins. Fix it as a one-string edit alongside any future wrapper touch (which re-hashes the wrapper anyway) — no new cycle for this alone.
+
+Residuals stand as in the run-2 sign-off (sweep first live run; M3/M4/C-3 bench items). No HOLD items remain.
+
+*Reproduce (this close):* `git show 79fe42b` · `sha256sum scripts/patches/t433_live_wrapper.py scripts/patches/t433_session_driver.py build/payloads/t433_swap_p1.bin build/payloads/t433_swap_p2.bin scripts/patches/t433_candidate_build.py build/images/t433-resigned-stock.dat` · `python3 scripts/patches/t433_live_wrapper.py /tmp/t433-probe-close.log` (absent camera → six PIN PASS → LinkLost) · `cat research/sessions/logs/t433-session-live.log`
