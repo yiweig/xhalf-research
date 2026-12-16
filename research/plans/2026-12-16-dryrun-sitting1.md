@@ -15,6 +15,13 @@ and stock until that go, with the owner at it.**
 | **The candidate tooling** | `606f629b68c4e40a2c66b989b5389a739198245311ac4490d01b8f44fec8d6bd` (`scripts/patches/t433_candidate_build.py`) |
 | **The candidate** | **PENDING the owner's signing step** (below): the final SHA stated in the session log before the first round (the go-pinning rule). **The offline verify is the sitting-1 go gate: the candidate must PASS against the owner's public key AND FAIL against the stock key before the sitting starts** (the tooling's `verify`, two-directional, fail-closed on any missing input) |
 
+**The evidence split (the build's Appendix E (a), stated here per the plan-carry):** the VEHICLE
+bytes (the read/sweep images) are pinned on the T-422/T-424 gates' evidence; the SESSION behavior
+(the driver's legs, the counter discipline, the restore gating) is pinned on the counter-aware
+re-proof (`tests/t434-counterproof.py` 17/17 + `tests/t434-session.py`'s scenarios incl.
+DOUBLEREAD) — **harness + ARM emulation, not hardware traffic**: the first live round is also
+the first hardware proof of the session flow.
+
 ## The owner's offline preparation (his machine; the private key never enters the repo)
 
 ```sh
@@ -27,11 +34,26 @@ openssl rsa -in owner_priv.pem -pubout -out owner_pub.pem
 openssl dgst -sha256 -sign owner_priv.pem -out V.bin signed-data.bin
 ```
 
-The owner hands the host **the signed candidate + `owner_pub.pem` only**. The host runs the tooling's
-`verify` (both directions) and records the final candidate SHA in the session log before the first
-round. **The candidate's content: the re-signed stock 2.00.06** (the installable content
-byte-identical to stock — the container's version field and signature `V` differ per the design's
-§4.1/§6.2; even a completed install of it would be a stock reinstall).
+**The full preparation flow (each step's actor named):**
+
+1. **The host** runs the tooling's build: it emits the unsigned container
+   (`build/images/t433-unsigned.dat`), the signed-data blob
+   (`build/images/t433-signed-data.bin`), and the manifest with the exact commands.
+2. **The owner** (his machine, offline) signs the signed-data blob —
+   `openssl dgst -sha256 -sign owner_priv.pem -out V.bin build/images/t433-signed-data.bin` —
+   and hands the host **`V.bin` + `owner_pub.pem` only**. The private key never leaves his
+   machine and never enters the repo.
+3. **The host** runs the tooling's splice (the container + the owner's `V.bin` + the
+   version-field immediates -> the final candidate), then the two-directional verify —
+   `python3 scripts/patches/t433_candidate_build.py verify` (the candidate must PASS against
+   `owner_pub.pem` AND FAIL against the stock key; any missing input => refusal; the manifest
+   carries the exact paths) — records the final candidate SHA in the session log before the
+   first round, and copies the candidate to the card as `D:\FPUPDATE.DAT` (the last step
+   before the sitting).
+4. **The candidate's identity:** **container version 2.00.07 (stock-sourced content: the APP
+   bytes are stock; `2.00.07 > 2.00.06` is what passes O-SEEN's version leg)** — the
+   installable content byte-identical to the stock 2.00.06; even a completed install of it
+   would be a stock reinstall.
 
 ## Step 0 — the priming (the day-of, at the camera)
 
@@ -86,10 +108,13 @@ standing rule); the drivers lock fail-closed.
 
 ## The outcome table
 
-The design's §8 (cited, 14 rows): **O-SEEN** (the terminus above), O-PRIME (the expected priming
-refusal), O-RES/O-NR/O-AMB/O-FAULT/O-NOGO (the scan and GO legs), O-CANCEL, O-FORBID, **O-VIOL**
-(the split recovery), O-REF, O-OLDERVER, O-GATEFAIL, O-COPYFAIL. Every row carries its recovery;
-every failure of this sitting ends in **no install + a named recovery + power-off-clean**.
+The design's §8 (**16 rows, cited in full**): **O-SEEN** (the terminus above), O-PRIME (the
+expected priming refusal), O-RES/O-NR/O-AMB/O-FAULT/O-NOGO (the scan and GO legs), O-CANCEL,
+O-FORBID, **O-VIOL** (the split recovery), O-REF, **O-BROKENFW** (the menu verify-fail state —
+the precedence rule: the more specific row wins over O-REF; the priming-time `BrokenFW!` is
+O-PRIME), O-OLDERVER, O-GATEFAIL, O-COPYFAIL, **O-AB** (the pre-write abort). Every row carries
+its recovery; every failure of this sitting ends in **no install + a named recovery +
+power-off-clean**.
 
 ## The residuals stated for this go decision (the critic's ordered six)
 
@@ -106,10 +131,12 @@ every failure of this sitting ends in **no install + a named recovery + power-of
 
 ## The standing conditions (unchanged)
 
-The day-of attestation (the card state as above; the owner at the camera; the stock file's absence
-covered); the host timeout **3600 s**; the `.brn` ban; the no-opening rule; the drivers locked
-fail-closed afterward; **any camera-side change voids the go**; the PEM/B64 merge rule and the
-NO-HIT rule carried from the scan legs' design. **The recovery story (confirmed against the
+The day-of attestation (the card state as above; the owner at the camera; the stock file's
+absence covered; **the driver's `.brn` pre-flight + per-round re-guard run as built**); the host-side session kill **3600 s** (the lead-set total for the sitting's ~93
+rounds — distinct from the per-round 30 s ceiling the driver enforces); the `.brn` ban; the no-opening rule; the drivers locked
+fail-closed afterward; **any camera-side change voids the go**; the scan's classification rule (the
+PEM-B64 pair-at-`+27` counts as ONE candidate; no-context => OTHER) carried from the design's
+§4.2. **The recovery story (confirmed against the
 version-gate findings): power cycle first — the real key back in every copy; the candidate is the
 re-signed stock, so even the O-VIOL worst case is a stock reinstall; the genuine stock file's menu
 route for any revert.**
@@ -131,5 +158,5 @@ reports (`research/validation/T-433{,b,c}.md`, `T-434{,b}.md`) · the build repo
 ---
 
 *The ask: your Tier-3 go for this exact plan — the sitting above, at the camera, on the day you
-choose. The go covers sitting 1 only; nothing installs; the camera's flash is never written by
-any leg of this plan.*
+choose. The go covers sitting 1 only; nothing installs; **no leg of this plan writes flash — the only
+flash path is the forbidden O-VIOL engine firing (the do-not-power-off rule)**.*
