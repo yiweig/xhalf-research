@@ -418,7 +418,9 @@ def run_round(link, io, mod, guarded_at, chosen, code_image, pa, pem, print_fn=p
                                 count=1, sentinel=SENTINEL,
                                 restore_ok=False)  # real result in finally
         rec["payload_status"] = payload_status
-        if payload_status != 1:
+        rec["counter"] = status_words[0] if status_words is not None else None
+        if payload_status != 1 or (status_words is not None
+                                   and status_words[0] == COUNTER_SEED):
             rec["status"] = "PAYLOAD_REFUSED"
         if breach(t1 - t0):
             print_fn(f"CEILING BREACH {t1 - t0:.1f}s > {CEILING_S}s -> ABORT (hook restored+verified, no retry)")
@@ -533,15 +535,17 @@ def _read_round_body(mod, io, link, guarded_at, chosen, entries, t0, print_fn=pr
         print_fn(f"T433 READ REFUSED: round exceeded {CEILING_S}s "
                  f"(fail-closed, hook restored+verified)")
         return "READ_CEILING", None
-    # Status/counter/count acceptance (T-422 run_one_round): the
-    # vehicle entered iff status==1 (OUT+0x24), its counter
-    # advanced to COUNTER_SEED+1 (OUT+0x20), and its copied-byte
-    # count equals the request (OUT+0x28). Any mismatch — the
-    # seed never seen, a 0xE0 refusal, a stale block — refuses;
-    # stale captures are never presented as data.
+    # Status/counter/count acceptance (T-422 run_one_round shape,
+    # exactly): the vehicle entered iff status==1 (OUT+0x24), its
+    # counter advanced **past** COUNTER_SEED (OUT+0x20 — the live
+    # datum is SEED+2 per-round, the gadget pop + payload pop both
+    # entering the image; only the UNADVANCED value is stale), and
+    # its copied-byte count equals the request (OUT+0x28). Any
+    # mismatch — the seed never seen, a 0xE0 refusal, a stale block
+    # — refuses; stale captures are never presented as data.
     sb = rd(link, OUT_OFF + 0x20)
     need = sum(l for _, l, _ in entries)
-    if sb is None or sb[1] != 1 or sb[0] != COUNTER_SEED + 1 or sb[2] != need:
+    if sb is None or sb[1] != 1 or sb[0] == COUNTER_SEED or sb[2] != need:
         print_fn(f"T433 READ REFUSED: vehicle did not enter acceptably "
                  f"(status/counter/count mismatch — no-op/stale class): {sb}")
         return "READ_STATUS", None
@@ -635,7 +639,8 @@ def restore_and_verify(mod, io, print_fn=print):
     `== 1` mis-certified every restore at the live smoke test.)"""
     try:
         ok, back = mod._zp_restore(io, print_fn)
-    except Exception:
+    except Exception as e:
+        print_fn(f"RESTORE+VERIFY: ERROR {e!r}")
         return False
     print_fn("RESTORE+VERIFY: " + ("PASS" if ok else "FAIL"))
     return ok
@@ -883,14 +888,20 @@ def leg_r0(mod, io, link, guarded_at, chosen, print_fn=print):
     lo, hi = 0x3F005E00, 0x3F006000  # L1 slots idx 0x780..0x7FB
     try:
         # The read vehicle caps a round at 352 B: two rounds.
+        # Any restore failure ends ALL camera traffic at once (the
+        # owner's recorded revision): round 2 never runs on an armed
+        # hook. So the round-1 gate precedes the round-2 write.
         st1, d1, ok1 = _read_round(mod, io, link, guarded_at, chosen, [(lo, 352, desc_for(lo))], print_fn)
+        if not ok1:
+            print_fn("R0 FAILED: round 1 hook restore failed (fail-closed)")
+            return {"status": "R0_FAIL", "restore": False}
         st2, d2, ok2 = _read_round(mod, io, link, guarded_at, chosen,
                                    [(lo + 352, 160, desc_for(lo + 352))], print_fn)
-        st, data = ("READ_OK" if st1 == "READ_OK" and st2 == "READ_OK" else f"{st1}/{st2}"), \
-            (d1 + d2) if st1 == "READ_OK" and st2 == "READ_OK" else None
-        if not (ok1 and ok2):
+        if not ok2:
             print_fn("R0 FAILED: hook restore failed (fail-closed)")
             return {"status": "R0_FAIL", "restore": False}
+        st, data = ("READ_OK" if st1 == "READ_OK" and st2 == "READ_OK" else f"{st1}/{st2}"), \
+            (d1 + d2) if st1 == "READ_OK" and st2 == "READ_OK" else None
     except TableConstructionRefused as e:
         print_fn(f"R0 FAILED: table refused: {e}")
         return {"status": "R0_FAIL"}

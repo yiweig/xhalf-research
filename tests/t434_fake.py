@@ -195,7 +195,13 @@ class FakeLink:
             wr_bytes(self.ram, out, rd_bytes(self.ram, va, ln))
             out += ln
             total += ln
-        wr32_of(self.ram, 0x40E4EB20, SEED + 1)
+        # Live datum (T-433 run 2 + T-425/X122): one 0x1008 on a JPG
+        # drives TWO k=1 AllocNode hook invocations (open #1 + stat
+        # open #2, T-283) so a healthy round advances the counter
+        # seed -> seed+2. Invocation #2 tail-exits (the n==1 guard);
+        # its counter add still lands. The read vehicle therefore
+        # records seed+2; the payload's body ran at invocation #1.
+        wr32_of(self.ram, 0x40E4EB20, SEED + 2)
         wr32_of(self.ram, 0x40E4EB28, total)
         wr32_of(self.ram, 0x40E4EB24, 1)
 
@@ -234,7 +240,9 @@ class FakeLink:
         for i, h in enumerate(hits):
             wr32_of(self.ram, 0x40E4EB40 + 4 * i, h)
         wr32_of(self.ram, 0x40E4EB28, len(hits))
-        wr32_of(self.ram, 0x40E4EB20, 0x5A5A0001)
+        # Same live datum: the sweep vehicle's count lands at seed+2
+        # (two hook invocations per 0x1008; see the read model).
+        wr32_of(self.ram, 0x40E4EB20, 0x5A5A0002)
         wr32_of(self.ram, 0x40E4EB2C, base + chunk)
         wr32_of(self.ram, 0x40E4EB24, 1)
 
