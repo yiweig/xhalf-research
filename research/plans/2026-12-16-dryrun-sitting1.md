@@ -11,9 +11,11 @@ and stock until that go, with the owner at it.**
 |---|---|
 | **The swap payload, phase-1** | `60abdfb69bb9903ca1583f34f0509b2b9830aa12895a4419e02b7f65af8e33ed` (472 B — frozen, interpreter-proven) |
 | **The swap payload, phase-2** | `66147bc298052ff823e894661c355116153483cc9776230bdfa9ffa30ed2c7e4` (472 B — frozen, interpreter-proven; the constant-restore + the record-vs-expected compare) |
-| **The session driver** | `24d18623746d352c031b2b49e5973738d705ff8dc76b2df893bfdc9a3e34226c` (`scripts/patches/t433_session_driver.py`) — **invoked via the import path (`real_run`), NOT `--run`** (the critic's E3): the session log states the exact invocation before the first round |
+| **The session driver (the live-refusal fix @ `71ff9ed`, validated T-434c READY @ `7615cb5`)** | `6faeb08c2d8bb4cd1dce6e5bfcb073044ab01837d9e3b263a96d7e36344cbc0a` (`scripts/patches/t433_session_driver.py`) — **the invocation pin: `reconnect → real_run(mod, io, link, owner_pem)`** (the reconnect call is PART OF the pinned invocation — its omission was the sitting's host-side lesson); the session log states the file SHA + the exact invocation before the first round |
 | **The candidate tooling** | `606f629b68c4e40a2c66b989b5389a739198245311ac4490d01b8f44fec8d6bd` (`scripts/patches/t433_candidate_build.py`) |
 | **The candidate** | **PENDING the owner's signing step** (below): the final SHA stated in the session log before the first round (the go-pinning rule). **The offline verify is the sitting-1 go gate: the candidate must PASS against the owner's public key AND FAIL against the stock key before the sitting starts** (the tooling's `verify`, two-directional, fail-closed on any missing input) |
+
+**The fresh-go's bench residuals (T-434c's, live-only proofs — the first live round is their evidence):** (1) the handle-value validation (M3 — the first warm-pop's OK is the proof); (2) the arm-vs-slot gating (M4 — the first `ARM PASS` + `status=1`/counter-advanced is the proof); (3) the reconnect/C-3 path untested offline (the constant-generation fake — the first reconnect's guard PASS is the proof). All three are the first round's own acceptance gates, not separate steps.
 
 **The evidence split (the build's Appendix E (a), stated here per the plan-carry):** the VEHICLE
 bytes (the read/sweep images) are pinned on the T-422/T-424 gates' evidence; the SESSION behavior
