@@ -1,0 +1,15 @@
+The T-433 dry-run sitting — RUN 5 (under the FIFTH FRESH GO). A NEW log; never appended to a refused sitting's.
+
+THE FIFTH GO (the owner, 2026-12-16): sitting 1 only. THE OWNER'S HARD RULE carried: any host-side failure before the link opens = stop and report; no fixing and re-running under this go.
+
+THE PINS (stated before the first round):
+- The swap payload phase-1: 60abdfb69bb9903ca1583f34f0509b2b9830aa12895a4419e02b7f65af8e33ed (472 B)
+- The swap payload phase-2: 66147bc298052ff823e894661c355116153483cc9776230bdfa9ffa30ed2c7e4 (472 B)
+- The session driver: 13f423f03d4e51d8c9e9d53ebe1b3cbb7afcfa8ffd55fad4838f7cbf3323dac1 (the PAGE-classifier fix: the low-12 invariant PRIMARY + the span-head PEM verification; the surroundings override retired)
+- The live wrapper: 78c5eda51acde0954a25d62d52d6c39425612a23f28dd4acf8055893fcb475bd (THE ONLY ENTRY POINT)
+- The candidate tooling: 606f629b68c4e40a2c66b989b5389a739198245311ac4490d01b8f44fec8d6bd
+- THE CANDIDATE: 866dbd8d6282f62ffb2de8c33daf83035d96583f5b307ca48d6d6d30da021d92 (the owner's signature; the card unchanged)
+- The host session kill: 3600 s
+
+THE EXPECTED PROFILE: the pairs found at their per-boot PAs -> PAGE + FRAGMENT classified (the invariant + the verified head) -> the gate passes -> REVERIFY -> GONOGO -> the SWAP's pre-arm -> P1/P2 -> REREAD -> DOUBLEREAD -> the owner's menu verify.
+THE STOP CONDITIONS: any refusal, any abort, any pre-arm mismatch, any restore failure, any unexpected screen or state — STOP, no patch-and-rerun. NO INSTALL under any outcome. The only flash path = the forbidden O-VIOL engine firing.
