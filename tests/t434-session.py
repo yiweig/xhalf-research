@@ -88,7 +88,7 @@ def run_nominal():
     assert F.rd32_of(ram, 0x3F004000 + 4 * 0x7CE) == 0x7CE1D406, "R40 slot not stock"
     assert F.rd32_of(ram, 0x3F004000 + 4 * 0x7F6) == 0x7F61D406, "R60 slot not stock"
     order = ["leg R0", "leg SCAN", "leg REVERIFY (advisory)", "leg GONOGO",
-             "leg SWAP", "leg REREAD"]
+             "leg SWAP", "leg REREAD", "leg DOUBLEREAD"]
     pos = [next(i for i, ln in enumerate(lines) if ln.startswith(t)) for t in order]
     assert pos == sorted(pos), f"leg order wrong: {pos}"
     assert any("GONOGO_GO" in ln or ("RESTORE-A" in ln) for ln in lines), "GO evidence missing"

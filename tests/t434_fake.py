@@ -23,6 +23,17 @@ The hook always restores (FakeMod). `on_trigger` callbacks fire after
 each trigger so a test can emulate inter-round state (e.g. a Linux
 eviction in the phase-1->phase-2 gap).
 
+The read/sweep contract models MIRROR the shipped vehicles' guards
+(T-434): with vehicle="aware" (the default) the model enters ONLY
+if the counter at OUT+0x20 is exactly COUNTER_SEED, and then
+advances it to COUNTER_SEED+1, writes status 1 at OUT+0x24 and the
+byte count at OUT+0x28 — exactly the bytes' behavior (validator-
+proven). With vehicle="dead" the model never acts (stale status/
+counter/data remain), standing in for the unseeded live no-op: the
+driver must refuse there. A driver that skips seeding or the status
+check fails against the aware fake and passes vacuously against a
+counter-blind one — which is why the proof is two-way.
+
   python3 tests/t434_fake.py   # self-check (transport + one swap pair)
 """
 import os, struct, sys
@@ -239,11 +250,12 @@ B64_PAT = b"MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A"
 class FakeLink:
     """Word-addressed fake link over shared RAM. Events are logged."""
 
-    def __init__(self, ram, read_code, sweep_code, p1, p2):
+    def __init__(self, ram, read_code, sweep_code, p1, p2, vehicle="aware"):
         self.ram = ram
         self.log = []
         self.on_trigger = []
         self.triggers = 0
+        self.vehicle = vehicle
         self._read_code = read_code
         self._sweep_code = sweep_code
         self._p1, self._p2 = p1, p2
@@ -281,16 +293,26 @@ class FakeLink:
         # Table at READ_TABLE_VA: hdr(3 words: magic, n, total) then
         # n*(va,len,desc). The payload checks L1[0x3F0]==0x3F006401
         # and per-entry live L1 word == desc, then copies to OUT+0x40.
+        # The shipped guard: on an unseeded counter it never enters —
+        # status/counter/data stay as they were (the stale no-op); on
+        # a refused table it writes 0xE0. Mirrored exactly, so an
+        # unseeded driver is caught by the status acceptance.
+        SEED = 0x5A5A0000
+        if self.vehicle == "dead":
+            return
+        if rd32_of(self.ram, 0x40E4EB20) != SEED:
+            return
         t = D.READ_TABLE_VA
         if rd32_of(self.ram, t) != 0x52475431:
-            wr32_of(self.ram, 0x40E4EB24, 0xE1)
+            wr32_of(self.ram, 0x40E4EB24, 0xE0)
             return
         n = rd32_of(self.ram, t + 4)
         assert 0 <= n <= 8
         if rd32_of(self.ram, 0x3F004FC0) != 0x3F006401:
-            wr32_of(self.ram, 0x40E4EB24, 0xE1)
+            wr32_of(self.ram, 0x40E4EB24, 0xE0)
             return
         out = 0x40E4EB40
+        total = 0
         for i in range(n):
             e = t + 12 + 12 * i
             va, ln, desc = rd32_of(self.ram, e), rd32_of(self.ram, e + 4), rd32_of(self.ram, e + 8)
@@ -298,10 +320,13 @@ class FakeLink:
                 break
             live = rd32_of(self.ram, 0x3F004000 + 4 * ((va >> 20) & 0xFFF))
             if live != desc:
-                wr32_of(self.ram, 0x40E4EB24, 0xE1)
+                wr32_of(self.ram, 0x40E4EB24, 0xE0)
                 return
             wr_bytes(self.ram, out, rd_bytes(self.ram, va, ln))
             out += ln
+            total += ln
+        wr32_of(self.ram, 0x40E4EB20, SEED + 1)
+        wr32_of(self.ram, 0x40E4EB28, total)
         wr32_of(self.ram, 0x40E4EB24, 1)
 
     def _sweep_model(self):
@@ -309,6 +334,11 @@ class FakeLink:
         # chunk); status at OUT+0x24, count OUT+0x28, PAs at
         # OUT+0x40+4i. Scan the sparse planted world for the three
         # pinned patterns inside [base, base+chunk).
+        SEED = 0x5A5A0000
+        if self.vehicle == "dead":
+            return
+        if rd32_of(self.ram, 0x40E4EB20) != SEED:
+            return
         hdr = 0x40E4EAC8
         if rd32_of(self.ram, hdr) != 0x31505753:
             wr32_of(self.ram, 0x40E4EB24, 0xE1)
@@ -337,12 +367,12 @@ class FakeLink:
         wr32_of(self.ram, 0x40E4EB24, 1)
 
 
-def make_link(ram):
+def make_link(ram, vehicle="aware"):
     read_code = open(os.path.join(REPO, "build", "payloads", "t422_read_code.bin"), "rb").read()
     sweep_code = open(os.path.join(REPO, "build", "payloads", "t424_sweep_code.bin"), "rb").read()
     p1 = open(os.path.join(REPO, "build", "payloads", "t433_swap_p1.bin"), "rb").read()
     p2 = open(os.path.join(REPO, "build", "payloads", "t433_swap_p2.bin"), "rb").read()
-    return FakeLink(ram, read_code, sweep_code, p1, p2), dict(
+    return FakeLink(ram, read_code, sweep_code, p1, p2, vehicle=vehicle), dict(
         read_code=read_code, sweep_code=sweep_code, p1=p1, p2=p2)
 
 

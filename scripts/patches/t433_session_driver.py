@@ -9,7 +9,8 @@ GONOGO (six-address, LAST among new-address reads, T-420 §2.4) ->
 SWAP P1->P2 per copy in the pinned order
 (R40-P1, R40-P2, R60-P1, R60-P2 — each copy's two phases sequential; the
 remap is live across the inter-round gap: the design's S6a state) ->
-REREAD (post-swap memcmp) -> RESTORE/VERIFY (hook) -> DOUBLEREAD.
+REREAD (post-swap memcmp + complete-PEM) -> DOUBLEREAD (final
+stability double-read; the sitting ends here).
 Sitting 1 ends after the swaps + re-read; the menu verify (the owner's
 OK/CANCEL/power-off sequence, design §4.6) is the OWNER's step, not a
 driver round — the driver never presses keys. Each swap round rewrites
@@ -68,8 +69,11 @@ READ_CODE_SHA = "79f8e71d"  # prefix pin (full in manifest)
 READ_CODE_SHA_FULL = "79f8e71daf5b2e62441d11e6c72fe4e75520b7fe58a052fe238a976599eefef2"
 READ_TABLE_VA = 0x40E4F050  # t422_manifest.json (code 320B @ 0xEF10 + table)
 GONOGO = [(0x40E48C2C, 4), (0x40E48C30, 4), (0x40E48D20, 4), (0x40E48D58, 1), (0x5FC04000, 4), (0x5FC041B0, 4)]
-PHASES = ["R0", "SCAN", "GONOGO", "REVERIFY", "SWAP_R40_P1", "SWAP_R40_P2",
-          "SWAP_R60_P1", "SWAP_R60_P2", "REREAD", "RESTORE", "DOUBLEREAD"]
+# The design's actual executed leg order (T-420 §2.2: the go/no-go
+# reads run LAST among new-address reads; executed in real_run).
+# (Restores happen per round inside the vehicles, not as a leg.)
+PHASES = ["R0", "SCAN", "REVERIFY", "GONOGO", "SWAP_R40_P1", "SWAP_R40_P2",
+          "SWAP_R60_P1", "SWAP_R60_P2", "REREAD", "DOUBLEREAD"]
 SWAP_LEGS = ["SWAP_R40_P1", "SWAP_R40_P2", "SWAP_R60_P1", "SWAP_R60_P2"]
 WRITE_SPANS = [(PLACE_OFF, PLACE_OFF + 336, "trampoline (unused, asserted)"),
                (OUT_OFF, OUT_OFF + 0x1B8, "output + sweep B64/DER patterns"),
@@ -439,12 +443,19 @@ def load_read_code():
 
 def _read_round(mod, io, link, entries, print_fn=print):
     """One read-vehicle round (the T-422 shape every read-only leg uses):
-    guard -> arm -> write (table image exact) with readback -> trigger ->
-    capture (entries copied consecutively to OUT+0x40) -> restore-and-
-    verify on EVERY path (try/finally). Table construction happens
-    inside the guarded region; a TableConstructionRefused is a
-    READ_REFUSE, never a traceback. Returns (status, data, restore_ok);
-    data is None on failure."""
+    guard -> arm -> write (table image exact) with readback -> per-round
+    counter seed -> trigger -> status/counter/count acceptance -> capture
+    (entries copied consecutively to OUT+0x40) -> restore-and-verify on
+    EVERY path (try/finally). Table construction happens before the
+    guard call and a TableConstructionRefused maps to READ_REFUSE
+    (never a traceback). The seed + acceptance mirror T-422's
+    run_one_round and the swap run_round: the shipped vehicle no-ops
+    unless its counter is exactly COUNTER_SEED (leaving SENTINEL in
+    pos, counter unadvanced) — so without the acceptance, a dead read
+    round presents stale bytes as fresh (T-434). Returns (status,
+    data, restore_ok); data is None on failure. Statuses: READ_SHA /
+    READ_GUARD / READ_WRITE / READ_REFUSE / READ_SEED / READ_STATUS /
+    READ_READFAIL / READ_OK."""
     restore_ok = False
     try:
         code = load_read_code()
@@ -462,7 +473,25 @@ def _read_round(mod, io, link, entries, print_fn=print):
         link.arm() if hasattr(link, "arm") else None
         if not wr_data_exact(link, INST_OFF, img):
             return "READ_WRITE", None, restore_ok
+        # Per-round counter seed (the proven discipline, mirroring
+        # run_round): the OUT+0x20 block only, read back; never any
+        # slot/record block.
+        if not wr_blocks(link, OUT_OFF + 0x20,
+                         struct.pack("<4I", COUNTER_SEED, SENTINEL, 0, 0)):
+            return "READ_SEED", None, restore_ok
         link.trigger() if hasattr(link, "trigger") else None
+        # Status/counter/count acceptance (T-422 run_one_round): the
+        # vehicle entered iff status==1 (OUT+0x24), its counter
+        # advanced to COUNTER_SEED+1 (OUT+0x20), and its copied-byte
+        # count equals the request (OUT+0x28). Any mismatch — the
+        # seed never seen, a 0xE0 refusal, a stale block — refuses;
+        # stale captures are never presented as data.
+        sb = rd(link, OUT_OFF + 0x20)
+        need = sum(l for _, l, _ in entries)
+        if sb is None or sb[1] != 1 or sb[0] != COUNTER_SEED + 1 or sb[2] != need:
+            print_fn(f"T433 READ REFUSED: vehicle did not enter acceptably "
+                     f"(status/counter/count mismatch — no-op/stale class): {sb}")
+            return "READ_STATUS", None, restore_ok
         # Capture: entries copied consecutively to OUT+0x40 by the read
         # payload; read them back through the link.
         need = sum(l for _, l, _ in entries)
@@ -511,7 +540,9 @@ def pre_arm(mod, io, link, guarded_at, pa, pem_stock, print_fn=print):
     for entries in rounds:
         st, data, _ok = _read_round(mod, io, link, entries, print_fn)
         if st != "READ_OK":
-            return {"status": f"PREARM_{st}"}
+            return {"status": "PREARM_REFUSE",
+                    "checks": {"slot_vs_held": False, "span_vs_stock": False,
+                               "span_len": False, "read": st}}
         captured.append(data)
     slot_got = struct.unpack("<I", captured[0][:4])[0]
     span_got = captured[0][4:] + captured[1]
@@ -787,8 +818,11 @@ def leg_gonogo(mod, io, link, pas, print_fn=print):
     """GONOGO (design §4.3 / T-420 §2.1-§2.4): the six CPU0-only
     reads LAST among new-address reads, interpreted Row-5-first;
     GO iff §2.4 says so. AMBIGUOUS/FAULT -> NO-GO."""
-    st, data, _ = _read_round(mod, io, link,
-        [(va, ln, desc_for(va)) for va, ln in GONOGO], print_fn)
+    try:
+        st, data, _ = _read_round(mod, io, link,
+            [(va, ln, desc_for(va)) for va, ln in GONOGO], print_fn)
+    except TableConstructionRefused:
+        return {"status": "GONOGO_FAULT"}
     if st != "READ_OK":
         return {"status": "GONOGO_FAULT"}
     words, off = [], 0
@@ -836,6 +870,23 @@ def leg_reread(mod, io, link, pas, owner_pem, print_fn=print):
     ok = all(detail.values())
     print_fn(f"REREAD: {detail} -> {'PASS' if ok else 'FAIL (abort the verify step)'}")
     return {"status": "REREAD_PASS" if ok else "REREAD_FAIL", "detail": detail}
+
+
+def leg_doubleread(mod, io, link, pas, owner_pem, reread, print_fn=print):
+    """DOUBLEREAD (design §4 tail): the final stability double-read —
+    one more read of each span, required to equal the REREAD result
+    (byte-exact the owner PEM, parse-valid, and the REREAD leg
+    itself PASSed). A second swap-read that disagrees — or any
+    instability — is an abort, never a pass."""
+    detail = {}
+    for pa in pas:
+        st, data = _read_span(mod, io, link, pa, print_fn)
+        detail[hex(pa)] = (st == "READ_OK" and data == owner_pem
+                           and _spki_ok(data))
+    ok = all(detail.values()) and reread.get("status") == "REREAD_PASS"
+    print_fn(f"DOUBLEREAD: {detail} -> {'PASS' if ok else 'FAIL'}")
+    return {"status": "DOUBLEREAD_PASS" if ok else "DOUBLEREAD_FAIL",
+            "detail": detail}
 
 
 def leg_swap(mod, io, link, pas, owner_pem, stock_pem, print_fn=print):
@@ -981,11 +1032,13 @@ def real_run(mod, io, link, owner_pem, print_fn=print):
     SCAN (sweep + R-final harvest + classify_hits) -> REVERIFY
     (advisory, never authorizes) -> GONOGO (T-420 §2.4, LAST among
     new-address reads) -> SWAP (pre-arm + P1/P2 per copy, status-
-    gated) -> REREAD (memcmp + complete-PEM before any menu step).
+    gated) -> REREAD (memcmp + complete-PEM) -> DOUBLEREAD (final
+    stability double-read) before any menu step.
     The swap PAs come from the scan's own classification — there is
     no caller-supplied PA. Never invoked in this build cycle (no
     hardware). Return codes: 0 OK; 5 swap refused; 6 stock/owner/
-    pre-arm refusal; 7 scan abort; 8 NO-GO; 9 re-read fail; 10 R0."""
+    pre-arm refusal; 7 scan abort; 8 NO-GO; 9 re/double-read fail;
+    10 R0."""
     stock_pem = load_stock_pem()
     if stock_pem is None:
         print_fn("REFUSED: stock PEM unpinnable (missing/hash-mismatch, fail-closed)")
@@ -1030,7 +1083,13 @@ def real_run(mod, io, link, owner_pem, print_fn=print):
         print_fn(f"REREAD FAILED: {rr['status']}")
         return 9
 
-    print_fn(f"session complete: swap legs + re-read verified "
+    print_fn("leg DOUBLEREAD")
+    dr = leg_doubleread(mod, io, link, pas, owner_pem, rr, print_fn)
+    if dr["status"] != "DOUBLEREAD_PASS":
+        print_fn(f"DOUBLEREAD FAILED: {dr['status']}")
+        return 9
+
+    print_fn(f"session complete: swap legs + re-read + double-read verified "
              f"({len(swap['recs'])} swap rounds, all payload_status=1, "
              f"all hook restores PASS)")
     return 0

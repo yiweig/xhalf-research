@@ -32,7 +32,7 @@ plainly — the one spec-vs-bytes contradiction that stops the payload.
 | Swap payload, phase-1 (steps 1-6) | `scripts/patches/t433_swap_p1.s`, `scripts/patches/t433_swap_build.py` | `build/payloads/t433_swap_p1.bin` (472 B) | **COMPLETE** (fits; gates green on real-stream emulation) |
 | Swap payload, phase-2 (steps 7-9) | `scripts/patches/t433_swap_p2.s` | `build/payloads/t433_swap_p2.bin` (472 B) | **COMPLETE** (fits; gates green) |
 | Swap payload, one-shot (quarantined) | `scripts/patches/t433_swap.s` | `build/payloads/t433_swap_code-OVERSIZE.bin` (688 B) | **STOP (size contradiction, §3)** |
-| Session driver | `scripts/patches/t433_session_driver.py` | — (driver file committed) | **COMPLETE** (`--simulate` 19/19, `--self-test` green) |
+| Session driver | `scripts/patches/t433_session_driver.py` | — (driver file committed) | **COMPLETE** (`--simulate` 24/24, `--self-test` green) |
 | Gates | `scripts/patches/t433_gates.py` | — (gates file committed) | **75/75** (every gate green incl. G6 two-phase emulation + tamper probe) |
 
 ## 2. The candidate tooling (two-phase; the owner's keypair stays his)
@@ -115,8 +115,10 @@ eliminated); F3 the OUT/REQ overlap removed (REQ narrowed to a 32 B
 header in the HDR gap; the PEM split 336 B PLACE + 115 B OUT spare —
 no pre-write store lands in the PEM span); F4 the §4.4 re-scope
 (TTBR/TTBCR/DACR + stock-byte checks → driver-side pre-arm; the L1
-original is payload-recorded at OUT+0x34 and phase-2 restores from
-it — the L1 gate is no longer driver-tautological); F5 O1 implements
+original is payload-recorded at OUT+0x34 and phase-2 restores the
+CONSTANT stock word while comparing the record against REQ+8 — no
+record-restore remains anywhere; the L1 gate is no longer
+driver-tautological); F5 O1 implements
 the §4.2 rule exactly; F6 the cross-check is two-directional and
 fail-closed; F7 `real_run` is wired through `run_round` and S6a is
 reworded (inertness → UNMEASURED exposure, bounded unknown). The
@@ -134,15 +136,19 @@ PEM span); the destroyed straddle compare (rewritten as `PA+451 >
 section_end`); the remap-word base (idx<<20, not PA&~0xFFF);
 the F1–F3 validator defects (low-12 compare, r0-clobber, OUT/REQ
 overlap — all fixed and interpreter-proven); the record restored
-(the original is payload-recorded at OUT+0x34, phase-2 restores from
-it — the L1 gate is not driver-tautological).
+(the original is payload-recorded at OUT+0x34; phase-2 restores the
+CONSTANT stock word after comparing the record against REQ+8 — the
+L1 gate is not driver-tautological and is tamper-evident).
 
 ## 4. The session driver (`t433_session_driver.py`)
 
-- **Phases:** R0 → SCAN → GONOGO → REVERIFY → SWAP_R40_P1 → SWAP_R40_P2
+- **Phases (design leg order, T-420 §2.2):** R0 → SCAN → REVERIFY →
+  GONOGO (LAST among new-address reads) → SWAP_R40_P1 → SWAP_R40_P2
   → SWAP_R60_P1 → SWAP_R60_P2 (each copy's two phases sequential; the
   remap is live across the inter-round gap: the design's S6a state) →
-  REREAD → RESTORE → DOUBLEREAD. Each swap round writes the 32 B REQ
+  REREAD (the sitting ends here; there is no RESTORE/DOUBLEREAD leg —
+  restores happen per round inside the vehicles). Each swap round
+  writes the 32 B REQ
   header (HDR gap) + the split PEM (336 B PLACE + 115 B OUT spare)
   before arming (the pre-arm discipline). The menu
   verify (OK/CANCEL/power-off, §4.6) is the owner's step, never a

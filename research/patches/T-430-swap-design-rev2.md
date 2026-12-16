@@ -1692,7 +1692,7 @@ in §§4.2–4.6 now name code that exists and has run.
 
 | # | Delta | Location | Evidence |
 |---|---|---|---|
-| 1 | **Pre-arm slot descriptor fixed:** the pre-arm's first read-table entry now uses `desc_for(slot_va)` (the slot address's own descriptor, `0x3F006401`), not `desc_for(idx<<20)` (the target section's descriptor, which always raised `TableConstructionRefused`); table construction sits inside the guarded region and maps `TableConstructionRefused → PREARM_REFUSE` (no traceback) | driver `pre_arm` (+ `_read_round` shared by all read legs) | fake-link pre-arm on the real slot set (R40 + R60): the driver's own table construction builds and the contract-model read vehicle returns the held slot word |
+| 1 | **Pre-arm slot descriptor fixed:** the pre-arm's first read-table entry now uses `desc_for(slot_va)` (the slot address's own descriptor, `0x3F006401`), not `desc_for(idx<<20)` (the target section's descriptor, which always raised `TableConstructionRefused`); table construction happens before the guard call and maps `TableConstructionRefused → PREARM_REFUSE` (no traceback) | driver `pre_arm` (+ `_read_round` shared by all read legs) | fake-link pre-arm on the real slot set (R40 + R60): the driver's own table construction builds and the contract-model read vehicle returns the held slot word |
 | 2 | **Stock-PEM wiring fixed:** the `stock_pem = owner_pem` placeholder is deleted; the pre-arm's span comparison is against the real stock `etc/.bpub.pem` (451 B, `51527686…`, SHA-pinned + fail-closed in `real_run`) | driver `load_stock_pem`, `real_run` | fake-link pre-arm both directions: PREARM_PASS on a stock span, PREARM_REFUSE on a non-stock (owner) span — the old wiring did the opposite |
 | 3 | **Round-trip transports both phases:** `tests/t433-roundtrip.py` writes P1 *and* P2 through the real `wr_data_exact` transport with readback, drives `run_round` for both, emulates the *transported* bytes from RAM (no file re-injection), and reseeds only through the driver's per-round seed (no direct-RAM writes) | `tests/t433-roundtrip.py`, `tests/t434_fake.py` (harness) | round-trip PASS: P1 status=1 remap-live, P2 status=1 restored-stock, span==PEM, both images byte-exact vs the files |
 | 4 | **Session wired + status gated:** `run_round` reads the payload verdict at OUT+0x24 (verified against the shipped bytes: both phases store `[ip,#0x24]` with OUT `0x40E4EB00`) and records the REAL hook-restore result (the `restore_ok=True` hardcode and the `OUT_OFF` status misread are gone); `real_run` runs the design's legs in design order — R0 (host-side L1 window pins; the CP15 pins have no proven vehicle and are not read — stated, never silent) → SCAN (T-424 sweep over 62 chunks + R-final harvest + `classify_hits`) → REVERIFY (advisory) → GONOGO (T-420 §2.4, Row-5-first, LAST) → SWAP (pre-arm + P1/P2 per copy in the pinned order) → REREAD (memcmp + complete-PEM before any menu step) — and aborts on any non-1 payload verdict | driver `run_round` + leg functions + `real_run` | fake-link full session (`tests/t434-session.py`): every leg executes in order, classification harvested, status gated; negatives bite (two-PAGE → rc 7 no-swap; NO-GO → rc 8; in-gap corruption → P2 F0 + restored + rc 5; non-stock → pre-arm rc 6; P2-alone E1 → PAYLOAD_REFUSED; failed restore → recorded FAIL) |
@@ -1703,3 +1703,24 @@ in §§4.2–4.6 now name code that exists and has run.
 payloads remain the interpreter-proven frozen bytes; the session
 has never executed live. The fourth validation pass is the lead's
 to launch on this handoff.
+
+## Appendix E — change log: the closure (2026-12-16, T-434 fourth pass)
+
+**Invariant honored:** no payload byte changes (same frozen pins as
+Appendix D); the only code change is the read-round discipline —
+the T-422 `run_one_round` acceptance the read vehicles' own
+guards already demand (the validator's single defect).
+
+| # | Delta | Location | Evidence |
+|---|---|---|---|
+| 1 | **Read-round acceptance (the T-434 `U1/U4` defect, closed):** `_read_round` now performs the per-round counter seed (`[COUNTER_SEED, SENTINEL, 0, 0]`, read back) and refuses unless the vehicle entered — `status==1` at OUT+0x24, the counter advanced to `COUNTER_SEED+1`, and the byte count equals the request (OUT+0x28). Before this, every read leg captured stale bytes as data; a dead read round presented the previous round's 352 B as fresh. Now: no-op/stale → `READ_STATUS`, never data | driver `_read_round` (+ the harness's counter-aware model and the `GONOGO` descriptor-map try) | `tests/t434-counterproof.py` (15/15): every read leg accepts on the counter-aware vehicle (seeded → status 1, counter advanced, count==need) and refuses on the dead vehicle; the full session is rc 0 aware / rc 10 dead. Prior suites re-run green. |
+| 2 | **Leg-order prose pinned:** `PHASES` = `R0, SCAN, REVERIFY, GONOGO, SWAP_R40_P1/P2, SWAP_R60_P1/P2, REREAD`; the dead RESTORE/DOUBLEREAD legs removed (restores happen per round inside the vehicles; the sitting ends at REREAD); build-report §4 corrected to the same order | driver constant + docstring, build report §4 | `grep` clean; flag (c) settled: the design's order is the validated one. |
+| 3 | **Prose residuals:** build-table `--simulate 19/19 → 24/24`; both "restores from it" corrected to the constant-restore truth (shipped phase-2 restores `(idx<<20)\|0x1D406` after comparing the record vs `REQ+8`); AppD #1's "inside" → before the guard call (mapped) | build report §1/§3, driver docstrings, AppD #1 | re-sweep clean. |
+
+**Plan-carried notes for the dry-run plan (flagged, not designed
+here):** (a) the vehicle SHAs may be pinned now; session behavior
+is pinned only on the counter-aware re-proof (`t434-counterproof.py`
++ the session suite); (b) the R0 leg implements host-side
+descriptor pins only — the design's CP15 list remains unclosed and
+no CP15 verification may be claimed; (c) the leg order above is the
+validated order.
