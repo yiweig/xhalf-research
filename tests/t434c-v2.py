@@ -6,7 +6,7 @@
     Shared ops: POP_WARM, ARM_GADGET, POP_GADGET, RESTORE, WRITE_REQ,
     WRITE_REQ2, REREAD_REQ, SEED, ARM_PAYLOAD, POP_PAYLOAD, ACCEPT, CAPTURE,
     RESTORE_FINAL. Divergences are printed, not hidden: seed word1
-    (SENTINEL vs 0), sweep accept lacks the counter-advance check, read
+    (SENTINEL vs 0), read
     ceiling pre-accept, swap t1 pre-pop, T-433 guard inside bodies (T-422
     guards at the caller), image pad difference.
 (2) Live event-order trace: instrument D.arm/D.warm_pop/D.restore_and_verify
@@ -132,10 +132,44 @@ chk("V2 static stream: 433 read has NO post-gadget rewrite (matches T-422)",
 chk("V2 divergence logged: 433 seeds [SEED,SENTINEL,0,0] vs proven [SEED,0,0,0]",
     'struct.pack("<4I", COUNTER_SEED, SENTINEL, 0, 0)' in SRC433
     and "[COUNTER_SEED, 0, 0, 0]" in SRC422)
-chk("V2 divergence logged: 433 sweep accept lacks counter-advance check",
-    "st[1] != 1" in SRC433 and "_ctr == COUNTER_SEED" in SRC424)
-chk("V2 divergence logged: 422 checks counter, 433 sweep does not (same as above)",
-    "sb[1] != 1 or sb[0] != COUNTER_SEED + 1" in SRC433 and "st[0] != COUNTER_SEED" not in SRC433)
+chk("V2 sweep acceptance restored verbatim (T-424 counter/resume/descs shapes)",
+    all(s in SRC433 for s in ("sweep_pair_descs(base)",
+                              "_status != 1 or _ctr == COUNTER_SEED",
+                              "_res_blk = rd(link, OUT_OFF + 0x2C)",
+                              "_resume != base + CHUNK",
+                              "_count > 72"))
+    and all(s in SRC424 for s in ("_status != 1 or _ctr == COUNTER_SEED",
+                                  "_resume != base + CHUNK",
+                                  "sweep_pair_descs(base)")))
+# Behavioral mutants in the builder's style: a counter-frozen fake (status 1
+# but counter stuck at SEED) and a resume-mismatched fake must both refuse.
+_R40 = 0x7CE00000
+_R60 = 0x7F60033E
+_STOCK = D.load_stock_pem()
+def _mutant_world(kind):
+    ram_ = {}
+    F.plant_l1(ram_); F.plant_slot(ram_)
+    F.plant(ram_, _R40, _STOCK); F.plant(ram_, _R60, _STOCK)
+    link_, codes_ = F.make_link(ram_)
+    orig_ = link_._sweep_model
+    def model():
+        orig_()
+        if kind == "frozen":
+            F.wr32_of(link_.ram, 0x40E4EB20, 0x5A5A0000)  # counter frozen at SEED
+        elif kind == "resume":
+            F.wr32_of(link_.ram, 0x40E4EB2C, 0x78000000 + 0x200000 + 16)  # wrong resume
+    link_._sweep_model = model
+    return link_
+
+_mut_st = []
+for _kind in ("frozen", "resume"):
+    _l = _mutant_world(_kind)
+    _m, _io, _ga, _ch = F.bootstrap(_l)
+    _sc, _sd, _sb = D.load_sweep_inputs()
+    _st, _hits, _ok = D._sweep_round(_m, _io, _l, _ga, _ch, 0x78000000, _sc, _sd, _sb, lambda *a: None)
+    _mut_st.append(_st)
+chk("V2 sweep mutants bite (counter-frozen -> SCAN_STATUS; resume-wrong -> SCAN_RESUME)",
+    _mut_st[0] == "SCAN_STATUS" and _mut_st[1] == "SCAN_RESUME")
 
 # ---------- (2) live event-order trace ----------
 STOCK = D.load_stock_pem()

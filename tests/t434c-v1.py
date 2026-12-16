@@ -164,10 +164,12 @@ chk("V3 SWAP prearm rc6 / refused rc5",
     'if swap["status"] == "SWAP_PREARM_FAIL":' in rr_src and "return 5" in rr_src)
 chk("V3 read acceptance is the triple (status/counter/count)",
     "sb[1] != 1 or sb[0] != COUNTER_SEED + 1 or sb[2] != need" in src)
-chk("V3 sweep acceptance: status==1 + 72-word cap",
-    "st[1] != 1" in src and "count > 72" in src)
-chk("V3 sweep does NOT counter-check (documented asymmetry, see V2)",
-    "st[0] != COUNTER_SEED" not in src)
+chk("V3 sweep acceptance restored: counter-advance refuse + 72-cap + resume refuse",
+    "_status != 1 or _ctr == COUNTER_SEED" in src and "_count > 72" in src
+    and "_resume != base + CHUNK" in src and "SCAN_STATUS" in src
+    and "SCAN_RESUME" in src)
+chk("V3 sweep entry descs restored: sweep_pair_descs(base) -> SCAN_CHUNK",
+    "sweep_pair_descs(base)" in src and "SCAN_CHUNK" in src)
 chk("V3 restore gating: leg_r0 fails on restore", "if not (ok1 and ok2)" in src)
 chk("V3 leg_scan fails on !ok", 'if not ok:' in src and "SCAN_RESTORE_FAIL" in src)
 chk("V3 _read_span maps restore-fail to READ_RESTORE",
