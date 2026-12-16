@@ -55,20 +55,22 @@ openssl dgst -sha256 -sign owner_priv.pem -out V.bin signed-data.bin
    installable content byte-identical to the stock 2.00.06; even a completed install of it
    would be a stock reinstall.
 
-## Step 0 — the priming (the day-of, at the camera)
+## Step 0 — the priming (the day-of, at the camera; the owner's PROVEN sequence)
 
 - **The card:** the signed candidate as `D:\FPUPDATE.DAT` + `EnablePTPAP.txt` at the root; **no
   `.brn`/`firmware*` of any name anywhere**; the genuine stock file is NOT on the card (the
   candidate replaces it — the design's option (b), no card change at any point).
-- Power on → the update menu → the staging (~20 s) → **the EXPECTED `BrokenFW!` refusal** (the
-  menu verify-fail state — the design's §4.1): **dismiss the dialog, back out of the menu, STAY
-  ON** — powering off would void the priming; the branch is the validated benign one (it returns;
-  no engine, no reboot, no power-off call; the menu path has no turn-off prompt of its own).
-- **The button discipline (the design's §4.6 table, hard rules):** **OK at eStage=1 ONLY**;
-  **NEVER Cancel/Return at stage 1** (the stage-1 divergence: the para-save chain can write the
-  camera's own settings files); CANCEL only on the post-verify screen; Return is a forbidden press
-  (unmapped); any extra press during the in-flight staging/verify = stop.
-- Cable in with the camera never powering off.
+- Power on → the update menu → **OK at eStage=1** → the staging (~20 s) → **the EXPECTED refusal
+  screen — the code-predicted wording: "FIRMWARE FILE IS CORRUPTED" / "TURN OFF THE CAMERA"**
+  (the candidate's verify fails at RSA against the stock key — the T-435 census's mapped screen
+  text from the draw calls; the `BrokenFW!` string is log-only, never drawn).
+- **PRESS NOTHING. Plug the cable in with the refusal screen showing** (the owner's proven
+  sequence from the T-421/T-424/T-427 sittings — the live-proven attach path, code-confirmed
+  with no cache or rootfs operation). **The camera never powers off between the priming and the
+  cable; no menu-exit step exists or is needed** — the stage-1 back path (the settings-save
+  chain) is NEVER TOUCHED by this flow.
+- The dialog's keys are INERT at the refusal state (the census: the handlers no-op) — any press
+  there is off-card: stop.
 
 ## The host legs (the lead's; the owner at the camera; the driver's `real_run` path)
 
@@ -84,7 +86,18 @@ standing rule); the drivers lock fail-closed.
 
 ## The owner's verify (the sitting's terminus)
 
-1. The menu's eStage=1: press **OK** (the copy+verify+version runs, ~20 s — the post-swap attempt).
+0. **The cable comes out (the host's legs done): the detach from the refusal-attach state.**
+   The code's PROVISIONAL-benign verdict (the T-435 census): the detach posts `0xF0000045` →
+   `usbModeSet(0)` → the landing is the **shooting/live-view screen** (or, per the runtime
+   boot-key mask, the playback screen — both benign; no reboot, no forced power-off, no return
+   to the refusal screen; **no Linux restart, cache drop, or remount anywhere on the path** —
+   the swapped key's caches survive exactly as T-429 mapped). **The first live observation of
+   this state is the bench moment: the shooting (or playback) screen appearing = proceed; ANY
+   other outcome — a reboot, a power-off prompt, an unexpected screen — = STOP: the swap is
+   lost, the sitting INCONCLUSIVE, nothing was written.**
+1. From the landing screen: your normal menu path (the stable one) to the firmware update item;
+   the update screen's eStage=1: press **OK** (the copy+verify+version runs, ~20 s — the
+   post-swap attempt).
 2. **The eStage=2 confirm screen = O-SEEN** (verify-pass + version-pass = the screen REACHED —
    **the screen's appearance is the cue; it shows `2.00 -> 2.00`** (major/minor only — do not
    expect a version string). Any `BrokenFW!` instead = the O-BROKENFW row.
@@ -99,11 +112,14 @@ standing rule); the drivers lock fail-closed.
 
 ## The go-blocking bench items (confirmed at the sitting, before the CANCEL)
 
-1. **The C2 visual criterion:** the code proves the drawer and the format string; the screen's
+1. **The detach landing (the first live observation of the refusal-state detach):** the shooting
+   (or playback) screen appearing on unplug = the benign landing, proceed; anything else = stop
+   (the swap lost, INCONCLUSIVE, nothing written).
+2. **The C2 visual criterion:** the code proves the drawer and the format string; the screen's
    *appearance* is not statically validatable — the owner confirms the screen he sees matches the
    mapped cues (the version-message screen after the staging) before pressing CANCEL. Any
    mismatch = stop.
-2. **The key-leave `+0x44` residual:** the bounded link — any unexpected UI behavior at the
+3. **The key-leave `+0x44` residual:** the bounded link — any unexpected UI behavior at the
    cancel = stop.
 
 ## The outcome table
@@ -128,6 +144,24 @@ power-off-clean**.
 4. **The P2 F1 model-inconclusive:** the emulator-vs-hardware bound on the payload's refusal path.
 5. **The key-leave `+0x44` bounded link** (the bench item above).
 6. **The unmeasured visual criterion** (the bench item above).
+
+## The button card (the single card — every control named; any press not on this card = STOP)
+
+| # | The screen you'll see | The control you press | What happens (code-mapped, T-435) |
+|---|---|---|---|
+| 1 | The update screen (eStage=1, the arm) | **OK** | The copy+verify+version runs (~20 s) |
+| 2 | **"FIRMWARE FILE IS CORRUPTED" / "TURN OFF THE CAMERA"** + the warning icon (the refusal — the code-predicted wording) | **NOTHING — plug the cable in with this screen showing** | The camera enters USB mode (the live-proven path; the caches untouched; the stage-1 back path never touched) |
+| 3 | The USB screen (black, the USB indicator) | Nothing — the host legs run | R0 → scan → re-verify → go/no-go → the swap → the re-reads (the driver's gated legs) |
+| 4 | The host done — the cable comes out | **Unplug** | **The shooting (or playback) screen — benign, the caches intact (PROVISIONAL; the bench item above: anything else = STOP, INCONCLUSIVE, nothing written)** |
+| 5 | The shooting (or playback) screen | **Your normal menu path** to the firmware update item | The stable menu navigation you know (the path may save the camera's own settings file — the pre-accepted class) |
+| 6 | The update screen (eStage=1) | **OK** | The copy+verify+version runs (~20 s) — now against the swapped key |
+| 7 | **"2.00 -> 2.00"** (the version-message screen — the screen's APPEARANCE is the cue) | **CANCEL** | The write-free cancel chain → the cancel drawer |
+| 8 | **"FIRMWARE UPDATE / HAS BEEN CANCELED. / TURN OFF THE CAMERA."** + the warning icon | **Power off** | The designed exit — the keys are CLEARED at this state (the handlers no-op); power off is the intended path; press nothing else |
+
+**The forbidden presses (unchanged):** OK at eStage=2 (it would advance toward the install
+boundary — the O-FORBID row) or at eStage=3; Cancel/Return at eStage=1; Return anywhere; any
+extra press during the in-flight staging/verify; any press at the refusal screen (step 2 — the
+keys are inert). **The O-VIOL split stands as the design's §8 states it.**
 
 ## The standing conditions (unchanged)
 
