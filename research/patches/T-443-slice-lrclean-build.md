@@ -76,8 +76,8 @@ build's premise:
 | Builder | `scripts/patches/t443_swap_build.py` | `build/payloads/t443-manifest.json` | — | `f67007bdcb9a1aeb2acced5daf3aeb119cb62e1c281bcb59370d76edc7a3d571` (source) |
 | Gates | `scripts/patches/t443_gates.py` | — | — | `289eb62fb358973b6c12cf3d8ec7b0a3588ef70b50591d041dc8e98a08a4caff` (source) |
 | Emulator | `scripts/patches/t443_emulator.py` | — | — | `2469626d7712429a577d17e32d6e6f1330772e9ed111d6784ee10d62334200bb` (source) |
-| Driver | `scripts/patches/t443_session_driver.py` | — | — | `b00ea5e4ed187d789c7c828d09fd9b26f1fd70ecb66f2df60d528884d0dd3497` |
-| Wrapper | `scripts/patches/t443_live_wrapper.py` | — | — | `0ca6612369509a12d32b1cc5fda7d6d8f35a2ea0ecccc481bb5f41705b384112` |
+| Driver | `scripts/patches/t443_session_driver.py` | — | — | `b8075dd1b40c6b2c350d3c981dea3a7d7fda3810a370c054e59975ee010251f8` |
+| Wrapper | `scripts/patches/t443_live_wrapper.py` | — | — | `93afa3ba517624656469bdb627d633f6124e99e2e5d8f7b316d61197e2a0cc85` |
 | Fake harness | `scripts/patches/t443_fake.py` | — | — | `240405a1169540df44798c03510a6dddb49a582143b0fe4e59ff8eb3bf79f0d9` (source) |
 
 **The slice payload (per invocation, one bounded slice):** entry
@@ -181,6 +181,14 @@ volatile window bytes placed per round and the hook is restored
 per round; not placing them (or power-cycling) is the disable.
 Nothing persists in flash by construction.
 
+**Known residual (stated, not fixed by this build):** the
+gadget-phase double restore is unchanged — the gadget-phase
+failure paths (`GADGET_FAIL`) call `restore_and_verify`
+explicitly before returning, and the `finally` calls it again
+(a gadget-phase path, not a payload-phase path: verified as a
+residual by the T-444 driver-attacks test at exactly 2 restore
+calls, never an unverified restore).
+
 **Joint coverage (critic residual 1 — stated explicitly):** the
 property "a non-owner or garbage 451 B key is caught before it
 reaches the link" rests on the **wrapper's `owner_pub.pem`
@@ -228,7 +236,7 @@ property.
   status 1, counter-guard refusal, E1 refusals, F1 restore-failure,
   F0 memcmp-fail, verify E1). Controls: **the sentinel gate catches
   the defective payloads** — t437_slice (`lr = 0x40E4F074`),
-  t437_verify (`lr = 0x0000000`) (emulation), t440_alias
+  t437_verify (`lr = 0x0000000A`) (emulation), t440_alias
   (`lr = 0x40E4F070`) — and an `lr`-clobber mutant flipping the
   entry save (`str lr,[ip,#0x2C]` → `str r0,[ip,#0x2C]`) is caught
   (internal clobbers leak to the tail). This is the structural fix
@@ -257,7 +265,7 @@ property.
   store)** — every load-selected branch has an address/base
   mutant, not only a branch flip.
 - **G5 (driver gates):** fail-closed; new go string
-  `OWNER-GO-T443-DRYRUN`; slice arithmetic 336+115=451; 6 alias
+  `OWNER-GO-T443-DRYRUN`; slice arithmetic 336+115=451; 6 slice
   legs; `simulate()` 19/19 (incl. refusal tests: pre-arm catches
   a refusal → PREARM_REFUSE; `live_slot_invariant` → False; and
   every slice-REQ refusal mutant); single `TableConstructionRefused`
@@ -331,10 +339,9 @@ by T-437 avoids relocations; the `bl` form needs them handled.
    `bl` is downstream of the entry save** (the save is the second
    instruction, before the guard, so yes — but the validator
    should independently trace it).
-3. **The PoC line counts by alias...** *(n/a — live-entry route: the
-   PoC MVA is the live VA, as in T-437; the dynamic trace counts
-   are k = 6/3 (R40 S1/S2) and 7/3 (R60 S1/S2), gating on
-   `expected_lines`.)*
+3. **The PoC line counts (live VA).** The PoC MVA is the live VA,
+   as in T-437; the dynamic trace counts are k = 6/3 (R40 S1/S2)
+   and 7/3 (R60 S1/S2), gating on `expected_lines`.
 4. **The joint-coverage statement (§2):** the wrapper pin +
    driver `_spki_ok` must be code-read against the actual
    `real_run` order (the check runs before `io.generation()` /

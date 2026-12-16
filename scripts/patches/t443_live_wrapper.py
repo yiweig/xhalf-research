@@ -9,7 +9,7 @@ pre-flight before any camera op; `real_run(mod, io, link, owner_pem)`
 — NOT --run (the critic's E3) — and rc propagation.
 
 The pre-flight pin set is COMPLETE (the Rev-2 requirement): the
-alias/slice payloads, the driver AND the delegated T-437 driver it
+slice/verify payloads, the driver AND the delegated T-437 driver it
 imports (90330acd), the read/sweep/gadget vehicle pins from the
 sit-recorded set, the candidate tooling + resigned stock, the
 tool, and the MANDATORY owner_pub.pem SHA-256 pin (the
@@ -38,7 +38,7 @@ def sha(p):
 pins = {
     "build/payloads/t443_slice.bin": "03ca7e22149e5e9d86d9c22fac9c711800662fd85a2a002853e410bc06198629",
     "build/payloads/t443_verify.bin": "7d57610cd00a88a82b7baaf5bb18de104b71fc62a44cbe941c38bce6c13e2ada",
-    "scripts/patches/t443_session_driver.py": "b00ea5e4ed187d789c7c828d09fd9b26f1fd70ecb66f2df60d528884d0dd3497",
+    "scripts/patches/t443_session_driver.py": "b8075dd1b40c6b2c350d3c981dea3a7d7fda3810a370c054e59975ee010251f8",
     "scripts/patches/t437_session_driver.py": "90330acdc62e497cfbe04a8b6fe8593ef32e34a739cc2211b3462d15b22ec152",
     "build/payloads/t422_read_code.bin": "79f8e71daf5b2e62441d11e6c72fe4e75520b7fe58a052fe238a976599eefef2",
     "build/payloads/t424_sweep_code.bin": "468c6a1b3fbcf11e8ff017938e90fcfe25a68534a6b028baec371a18c9d1594f",

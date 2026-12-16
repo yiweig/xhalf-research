@@ -299,13 +299,20 @@ def pre_arm(mod, io, link, guarded_at, chosen, pa, pem_stock, print_fn=print):
                     "checks": {"slot_vs_held": False, "span_vs_stock": False,
                                "span_len": False, "read": st, "restore": ok}}
         captured.append(data)
-    slot_got = struct.unpack("<I", captured[0][:4])[0]
-    span_got = captured[0][4:] + captured[1]
-    checks = {
-        "slot_vs_held": slot_got == l1_word_for(pa),
-        "span_vs_stock": span_got == pem_stock,
-        "span_len": len(span_got) == 451,
-    }
+    try:
+        slot_got = struct.unpack("<I", captured[0][:4])[0]
+        span_got = captured[0][4:] + captured[1]
+        # The stock-word lookup lives INSIDE the guarded block (the
+        # T-442 correction): a pattern-mismatch PA refuses here
+        # rather than escaping as an unhandled exception.
+        checks = {
+            "slot_vs_held": slot_got == l1_word_for(pa),
+            "span_vs_stock": span_got == pem_stock,
+            "span_len": len(span_got) == 451,
+        }
+    except TableConstructionRefused as e:
+        print_fn(f"T443 PRE-ARM REFUSED: descriptor mapping refused: {e}")
+        return {"status": "PREARM_REFUSE", "checks": {"table": False}}
     ok = all(checks.values())
     print_fn(f"pre-arm {pa:#x}: {checks} -> {'PASS' if ok else 'REFUSE'}")
     return {"status": "PREARM_PASS" if ok else "PREARM_REFUSE", "checks": checks}
