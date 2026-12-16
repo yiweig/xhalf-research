@@ -1031,17 +1031,31 @@ torn key does at verify, from the **confirmed fail path** (T-429 V5):
 
 ### 4.7 Minimising the swap→verify gap (V7-3): the actual gap, stated (F1 re-statement)
 
-**The payload-side gap is zero extra steps by construction:** the second
-copy's restore-verify is immediately followed by the §4.6 post-swap
-re-read (a required read-only safety round), and the owner — already at
-the camera with the **SAME pinned candidate still at
-`D:\FPUPDATE.DAT`** — then starts the menu update from that same file
-immediately. There is **no card change, no cable change, no box change**
+**The payload-side gap is zero extra steps by construction; the
+host-side tail is eight read rounds.** The implemented sitting-1
+tail sequence is: second copy's restore-verify (P2 of R60) →
+**REREAD (4 read rounds: R40 2 + R60 2)** → **DOUBLEREAD (4 read
+rounds: R40 2 + R60 2)** → the owner's menu verify. The §4.6 re-read
++ the stability double-read are both required safety proofs, not
+dwell — but together they add 8 read rounds of host-owned interval
+between the last restore and the verify, roughly doubling the
+host-side clock of this window relative to a restore-only tail. The
+owner — already at the camera with the **SAME pinned candidate still
+at `D:\FPUPDATE.DAT`** — then starts the menu update from that same
+file. There is **no card change, no cable change, no box change**
 (the F1 fix makes the old "no card change" claim now literally true
 rather than an implicit assumption), no driver delay between each
 copy's write and its restore (the torn-read window §8 F5 is
 minimised), and no extra scan round between the swap and the verify
 trigger.
+
+**Log expectation (T-434 closure).** The session log records the
+**wall-clock from the second copy's restore to the verify start,
+including both REREAD and DOUBLEREAD** — the actual interval, not a
+prose "immediately". The per-round durations (transport + trigger +
+emulation on the fake; wall-clock on hardware) are measured per leg
+by the driver; the plan states the bound against the measured
+numbers. Mistakes in this interval are fail-closed (O-REF).
 
 **The unavoidable interval is the owner navigation** (back out of the
 cable/session UI, enter the firmware-update menu, start the update
@@ -1715,6 +1729,7 @@ guards already demand (the validator's single defect).
 |---|---|---|---|
 | 1 | **Read-round acceptance (the T-434 `U1/U4` defect, closed):** `_read_round` now performs the per-round counter seed (`[COUNTER_SEED, SENTINEL, 0, 0]`, read back) and refuses unless the vehicle entered — `status==1` at OUT+0x24, the counter advanced to `COUNTER_SEED+1`, and the byte count equals the request (OUT+0x28). Before this, every read leg captured stale bytes as data; a dead read round presented the previous round's 352 B as fresh. Now: no-op/stale → `READ_STATUS`, never data | driver `_read_round` (+ the harness's counter-aware model and the `GONOGO` descriptor-map try) | `tests/t434-counterproof.py` (17/17): every read leg accepts on the counter-aware vehicle (seeded → status 1, counter advanced, count==need) and refuses on the dead vehicle; the full session is rc 0 aware / rc 10 dead. Prior suites re-run green. |
 | 2 | **Leg-order prose pinned (CORRECTED in the fifth pass's wake):** `PHASES` = `R0, SCAN, REVERIFY, GONOGO, SWAP_R40_P1/P2, SWAP_R60_P1/P2, REREAD, DOUBLEREAD`; the dead RESTORE name removed (restores happen per round inside the vehicles); **the DOUBLEREAD leg is IMPLEMENTED** (`leg_doubleread`, called after REREAD per the design's §4 tail: both spans re-read once more, byte-exact + parse-valid, recorded — the T-420 stability repeat); the sitting ends at DOUBLEREAD | driver constant + docstring + `leg_doubleread`, build report §4 | `grep` clean; flag (c) settled: the design's order is the validated one |
+| 4 | **Gap prose restated for the implemented tail (E2) + restore gating (E1):** §4.7 now names the actual tail — second restore → REREAD (4 read rounds) → DOUBLEREAD (4 read rounds) → the owner's menu verify — and the session log is required to record the restore→verify wall-clock *including* both legs (the per-round durations are measured by the driver); the "restore immediately followed" shorthand is withdrawn; the estimate/hard-bounds split is restated in that light (the underestimate is in the estimate, which the design already declines to rate). The read legs' hook restores are now gated (every `_read_round` caller branches on the real restore; a failed restore fails the leg and aborts the session with the hook state recorded as failed) | §4.7, this appendix | `grep` sweep for "immediately followed" clean; session suite with per-leg-class restore-failure negatives |
 | 3 | **Prose residuals:** build-table `--simulate 19/19 → 24/24`; both "restores from it" corrected to the constant-restore truth (shipped phase-2 restores `(idx<<20)\|0x1D406` after comparing the record vs `REQ+8`); AppD #1's "inside" → before the guard call (mapped) | build report §1/§3, driver docstrings, AppD #1 | re-sweep clean. |
 
 **Plan-carried notes for the dry-run plan (flagged, not designed

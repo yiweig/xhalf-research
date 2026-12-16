@@ -442,75 +442,91 @@ def load_read_code():
 
 
 def _read_round(mod, io, link, entries, print_fn=print):
-    """One read-vehicle round (the T-422 shape every read-only leg uses):
-    guard -> arm -> write (table image exact) with readback -> per-round
-    counter seed -> trigger -> status/counter/count acceptance -> capture
-    (entries copied consecutively to OUT+0x40) -> restore-and-verify on
-    EVERY path (try/finally). Table construction happens before the
-    guard call and a TableConstructionRefused maps to READ_REFUSE
+    """One read-vehicle round (the T-422 shape every read-only leg uses).
+    Returns (status, data, restore_ok) with the REAL restore result:
+    the body runs into a holder, the try/finally computes and records
+    `restore_and_verify` into the holder on EVERY path, and the
+    returned tuple reads the holder — so a failed restore is visible
+    to callers and can never read as a pass (the E1 dead-assignment
+    class: writing the local after the return tuple was built loses
+    the value; here the return is built AFTER the finally). Returns
+    data=None on any failure. Statuses: READ_SHA / READ_GUARD /
+    READ_WRITE / READ_REFUSE / READ_SEED / READ_STATUS / READ_READFAIL
+    / READ_CEILING / READ_OK."""
+    t0 = time.time()
+    box = {}
+    try:
+        box["res"] = _read_round_body(mod, io, link, entries, t0, print_fn)
+    finally:
+        ok = restore_and_verify(mod, io)
+        box["restore_ok"] = ok
+        if not ok:
+            print_fn("HOOK RESTORE FAILED on read-round exit (fail-closed)")
+    st, data = box.get("res", ("READ_FAULT", None))
+    return st, data, box.get("restore_ok", False)
+
+
+def _read_round_body(mod, io, link, entries, t0, print_fn=print):
+    """guard -> arm -> write (table image exact) with readback ->
+    per-round counter seed -> trigger -> 30 s ceiling -> status /
+    counter / count acceptance -> capture (entries copied
+    consecutively to OUT+0x40). Table construction happens before
+    the guard call and a TableConstructionRefused maps to READ_REFUSE
     (never a traceback). The seed + acceptance mirror T-422's
     run_one_round and the swap run_round: the shipped vehicle no-ops
     unless its counter is exactly COUNTER_SEED (leaving SENTINEL in
     pos, counter unadvanced) — so without the acceptance, a dead read
     round presents stale bytes as fresh (T-434). Returns (status,
-    data, restore_ok); data is None on failure. Statuses: READ_SHA /
-    READ_GUARD / READ_WRITE / READ_REFUSE / READ_SEED / READ_STATUS /
-    READ_READFAIL / READ_OK."""
-    restore_ok = False
+    data); data is None on failure."""
+    code = load_read_code()
+    if code is None:
+        print_fn("T433 READ REFUSED: read payload sha drift (fail-closed)")
+        return "READ_SHA", None
     try:
-        code = load_read_code()
-        if code is None:
-            print_fn("T433 READ REFUSED: read payload sha drift (fail-closed)")
-            return "READ_SHA", None, restore_ok
-        try:
-            table, _total = t422_make_table(entries)
-            img = t422_make_image(code, table, READ_TABLE_VA)
-        except TableConstructionRefused as e:
-            print_fn(f"T433 READ REFUSED: table construction refused: {e}")
-            return "READ_REFUSE", None, restore_ok
-        if not guard(mod, io, print_fn):
-            return "READ_GUARD", None, restore_ok
-        link.arm() if hasattr(link, "arm") else None
-        if not wr_data_exact(link, INST_OFF, img):
-            return "READ_WRITE", None, restore_ok
-        # Per-round counter seed (the proven discipline, mirroring
-        # run_round): the OUT+0x20 block only, read back; never any
-        # slot/record block.
-        if not wr_blocks(link, OUT_OFF + 0x20,
-                         struct.pack("<4I", COUNTER_SEED, SENTINEL, 0, 0)):
-            return "READ_SEED", None, restore_ok
-        link.trigger() if hasattr(link, "trigger") else None
-        # Status/counter/count acceptance (T-422 run_one_round): the
-        # vehicle entered iff status==1 (OUT+0x24), its counter
-        # advanced to COUNTER_SEED+1 (OUT+0x20), and its copied-byte
-        # count equals the request (OUT+0x28). Any mismatch — the
-        # seed never seen, a 0xE0 refusal, a stale block — refuses;
-        # stale captures are never presented as data.
-        sb = rd(link, OUT_OFF + 0x20)
-        need = sum(l for _, l, _ in entries)
-        if sb is None or sb[1] != 1 or sb[0] != COUNTER_SEED + 1 or sb[2] != need:
-            print_fn(f"T433 READ REFUSED: vehicle did not enter acceptably "
-                     f"(status/counter/count mismatch — no-op/stale class): {sb}")
-            return "READ_STATUS", None, restore_ok
-        # Capture: entries copied consecutively to OUT+0x40 by the read
-        # payload; read them back through the link.
-        need = sum(l for _, l, _ in entries)
-        buf = bytearray()
-        off = OUT_OFF + 0x40
-        while len(buf) < need:
-            w = rd(link, off)
-            if w is None:
-                return "READ_READFAIL", None, restore_ok
-            buf += struct.pack("<4I", *w)
-            off += 16
-        return "READ_OK", bytes(buf[:need]), restore_ok
-    finally:
-        # The hook is restored and verified on EVERY path — including
-        # the exception path (fail-closed: the exception still reports
-        # as a failure, but the hook never stays armed).
-        restore_ok = restore_and_verify(mod, io)
-        if not restore_ok:
-            print_fn("HOOK RESTORE FAILED on read-round exit (fail-closed)")
+        table, _total = t422_make_table(entries)
+        img = t422_make_image(code, table, READ_TABLE_VA)
+    except TableConstructionRefused as e:
+        print_fn(f"T433 READ REFUSED: table construction refused: {e}")
+        return "READ_REFUSE", None
+    if not guard(mod, io, print_fn):
+        return "READ_GUARD", None
+    link.arm() if hasattr(link, "arm") else None
+    if not wr_data_exact(link, INST_OFF, img):
+        return "READ_WRITE", None
+    # Per-round counter seed (the proven discipline, mirroring
+    # run_round): the OUT+0x20 block only, read back; never any
+    # slot/record block.
+    if not wr_blocks(link, OUT_OFF + 0x20,
+                     struct.pack("<4I", COUNTER_SEED, SENTINEL, 0, 0)):
+        return "READ_SEED", None
+    link.trigger() if hasattr(link, "trigger") else None
+    if breach(time.time() - t0):
+        print_fn(f"T433 READ REFUSED: round exceeded {CEILING_S}s "
+                 f"(fail-closed, hook restored+verified)")
+        return "READ_CEILING", None
+    # Status/counter/count acceptance (T-422 run_one_round): the
+    # vehicle entered iff status==1 (OUT+0x24), its counter
+    # advanced to COUNTER_SEED+1 (OUT+0x20), and its copied-byte
+    # count equals the request (OUT+0x28). Any mismatch — the
+    # seed never seen, a 0xE0 refusal, a stale block — refuses;
+    # stale captures are never presented as data.
+    sb = rd(link, OUT_OFF + 0x20)
+    need = sum(l for _, l, _ in entries)
+    if sb is None or sb[1] != 1 or sb[0] != COUNTER_SEED + 1 or sb[2] != need:
+        print_fn(f"T433 READ REFUSED: vehicle did not enter acceptably "
+                 f"(status/counter/count mismatch — no-op/stale class): {sb}")
+        return "READ_STATUS", None
+    # Capture: entries copied consecutively to OUT+0x40 by the read
+    # payload; read them back through the link.
+    buf = bytearray()
+    off = OUT_OFF + 0x40
+    while len(buf) < need:
+        w = rd(link, off)
+        if w is None:
+            return "READ_READFAIL", None
+        buf += struct.pack("<4I", *w)
+        off += 16
+    return "READ_OK", bytes(buf[:need])
 
 
 def pre_arm(mod, io, link, guarded_at, pa, pem_stock, print_fn=print):
@@ -538,11 +554,11 @@ def pre_arm(mod, io, link, guarded_at, pa, pem_stock, print_fn=print):
     # Round 1: slot word + span[0:348]; round 2: span[348:451].
     captured = []
     for entries in rounds:
-        st, data, _ok = _read_round(mod, io, link, entries, print_fn)
-        if st != "READ_OK":
+        st, data, ok = _read_round(mod, io, link, entries, print_fn)
+        if st != "READ_OK" or not ok:
             return {"status": "PREARM_REFUSE",
                     "checks": {"slot_vs_held": False, "span_vs_stock": False,
-                               "span_len": False, "read": st}}
+                               "span_len": False, "read": st, "restore": ok}}
         captured.append(data)
     slot_got = struct.unpack("<I", captured[0][:4])[0]
     span_got = captured[0][4:] + captured[1]
@@ -618,46 +634,64 @@ def _sweep_round(mod, io, link, base, code, der, b64, print_fn=print):
     """One SCAN round at chunk [base, base+CHUNK): write code +
     header + patterns (never the driver PEM — the patterns are the
     pinned DER/B64 prefixes) with readback, seed, trigger, harvest
-    PA words. The hook is restored on EVERY path. Returns
-    (status, [hit PAs]); a count above the layout-B 72-word cap is a
-    fail-closed SCAN_CAP (never truncate silently)."""
+    PA words. Returns (status, hits, restore_ok) with the REAL restore
+    result (stale-data rule: the restore is computed before the
+    tuple is built, never discarded); a count above the layout-B
+    72-word cap is a fail-closed SCAN_CAP (never truncate silently);
+    a breach of the per-round 30 s ceiling is SCAN_CEILING."""
+    t0 = time.time()
+    box = {}
     try:
-        if not guard(mod, io, print_fn):
-            return "SCAN_GUARD", []
-        link.arm() if hasattr(link, "arm") else None
-        if not wr_data_exact(link, INST_OFF, code):
-            return "SCAN_WRITE", []
-        hdr = struct.pack("<III", SWEEP_MAGIC, base, CHUNK) + b"\0" * 28
-        if not wr_data_exact(link, HDR_OFF, hdr):
-            return "SCAN_WRITE", []
-        if not wr_data_exact(link, OUT_OFF + B64_OFF, b64):
-            return "SCAN_WRITE", []
-        if not wr_data_exact(link, OUT_OFF + DER_OFF, der):
-            return "SCAN_WRITE", []
-        if not wr_blocks(link, OUT_OFF + 0x20,
-                         struct.pack("<4I", COUNTER_SEED, SENTINEL, 0, 0)):
-            return "SCAN_WRITE", []
-        link.trigger() if hasattr(link, "trigger") else None
-        st = rd(link, OUT_OFF + 0x20)
-        if st is None or st[1] != 1:
-            return "SCAN_STATUS", []
-        cntw = rd(link, OUT_OFF + 0x28)
-        if cntw is None:
-            return "SCAN_READFAIL", []
-        count = cntw[0]
-        if count > 72:
-            return "SCAN_CAP", []
-        hits = []
-        off = OUT_OFF + 0x40
-        while len(hits) < count:
-            w = rd(link, off)
-            if w is None:
-                return "SCAN_READFAIL", []
-            hits.extend(w)
-            off += 16
-        return "SCAN_OK", hits[:count]
+        box["res"] = _sweep_round_body(mod, io, link, base, code, der, b64,
+                                       t0, print_fn)
     finally:
-        restore_and_verify(mod, io)
+        ok = restore_and_verify(mod, io)
+        box["restore_ok"] = ok
+        if not ok:
+            print_fn("HOOK RESTORE FAILED on sweep-round exit (fail-closed)")
+    st, hits = box.get("res", ("SCAN_FAULT", []))
+    return st, hits, box.get("restore_ok", False)
+
+
+def _sweep_round_body(mod, io, link, base, code, der, b64, t0, print_fn=print):
+    if not guard(mod, io, print_fn):
+        return "SCAN_GUARD", []
+    link.arm() if hasattr(link, "arm") else None
+    if not wr_data_exact(link, INST_OFF, code):
+        return "SCAN_WRITE", []
+    hdr = struct.pack("<III", SWEEP_MAGIC, base, CHUNK) + b"\0" * 28
+    if not wr_data_exact(link, HDR_OFF, hdr):
+        return "SCAN_WRITE", []
+    if not wr_data_exact(link, OUT_OFF + B64_OFF, b64):
+        return "SCAN_WRITE", []
+    if not wr_data_exact(link, OUT_OFF + DER_OFF, der):
+        return "SCAN_WRITE", []
+    if not wr_blocks(link, OUT_OFF + 0x20,
+                     struct.pack("<4I", COUNTER_SEED, SENTINEL, 0, 0)):
+        return "SCAN_WRITE", []
+    link.trigger() if hasattr(link, "trigger") else None
+    if breach(time.time() - t0):
+        print_fn(f"T433 SWEEP REFUSED: round exceeded {CEILING_S}s "
+                 f"(fail-closed, hook restored+verified)")
+        return "SCAN_CEILING", []
+    st = rd(link, OUT_OFF + 0x20)
+    if st is None or st[1] != 1:
+        return "SCAN_STATUS", []
+    cntw = rd(link, OUT_OFF + 0x28)
+    if cntw is None:
+        return "SCAN_READFAIL", []
+    count = cntw[0]
+    if count > 72:
+        return "SCAN_CAP", []
+    hits = []
+    off = OUT_OFF + 0x40
+    while len(hits) < count:
+        w = rd(link, off)
+        if w is None:
+            return "SCAN_READFAIL", []
+        hits.extend(w)
+        off += 16
+    return "SCAN_OK", hits[:count]
 
 
 def _harvest_context(mod, io, link, pa, print_fn=print):
@@ -665,16 +699,16 @@ def _harvest_context(mod, io, link, pa, print_fn=print):
     page-base read), or None on any failure (fail-closed: the hit is
     never classified without its context). Never authorizes."""
     try:
-        st, data, _ = _read_round(mod, io, link,
+        st, data, ok = _read_round(mod, io, link,
             [(pa - 64, 64, desc_for(pa - 64)),
              (pa + 451, 256, desc_for(pa + 451))], print_fn)
-        if st != "READ_OK":
+        if st != "READ_OK" or not ok:
             return None
         before, after = data[:64], data[64:]
         page = pa & ~0xFFF
-        st2, data2, _ = _read_round(mod, io, link,
+        st2, data2, ok2 = _read_round(mod, io, link,
             [(page, 64, desc_for(page)), (pa, 64, desc_for(pa))], print_fn)
-        if st2 != "READ_OK":
+        if st2 != "READ_OK" or not ok2:
             return None
         return {"before": before, "after": after,
                 "pagebase_ok": data2[:64] == data2[64:],
@@ -698,10 +732,13 @@ def leg_scan(mod, io, link, print_fn=print):
     hits = []
     for k in range(NCHUNKS):
         base = LINUX_LO + k * CHUNK
-        st, chunk_hits = _sweep_round(mod, io, link, base, code, der, b64, print_fn)
+        st, chunk_hits, ok = _sweep_round(mod, io, link, base, code, der, b64, print_fn)
         if st != "SCAN_OK":
             print_fn(f"SCAN FAILED at chunk {k} ({base:#x}): {st}")
             return {"status": st}
+        if not ok:
+            print_fn(f"SCAN FAILED at chunk {k} ({base:#x}): hook restore failed")
+            return {"status": "SCAN_RESTORE_FAIL"}
         hits.extend(chunk_hits)
     context = {}
     for pa in hits:
@@ -734,11 +771,14 @@ def leg_r0(mod, io, link, print_fn=print):
     lo, hi = 0x3F005E00, 0x3F006000  # L1 slots idx 0x780..0x7FB
     try:
         # The read vehicle caps a round at 352 B: two rounds.
-        st1, d1, _ = _read_round(mod, io, link, [(lo, 352, desc_for(lo))], print_fn)
-        st2, d2, _ = _read_round(mod, io, link,
-                                 [(lo + 352, 160, desc_for(lo + 352))], print_fn)
+        st1, d1, ok1 = _read_round(mod, io, link, [(lo, 352, desc_for(lo))], print_fn)
+        st2, d2, ok2 = _read_round(mod, io, link,
+                                   [(lo + 352, 160, desc_for(lo + 352))], print_fn)
         st, data = ("READ_OK" if st1 == "READ_OK" and st2 == "READ_OK" else f"{st1}/{st2}"), \
             (d1 + d2) if st1 == "READ_OK" and st2 == "READ_OK" else None
+        if not (ok1 and ok2):
+            print_fn("R0 FAILED: hook restore failed (fail-closed)")
+            return {"status": "R0_FAIL", "restore": False}
     except TableConstructionRefused as e:
         print_fn(f"R0 FAILED: table refused: {e}")
         return {"status": "R0_FAIL"}
@@ -757,15 +797,21 @@ def leg_r0(mod, io, link, print_fn=print):
 
 def _read_span(mod, io, link, pa, print_fn=print):
     """Read the 451 B span at PA in two vehicle rounds (each ≤ 352 B).
-    Returns (status, data); data is None on failure."""
+    Returns (status, data); READ_RESTORE means a round read fine but
+    its hook restore failed (data is None — never data from a failed
+    restore); other statuses are the _read_round vocabulary."""
     try:
-        st1, d1, _ = _read_round(mod, io, link, [(pa, 348, desc_for(pa))], print_fn)
+        st1, d1, ok1 = _read_round(mod, io, link, [(pa, 348, desc_for(pa))], print_fn)
         if st1 != "READ_OK":
             return st1, None
-        st2, d2, _ = _read_round(mod, io, link,
-                                 [(pa + 348, 103, desc_for(pa + 348))], print_fn)
+        if not ok1:
+            return "READ_RESTORE", None
+        st2, d2, ok2 = _read_round(mod, io, link,
+                                   [(pa + 348, 103, desc_for(pa + 348))], print_fn)
         if st2 != "READ_OK":
             return st2, None
+        if not ok2:
+            return "READ_RESTORE", None
         return "READ_OK", d1 + d2
     except TableConstructionRefused:
         return "READ_REFUSE", None
@@ -773,12 +819,19 @@ def _read_span(mod, io, link, pa, print_fn=print):
 
 def leg_reverify(mod, io, link, pas, stock_pem, print_fn=print):
     """REVERIFY (design §4.4 advisory): re-read both spans before
-    the GO leg. ADVISORY ONLY — it warns early and never authorizes
-    the remap (the authoritative in-payload check governs)."""
+    the GO leg. The byte comparison is advisory (warns early, never
+    authorizes the remap — the authoritative in-payload check
+    governs); a failed HOOK RESTORE inside this leg is NOT advisory:
+    it aborts (the session must never continue with the hook armed)."""
     detail = {}
+    restore_fail = False
     for pa in pas:
         st, data = _read_span(mod, io, link, pa, print_fn)
         detail[hex(pa)] = (st == "READ_OK" and data == stock_pem)
+        restore_fail = restore_fail or (st == "READ_RESTORE")
+    if restore_fail:
+        print_fn("REVERIFY FAULT: hook restore failed (fail-closed)")
+        return {"status": "REVERIFY_FAULT", "detail": detail}
     advisory = all(detail.values())
     print_fn(f"REVERIFY (advisory): {detail} -> {'PASS' if advisory else 'WARN (advisory, never authorizes)'}")
     return {"status": "REVERIFY_ADVISORY_PASS" if advisory else "REVERIFY_WARN",
@@ -819,8 +872,10 @@ def leg_gonogo(mod, io, link, pas, print_fn=print):
     reads LAST among new-address reads, interpreted Row-5-first;
     GO iff §2.4 says so. AMBIGUOUS/FAULT -> NO-GO."""
     try:
-        st, data, _ = _read_round(mod, io, link,
+        st, data, ok = _read_round(mod, io, link,
             [(va, ln, desc_for(va)) for va, ln in GONOGO], print_fn)
+        if st != "READ_OK" or not ok:
+            return {"status": "GONOGO_FAULT"}
     except TableConstructionRefused:
         return {"status": "GONOGO_FAULT"}
     if st != "READ_OK":
@@ -1062,7 +1117,10 @@ def real_run(mod, io, link, owner_pem, print_fn=print):
     pas = (scan["r40"], scan["r60"])
 
     print_fn("leg REVERIFY (advisory)")
-    leg_reverify(mod, io, link, pas, stock_pem, print_fn)
+    rv = leg_reverify(mod, io, link, pas, stock_pem, print_fn)
+    if rv["status"] == "REVERIFY_FAULT":
+        print_fn("REVERIFY FAILED: hook restore failed")
+        return 9
 
     print_fn("leg GONOGO")
     g = leg_gonogo(mod, io, link, pas, print_fn)

@@ -175,6 +175,71 @@ def run_status_gating():
     print("status-gating PASS: P2-alone E1 -> PAYLOAD_REFUSED; failed restore -> hook_restore=FAIL")
 
 
+
+
+class RestoreFailsAtMod(F.FakeMod):
+    """Fails _zp_restore on call number `fail_at` (1-based)."""
+    def __init__(self, fail_at):
+        self.n = 0
+        self.fail_at = fail_at
+        self.current_leg = "?"
+
+    def _zp_restore(self, io):
+        self.n += 1
+        return 0 if self.n == self.fail_at else 1
+
+
+def run_restore_negatives():
+    """E1: a failed hook restore in ANY read leg must fail the leg and
+    abort the session — never proceed toward the menu verify with
+    the hook armed. One negative per leg class."""
+    quiet = lambda *a: None
+    # Calibration: record the first restore ordinal of each leg.
+    ram = {}
+    build_world(ram)
+    link, _ = F.make_link(ram)
+    mod = RestoreFailsAtMod(fail_at=-1)  # never fails
+    lines = []
+    holder = {}
+    real = D.real_run
+
+    class ProbeMod(RestoreFailsAtMod):
+        def __init__(self):
+            super().__init__(fail_at=-1)
+            self.first = {}
+
+        def _zp_restore(self, io):
+            self.n += 1
+            self.first.setdefault(self.current_leg, self.n)
+            return 1
+
+    pm = ProbeMod()
+    legs_order = ["leg R0", "leg SCAN", "leg REVERIFY (advisory)", "leg GONOGO",
+                  "leg SWAP", "leg REREAD", "leg DOUBLEREAD"]
+
+    def pf(line):
+        for leg in legs_order:
+            if line.startswith(leg):
+                pm.current_leg = leg
+        lines.append(line)
+
+    rc = real(pm, F.FakeIO(), link, OWNER, pf)
+    assert rc == 0, f"calibration rc={rc}"
+    first = pm.first
+    expect = {"leg R0": 10, "leg SCAN": 7, "leg REVERIFY (advisory)": 9,
+              "leg GONOGO": 8, "leg SWAP": 6, "leg REREAD": 9,
+              "leg DOUBLEREAD": 9}
+    for leg, want_rc in expect.items():
+        ram2 = {}
+        build_world(ram2)
+        link2, _ = F.make_link(ram2)
+        mod2 = RestoreFailsAtMod(fail_at=first[leg])
+        rc2 = real(mod2, F.FakeIO(), link2, OWNER, quiet)
+        assert rc2 == want_rc, f"{leg} restore-fail at #{first[leg]}: rc={rc2} != {want_rc}"
+    # And the unactioned case: hook state recorded as failed, never rc 0.
+    print("restore-negatives PASS: one restore failure per leg class aborts "
+          "(R0→rc10, SCAN→rc7, REVERIFY→rc9, GONOGO→rc8, SWAP→rc6, REREAD→rc9, DOUBLEREAD→rc9)")
+
 if __name__ == "__main__":
     run_nominal()
     run_ambiguous()
@@ -182,5 +247,6 @@ if __name__ == "__main__":
     run_gap_evict()
     run_nonstock()
     run_status_gating()
+    run_restore_negatives()
     print("t434-session ALL PASS")
     sys.exit(0)
