@@ -247,3 +247,13 @@ The driver `e745c61a…` carries exactly two changes (starved REQ template + pai
 4. **Nothing else** — recovery, card, kill/ceiling, outcome table stand. (Cosmetic, not blocking: the wrapper's printed invocation line still reads `driver @ 2bb75143…` two cycles stale — logged once, PIN PASS lines carry the correct hashes; fix alongside any future wrapper touch.)
 
 *Reproduce (this review):* `python3 scripts/patches/t434_pairs_present.py` · `python3 tests/t434c-pairs-v1.py` · `python3 tests/t434c-v6.py` · `sha256sum scripts/patches/t433_session_driver.py scripts/patches/t433_live_wrapper.py` · `git show 714d335` · `git show b507784` · `grep -n 6dca25a8 research/plans/2026-12-16-dryrun-sitting1.md`
+
+---
+
+## Mechanical close (2026-12-16, re-pin `a55fd14`)
+
+**Verdict: SIGNED OFF — the fourth fresh-go proposal proceeds to the owner.**
+
+All of H1 verified in the `a55fd14` diff and by re-hashes (this critic, ground truth): the driver pin row now `e745c61a…` (starved-REQ fix + pairs-present rule, validation `b507784` cited); the wrapper pin row now `390bd65c…`; the ask now presents **THE FOURTH FRESH GO** with the complete chain (driver `6dca25a8… → e745c61a…` + wrapper `023be782… → 390bd65c…`, the two changes named — starved-REQ fix and the owner's pairs-present rule — prior go void by the pinning rule, unchanged list including the candidate "your signature already on it", new-log rule). File re-hashes MATCH the plan (driver `e745c61a…`, wrapper `390bd65c…`, P1 `60abdfb6…`, P2 `66147bc2…`, tooling `606f629b…`, candidate `866dbd8d…`). The fourth-go delta is now minimal and decidable at a glance. Residuals stand as in the pairs-present sign-off (swap legs' first live run past the pairs-present scan; M3/M4/C-3 bench items). No HOLD items remain.
+
+*Reproduce (this close):* `git show a55fd14` · `sha256sum scripts/patches/t433_session_driver.py scripts/patches/t433_live_wrapper.py build/payloads/t433_swap_p1.bin build/payloads/t433_swap_p2.bin scripts/patches/t433_candidate_build.py build/images/t433-resigned-stock.dat`
