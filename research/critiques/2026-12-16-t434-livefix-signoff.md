@@ -304,3 +304,13 @@ Verified in the `0491789` diff and by re-hashes (this critic, ground truth): the
 *Required change (one line, no re-validation):* rewrite the Changed summary to the fifth chain — `the driver hash (e745c61a… → 13f423f0…) + the wrapper re-pin (390bd65c… → 78c5eda5…) + the classifier's signal priority (low-12 primary, surroundings veto retired)` — leaving unchanged the pin rows (authoritative, verified) and the unchanged list. That closes the fifth proposal.
 
 *Reproduce (this close):* `git show 0491789` · `sha256sum scripts/patches/t433_session_driver.py scripts/patches/t433_live_wrapper.py build/payloads/t433_swap_p1.bin build/payloads/t433_swap_p2.bin scripts/patches/t433_candidate_build.py build/images/t433-resigned-stock.dat` · `grep -n "Changed:" research/plans/2026-12-16-dryrun-sitting1.md`
+
+---
+
+## One-line final close (2026-12-16, correction `00da163`)
+
+**Verdict: SIGNED OFF — the fifth fresh-go proposal proceeds to the owner.**
+
+The `00da163` diff is exactly the required one line: the ask's `**Changed:**` summary now reads the fifth chain (`e745c61a… → 13f423f0…` — the classifier's signal priority; `390bd65c… → 78c5eda5…`). Pin rows + why-header + Changed-summary are now all consistent; file re-hashes MATCH (`13f423f0…`, `78c5eda5…`). No HOLD items remain.
+
+*Reproduce (this close):* `git show 00da163` · `sha256sum scripts/patches/t433_session_driver.py scripts/patches/t433_live_wrapper.py`
