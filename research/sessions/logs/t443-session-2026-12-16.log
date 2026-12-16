@@ -1,0 +1,24 @@
+The T-443 slice-route lr-clean dry-run sitting — RUN 1 (under OWNER-GO-T443-DRYRUN). A NEW log; never appended to a refused or wedged sitting's.
+
+THE EIGHTH GO (the owner, 2026-12-16): sitting 1 only. The plan @ 5428cc2 + the pins-table improvement @ 9f0a2ce (the plan-critic's READY @ e64ce62). THE OWNER'S HARD RULE carried: any host-side failure before the link opens = stop and report; no fixing and re-running under this go.
+
+THE PINS (stated before the first round):
+- The swap payload, SLICE (the lr-clean rebuild): 03ca7e22149e5e9d86d9c22fac9c711800662fd85a2a002853e410bc06198629 (468 B, 4 B spare) — the T-437 S6a shape unchanged; the in-payload len>0 and straddle checks KEPT; the lr discipline (the entry str lr,[ip,#0x2C] + the unified-exit restore; the maint call sites bl maint/bx lr); the barriers dsb sy/isb sy; EVERY exit path at the 0x4005B8C4 tail with lr == 0x4005C6F0
+- The swap payload, VERIFY (rebuilt lr-clean): 7d57610cd00a88a82b7baaf5bb18de104b71fc62a44cbe941c38bce6c13e2ada (324 B) — read-only, never remaps; no SWAP_OK without VERIFY
+- The session driver: b8075dd1b40c6b2c350d3c981dea3a7d7fda3810a370c054e59975ee010251f8 (the go string OWNER-GO-T443-DRYRUN; the single TableConstructionRefused class with the lookups inside the handlers; the pre_arm escape FIXED and delta-confirmed @ bb98047/eb79e24; the READ_RESTORE immediate-breaks; the real-end-wall timing; the pre-link _spki_ok)
+- The live wrapper: 93afa3ba517624656469bdb627d633f6124e99e2e5d8f7b316d61197e2a0cc85 (THE ONLY ENTRY POINT; the complete 10-file pin set enforced fail-closed BEFORE the link, including owner_pub.pem at 14a06c8310712d48f7fb1d01ec760a0bae1d8d206cba5d59e84cfd568cc4b608)
+- The delegated T-437 driver: 90330acdc62e497cfbe04a8b6fe8593ef32e34a739cc2211b3462d15b22ec152
+- The read/sweep vehicles: 79f8e71daf5b2e62441d11e6c72fe4e75520b7fe58a052fe238a976599eefef2 / 468c6a1b3fbcf11e8ff017938e90fcfe25a68534a6b028baec371a18c9d1594f
+- The candidate tooling: 606f629b68c4e40a2c66b989b5389a739198245311ac4490d01b8f44fec8d6bd
+- THE CANDIDATE: 866dbd8d6282f62ffb2de8c33daf83035d96583f5b307ca48d6d6d30da021d92 (the owner's signature; the card unchanged)
+- The sidc tool: 5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3
+- The defective payloads RETIRED as the sentinel gate's failing references: t433_swap_p1/p2, t437_slice, t437_verify, t440_alias (the gate fails them all — the proof it guards the record)
+- The host session kill: 3600 s
+
+THE LR INVARIANT (the sitting's defining change): every exit path — acting, guard, every refusal — arrives at the 0x4005B8C4 tail with lr == 0x4005C6F0; every gate models the ENTRY lr (not 0) and asserts it at the tail (the X124 blind spot structurally closed).
+
+THE WEDGE PROTOCOL (the owner's standing rule): if the sitting WEDGES, record EXACTLY which round and phase it hit (from the log's last lines — the leg, the round index, the pop: which copy, S1/S2/VERIFY, the op) and STOP — no re-run that night; the recovery the power-off/battery-pull; the round+phase the datum for the wedge record.
+
+THE LEG-QUALIFIED READOUTS: the SLICE leg completing = the FIRST CONFOUND-FREE LIVE-ENTRY SAMPLE (the lr hypothesis strongly supported at n=1, honestly not single-variable; the n=3 confound broken, scoped round/boot n=1). The SLICE leg wedging = lr refuted as sufficient; Option 2 returns to the owner as its own decision (its readout at n=1: a completed alias round would be that class's FIRST live sample, not proof of the class). A READ-leg wedge = INCONCLUSIVE, the decision unchanged.
+
+THE STOP CONDITIONS: any refusal, any abort, any pre-arm mismatch, any restore failure, any unexpected screen or state — STOP, no patch-and-rerun. NO INSTALL under any outcome. The only flash path = the forbidden O-VIOL engine firing (the do-not-power-off rule).
