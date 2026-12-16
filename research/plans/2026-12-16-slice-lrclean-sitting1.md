@@ -30,8 +30,8 @@ independently verified by the validation §9 and re-hashed by the lead from the 
 | **The live wrapper (the only entry point)** | `93afa3ba517624656469bdb627d633f6124e99e2e5d8f7b316d61197e2a0cc85` (`scripts/patches/t443_live_wrapper.py`) — the complete 10-file pin set enforced fail-closed BEFORE the link, including the delegated T-437 driver `90330acd…` and **the mandatory `owner_pub.pem` pin `14a06c83…`** (the two-directional candidate verify still runs, stated as NOT substituting — a replacement key passes it) |
 | **The delegated T-437 driver** | `90330acdc62e497cfbe04a8b6fe8593ef32e34a739cc2211b3462d15b22ec152` |
 | **The owner's public key** | `14a06c8310712d48f7fb1d01ec760a0bae1d8d206cba5d59e84cfd568cc4b608` (`owner_pub.pem`, 451 B; git-ignored by rule) |
-| **The read/sweep vehicles** | `79f8e71d…` (`t422_read_code.bin`), `468c6a1b…` (`t424_sweep_code.bin`) |
-| **The candidate tooling / the candidate / the tool** | `606f629b…` (`t433_candidate_build.py`) / `866dbd8d…` (`build/images/t433-resigned-stock.dat`, the owner's signature, unchanged) / `5cc2c9b5…` (`tools/h12/sidc-payload.py`) |
+| **The read/sweep vehicles** | `79f8e71daf5b2e62441d11e6c72fe4e75520b7fe58a052fe238a976599eefef2` (`t422_read_code.bin`), `468c6a1b3fbcf11e8ff017938e90fcfe25a68534a6b028baec371a18c9d1594f` (`t424_sweep_code.bin`) |
+| **The candidate tooling / the candidate / the tool** | `606f629b68c4e40a2c66b989b5389a739198245311ac4490d01b8f44fec8d6bd` (`t433_candidate_build.py`) / `866dbd8d6282f62ffb2de8c33daf83035d96583f5b307ca48d6d6d30da021d92` (`build/images/t433-resigned-stock.dat`, the owner's signature, unchanged) / `5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3` (`tools/h12/sidc-payload.py`) |
 | **The defective payloads (retained as the sentinel gate's failing references)** | `t433_swap_p1/p2`, `t437_slice`, `t437_verify`, `t440_alias` — the gate fails them ALL (the proof it guards the record) |
 
 ## The lr invariant (the sitting's defining change; the X124 blind spot structurally closed)
