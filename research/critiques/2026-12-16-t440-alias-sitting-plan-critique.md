@@ -101,3 +101,20 @@ The wrapper's enforced dict contains exactly those seven files (wrapper ll. 27�
 ---
 
 *Plan-critic, fresh context. Adversarial about the plan, fair about the people: the build and validation are sound as graded; the edits above are prose precision in the go request, not rework. No Linear writes; no live work; nothing sent to the camera; no files edited outside this critique.*
+
+---
+
+## Conversion check — Rev 2 @ `8df3f9f` (2026-12-16, appended at the lead's request)
+
+**Final verdict: READY (PROCEED) — the go request proceeds to the owner.** The pre-commitment above (“after F1–F6 the package is READY for `OWNER-GO-T440-DRYRUN`”) is confirmed. Each finding was verified in the `8df3f9f` diff against the Rev 2 plan text and, for F5, against the driver's own leg code; the diff touches only `research/plans/2026-12-16-alias-dryrun-sitting1.md` (49 insertions, 17 deletions) — no pin, payload, driver, wrapper or other artifact changed, so the go-pinning rule is not voided and no re-validation was needed.
+
+- **F1 — PASS (closed).** Contingency qualified to the ALIAS-LEG wedge in all three places: route framing (Rev 2 ll. 18–22, with the run-5 warm-pop precedent and “(b) still held” for a read-leg wedge), wedge-protocol block (ll. 86–88), closing ask (ll. 152–154). A read-leg wedge now reads INCONCLUSIVE / (c) untested, exactly as suggested.
+- **F2 — PASS (closed).** Count corrected in both places (ll. 64–66, ll. 148–150): “4 alias pops + 2 verify pops = 6 total — UNCHANGED from the T-437 structure (4 slice + 2 verify); class NEW, per-pop risk UNKNOWN; +6 net-new invariant read rounds.” No “fewer” remains in the file (grep-verified).
+- **F3 — PASS (closed).** Explicit retirement list added (ll. 107–118): (a) the ~93-round kill justification restated for this sitting's composition with the 3600 s kill unchanged; (b) the S6a inter-phase residual OBSOLETE (no inter-round table state); (c) the first-hardware-proof split RETIRED, replaced by “the first live alias pop is the first hardware test of the ALIAS CLASS itself”; (d) M3/M4/C-3 SETTLED live in runs 2–6; remaining bench items named (detach landing after a completed swap leg — correctly noted as never yet observed live — C2 visual criterion, key-leave `+0x44`).
+- **F4 — PASS (closed).** Read-leg statement scoped (ll. 58–62): vehicle and leg logic live-proven through GONOGO in runs 1–6 (and the composed T-426 sitting); REREAD/DOUBLEREAD first live execution follows the completed swap leg.
+- **F5 — PASS (closed).** Refusal map split by token (ll. 72–79) and the rc mapping verified against `scripts/patches/t440_session_driver.py`: `PREARM_REFUSE`/`SWAP_PREARM_FAIL` → rc 6, no swap round armed (driver ll. 296–299, 477–478); payload E1/F1 and verify F0 → `SWAP_REFUSED` → rc 5; `SWAP_LIVE_SLOT_FAIL`, `SWAP_SHA_FAIL`, `SWAP_RESTORE_FAIL` → rc 5 (driver ll. 311–326, 479–480 via the non-OK → 5 path). All tokens as the lead stated.
+- **F6 — PASS (closed).** Pin arithmetic stated (ll. 38–41): 7 wrapper-enforced files + the wrapper itself = the 8 package pins; transitive coverage named (vehicle payloads read/sweep/HDR/DER/B64 pinned by SHA inside the pinned driver; stock-PEM constants; L1 map evidence `a3a49196…`). The closing ask's parenthetical (l. 143) now reads in that clarified context.
+
+No new issue was introduced by the pass: the status line (ll. 3–5) correctly records Rev 2 + the pre-commitment, all pins in the table are byte-unchanged, and the caps (offline PASS ≠ silicon; R-4a INCONCLUSIVE live-only; wedge cause UNKNOWN; power-cycle recovery a model claim) stand unweakened. The single best improvement named above was applied in substance (F1+F2).
+
+*Conversion check, plan-critic, read-only outside this critique file. No Linear writes; no live work.*
