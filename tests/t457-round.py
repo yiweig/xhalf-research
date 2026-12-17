@@ -4,11 +4,9 @@ round shape (cave-first, pre-arm BLOCKED, VERIFY byte-compare),
 delta (a) dst=mov retained identity, delta (b) low-12 cascade,
 gates/simulate re-run, wrapper pins.
 
-The PATCH_CAVE off=0 bug (driver line 375: leg_patch called with
-off=0 for a cave check that requires CAVE_OFF=4) is demonstrated
-as an expected FAIL -- it is the finding, see report.
-
-Exit 0 iff all pass.
+Delta-close (@676502d): the former off=0 bug probe is inverted --
+it now asserts the fix (leg passes CAVE_OFF=4). Re-pinned to the
+final driver/wrapper hashes. Exit 0 iff all pass.
 """
 import hashlib
 import importlib.util
@@ -68,13 +66,15 @@ pre_bad = D4.prearm(None, None, None, None, None, D4.CAVE_VA, b"\x00" * D4.CAVE_
 chk("prearm with NONZERO cave -> PREARM_REFUSE/BLOCKED (span_vs_expect False)",
     pre_bad.get("status") == "PREARM_REFUSE" and pre_bad["checks"].get("span_vs_expect") is False, str(pre_bad))
 D4.D443._read_round = orig_rr
-# THE BUG: PATCH_CAVE leg passes off=0; check_patch_pa requires CAVE_OFF=4.
+# DELTA-CLOSED (T-458 -> fix @676502d): the PATCH_CAVE leg now
+# passes CAVE_OFF=4; the REQ constructs. Assert the fix.
 try:
-    D4.make_req_patch(D4.CAVE_VA, 0, D4.CAVE_LEN)
-    chk("PATCH_CAVE leg REQ constructs (expected FAIL = off=0 bug)", False, "no raise")
+    req_ok = D4.make_req_patch(D4.CAVE_VA, D4.CAVE_OFF, D4.CAVE_LEN)
+    src_txt = open(os.path.join(REPO, "scripts/patches/t457_session_driver.py")).read()
+    chk("PATCH_CAVE leg passes CAVE_OFF and REQ constructs (fix asserted)",
+        len(req_ok) == 32 and "CAVE_VA, CAVE_OFF, CAVE_LEN" in src_txt)
 except ValueError as e:
-    chk("PATCH_CAVE leg REQ constructs (expected FAIL = off=0 bug)",
-        False, f"raises ValueError: {e} (leg_patch call site passes off=0, check requires CAVE_OFF=4)")
+    chk("PATCH_CAVE leg passes CAVE_OFF and REQ constructs (fix asserted)", False, f"raises: {e}")
 
 print("=== V4 deltas ===")
 code = open(os.path.join(REPO, "build/payloads/t457_patch.bin"), "rb").read()
@@ -101,7 +101,7 @@ chk("builder gates green (50/50)", r2.returncode == 0 and "50 PASS" in r2.stdout
 wsrc = open(os.path.join(REPO, "scripts/patches/t457_live_wrapper.py")).read()
 wpins = {
     "build/payloads/t457_patch.bin": "ac48c1efea5eb11fc8158fad4ba75df55a3b4b02717a416a8e666893d08dcee0",
-    "scripts/patches/t457_session_driver.py": "381bd4594e460014b5cf1a0a2d8892d5fcbfa75c0081e04dd4312e15065b7b57",
+    "scripts/patches/t457_session_driver.py": "eb9c7242726aeb98062d6e0f291c2bfed5adc1c8e11e0cd92534433a45566b46",
     "tools/h12/sidc-payload.py": "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3",
     "owner_pub.pem": "14a06c8310712d48f7fb1d01ec760a0bae1d8d206cba5d59e84cfd568cc4b608",
 }
