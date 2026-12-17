@@ -436,3 +436,39 @@ live work. The lead answers each point in writing per the plan-critic gate
 (accepted and fixed, or rejected with the reason); unresolved points go to the
 owner with the package. Do not rewrite the package — the lead applies the edits
 and returns it.*
+
+---
+
+## Conversion check — E1–E5 @ `d9b91c0` (the lead's pass)
+
+**Verdict: SIGNED OFF — the design package proceeds to the build gates.** The
+lead's pass is prose-only (`research/patches/T-455-c1-design.md` only,
+1 file, 112+/32−; no script, payload, gate, or mechanics line moves — §1's
+216 B form is untouched, the 76/76 emulation header intact). Every edit was
+checked against the post-edit text, not the commit message. The six-step chain
+in §7 is now the single chain of record; no live work is licensed (steps (2)
+and (6) each carry their own Tier-3 go). Unresolved non-blocking residuals
+travel with the package below; they change no gate, reading, or tier.
+
+| Edit | Status | Evidence in the post-edit text |
+|---|---|---|
+| **E1** — R1 sequencing | **CONVERTED** | "Before any build" struck everywhere (grep: zero hits). Header (ll. 8–12), §3 closer (ll. 170–177), and §7 verdict (ll. 278–281) each state in the critique's wording: *a stock-camera free observation cannot observe ghosting and closes nothing; it is not a substitute for the RAM-test observation; R1 closes only on the patched draw at the combined RAM-test + observation sitting (payload build → validation → critic → Tier-3 go → observation), before the mod image build.* The "free observation closes R1" reading is closed in all three places. |
+| **E2** — Two-photo freshness protocol (T-379 §9 in C1 form) | **CONVERTED** | New §2.4 (ll. 126–148): the freshness premise stated as assumed-not-proven with the SNMP gap named (L2 has the order proof; SNAP2 maps the draw chain but *no parse-before-draw order, the T-375 negative stands*; single-photo INCONCLUSIVE by construction). Mandates two photos back-to-back with different in-scope sims — MakerNote families `[pb+6]`/`[pb+0x5E]` confirmed in-scope pre-go, canonical `0x8000` minimum, AR/advanced named separately, **including a live-config-mismatch photo** — then the lever review of the *second* photo, with all four pre-declared readings: second's own = fresh (fix works); **first's = stale (the fix is FALSIFIED)**; still Provia = report, INCONCLUSIVE; band-only/no-icon on advanced = expected converter-faithful divergence. Closing line as required: *"This is the only observation that can falsify the fix while every current offline check passes."* §7 grades carry it (`PROVISIONAL until R1 closes and the two-photo RAM test (§2.4) runs`). |
+| **E3** — Shared-screen reframed as the owner's choice | **CONVERTED** | "Benign, arguably desirable" struck (the word *benign* survives only in the negated quote *"any reroute is benign" must not be the standing reading*; *desirable*: zero hits). §2 assessment now reads *"a behaviour change beyond the bug report — stated, not judged; the owner's accept/reject at the sitting-2 Tier-3 go is the decision… The engineer judges the whole-`0x2050` scope acceptable; **the owner decides** lever-only vs whole-`0x2050` at the go,"* with the intended-fresh (just-parsed `pb`, T-379 `FUN_404470BC`) vs stale (`T-449` persistent default; T-379 §6(b2)) split and an explicit grading rule for post-capture draws. Exclusions/code (live-view `0x2010` byte-pinned/name PROVISIONAL) unchanged, as required. |
+| **E4** — Canonical six-step chain with tiers | **CONVERTED** | §7 (ll. 293–322): (1) Tier-1 payload build, cave zero-check fail-closed, payload hash pinned; (2) **Tier-3** RAM-test session as its own Tier-0 design (two-photo trigger-state design named) → independent validation → plan-critic → Tier-3 go on *exact payload/driver hashes* with every standing statute listed (`.brn` guard, day-of attestation, owner at camera, 3600 s kill, new log, fail-closed); (3) Tier-1 mod image build — F117 round-trip proof **first**, both verifier sums recomputed, first-stage/header never touched, built-image diff byte-for-byte vs declared 216 B + `lr`-sentinel/mutant re-run on the built image; (4) owner signing; (5) independent-validator flash-readiness on the **exact signed image hash** (patch hash pins the payload, image hash pins the flash), T-402 headline-first; (6) merged sitting-2 plan + Tier-3 go on the exact image hash carrying §2.4 + E3 framing. Go-pinning stated at (2) and (6). The validation's RAM-test-less chain and §7's "exact patch hash" phrasing no longer exist anywhere in the design. |
+| **E5** — Scope glosses | **CONVERTED** | §6(c) now reads *"boot: CONFIRMED-scoped…; update-menu separation: PROVISIONAL, T-379 §4.3 carried — a non-caller check against the `DrawPreviewInfoEx`/`0x4020F70C` call set is a Tier-0 filler before the sitting-2 plan, not a design gate,"* with the revert "conditionally." R2 grade now *"risk-CLOSED BY CONSTRUCTION… the gate decides the mode byte in hardware at the RAM test; the **value remains offline-unknown**"* (§7 ll. 288–290; §4 heading RISK-CLOSED). The filler is correctly left as a filler, not a gate. |
+
+**Residuals (non-blocking; travel into the RAM-test session card and sitting-2
+plan, not back into this package):** (1) §2.4's advanced bullet parenthetical
+("(PB index out of range, **or the mode gate fell back**)" reads the mode-fallback
+as a band-only cause — a mode fallback yields the stock-tail draw, not
+band-only; the outcome class (expected, not failure) is right for both, the
+mechanism label is one word loose. Fix opportunistically at the session-card
+pass; it cannot misgrade the reading. (2) §7 step (4)'s parenthetical ("the
+inverse the lead records") is garbled. No re-validation, no re-critique.
+
+The restrictions this sign-off lifts are exactly the build gates: the design is
+byte-complete, validated in its final 216 B form, and its residuals are stated
+with live closers that the RAM-test sitting will actually run. The HOLD on the
+direction stands lifted; the HOLD on live work stands — every live step below
+§7 (2) and (6) still needs its own Tier-3 go.
