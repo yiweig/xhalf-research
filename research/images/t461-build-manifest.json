@@ -1,0 +1,1207 @@
+{
+  "backdoor_verifier": {
+    "bootstrap_blob_0x674_sum8": {
+      "candidate": "0x0002b64f",
+      "identical": true,
+      "note": "copy/sum source of the 0x674 B bootstrap blob; the cave starts at 0xE38274 (outside)",
+      "range_app": [
+        "0x00e37c00",
+        "0x00e38274"
+      ],
+      "stock": "0x0002b64f"
+    },
+    "container_additive_sum_32": "0x00000000 (impl A and impl B; recomputed above)",
+    "entry_padding_0x1F0_0x200": "all zero in stock and candidate",
+    "first_stage_load_sum16_whole_app": {
+      "candidate": "0xc35f",
+      "changed_by_patch_bytes": true,
+      "disposition": "recomputed by the updater into the NAND reserved-block header at flash time; the container carries no such field, so no container byte is recomputed for it",
+      "semantics": ":DEF_FW2 arm 0x4000FAE0..FAFC sum16([loaded image], size) vs the device op-4 sub-code 0xE/0xF expected value (T-308 \u00a7Q2; checkpoint 3 \u00a73.5); device-side, updater-maintained (op 3 at flash time; T-339 \u00a74.1), not a container field; the file/card arm skips the sum",
+      "stock": "0x77cb"
+    },
+    "verifier_executed_loop_sum8_0x40020000_0x40040000": {
+      "candidate": "0x00defaf5",
+      "identical": true,
+      "note": "the APP verifier 0x40000338's direct byte-sum loop over APP file [0x20000,0x40000); every changed byte is outside it",
+      "stock": "0x00defaf5"
+    }
+  },
+  "builder": {
+    "machinery": {
+      "path": "scripts/images/t396_build_both.py",
+      "pinned_sha256": "06475b5d35a9f393051b1cfa48a1c016702f5e652b3ad106488f2c8fc0555a8e",
+      "status": "present, hash matches pin, loaded in-run"
+    },
+    "path": "scripts/images/t461_build_c1_mod.py",
+    "pins": {
+      "t339_roundtrip": {
+        "path": "scripts/images/t339_roundtrip.py",
+        "pinned": "b63c85329f7f9b9839ab280bfbe29d460e1477626fbe76d9b3ecd05c28d64826",
+        "sha256": "b63c85329f7f9b9839ab280bfbe29d460e1477626fbe76d9b3ecd05c28d64826",
+        "status": "matches pin"
+      },
+      "t377_verifier_harness": {
+        "path": "tests/t377_verifier_emulation.py",
+        "pinned": "6254cfb4f95e3bb70b1a325b96a4bfa856e67bc8d50130d998f158c780f97836",
+        "sha256": "6254cfb4f95e3bb70b1a325b96a4bfa856e67bc8d50130d998f158c780f97836",
+        "status": "matches pin"
+      },
+      "t396_machinery": {
+        "path": "scripts/images/t396_build_both.py",
+        "pinned": "06475b5d35a9f393051b1cfa48a1c016702f5e652b3ad106488f2c8fc0555a8e",
+        "sha256": "06475b5d35a9f393051b1cfa48a1c016702f5e652b3ad106488f2c8fc0555a8e",
+        "status": "matches pin"
+      },
+      "t455_c1_emulation": {
+        "path": "scripts/patches/t455_c1_emulation.py",
+        "pinned": "f18d4e22dc2d92161d9ce8cfccd452e7652f127d51742f1034b531afbfe7f158",
+        "sha256": "f18d4e22dc2d92161d9ce8cfccd452e7652f127d51742f1034b531afbfe7f158",
+        "status": "matches pin"
+      },
+      "xhalf": {
+        "path": "scripts/analysis/xhalf.py",
+        "pinned": "aace83714471dea11c6872cfe0b6923eeb512ef1557758f53ba9eaa3f957d885",
+        "sha256": "aace83714471dea11c6872cfe0b6923eeb512ef1557758f53ba9eaa3f957d885",
+        "status": "matches pin"
+      }
+    },
+    "sha256": "483641674abca1ad21b0b8973be8785ed7f18c5c003411bc457e1aff2fd0e36a"
+  },
+  "c1_blob": {
+    "cave_b_52_target": "0x402093cc",
+    "cave_bl_47_target": "0x405621d4",
+    "cave_len": 212,
+    "cave_words": 53,
+    "derivation": "re-derived in-run from the pinned T-455 emulation (assemble_patch_fixups; single byte source, never retyped); SHA/size/site-word/branch words asserted",
+    "len": 216,
+    "sha256": "981bc750e8b2174b751ad79602655c8ef50ab884bf5d98d7a4c2af9a35da1591",
+    "site_target": "0x40e38274",
+    "site_word": "0xea30a2c0",
+    "source": "scripts/patches/t455_c1_emulation.py (T-455 design @ d9b91c0; T-456 validation; T-457 manifest patch_blob)",
+    "source_sha256": "f18d4e22dc2d92161d9ce8cfccd452e7652f127d51742f1034b531afbfe7f158"
+  },
+  "date": "2026-12-17",
+  "executed_verifier": {
+    "harness": {
+      "mode": "executes the APP slice's own A32 instructions at 0x40000338 with the captured NAND-header state (0x10004054 bit1=0; +0x0C=0x40000, +0x14=0x31B, +0x1C=0xE38400 -> AD8=0x200)",
+      "path": "tests/t377_verifier_emulation.py",
+      "sha256": "6254cfb4f95e3bb70b1a325b96a4bfa856e67bc8d50130d998f158c780f97836",
+      "xhalf_sha256": "aace83714471dea11c6872cfe0b6923eeb512ef1557758f53ba9eaa3f957d885"
+    },
+    "mod": {
+      "log": [
+        "rom-entry r7=0xDEFAF5"
+      ],
+      "verdict": "TRAP: blx to ROM/outside 0x00004E34 @0x40000900 (unemulated leg)",
+      "visited_len": 123
+    },
+    "negative_controls": {
+      "blob_range_flip_VA_0x40E37C10": {
+        "flip_app_offset": "0x00e37c10",
+        "holds": true,
+        "log": [
+          "rom-entry r7=0xDEFAF5"
+        ],
+        "note": "outside the executed loop range; copied only after the ROM leg"
+      },
+      "cave_flip_VA_0x40E38274": {
+        "flip_app_offset": "0x00e38274",
+        "holds": true,
+        "log": [
+          "rom-entry r7=0xDEFAF5"
+        ],
+        "note": "the cave lies outside every executed leg"
+      },
+      "in_loop_range_flip_VA_0x40030000": {
+        "diverges_and_bites": true,
+        "expected": "r7 0xDEFAF5 -> 0xDEFBA2",
+        "flip_app_offset": "0x00030000",
+        "log": [
+          "rom-entry r7=0xDEFBA2"
+        ]
+      },
+      "site_flip_VA_0x4020F76C": {
+        "flip_app_offset": "0x0020f76c",
+        "holds": true,
+        "log": [
+          "rom-entry r7=0xDEFAF5"
+        ],
+        "note": "the site lies outside the executed loop range"
+      }
+    },
+    "rom_leg_bound": "carried as the owner-accepted residual (T-391/T-399/T-401; T-402 flash-readiness \u00a72): the final accept uses ROM services reading device flash; the executed image-driven legs are identical and the in-range control bites",
+    "stock": {
+      "log": [
+        "rom-entry r7=0xDEFAF5"
+      ],
+      "verdict": "TRAP: blx to ROM/outside 0x00004E34 @0x40000900 (unemulated leg)",
+      "visited_len": 123
+    },
+    "stock_equals_mod": true
+  },
+  "f117_roundtrip": {
+    "fresh_subprocess": {
+      "last_line": [
+        "PASS rebuilt image build/images/T-339-stock-roundtrip-rebuild.dat sha256=3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68"
+      ],
+      "path": "scripts/images/t339_roundtrip.py",
+      "returncode": 0,
+      "script_sha256": "b63c85329f7f9b9839ab280bfbe29d460e1477626fbe76d9b3ecd05c28d64826",
+      "status": "PASS"
+    },
+    "in_memory": {
+      "equals_stock": true,
+      "parts": [
+        {
+          "end": "0x00000200",
+          "name": "P0_container_header",
+          "role": "512-byte SUNP BURN FILE header (control block)",
+          "sha256": "9e3118a4754c020b5ae09d9d818ecd4d0bb34e08e679fbb572a02f563d75c6f3",
+          "size": 512,
+          "start": "0x00000000"
+        },
+        {
+          "end": "0x000a2c00",
+          "name": "P1_updater_code",
+          "role": "UPD updater code, frozen in all four versions",
+          "sha256": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976",
+          "size": 666112,
+          "start": "0x00000200"
+        },
+        {
+          "end": "0x000a3c00",
+          "name": "P2_hdr1",
+          "role": "HDR1 slot: medium geometry + stage-control fields",
+          "sha256": "561cf7699f396b2f369cd50e9f58e823f645412e3ab9f8740f4e875aefcc130b",
+          "size": 4096,
+          "start": "0x000a2c00"
+        },
+        {
+          "end": "0x000a3d20",
+          "name": "P3_hdr2",
+          "role": "HDR2 preamble: 2 XOR-0x7A volume records",
+          "sha256": "69edc5231a0305051c75fe796caafb47f1213fc93ade35b69b0b869cca0444ac",
+          "size": 288,
+          "start": "0x000a3c00"
+        },
+        {
+          "end": "0x078a3d20",
+          "name": "P4_volume_A",
+          "role": "FAT16 volume A (RO_RES resource volume)",
+          "sha256": "2d693dbf7bf96aed2f5455bf3af39381f59071691d879ab364518051f5fcb05f",
+          "size": 125829120,
+          "start": "0x000a3d20"
+        },
+        {
+          "end": "0x082a3d20",
+          "name": "P5_volume_B",
+          "role": "FAT16 volume B (USER_RES user volume)",
+          "sha256": "b8827f21b399642484767a357ba0dfb67403bc6b5eb4ed40aceb73ada65eba89",
+          "size": 10485760,
+          "start": "0x078a3d20"
+        },
+        {
+          "end": "0x08fe3d20",
+          "name": "P6_linux_raw_image",
+          "role": "firstburn geometry + zImage + SquashFS",
+          "sha256": "9207675155ecad52f9167105bdb2cdd9f630e37edee4afdf1a85a34d456f4783",
+          "size": 13893632,
+          "start": "0x082a3d20"
+        },
+        {
+          "end": "0x09e1c120",
+          "name": "P7_app_image",
+          "role": "APP image (Firmware1 source)",
+          "sha256": "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
+          "size": 14910464,
+          "start": "0x08fe3d20"
+        },
+        {
+          "end": "0x09e1ca70",
+          "name": "P8_hdr3",
+          "role": "HDR3: 21 resource paths (backup/verify list)",
+          "sha256": "7cd46e1ea118be690550c095a5f74b2aeb80fa1b1d2465e953fe279ae0442ff3",
+          "size": 2384,
+          "start": "0x09e1c120"
+        },
+        {
+          "end": "0x09e1d16a",
+          "name": "P9_drampar3v",
+          "role": "DRAMPAR3V parameter block",
+          "sha256": "97cc52ee2732967b8d8e4a0ac38ae44e4589120cf716ac39446f73e8e1f8858a",
+          "size": 1786,
+          "start": "0x09e1ca70"
+        },
+        {
+          "end": "0x09e1d66a",
+          "name": "P10_trailer",
+          "role": "0x500 trailer (outside the checksum domain)",
+          "sha256": "5dba09a03aa61629638f6a861da21910d83674777a86dd222c29af6ebb9d69c3",
+          "size": 1280,
+          "start": "0x09e1d16a"
+        }
+      ],
+      "reassembled_sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68"
+    }
+  },
+  "gate_matrix": [
+    {
+      "candidate": "stock candidate 2.00.06",
+      "candidate_ffsd_version": "2.00.06",
+      "decision": "OlderVer",
+      "expected": "OlderVer",
+      "installed_app": "stock running (CurrVer 2.00.06)",
+      "installed_currver": "2.00.06",
+      "note": "equal -> refuse (the live-observed case)"
+    },
+    {
+      "candidate": "mod candidate 2.00.07",
+      "candidate_ffsd_version": "2.00.07",
+      "decision": "OK",
+      "expected": "OK",
+      "installed_app": "stock running (CurrVer 2.00.06)",
+      "installed_currver": "2.00.06",
+      "note": "2.00.07 > 2.00.06 -> install the mod"
+    },
+    {
+      "candidate": "stock candidate 2.00.06",
+      "candidate_ffsd_version": "2.00.06",
+      "decision": "OK",
+      "expected": "OK",
+      "installed_app": "mod running (CurrVer 2.00.00)",
+      "installed_currver": "2.00.00",
+      "note": "2.00.06 > 2.00.00 -> install the genuine stock (the true rollback)"
+    },
+    {
+      "candidate": "mod candidate 2.00.07",
+      "candidate_ffsd_version": "2.00.07",
+      "decision": "OK",
+      "expected": "OK",
+      "installed_app": "mod running (CurrVer 2.00.00)",
+      "installed_currver": "2.00.00",
+      "note": "2.00.07 > 2.00.00 -> reinstall the mod (reflash)"
+    }
+  ],
+  "image": {
+    "app_slice_equals_container_p7": true,
+    "c1_patch": {
+      "blob_len": 216,
+      "blob_sha256": "981bc750e8b2174b751ad79602655c8ef50ab884bf5d98d7a4c2af9a35da1591",
+      "cave": {
+        "app_file_offset": "0x00e38274",
+        "container_range": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "len": 212,
+        "stock_state": "all zero (396 B pad in stock; 212 B cave, 184 B pad remains)",
+        "va": "0x40e38274",
+        "words": 53
+      },
+      "mapping": "VA = 0x40000000 + APP file offset; container = APP_OFF + APP file offset",
+      "site": {
+        "app_file_offset": "0x0020f76c",
+        "container_range": [
+          "0x091f348c",
+          "0x091f3490"
+        ],
+        "new_word": "0xea30a2c0 (b 0x40e38274)",
+        "old_word": "0xeaffe716 (b 0x402093cc)",
+        "va": "0x4020f76c"
+      },
+      "source": "scripts/patches/t455_c1_emulation.py (T-455 design @ d9b91c0; T-456 validation @ 5427a01/bc5ff82; T-457 manifest)",
+      "source_sha256": "f18d4e22dc2d92161d9ce8cfccd452e7652f127d51742f1034b531afbfe7f158"
+    },
+    "c1_readback_inmemory": {
+      "blob_sha256": "981bc750e8b2174b751ad79602655c8ef50ab884bf5d98d7a4c2af9a35da1591",
+      "cave_len": 212,
+      "cave_sha256": "fc8a51b8729b31d0add2abbac8994c81befd4a9a5d1fce72ca6e7c9ca8f1cc90",
+      "pad_tail_zero_bytes": 184,
+      "site_cave_equals_blob": true,
+      "site_target": "0x40e38274",
+      "site_word": "0xea30a2c0"
+    },
+    "correction_word": {
+      "new_value": "0x2989a2cb",
+      "old_value": "0x03b263c0",
+      "range": [
+        "0x000001fc",
+        "0x00000200"
+      ],
+      "sum_after_recompute_impl_a": "0x00000000",
+      "sum_after_recompute_impl_b": "0x00000000"
+    },
+    "diff_map": [
+      {
+        "candidate_bytes": "cba28929",
+        "class": "container correction word (P0 sanctioned exception; 0x1FC field)",
+        "declared_field": [
+          "0x000001fc",
+          "0x00000200"
+        ],
+        "end": "0x00000200",
+        "size": 4,
+        "start": "0x000001fc",
+        "stock_bytes": "c063b203"
+      },
+      {
+        "candidate_bytes": "37",
+        "class": "V1 container FFSD_BRN candidate-version revision digit (APP part P7; VA 0x400009A0)",
+        "declared_field": [
+          "0x08fe46c0",
+          "0x08fe46c1"
+        ],
+        "end": "0x08fe46c1",
+        "size": 1,
+        "start": "0x08fe46c0",
+        "stock_bytes": "36"
+      },
+      {
+        "candidate_bytes": "c0a230",
+        "class": "C1 site word (site VA 0x4020F76C -> cave 0x40E38274; 216 B patch blob [0,4))",
+        "declared_field": [
+          "0x091f348c",
+          "0x091f3490"
+        ],
+        "end": "0x091f348f",
+        "size": 3,
+        "start": "0x091f348c",
+        "stock_bytes": "16e7ff"
+      },
+      {
+        "candidate_bytes": "00",
+        "class": "V2 APP running CurrVer build constant, struct/rev immediate (VA 0x40486094)",
+        "declared_field": [
+          "0x09469db4",
+          "0x09469db8"
+        ],
+        "end": "0x09469db5",
+        "size": 1,
+        "start": "0x09469db4",
+        "stock_bytes": "06"
+      },
+      {
+        "candidate_bytes": "00",
+        "class": "V3 APP running CurrVer build constant, compare immediate (VA 0x40486228)",
+        "declared_field": [
+          "0x09469f48",
+          "0x09469f4c"
+        ],
+        "end": "0x09469f49",
+        "size": 1,
+        "start": "0x09469f48",
+        "stock_bytes": "06"
+      },
+      {
+        "candidate_bytes": "07402de9500905e3e6",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bf9d",
+        "size": 9,
+        "start": "0x09e1bf94",
+        "stock_bytes": "000000000000000000"
+      },
+      {
+        "candidate_bytes": "44e3082001e3b21090e150c002e30c",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bfad",
+        "size": 15,
+        "start": "0x09e1bf9e",
+        "stock_bytes": "000000000000000000000000000000"
+      },
+      {
+        "candidate_bytes": "51e12a",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bfb1",
+        "size": 3,
+        "start": "0x09e1bfae",
+        "stock_bytes": "000000"
+      },
+      {
+        "candidate_bytes": "1a14050fe3e0",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bfb9",
+        "size": 6,
+        "start": "0x09e1bfb3",
+        "stock_bytes": "000000000000"
+      },
+      {
+        "candidate_bytes": "44e3",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bfbc",
+        "size": 2,
+        "start": "0x09e1bfba",
+        "stock_bytes": "0000"
+      },
+      {
+        "candidate_bytes": "1090e58618d1e505",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bfc5",
+        "size": 8,
+        "start": "0x09e1bfbd",
+        "stock_bytes": "0000000000000000"
+      },
+      {
+        "candidate_bytes": "51e324",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bfc9",
+        "size": 3,
+        "start": "0x09e1bfc6",
+        "stock_bytes": "000000"
+      },
+      {
+        "candidate_bytes": "1a08",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bfcd",
+        "size": 2,
+        "start": "0x09e1bfcb",
+        "stock_bytes": "0000"
+      },
+      {
+        "candidate_bytes": "90e5",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bfd0",
+        "size": 2,
+        "start": "0x09e1bfce",
+        "stock_bytes": "0000"
+      },
+      {
+        "candidate_bytes": "50e321",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bfd5",
+        "size": 3,
+        "start": "0x09e1bfd2",
+        "stock_bytes": "000000"
+      },
+      {
+        "candidate_bytes": "0a",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bfd8",
+        "size": 1,
+        "start": "0x09e1bfd7",
+        "stock_bytes": "00"
+      },
+      {
+        "candidate_bytes": "10a0e1211aa0e113c4",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bfe2",
+        "size": 9,
+        "start": "0x09e1bfd9",
+        "stock_bytes": "000000000000000000"
+      },
+      {
+        "candidate_bytes": "e30c",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bfe5",
+        "size": 2,
+        "start": "0x09e1bfe3",
+        "stock_bytes": "0000"
+      },
+      {
+        "candidate_bytes": "51e11c",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bfe9",
+        "size": 3,
+        "start": "0x09e1bfe6",
+        "stock_bytes": "000000"
+      },
+      {
+        "candidate_bytes": "1ab610d0e1",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bff0",
+        "size": 5,
+        "start": "0x09e1bfeb",
+        "stock_bytes": "0000000000"
+      },
+      {
+        "candidate_bytes": "c008e30c",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bff5",
+        "size": 4,
+        "start": "0x09e1bff1",
+        "stock_bytes": "00000000"
+      },
+      {
+        "candidate_bytes": "51e10d",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1bff9",
+        "size": 3,
+        "start": "0x09e1bff6",
+        "stock_bytes": "000000"
+      },
+      {
+        "candidate_bytes": "0a310e51e30b",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1c001",
+        "size": 6,
+        "start": "0x09e1bffb",
+        "stock_bytes": "000000000000"
+      },
+      {
+        "candidate_bytes": "0a050c51e309",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1c009",
+        "size": 6,
+        "start": "0x09e1c003",
+        "stock_bytes": "000000000000"
+      },
+      {
+        "candidate_bytes": "0a01c5",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1c00e",
+        "size": 3,
+        "start": "0x09e1c00b",
+        "stock_bytes": "000000"
+      },
+      {
+        "candidate_bytes": "e30c",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1c011",
+        "size": 2,
+        "start": "0x09e1c00f",
+        "stock_bytes": "0000"
+      },
+      {
+        "candidate_bytes": "51e106",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1c015",
+        "size": 3,
+        "start": "0x09e1c012",
+        "stock_bytes": "000000"
+      },
+      {
+        "candidate_bytes": "0a01c08ce20c",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1c01d",
+        "size": 6,
+        "start": "0x09e1c017",
+        "stock_bytes": "000000000000"
+      },
+      {
+        "candidate_bytes": "51e103",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1c021",
+        "size": 3,
+        "start": "0x09e1c01e",
+        "stock_bytes": "000000"
+      },
+      {
+        "candidate_bytes": "0a01c08ce20c",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1c029",
+        "size": 6,
+        "start": "0x09e1c023",
+        "stock_bytes": "000000000000"
+      },
+      {
+        "candidate_bytes": "51e1",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1c02c",
+        "size": 2,
+        "start": "0x09e1c02a",
+        "stock_bytes": "0000"
+      },
+      {
+        "candidate_bytes": "0a0a",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1c031",
+        "size": 2,
+        "start": "0x09e1c02f",
+        "stock_bytes": "0000"
+      },
+      {
+        "candidate_bytes": "ea6adf4de2",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1c038",
+        "size": 5,
+        "start": "0x09e1c033",
+        "stock_bytes": "0000000000"
+      },
+      {
+        "candidate_bytes": "10a0e3c010cde52910a0e3a011cde501",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1c049",
+        "size": 16,
+        "start": "0x09e1c039",
+        "stock_bytes": "00000000000000000000000000000000"
+      },
+      {
+        "candidate_bytes": "a0e30d10a0e1a7a7dceb6adf8de20740bde81eff2fe10740bde82044cfea",
+        "class": "C1 cave (53 words / 212 B at VA 0x40E38274; 216 B patch blob [4,216))",
+        "declared_field": [
+          "0x09e1bf94",
+          "0x09e1c068"
+        ],
+        "end": "0x09e1c068",
+        "size": 30,
+        "start": "0x09e1c04a",
+        "stock_bytes": "000000000000000000000000000000000000000000000000000000000000"
+      }
+    ],
+    "diff_summary": {
+      "by_class": {
+        "C1_cave": {
+          "changed_bytes": 170,
+          "declared": "212 B cave; 42 zero bytes coincide with stock",
+          "runs": 30
+        },
+        "C1_site_word": {
+          "changed_bytes": 3,
+          "declared": "4 B site word; byte 3 unchanged (0xEA)",
+          "runs": 1
+        },
+        "V1_ffsd_rev_digit": {
+          "changed_bytes": 1,
+          "runs": 1
+        },
+        "V2_currver_struct_immediate": {
+          "changed_bytes": 1,
+          "runs": 1
+        },
+        "V3_currver_compare_immediate": {
+          "changed_bytes": 1,
+          "runs": 1
+        },
+        "correction_word_0x1fc": {
+          "changed_bytes": 4,
+          "runs": 1
+        }
+      },
+      "changed_bytes": 180,
+      "maximal_runs": 35,
+      "note": "the 216 B C1 patch blob covers the site+cave values; 173 of those 216 bytes differ from stock (site 3/4, cave 170/212); with V1/V2/V3 (3 B) and the 0x1FC correction word (4 B) the full-file diff is 180 changed bytes in 35 maximal runs",
+      "total_changed_bytes": 180
+    },
+    "header_exception_check": {
+      "additive_sum": "0x00000000 (impl A and impl B)",
+      "all_inside_0x1fc_word": true,
+      "changed_header_bytes": [
+        "0x1fc",
+        "0x1fd",
+        "0x1fe",
+        "0x1ff"
+      ],
+      "correction_word": "0x2989a2cb"
+    },
+    "protected_regions": {
+      "P0_header_except_correction_word": {
+        "identical": true,
+        "range": [
+          "0x00000000",
+          "0x000001fc"
+        ],
+        "size": 508
+      },
+      "P10_trailer": {
+        "identical": true,
+        "range": [
+          "0x09e1d16a",
+          "0x09e1d66a"
+        ],
+        "size": 1280
+      },
+      "P1_updater_code_UPD": {
+        "identical": true,
+        "range": [
+          "0x00000200",
+          "0x000a2c00"
+        ],
+        "size": 666112
+      },
+      "P2_hdr1": {
+        "identical": true,
+        "range": [
+          "0x000a2c00",
+          "0x000a3c00"
+        ],
+        "size": 4096
+      },
+      "P3_hdr2": {
+        "identical": true,
+        "range": [
+          "0x000a3c00",
+          "0x000a3d20"
+        ],
+        "size": 288
+      },
+      "P8_hdr3": {
+        "identical": true,
+        "range": [
+          "0x09e1c120",
+          "0x09e1ca70"
+        ],
+        "size": 2384
+      }
+    },
+    "readback_inmemory": {
+      "ffsd_brn": {
+        "major": 2,
+        "minor": 0,
+        "parse_methods": "string regex + code nibble indices (agree)",
+        "rev": 7,
+        "rev_digit_container_offset": "0x08fe46c0",
+        "rev_digit_va": "0x400009a0",
+        "string": "v2.0x00.0x07",
+        "string_container_range": [
+          "0x08fe46b5",
+          "0x08fe46c1"
+        ],
+        "version": "2.00.07"
+      },
+      "running_app_currver": {
+        "compare_word": "0xe3530000",
+        "compare_word_container_offset": "0x09469f48",
+        "compare_word_va": "0x40486228",
+        "major": 2,
+        "major_word": "0xe3a03002 (unchanged)",
+        "minor": 0,
+        "minor_word": "0xe3a06000 (unchanged)",
+        "rev": 0,
+        "struct_word": "0xe3a02000",
+        "struct_word_container_offset": "0x09469db4",
+        "struct_word_va": "0x40486094",
+        "version": "2.00.00"
+      }
+    },
+    "verifier_region_guard": {
+      "bootstrap_copy_derivation": {
+        "cave_app_range": [
+          "0x00e38274",
+          "0x00e38348"
+        ],
+        "copy_len": "0x674",
+        "copy_source_app_range": [
+          "0x00e37c00",
+          "0x00e38274"
+        ],
+        "pad_after_blob": "[0x00e38274,0x00e38400) = 396 B (stock-zero; cave 212 B, 184 B pad remains)",
+        "pool_dest_base_0x400007AC": "0x3f000000",
+        "pool_dest_end_0x400007A4": "0x3f000674",
+        "pool_source_0x400007D0": "0x40e37c00",
+        "t396_conservative_window_note": "T-396 APP_VERIFIER_SUMMED's second entry widens the copy to the whole 0x800 tail [0xE37C00,0xE38400) while naming it 'the 0x674-byte copy source'; the image's own copy pool words give 0x674 B ending at 0x40E38274, exactly the cave start (the T-455/T-456 designed pad)."
+      },
+      "regions": [
+        {
+          "app_range": [
+            "0x00e37c00",
+            "0x00e38274"
+          ],
+          "citation": "T-336 \u00a73.4; T-267; T-340 \u00a75.0; T-388 \u00a77",
+          "name": "bootstrap blob copy/sum source [0x40E37C00,0x40E38274)"
+        },
+        {
+          "app_range": [
+            "0x000001f0",
+            "0x00000200"
+          ],
+          "citation": "T-336 \u00a72; T-340 \u00a75.0",
+          "name": "entry padding [0x400001F0,0x40000200)"
+        },
+        {
+          "app_range": [
+            "0x00020000",
+            "0x00040000"
+          ],
+          "citation": "T-377 \u00a71.2; T-396 \u00a72; T-402 \u00a72",
+          "name": "executed byte-sum loop [0x40020000,0x40040000)"
+        }
+      ],
+      "sites_checked": [
+        {
+          "app_range": [
+            "0x000009a0",
+            "0x000009a1"
+          ],
+          "label": "V1 FFSD_BRN candidate revision digit"
+        },
+        {
+          "app_range": [
+            "0x00486094",
+            "0x00486095"
+          ],
+          "label": "V2 running CurrVer struct immediate"
+        },
+        {
+          "app_range": [
+            "0x00486228",
+            "0x00486229"
+          ],
+          "label": "V3 running CurrVer compare immediate"
+        },
+        {
+          "app_range": [
+            "0x0020f76c",
+            "0x0020f770"
+          ],
+          "label": "C1 site word (VA 0x4020F76C)"
+        },
+        {
+          "app_range": [
+            "0x00e38274",
+            "0x00e38348"
+          ],
+          "label": "C1 cave (VA 0x40E38274, 212 B)"
+        }
+      ],
+      "status": "PASS: every declared site lies outside the exact verifier regions; the cave sits in the 396 B zero pad after the 0x674 B copy source"
+    },
+    "version_sites": {
+      "V1_candidate_ffsd_brn_version": {
+        "app_file_offset": "0x000009a0",
+        "citation": "T-392 \u00a73.2/\u00a76; T-393 \u00a71; T-395 \u00a72",
+        "container_range": [
+          "0x08fe46c0",
+          "0x08fe46c1"
+        ],
+        "effect": "candidate version 2.00.06 -> 2.00.07",
+        "new_byte": "0x37 ('7')",
+        "old_byte": "0x36 ('6')",
+        "role": "the candidate container's FFSD_BRN revision digit the install gate parses (= the APP's embedded FFSD_BRN; APP part P7, not the P0 header)",
+        "va": "0x400009a0"
+      },
+      "V2_running_currver_struct_rev": {
+        "app_file_offset": "0x00486094",
+        "changed_byte": [
+          "0x09469db4",
+          "0x09469db5"
+        ],
+        "citation": "T-392 \u00a73.1; T-393 \u00a71 (words at 0x40486090/94/98); T-395 \u00a72",
+        "container_range": [
+          "0x09469db4",
+          "0x09469db8"
+        ],
+        "effect": "running CurrVer.rev 6 -> 0 (2.00.00)",
+        "new_word": "0xE3A02000 (mov r2,#0)",
+        "old_word": "0xE3A02006 (mov r2,#6)",
+        "role": "the running APP's hard-coded CurrVer.rev stored to the version struct / log argument",
+        "va": "0x40486094"
+      },
+      "V3_running_currver_compare_rev": {
+        "app_file_offset": "0x00486228",
+        "changed_byte": [
+          "0x09469f48",
+          "0x09469f49"
+        ],
+        "citation": "T-392 \u00a73.3; T-393 \u00a72; T-395 \u00a72",
+        "container_range": [
+          "0x09469f48",
+          "0x09469f4c"
+        ],
+        "effect": "the compared CurrVer.rev 6 -> 0",
+        "new_word": "0xE3530000 (cmp r3,#0)",
+        "old_word": "0xE3530006 (cmp r3,#6)",
+        "role": "the compared CurrVer.rev datum in SetupMenuVersionUpCheck's branch tree",
+        "va": "0x40486228"
+      }
+    }
+  },
+  "input_container": {
+    "path": "firmware/original/2.00/FPUPDATE.DAT",
+    "rehashed_after_run": true,
+    "sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+    "sha256sums": "firmware/original/2.00/SHA256SUMS (line verified)",
+    "size": 165795434
+  },
+  "input_slices": {
+    "app": {
+      "path": "firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin",
+      "pinned": "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
+      "sha256": "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
+      "size": 14910464,
+      "status": "present, matches pin"
+    },
+    "upd": {
+      "path": "firmware/extracted/2.00/updater_0x000200-0x0A2C00.bin",
+      "pinned": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976",
+      "sha256": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976",
+      "size": 666112,
+      "status": "present, matches pin"
+    }
+  },
+  "linear": "XHF-708",
+  "output": {
+    "additive_sum_ondisk": "0x00000000 (impl A and impl B)",
+    "c1_readback_ondisk": {
+      "blob_sha256": "981bc750e8b2174b751ad79602655c8ef50ab884bf5d98d7a4c2af9a35da1591",
+      "cave_len": 212,
+      "cave_sha256": "fc8a51b8729b31d0add2abbac8994c81befd4a9a5d1fce72ca6e7c9ca8f1cc90",
+      "pad_tail_zero_bytes": 184,
+      "site_cave_equals_blob": true,
+      "site_target": "0x40e38274",
+      "site_word": "0xea30a2c0"
+    },
+    "deployable_name": false,
+    "git_ignored": true,
+    "path": "build/images/t461-c1-lever-fix-candidate.dat",
+    "readback_ondisk": {
+      "ffsd_brn": {
+        "major": 2,
+        "minor": 0,
+        "parse_methods": "string regex + code nibble indices (agree)",
+        "rev": 7,
+        "rev_digit_container_offset": "0x08fe46c0",
+        "rev_digit_va": "0x400009a0",
+        "string": "v2.0x00.0x07",
+        "string_container_range": [
+          "0x08fe46b5",
+          "0x08fe46c1"
+        ],
+        "version": "2.00.07"
+      },
+      "running_app_currver": {
+        "compare_word": "0xe3530000",
+        "compare_word_container_offset": "0x09469f48",
+        "compare_word_va": "0x40486228",
+        "major": 2,
+        "major_word": "0xe3a03002 (unchanged)",
+        "minor": 0,
+        "minor_word": "0xe3a06000 (unchanged)",
+        "rev": 0,
+        "struct_word": "0xe3a02000",
+        "struct_word_container_offset": "0x09469db4",
+        "struct_word_va": "0x40486094",
+        "version": "2.00.00"
+      }
+    },
+    "sha256": "59d66541a6966a6be20fae6f5e460dd019836db2fc43f6b96994cd3b5b558db0",
+    "signed_data_path": "build/images/t461-signed-data.bin",
+    "signed_data_sha256": "1a787cb8b8bdcbf0fa138b8117b757421e354aa28eaaac92cb6743bd9670c5de",
+    "signed_data_size": 165795178,
+    "size": 165795434
+  },
+  "owner_signing": {
+    "assert_len": 256,
+    "command": "openssl dgst -sha256 -sign owner_priv.pem -out build/images/t461-V.bin build/images/t461-signed-data.bin",
+    "not_done_here": [
+      "sign",
+      "splice",
+      "signed-image hash",
+      "flash-readiness review",
+      "independent validation",
+      "sitting-2 plan",
+      "Tier-3 go"
+    ],
+    "note": "Run offline on the owner's machine with his private key; assert V is 256 B (e.g. `python3 -c \"import os,sys; sys.exit(0 if os.path.getsize('build/images/t461-V.bin') == 256 else 1)\"`). The splice of V into the trailer [T, T+0x100) (T = 0x09E1D16A), the signed-image hash, the flash-readiness review and the Tier-3 go all await this signature and are OUT of T-461.",
+    "output": "build/images/t461-V.bin",
+    "private_key": "owner_priv.pem (the owner's, offline; never committed)",
+    "signed_data": {
+      "T": "0x9e1d16a",
+      "form": "[0,T) || [T+0x100,T+0x500)",
+      "path": "build/images/t461-signed-data.bin",
+      "sha256": "1a787cb8b8bdcbf0fa138b8117b757421e354aa28eaaac92cb6743bd9670c5de",
+      "size": 165795178
+    },
+    "unsigned_image": {
+      "path": "build/images/t461-c1-lever-fix-candidate.dat",
+      "sha256": "59d66541a6966a6be20fae6f5e460dd019836db2fc43f6b96994cd3b5b558db0",
+      "size": 165795434
+    }
+  },
+  "scheme": {
+    "candidate_container_version": "2.00.07 (the install gate parses this)",
+    "gate": "SetupMenuVersionUpCheck (0x40485F08) accepts only NewVer strictly greater than the running APP's CurrVer (T-392/T-393)",
+    "owner_decision": "2026-12-13 (two-file scheme, T-402 Rev 4)",
+    "revert": {
+      "is_a_build": false,
+      "path": "firmware/original/2.00/FPUPDATE.DAT",
+      "reason": "the genuine stock file itself is the byte-identical rollback",
+      "sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68"
+    },
+    "running_app_currver": "2.00.00 (V2/V3 immediates = 0; deliberately LOWER than stock)",
+    "why": "the mod installs over the running stock 2.00.06 (2.00.07 > 2.00.06); once running, the genuine stock 2.00.06 installs over the mod (2.00.06 > 2.00.00) -- the true byte-identical rollback"
+  },
+  "stock_version_fields": {
+    "currver": {
+      "compare_word": "0xe3530006",
+      "compare_word_container_offset": "0x09469f48",
+      "compare_word_va": "0x40486228",
+      "major": 2,
+      "major_word": "0xe3a03002 (unchanged)",
+      "minor": 0,
+      "minor_word": "0xe3a06000 (unchanged)",
+      "rev": 6,
+      "struct_word": "0xe3a02006",
+      "struct_word_container_offset": "0x09469db4",
+      "struct_word_va": "0x40486094",
+      "version": "2.00.06"
+    },
+    "ffsd_brn": {
+      "major": 2,
+      "minor": 0,
+      "parse_methods": "string regex + code nibble indices (agree)",
+      "rev": 6,
+      "rev_digit_container_offset": "0x08fe46c0",
+      "rev_digit_va": "0x400009a0",
+      "string": "v2.0x00.0x06",
+      "string_container_range": [
+        "0x08fe46b5",
+        "0x08fe46c1"
+      ],
+      "version": "2.00.06"
+    }
+  },
+  "t402_pattern": "T-402 flash-readiness @ 21504b3 (executed verifier stock==mod, in-range control bites, blob-region flip inert, boundary documented)",
+  "task": "T-461",
+  "title": "Tier-1 C1 mod image build on the T-402 two-file scheme: candidate 2.00.07 / running CurrVer 2.00.00, C1 216 B blob, recomputed 0x1FC; UNSIGNED \u2014 stops at the owner's signing command",
+  "verdict": "PASS \u2014 unsigned C1 mod candidate built; diff map exactly the 6-class set (35 runs / 180 B); protected regions identical; FFSD (2,0,7) / CurrVer (2,0,0); executed verifier stock==mod with the in-range control biting; STOPS at the owner's signing command",
+  "verifier": {
+    "consequence_for_this_edit": "No image-side verifier field is recomputed. The only recomputed container field is 0x1FC. The validator must re-drive the actual check at 0x40000338 over stock and this candidate (with the captured header state and an in-range flipped-byte negative control) and confirm (a) stock == mod on every image-driven leg and (b) the control diverges.",
+    "container_checksum": "the 32-bit additive sum over [0, u32@0x10), correction word 0x1FC (recomputed here)",
+    "coverage_note": "Every changed byte in this image (0x1FC; APP file 0x9A0, 0x486094, 0x486228; C1 site 0x20F76C; C1 cave 0xE38274..0xE38348) lies outside the 0x674-byte blob [0xE37C00,0xE38274), the entry padding [0x1F0,0x200), and the executed loop [0x20000,0x40000). The cave starts exactly at the blob's end (0xE38274) inside the stock-zero 396 B pad. The executed verifier is emulated over the built APP with the captured header state and the in-range flipped-byte control bites.",
+    "entry_point": "0x40000338",
+    "entry_point_note": "The APP's in-slice 'backdoor image' verifier, entered on every handoff from the +0x200 trampoline at 0x4000022C (checkpoint 3 \u00a73.5; T-336 \u00a73.2).",
+    "first_stage_load_sum": "the :DEF_FW2 arm's 16-bit sum over the loaded APP vs the op-4-supplied expected value (checkpoint 3 \u00a73.5); device-side, not a container-image field.",
+    "gate": "0x4000081C",
+    "gate_note": "Derives AD0/AD4/AD8/ADC from the NAND reserved-header words at 0x3F00000C/0x14/0x1C (bit 1 of [0x10004054] selects the +0x14/+0x1C vs +0x18/+0x20 pair) and stores them to RUNTIME RAM 0x40000AD0..0x40000ADC. These are not image bytes.",
+    "in_image_sum_regions": [
+      "[0x40E37C00,0x40E38274) (the 0x674-byte bootstrap blob; T-336/T-338; T-388 \u00a77)",
+      "[0x1F0,0x200) (entry padding; T-336 \u00a72; T-340 \u00a75.0)",
+      "[0x40020000,0x40040000) (the executed direct byte-sum loop; T-377 \u00a71.2; T-396 \u00a72)",
+      "the [0x10004054,0x10004056) register (not image bytes)",
+      "the NAND reserved-block header / first-stage load sum (device-side; not container fields)"
+    ],
+    "installed_image_checksum": "the updater computes a per-chunk 16-bit sum and stores checksum/metadata in the NAND reserved-block header at flash time (op 3; T-339 \u00a74.1). Device-side, recomputed by the updater, not a container-image field."
+  },
+  "x125_checklist": [
+    {
+      "disposition": "N/A on the image route \u2014 no CPU0 RAM write to guarded RAM; per F119/T-364 the bootloader copies the flashed APP image BEFORE CodeSentry is programmed, and the APP boots with cold caches; the C1 bytes are part of the loaded image",
+      "item": "primary defect \u2014 C1 site 0x4020F76C inside CodeSentry Region 0 [0x40001820, 0x40D5EFD0)",
+      "x125_evidence": "F119/T-371 live-confirmed w=0x7FFF; a CPU0 RAM write to the site would trip CodeSentry and wedge the camera"
+    },
+    {
+      "disposition": "N/A \u2014 the image route has no driver, no pre-arm descriptor table, no live payload rounds; this builder instead pins the exact stock container bytes at the site/cave/version offsets and refuses on any mismatch",
+      "item": "prearm descriptor class (t457_session_driver.py:243 desc_of(pa) instead of desc_of(slot_va))",
+      "x125_evidence": "the RAM-test driver's pre-arm descriptor bug; read payload refused 0xE0 on its first round"
+    },
+    {
+      "disposition": "N/A \u2014 no L1 descriptor/live-slot logic and no runtime remap in the image route; the APP bytes are written in the container image and relocated by the bootloader",
+      "item": "live-slot RO question (live_slot_invariant always False; l1_word_for required Linux-RO descriptor 0x1D406 while APP sections 0x40E/0x402 are RW 0x15406)",
+      "x125_evidence": "t457_session_driver.py:260-261 -> D443.live_slot_invariant -> l1_word_for: guaranteed PATCH_LIVE_SLOT_FAIL on both legs"
+    },
+    {
+      "disposition": "N/A \u2014 the flashed image is copied by the bootloader before the APP executes and boots with cold caches (F119/T-364); no live code is modified, so no runtime I-cache maintenance is needed",
+      "item": "missing ARMv7 I-cache invalidation (t457_patch.s:149-155: no ICIMVAU c7,c5,1 / ICIALLU c7,c5,0; only DCCIMVAC + DSB/ISB)",
+      "x125_evidence": "the Cortex-A7 Harvard L1 I-cache stale on patched RAM code"
+    },
+    {
+      "disposition": "CLOSED by construction in this builder \u2014 every imported module is SHA-256 pinned and re-verified at load: the T-396 machinery (06475b5d35a9\u2026), the T-455 emulation (f18d4e22dc2d\u2026), the T-339 round-trip (b63c85329f7f\u2026), the t377 verifier harness (6254cfb4f95e\u2026), xhalf (aace83714471\u2026); any drift exits 2 before building",
+      "item": "unpinned wrapper imports (t457_live_wrapper.py:36-41: t443_session_driver.py, t437_session_driver.py, t455_c1_emulation.py unpinned)",
+      "x125_evidence": "the RAM-test wrapper imported modules without hash pins"
+    }
+  ]
+}
