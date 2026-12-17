@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """T-455 (XHF-701) offline C1 design checks. DESIGN ONLY, no build under build/.
 
-The C1 draw-reroute (T-453 §5.1, viability per T-454): site 0x4020F76C
-(`b 0x402093CC`) -> cave 0x40E38274 (48 words, 192 B; 196 B with the site
-word), gated on screen-0x2050 + PB section/family, marker [sp+0x1A0]=0x29,
+The C1 draw-reroute (T-453 §5.1, viability per T-454, T-456 fold): site
+0x4020F76C (`b 0x402093CC`) -> cave 0x40E38274 (53 words, 212 B; 216 B with
+the site word), gated on screen-0x2050 + PB section/family + mode byte
+[*(0x40E0F514)+0x886]==5, marker [sp+0x1A0]=0x29,
 PB_DrawFilmSimuFilter(1, scratch), stock fallback on every refusal path.
 
 Proves (T-379 pattern): byte re-derivation, clang assembly + capstone
@@ -42,6 +43,10 @@ cave:
  bne fallback
  movw r0, #0xf514
  movt r0, #0x40e0
+ ldr r1, [r0]
+ ldrb r1, [r1, #0x886]
+ cmp r1, #5
+ bne fallback
  ldr r0, [r0, #8]
  cmp r0, #0
  beq fallback
@@ -122,8 +127,8 @@ def assemble_patch_fixups():
     def patch_bl(idx, target):
         pc = CAVE_VA + idx * 4
         words[idx] = 0xEB000000 | (((target - (pc + 8)) >> 2) & 0xFFFFFF)
-    patch_bl(43, PB_DRAW)
-    patch_b(48, STOCK_TGT)
+    patch_bl(47, PB_DRAW)
+    patch_b(52, STOCK_TGT)
     return words
 
 # ---- converter model (T-379-verified transcription) ----
@@ -162,9 +167,10 @@ def stock_icon(live6, live3):
     if live6 == 8:  # AR_live from live [+3]
         return (8, 9, 10, 11)[live3] if live3 <= 3 else None
     return (0, 1, 2, 3, 4, 5, 6, 7, None, 12)[live6]
-def patched_outcome(pb, screen, marker=0x29, mode886=5, pb_present=True, pb_in_section=True, gate_fam=None):
-    """returns ('ICON', I) | ('STOCK', I) | ('BAND',) | ('MAIN_DRAWER',) | ('NODRAW_PB',)
-       STOCK-tagged = fallback taken, stock icon drawn."""
+def patched_outcome(pb, screen, marker=0x29, mode886=5, pb_present=True, pb_in_section=True, gate_fam=None, cmp_val=5):
+    """returns ('ICON', I) | ('STOCK',) | ('BAND',) | ('NODRAW_PB',)
+       STOCK-tagged = fallback taken, stock icon drawn (mode byte != cmp_val
+       falls back too — the T-456 0x886 gate strictly dominates)."""
     if screen != 0x2050:
         return ("STOCK", None)
     if not pb_present or pb is None:
@@ -174,13 +180,13 @@ def patched_outcome(pb, screen, marker=0x29, mode886=5, pb_present=True, pb_in_s
     fam = gate_fam if gate_fam is not None else pb16(pb, 6)
     if fam not in (0x8000, 0x310, 0x500, 0x501, 0x502, 0x503):
         return ("STOCK", None)
+    if mode886 != cmp_val:
+        return ("STOCK", None)  # T-456 gate: mode byte wrong -> stock fallback
     conv = converter_index(marker, 0, pb)
     if conv is None:
         conv = marker  # PB_Draw index stays the leftover marker byte
     if conv > 0x28:
         return ("NODRAW_PB", None)  # PB_Draw returns at the >0x28 check: no draw at all
-    if mode886 != 5:
-        return ("MAIN_DRAWER", None)  # PB_Draw tails to the main-screen playback drawer
     if conv > 12:
         return ("BAND", None)  # leaf draws the layer-0x14 band only
     return ("ICON", conv)
@@ -204,6 +210,7 @@ def main():
     chk("screen VA == base+0x1008 (0x40E66958)", SCREEN_VA == 0x40E66958 and hex(SCREEN_VA) == "0x40e66958")
     chk("screen arm movw #0x2050 at 0x4046E320", u32(0x4046E320) == 0xE3026050, hex(u32(0x4046E320)))
     chk("screen arm cmp at 0x4046E324", u32(0x4046E324) == 0xE1540006, hex(u32(0x4046E324)))
+    chk("live-view screen branch movw #0x2010 at 0x404d88c4", dis1(0x404D88C4).op_str == "r1, #0x2010", dis1(0x404D88C4).op_str)
     chk("converter pool = 0x40E0F514 (pb slot chain)", s.decode_word(0x40561F70).pool_value == 0x40E0F514)
     chk("converter slot = +8", s.decode_word(0x40561F70).pool_value + 8 == 0x40E0F51C)
     chk("converter gate buf+0x1A0", dis1(0x40561F64).op_str == "r3, [r0, #0x1a0]", dis1(0x40561F64).op_str)
@@ -223,19 +230,22 @@ def main():
     # ---- assembly + second-decoder verification ----
     words = assemble_patch_fixups()
     text = struct.pack(f"<{len(words)}I", *words)
-    chk("assembled cave 49 words (196 B; 200 B with site)", len(words) == 49, str(len(words)))
+    chk("assembled cave 53 words (212 B; 216 B with site)", len(words) == 53, str(len(words)))
     decoded = list(md.disasm(text, CAVE_VA))
-    chk("capstone decodes all 49 words", len(decoded) == 49, str(len(decoded)))
+    chk("capstone decodes all 53 words", len(decoded) == 53, str(len(decoded)))
     exp_mnem = (["push", "movw", "movt", "movw", "ldrh", "movw", "cmp", "bne"]
-                + ["movw", "movt", "ldr", "cmp", "beq", "mov", "lsr", "movw", "cmp", "bne"]
+                + ["movw", "movt", "ldr", "ldrb", "cmp", "bne", "ldr", "cmp", "beq", "mov", "lsr", "movw", "cmp", "bne"]
                 + ["ldrh", "movw", "cmp", "beq", "cmp", "beq", "cmp", "beq", "movw", "cmp", "beq", "add", "cmp", "beq", "add", "cmp", "beq", "b"]
                 + ["sub", "mov", "strb", "mov", "strb", "mov", "mov", "bl", "add", "pop", "bx"]
                 + ["pop", "b"])
     got_mnem = [i.mnemonic for i in decoded]
     got_mnem[0] = "push" if decoded[0].mnemonic == "str" else got_mnem[0]
     chk("decoded mnemonics match design", got_mnem == exp_mnem, str(got_mnem))
-    chk("BL(43) -> PB_DrawFilmSimuFilter", xhalf.branch_target(words[43], CAVE_VA + 43 * 4) == PB_DRAW)
-    chk("B(48) -> stock 0x402093CC", xhalf.branch_target(words[48], CAVE_VA + 48 * 4) == STOCK_TGT)
+    chk("BL(47) -> PB_DrawFilmSimuFilter", xhalf.branch_target(words[47], CAVE_VA + 47 * 4) == PB_DRAW)
+    chk("B(52) -> stock 0x402093CC", xhalf.branch_target(words[52], CAVE_VA + 52 * 4) == STOCK_TGT)
+    chk("mode-byte gate words (ldr base / ldrb 0x886 / cmp #5 / bne)",
+        decoded[10].mnemonic == "ldr" and decoded[11].mnemonic == "ldrb" and "#0x886" in decoded[11].op_str
+        and decoded[12].mnemonic == "cmp" and decoded[13].mnemonic == "bne", f"{decoded[11].mnemonic} {decoded[11].op_str}")
     chk("site B reaches cave", xhalf.branch_target(0xEA000000 | (((CAVE_VA - (SITE_VA + 8)) >> 2) & 0xFFFFFF), SITE_VA) == CAVE_VA)
     chk("movw screen base word (0xE3050950)", words[1] == 0xE3050950, hex(words[1]))
     chk("movw screen off word (0xE3012008)", words[3] == 0xE3012008, hex(words[3]))
@@ -306,7 +316,7 @@ def main():
     chk("lr mutant (BL clobber un-restored) -> exit lr = BL-return != entry",
         cave_exit_lr({}, LR_SENTINEL, save_lr=False, clobber_gate=False) == CAVE_VA + 44 * 4)
     # fallback path: the decoded fallback restores lr before the stock tail
-    fb_pop = decoded[47]
+    fb_pop = decoded[51]
     chk("fallback pop {r0,r1,r2,lr} restores lr before b stock",
         fb_pop.mnemonic == "pop" and "lr" in fb_pop.op_str, fb_pop.op_str)
 
@@ -323,8 +333,10 @@ def main():
     chk("patched wrong family -> stock", patched_outcome(make_pb(0x1234, 0x120), 0x2050)[0] == "STOCK")
     chk("patched unmatched bitfield -> ICON 0 (converter default)", patched_outcome(make_pb(0x8000, 0x9999), 0x2050) == ("ICON", 0))
     chk("patched PB index >12 (advanced 0xD) -> band-only", patched_outcome(make_pb(0x8000, 0x120, p48=1, p4c=0x100000), 0x2050)[0] == "BAND")
-    chk("patched mode 0x886!=5 -> main-screen drawer tail (F-886 exhibited)",
-        patched_outcome(photo, 0x2050, mode886=0) == ("MAIN_DRAWER", None))
+    chk("patched mode 0x886!=5 -> stock fallback (T-456 gate: safe by construction)",
+        patched_outcome(photo, 0x2050, mode886=0) == ("STOCK", None))
+    chk("patched mode gate compare mutant (cmp #5->#6) -> stock on valid capture",
+        patched_outcome(photo, 0x2050, mode886=5, cmp_val=6) == ("STOCK", None))
     # canonical index equality: every photo sim vs the live selector that names it
     canon = [(0x8000, 0x120, 2, 2), (0x8000, 0x200, 1, 1), (0x8000, 0x600, 3, 3),
              (0x8000, 0x700, 7, 7), (0x8000, 0x800, 5, 5), (0x8000, 0xA00, 6, 6),
