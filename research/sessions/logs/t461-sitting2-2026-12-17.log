@@ -1,0 +1,19 @@
+The T-461 Sitting-2 log — THE C1 INSTALL (under the owner's Tier-3 go, 2026-12-17). A NEW log.
+
+THE GO (the owner, 2026-12-17): the install of the C1 lever fix on the EXACT SIGNED PIN, with the genuine-stock revert held open and the eighth sitting's key-swap machinery unchanged. The plan Rev 2 @ bbeada4/3716ce3; the critique READY @ 02f68bf; the flash-readiness FLASH-READY @ 4050c1c (the verdict quoted for THIS hash only — any re-splice voids it).
+
+THE PINS (stated before the first action):
+- THE SIGNED C1 CANDIDATE (the install content): 1ae11809052901062c949379aa352154ccc4f003347b744e7f1830a7adaf782f (165,795,434 B, build/images/t461-c1-lever-fix-signed.dat, the owner's signature at the trailer, verified two-directionally)
+- THE GENUINE-STOCK REVERT (no build — the stock file itself): 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68
+- The key-swap machinery (the eighth sitting's set, unchanged): the slice 03ca7e22… (468 B) / the verify 7d57610c… (324 B, lr-clean) / the driver b8075dd1… (GO_REQUIRED = OWNER-GO-T443-DRYRUN, the machinery's unchanged invocation token) / the wrapper 93afa3ba… / owner_pub.pem 14a06c83… / the t437 driver 90330acd… / the read/sweep vehicles / the tooling / the sidc tool
+- The host session kill: 3600 s
+
+THE SCOPE (the go's coverage): the install + the genuine-stock revert whenever the owner chooses. The mod x mod reflash = a FRESH Tier-3 go. The shared-screen 0x2050 scope: the whole-screen form ACCEPTED with this go (the lever-only scope not available tonight — stated in the ask).
+
+THE RISK HEADLINE (carried verbatim): a verifier-reject boot loop is recoverable by NONE OF: a power cycle, a battery pull, a menu reflash, or H13. Mitigated, not eliminated: the executed-verifier review on THIS exact hash (stock == signed on every image-driven leg; the flip controls biting; the verdict equality the load-bearing evidence) + the ROM-leg bound (owner-accepted 2026-12-12/13). The first stage and the NAND header untouched — H13's precondition intact.
+
+THE SEQUENCE: (0) the card into the reader — the host copies the signed candidate as FPUPDATE.DAT (hash-verified before and after) — the card back into the camera; (1) the priming: power on -> the update menu -> OK -> the expected refusal; (2) press NOTHING, cable in with the refusal showing; (3) the host key-swap legs (the reads, the go/no-go, the lr-clean swap, the verify, the re-reads); (4) unplug -> the shooting screen; (5) the menu path -> OK -> THE CONFIRM 2.00 -> 2.00 -> OK (the designed action); (6) THE POWER-MESSAGE DRAWER -> OK — THE ENGINE-FIRING PRESS, THE ONLY IRREVERSIBLE ACTION -> the ~5-minute update (full battery, never touch, never power off); (7) the post-install reboot; (8) THE BOUND TWO-PHOTO VERIFICATION (unplugged, on battery: the live config a third value; photo A a 0x8000-family sim; photo B a 0x500-family sim; the lever review of the SECOND; the pre-declared readings + the ghosting check); (9) the records + the revert decision only if a row requires it.
+
+THE CARD STATE (at the log open): the card NOT yet in the reader (the copy attempt found no volume; nothing written, nothing changed). The copy proceeds when the owner seats the card.
+
+THE STATUTES: the .brn ban (no .brn/firmware* of any name; the FPUPDATE.DAT candidate is the designed content); the day-of attestation (the owner at the camera; the battery FULL for the update); the wedge protocol standing for the key-swap legs (the exact round + phase recorded, no re-run that night); the do-not-power-off rule owning the update window once the engine fires; quit Image Capture and Photos, stop icdd during the tethered legs; the drivers fail-closed afterward; the go pinned to the exact signed hash (any camera-side change voids it).
