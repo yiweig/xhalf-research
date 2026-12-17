@@ -25,8 +25,8 @@ T-455 emulation, never hand-copied).
 | Patch payload | `build/payloads/t457_patch.bin` (git-ignored bytes) | `ac48c1ef…`, 472 B (<= 472 writer-safe budget, at the ceiling) |
 | Patch build manifest | `build/payloads/t457-manifest.json` (git-ignored) | payload/blob SHAs + round order |
 | Patch builder | `scripts/patches/t457_swap_build.py` | deterministic, fail-closed |
-| Session driver | `scripts/patches/t457_session_driver.py` (`381bd459…`) | `SESSION_APPROVED=False`, go `OWNER-GO-T457-RAMTEST` |
-| Wrapper | `scripts/patches/t457_live_wrapper.py` (`02837422…`) | full pin set, pre-link fail-closed |
+| Session driver | `scripts/patches/t457_session_driver.py` (`eb9c7242…`) | `SESSION_APPROVED=False`, go `OWNER-GO-T457-RAMTEST` |
+| Wrapper | `scripts/patches/t457_live_wrapper.py` (re-pinned at the T-458 fix commit) | full pin set, pre-link fail-closed |
 | Emulator | `scripts/patches/t457_emulator.py` | sentinel-lr scenarios on the real bytes |
 | Gates | `scripts/patches/t457_gates.py` | **50/50** (self-test 19/19) |
 
@@ -161,3 +161,8 @@ owner's Tier-3 go on the exact payload/driver/wrapper/bLOB pins.
 ---
 
 *Tier-1 build only. The lead owns canonical grades and the Linear record.*
+
+**Post-validation fix (T-458 V3):** the `PATCH_CAVE` leg passed `off=0`
+where `check_patch_pa` requires `CAVE_OFF=4` (uncought `ValueError` after
+the cave pre-arm; fail-closed but unrunnable). Fixed to `CAVE_OFF` — one
+argument; payload/blob/rounds unchanged; re-pinned (driver `eb9c7242…`).

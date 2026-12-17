@@ -372,7 +372,7 @@ def real_run(mod, io, link, print_fn=print):
     # zero-check, fail-closed), site LAST (the trampoline is never armed
     # while the cave is still zeros).
     print_fn("leg PATCH_CAVE (pre-arm stock-zero + self-contained S6a round: remap -> write 212 B -> clean -> restore -> verify)")
-    lc = leg_patch(mod, io, link, guarded_at, chosen, CAVE_VA, 0, CAVE_LEN,
+    lc = leg_patch(mod, io, link, guarded_at, chosen, CAVE_VA, CAVE_OFF, CAVE_LEN,
                    b"\x00" * CAVE_LEN, code_image, patch_blob, print_fn)
     if lc["status"] != "PATCH_OK":
         print_fn(f"PATCH_CAVE FAILED: {lc['status']} (fail-closed; a non-zero cave is BLOCKED, never overwritten blind)")

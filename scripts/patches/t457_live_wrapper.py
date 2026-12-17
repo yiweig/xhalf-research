@@ -35,7 +35,7 @@ def sha(p):
 
 pins = {
     "build/payloads/t457_patch.bin": "ac48c1efea5eb11fc8158fad4ba75df55a3b4b02717a416a8e666893d08dcee0",
-    "scripts/patches/t457_session_driver.py": "381bd4594e460014b5cf1a0a2d8892d5fcbfa75c0081e04dd4312e15065b7b57",
+    "scripts/patches/t457_session_driver.py": "eb9c7242726aeb98062d6e0f291c2bfed5adc1c8e11e0cd92534433a45566b46",
     "tools/h12/sidc-payload.py": "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3",
     "owner_pub.pem": "14a06c8310712d48f7fb1d01ec760a0bae1d8d206cba5d59e84cfd568cc4b608",
 }
