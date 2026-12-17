@@ -1,7 +1,8 @@
 # The Sitting-2 plan (the C1 install) — the session plan + the Tier-3 go request (2026-12-17)
 
-**Status:** Rev 1 — the design signed off; the image built, signed by the owner, and
-flash-readiness-reviewed on the exact hash; the plan-critic's review pending. **This plan is the
+**Status:** Rev 2 — the design signed off; the image built, signed by the owner,
+flash-readiness-reviewed (FLASH-READY @ `4050c1c`) and plan-critic CONVERTED READY (@ `bbeada4` ->
+`02f68bf`). **This plan is the
 Tier-3 proposal: NOTHING runs without the owner's explicit go for this exact plan and its pins. The
 camera stays off and stock until that go, with the owner at it.**
 
