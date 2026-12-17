@@ -111,3 +111,22 @@ No re-pin, no new validation, no re-critique of artifacts is required after thes
 ---
 
 *Plan-critic, fresh context, read-only outside this file; no Linear writes; no live work. The lead answers each point in writing per the plan-critic gate.*
+
+---
+
+## Conversion check — plan Rev 2 @ `63f9b3f` (2026-12-16)
+
+**Scope:** plan-only diff (`research/plans/2026-12-16-h12-resolver-sitting.md`, 1 file, 9+/8−); the pins untouched; no re-validation required per the original verdict. Verified against `git show 63f9b3f` + the Rev 2 working-tree plan.
+
+| Edit | Verified in Rev 2 | Result |
+|---|---|---|
+| **E1 — baseline unpolluted** | Step 1 is now preparation with **NO lever press** ("Do not press the lever in this step — a pre-baseline press would pollute the P24 markers the baseline must capture pre-press"); step 3 is **"THE SINGLE MEASURED PRESS — which IS the free observation's press"** (unplugged, nothing armed, owner reads the small screen on the same press that writes the markers: "One press, both purposes"); step 2 states the baseline **"running the same gated R1–R5 target set as the post, so every target has a pre-press value."** Fresh is reachable; the shooting-before-baseline ordering is sound (any shooting effect is baseline-captured, the measured delta is the press's). | **CLOSED** |
+| **E2 — stale row + gate-0 scope** | New readout row: **"L2-COMPATIBLE (STALE — PROVISIONAL; does NOT close the build gate)"** with the named follow-up (power cycle + fresh re-baseline + re-press sitting; "the RAM markers do not survive the cycle"). Fresh row now reads "(FRESH — the baseline delta corroborating the markers)". Step 4 and the INCONCLUSIVE row both state: **"the gate-0 NULL forces the NODE row INCONCLUSIVE only; the P24/PB rows may still discriminate."** This matches `grade()` exactly (fresh bare `L2`; stale/L-2 `L2` + PROVISIONAL). | **CLOSED** |
+| **E3 — refresh + one-liners** | Status: Rev 2, delta-close @ `3ab8e9e` — VALIDATED as built, 59/59 on the final bytes. Statutes now carry **"NO PROMOTION beyond the sitting's scoped verdict"** and **"quit Image Capture and Photos, and stop `icdd`, during the session."** | **CLOSED** |
+| **Pins untouched** | Plan pins re-extracted from the Rev 2 file: payload `f0f7174b…` / driver `bbb423c1…` / gates `1faf833a…` / wrapper `1cd01264…` / `owner_pub.pem 14a06c83…` — all five byte-identical to the working tree (re-hashed). The diff touches the plan only; the go string and `SESSION_APPROVED=False` stance are unchanged. | **PASS** |
+
+No new product of the conversion is introduced: no pin, driver, or readout semantics changed; the NOT-licensed list stands; the free datum remains narrowing (not identity-resolving). The residual wording notes from the original critique (step-5 shorthand, the follow-up sitting's own future go) are non-blocking: the readouts section is now the authoritative, complete statement, and any re-run returns as its own go.
+
+**Final verdict: READY — the `OWNER-GO-T451-H12RESOLVE` request proceeds to the owner.** The plan as of Rev 2 `@63f9b3f` is the exact artefact the go pins; the E1–E3 conversion is faithful and complete. No live work until the owner's go (plus the day-of attestation, with him at the camera).
+
+*Conversion check: plan-only; read-only outside this file; no Linear writes; no live work.*
