@@ -1,0 +1,19 @@
+The T-451 H12 resolver round — RUN 1 (under OWNER-GO-T451-H12RESOLVE). A NEW log; the lever-identity question's first live instrument with a real readout table.
+
+THE GO (the owner, 2026-12-16): the proven read class (Tier 2), one go, two invocations (--sitting baseline, then --sitting post). The plan Rev 2 @ 63f9b3f (the critic's READY @ 42f21ba; the round VALIDATED end to end @ 3ab8e9e, 59/59). THE OWNER'S HARD RULE carried: any host-side failure before the link opens = stop and report; no fixing and re-running under this go.
+
+THE PINS (stated before the first round):
+- The read payload (UNCHANGED, the class that never wedged): f0f7174be63230cbfe37119d4918079e8e3eca190c0c5fce9cf208e0e6481849 (344 B) — lr-clean validated twice (T-446 V1; T-452 V4)
+- The session driver: bbb423c1bd2b9048317c85273dbc63c6a938abe33331b3769bc46db7cd15252b (the go string OWNER-GO-T451-H12RESOLVE; the O-conflict rows + the S-1 PROVISIONAL qualifier in grade(); the D-1 arm-failure restore fix; the 14-case refusal set; the baseline-then-post sittings with the post refusing pre-traffic without the baseline)
+- The gates suite: 1faf833a898b618de020e3d71682042caf03b050136c6f213ee966697d96e6f6 (63/63; the simulate 18/18 with the conflict probes)
+- The live wrapper (the only entry point): 1cd01264e7ed5d8f6afc73fa449ec6d2361f9c4999a62ce2507587e5b911ccc8 (the pin set fail-closed pre-link incl. owner_pub.pem at 14a06c8310712d48f7fb1d01ec760a0bae1d8d206cba5d59e84cfd568cc4b608)
+- The host session kill: 3600 s
+
+THE SEQUENCE (E1-corrected: the baseline unpolluted by construction):
+1. The owner's preparation (unplugged, on battery): a non-Provia sim set as the CURRENT config; ONE photo shot; NO lever press.
+2. The baseline capture (tethered, --sitting baseline): the same gated R1-R5 target set as the post — every target's pre-press value.
+3. THE SINGLE MEASURED PRESS (unplugged, nothing armed): the lever to view the photo just taken; the small screen read (the free datum: the current sim = the draw reads the live config; PROVIA = defaults); the SAME press writes the P24 markers.
+4. The post capture (tethered, --sitting post): gate 0 (the view slot re-read; NULL/invalid -> the NODE row INCONCLUSIVE ONLY, the P24/PB rows proceeding) -> the node block (gated) -> the PB block -> the P24 block.
+5. The driver-graded verdict (printed with the captured words): L2 FRESH (the baseline delta corroborating) / L2-COMPATIBLE STALE (PROVISIONAL, does NOT close the build gate) / SNAP2 (PROVISIONAL on message identity) / INCONCLUSIVE (the named offline follow-ups) — every conflict row intact (layer 0x13 + the L-1 markers = a CONFLICT, never L2).
+
+THE STATUTES: read-only scope (no writes to any camera state beyond the proven hook-slot arm/restore cycle); the .brn guard (pre-flight + per-round); quit Image Capture and Photos, stop icdd during the session; the wedge protocol standing (the exact round + phase recorded, no re-run that night — the read class has never needed it, but the rule is the rule); the drivers fail-closed afterward; NO PROMOTION beyond the sitting's scoped verdict.
