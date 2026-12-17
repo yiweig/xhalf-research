@@ -160,7 +160,7 @@ wsrc = open(os.path.join(REPO, "scripts/patches/t451_live_wrapper.py")).read()
 wpins = {
     "build/payloads/t367_read_code.bin": "f0f7174be63230cbfe37119d4918079e8e3eca190c0c5fce9cf208e0e6481849",
     "build/payloads/t367_manifest.json": "b83c8c662317545945a35a646a91a727491047d18abdf254f203fadf7fd81622",
-    "scripts/patches/t451_session_driver.py": "c93474a7b97c897214ce40b7975bb28520331c969122c14d3cd3b37fa0713a59",
+    "scripts/patches/t451_session_driver.py": "bbb423c1bd2b9048317c85273dbc63c6a938abe33331b3769bc46db7cd15252b",
     "tools/h12/sidc-payload.py": "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3",
     "owner_pub.pem": "14a06c8310712d48f7fb1d01ec760a0bae1d8d206cba5d59e84cfd568cc4b608",
 }
@@ -173,7 +173,7 @@ chk("wrapper sitting gate pre-link (baseline|post)", 'SITTING not in ("baseline"
 man = __import__("json").load(open(os.path.join(REPO, "scripts/patches/t451_manifest.json")))
 chk("manifest pins == wrapper pins + driver/wrapper hashes",
     man["driver"]["sha256"] == wpins["scripts/patches/t451_session_driver.py"]
-    and man["wrapper"]["sha256"] == "7917291bff85a310f78d212f9dab3d2f5b619140dffb74ca13cff9d537bb1f46"
+    and man["wrapper"]["sha256"] == "1cd01264e7ed5d8f6afc73fa449ec6d2361f9c4999a62ce2507587e5b911ccc8"
     and man["go_string"] == "OWNER-GO-T451-H12RESOLVE" and man["session_approved"] is False)
 
 print(f"\nt451-round: {oks} pass, {fails} fail")
