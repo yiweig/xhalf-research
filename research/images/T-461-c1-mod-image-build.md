@@ -18,6 +18,13 @@ signed-data and manifest (same SHA-256s).
 owner's exact signing command, and stops there. Nothing signs, splices, verifies a signature,
 deploys or flashes.
 
+> **Post-signature update (2026-12-17) — SIGNED.** The owner signed with his private key;
+> his 256 B `build/images/t461-V.bin` (SHA-256 `f5e446fd…f742`) was received and spliced at
+> `[T, T+0x100)` (`scripts/images/t461_splice_signed.py`). **The signed C1 candidate is
+> `build/images/t461-c1-lever-fix-signed.dat`, SHA-256 `1ae11809052901062c949379aa352154ccc4f003347b744e7f1830a7adaf782f`**
+> — the exact hash the flash-readiness review and every go pin. See §13; the unsigned
+> sections below stand unchanged as provenance.
+
 ---
 
 ## 0. Verdict
@@ -33,15 +40,20 @@ deploys or flashes.
 | 7 | Executed verifier `0x40000338` emulated over the built APP — identical on every image-driven leg vs stock; in-range flipped-byte control diverges and bites (T-402 pattern @ `21504b3`) | **PASS** — stock==mod (verdict/log/visited); in-loop flip `r7 0xDEFAF5→0xDEFBA2`; blob/cave/site flips hold | §7 |
 | 8 | Failure X125 harness checklist carried and dispositioned (prearm descriptor; live-slot RO; I-cache invalidation; unpinned imports; plus the primary CodeSentry defect) | **PASS** — all N/A or closed on the image route | §9 |
 | 9 | **STOP at the owner's signing command** — the unsigned image + the signed-data blob + the exact `openssl` line; the splice, signed hash, flash-readiness, validation, sitting-2 plan and Tier-3 go all await his signature | **PASS** | §10 |
+| 10 | **SIGNED candidate (post-signature splice)** — the owner's 256 B `V` spliced at `[T,T+0x100)`; two-directional verify (owner key OK; throwaway wrong key refused; torn V refused); post-splice verifier/readback re-check | **PASS** — signed `1ae11809…782f` | §10, §13 |
 
 **Artifacts**
 
 | Artifact | Path | Size | SHA-256 |
 |---|---|---:|---|
 | **Unsigned C1 mod candidate** (git-ignored, not committed) | `build/images/t461-c1-lever-fix-candidate.dat` | 165,795,434 B | `59d66541a6966a6be20fae6f5e460dd019836db2fc43f6b96994cd3b5b558db0` |
+| **SIGNED C1 candidate** (git-ignored, not committed) | `build/images/t461-c1-lever-fix-signed.dat` | 165,795,434 B | `1ae11809052901062c949379aa352154ccc4f003347b744e7f1830a7adaf782f` |
+| **Owner signature V** (git-ignored, not committed) | `build/images/t461-V.bin` | 256 B | `f5e446fdd316c0e5c384a381bba3593508a147e127b0a8b0c16e1da9326af742` |
 | **Signed-data blob** (git-ignored, not committed) | `build/images/t461-signed-data.bin` | 165,795,178 B | `1a787cb8b8bdcbf0fa138b8117b757421e354aa28eaaac92cb6743bd9670c5de` |
-| Manifest (committed, hashes/provenance only) | `research/images/t461-build-manifest.json` | — | `5d5219578b8804589d9e7a4ce481c0ec624c95ddae10b409ac9ad08b34f1318f` |
+| Build manifest (committed, hashes/provenance only) | `research/images/t461-build-manifest.json` | — | `5d5219578b8804589d9e7a4ce481c0ec624c95ddae10b409ac9ad08b34f1318f` |
+| Signed manifest (committed, hashes/provenance only) | `research/images/t461-signed-manifest.json` | — | `0fae61cdb9e26ab2ef0dbccd207dbced12c239251b0f53d91fb1c339dd38edab` |
 | Builder (committed) | `scripts/images/t461_build_c1_mod.py` | — | `483641674abca1ad21b0b8973be8785ed7f18c5c003411bc457e1aff2fd0e36a` |
+| Splicer (committed) | `scripts/images/t461_splice_signed.py` | — | `bd5af441e4c9e5d3f4f7e0068b0058c1f7acbb6cb162d36f9b0cd3748d208fbc` |
 
 **The revert is not a build.** Under the owner's two-file scheme (T-402 Rev 4) the true
 rollback is the **genuine stock file itself**: `firmware/original/2.00/FPUPDATE.DAT`,
@@ -352,38 +364,42 @@ route must not resurrect. None applies to the flashed-image route; each is state
 
 ---
 
-## 10. THE STOP POINT — the owner's exact signing command
+## 10. THE STOP POINT — SIGNED — the owner's V.bin received and spliced; the signed hash pinned
 
-The build emits the **unsigned** mod image + its **signed-data blob** and stops. The
-signed-data form is the validated §6.2 / F122 form: `[0, T) ‖ [T+0x100, T+0x500)` with
-`T = 0x09E1D16A` (from the trailer header word at `size−0x400+0x34`; `data_off = 0`,
-`sig_off = T`, `sig_len = 0x100`, hash/crypto `(1,1)`, `size − T = 0x500`) —
-165,795,178 B, SHA-256 `1a787cb8b8bdcbf0fa138b8117b757421e354aa28eaaac92cb6743bd9670c5de`.
-The unsigned image carries the stock trailer V unchanged at `[T, T+0x100)`.
-
-**The owner runs, offline on his machine with his private key (the same `openssl dgst
--sha256 -sign` form as the stock candidate):**
+**STATUS: SIGNED — the owner's V.bin received and spliced; the signed hash pinned.** The
+owner ran the signing command offline (his private key, never committed):
 
 ```sh
 openssl dgst -sha256 -sign owner_priv.pem -out build/images/t461-V.bin build/images/t461-signed-data.bin
+# assert 256 B
 ```
 
-then asserts the signature length is 256 bytes:
+producing `build/images/t461-V.bin`, 256 B, SHA-256
+`f5e446fdd316c0e5c384a381bba3593508a147e127b0a8b0c16e1da9326af742`. The lead verified it
+against `owner_pub.pem` (`14a06c83…b608`): **Verified OK**. The staged splice
+(`scripts/images/t461_splice_signed.py`, pinned to the unsigned artifacts) then inserted V
+at `[T, T+0x100)` (`T = 0x09E1D16A`) into `build/images/t461-c1-lever-fix-candidate.dat`
+(`59d66541…8db0`) → **the SIGNED C1 candidate
+`build/images/t461-c1-lever-fix-signed.dat`, 165,795,434 B, SHA-256
+`1ae11809052901062c949379aa352154ccc4f003347b744e7f1830a7adaf782f`**. Full evidence in
+§13 and `research/images/t461-signed-manifest.json`.
 
-```sh
-python3 -c "import os,sys; sys.exit(0 if os.path.getsize('build/images/t461-V.bin') == 256 else 1)"
-```
+For the record, the build-stage STOP point was: the build emits the **unsigned** mod image +
+its **signed-data blob** and stops. The signed-data form is the validated §6.2 / F122 form:
+`[0, T) ‖ [T+0x100, T+0x500)` with `T = 0x09E1D16A` (from the trailer header word at
+`size−0x400+0x34`; `data_off = 0`, `sig_off = T`, `sig_len = 0x100`, hash/crypto `(1,1)`,
+`size − T = 0x500`) — 165,795,178 B, SHA-256
+`1a787cb8b8bdcbf0fa138b8117b757421e354aa28eaaac92cb6743bd9670c5de`. The unsigned image
+carries the stock trailer V unchanged at `[T, T+0x100)`. `owner_priv.pem` is the owner's,
+offline, never committed; `build/images/t461-V.bin` is deliberately distinct from the
+sealed T-433 root `V.bin`.
 
-`owner_priv.pem` is the owner's, offline, never committed. The output path
-`build/images/t461-V.bin` is deliberately distinct from the sealed T-433 root `V.bin`.
-
-**What awaits his signature (OUT of T-461; not started here):** the splice of V into the
-trailer `[T, T+0x100)` → the signed-image hash; the independent-validator flash-readiness
-review on that exact signed hash; the executed-verifier re-review on the signed image; the
-independent validation; the merged Sitting-2 plan (the T-443 key-swap + install + the bound
-two-photo freshness verification + the genuine-stock revert; the boot-loop risk headline;
-the shared-screen scope as the owner's accept/reject); the plan-critic; the fresh Tier-3 go
-on the exact signed pins. **NOTHING IS DEPLOYED: no card copy, no camera, no live work.**
+**What awaits now (OUT of the splice task; not started here):** the independent-validator
+flash-readiness review on the exact **signed** hash `1ae11809…782f`; the independent
+validation; the merged Sitting-2 plan (the T-443 key-swap + install + the bound two-photo
+freshness verification + the genuine-stock revert; the boot-loop risk headline; the
+shared-screen scope as the owner's accept/reject); the plan-critic; the fresh Tier-3 go on
+the exact signed pins. **NOTHING IS DEPLOYED: no card copy, no camera, no live work.**
 
 ---
 
@@ -436,8 +452,9 @@ re-run rewrites `build/images/T-339-stock-roundtrip-rebuild.dat` (ignored) and
   (`T = 0x09E1D16A`; `[0,T) ‖ [T+0x100,T+0x500)`).
 * **The owner's signing command:**
   `openssl dgst -sha256 -sign owner_priv.pem -out build/images/t461-V.bin build/images/t461-signed-data.bin`
-  (assert 256 B). **STOP here** — the splice, signed hash, flash-readiness, validation,
-  sitting-2 plan and Tier-3 go await his signature.
+  (assert 256 B). **SIGNED:** he ran it; the splice and the signed candidate are in §13
+  (`build/images/t461-c1-lever-fix-signed.dat`, SHA-256 `1ae11809…782f`); the
+  flash-readiness review on that exact signed hash is next.
 * **Round-trip:** PASS — fresh `t339_roundtrip.py` re-run and in-memory 11-part reassembly
   both give `3c1c6629…5d68`.
 * **Diff map:** **35 runs / 180 changed bytes**: `[0x1FC,0x200)` (4 B); `[0x8FE46C0,0x8FE46C1)`
@@ -500,5 +517,84 @@ re-run rewrites `build/images/T-339-stock-roundtrip-rebuild.dat` (ignored) and
   name cannot be deployed by accident and the output lives only under `build/images/`.
 * **Physical destinations and the on-flash NAND header values remain UNKNOWN** (inherited;
   T-339 §7, checkpoint 3 §4).
+
+---
+
+## 13. The signed candidate — the owner's V.bin received and spliced (2026-12-17)
+
+**STATUS: SIGNED — the owner's V.bin received and spliced; the signed hash pinned.**
+The unsigned artifacts stay untouched as provenance; nothing else changed, nothing
+deployed, no card copy, no camera, no live work.
+
+**Splicer:** `scripts/images/t461_splice_signed.py` (deterministic, SHA-pinned; SHA-256
+`bd5af441e4c9e5d3f4f7e0068b0058c1f7acbb6cb162d36f9b0cd3748d208fbc`; self-test PASS —
+wrong V pin, change outside the V slot, and the wrong-key / throwaway-signature / torn-V
+negative controls all bite). Repro: `.venv/bin/python3 scripts/images/t461_splice_signed.py`
+(and `--self-test`). The splice was run twice: byte-identical signed candidate and manifest
+(the random throwaway key's hash is deliberately not recorded).
+
+| Item | Value |
+|---|---|
+| **SIGNED C1 candidate** (git-ignored) | `build/images/t461-c1-lever-fix-signed.dat`, 165,795,434 B, **SHA-256 `1ae11809052901062c949379aa352154ccc4f003347b744e7f1830a7adaf782f`** |
+| Owner signature V (git-ignored) | `build/images/t461-V.bin`, 256 B, `f5e446fdd316c0e5c384a381bba3593508a147e127b0a8b0c16e1da9326af742` |
+| Unsigned candidate (provenance, unchanged) | `build/images/t461-c1-lever-fix-candidate.dat`, `59d66541a6966a6be20fae6f5e460dd019836db2fc43f6b96994cd3b5b558db0` |
+| Signed-data blob (unchanged) | `build/images/t461-signed-data.bin`, 165,795,178 B, `1a787cb8b8bdcbf0fa138b8117b757421e354aa28eaaac92cb6743bd9670c5de` |
+| Owner public key (pin `14a06c83…b608`) | `owner_pub.pem` |
+| Signed manifest (committed, hashes only) | `research/images/t461-signed-manifest.json`, SHA-256 `0fae61cdb9e26ab2ef0dbccd207dbced12c239251b0f53d91fb1c339dd38edab` |
+
+### 13.1 The splice — exact
+
+`[T, T+0x100) ← V` with `T = 0x09E1D16A` (container offsets `[0x09E1D16A, 0x09E1D26A)`).
+
+- Full-file diff vs the **unsigned** image: **exactly 256 changed bytes in one run
+  `[0x09E1D16A, 0x09E1D26A)`** (`cmp -l`: 256 positions); `[0, T)` and `[T+0x100, SIZE)`
+  byte-identical to unsigned; `signed[T:T+0x100] == V`.
+- Diff vs **stock**: 36 runs / 436 changed bytes = the 35 build runs (180 B) + the V slot
+  run (256 B); the trailer header `[T+0x100, T+0x500)` is byte-identical to stock.
+- `signed_data` recomputed from the signed image (excluding the V slot) equals the
+  signed-data blob (`1a787cb8…c5de`).
+
+### 13.2 Two-directional verify — PASS
+
+| Direction | Command | Result |
+|---|---|---|
+| **(a) positive — owner's key** | `openssl dgst -sha256 -verify owner_pub.pem -signature build/images/t461-V.bin build/images/t461-signed-data.bin` | **rc 0, `Verified OK`** |
+| **(b) negative — WRONG key** | throwaway RSA-2048 keypair generated temp-only (never persisted); `openssl dgst -sha256 -verify <throwaway_pub.pem> -signature build/images/t461-V.bin build/images/t461-signed-data.bin` | **rc 1, `Verification Failure`** (refused) |
+| negative — throwaway-key signature vs owner key | sign the blob with the throwaway private key; verify against `owner_pub.pem` | **refused** |
+| negative — torn V (temp copy, byte 10 XOR 1) | verify against `owner_pub.pem` | **rc 1, `Verification Failure`** |
+
+The wrong-key refusal proves the signature is genuinely the owner's key's and not vacuously
+valid.
+
+### 13.3 Post-splice integrity re-check — PASS
+
+- **Executed verifier `0x40000338`** (pinned t377 harness) over the **signed** APP with the
+  captured NAND-header state: **stock == unsigned == signed** (same verdict, same log
+  `rom-entry r7=0xDEFAF5`, same visited set, 123 instructions); the in-range flipped-byte
+  control on the signed APP (`VA 0x40030000`) **diverges and bites** (`r7 → 0xDEFBA2`); the
+  blob/cave/site flips hold. The V slot lies in the trailer, outside the APP part P7 and
+  outside the verifier's sum regions; the signed APP part is byte-identical to the unsigned
+  APP part.
+- **Protected regions:** P0 header `[0,0x1FC)`, UPD, HDR1, HDR2, HDR3 byte-identical to
+  stock; the header's only differing bytes remain the sanctioned `0x1FC` word
+  (`0x02989A2CB`); the trailer differs from stock **only** within the V slot
+  `[T,T+0x100)` and the trailer header `[T+0x100,T+0x500)` is byte-identical to stock.
+- **Checksums:** additive sum over `[0,T)` = **0** (both impls; V is outside the sum
+  domain); `0x1FC = 0x02989A2CB`.
+- **Readbacks unchanged:** candidate FFSD **(2,0,7)** (`v2.0x00.0x07`); running CurrVer
+  **(2,0,0)** (words `0xE3A02000`/`0xE3530000`); C1 site word `0xEA30A2C0`; C1 cave blob
+  `981bc750…1591`; 184 B pad tail zero. Gate matrix unchanged: stock×stock refuse;
+  stock×signed install; signed×stock install (true rollback); signed×signed install
+  (reflash).
+
+### 13.4 Handoff
+
+* **SIGNED candidate:** `build/images/t461-c1-lever-fix-signed.dat`,
+  165,795,434 B, **SHA-256 `1ae11809052901062c949379aa352154ccc4f003347b744e7f1830a7adaf782f`**
+  — the exact hash the flash-readiness review and every go pin.
+* **Single best next step:** the independent-validator **flash-readiness review on this
+  exact signed hash** (`1ae11809…782f`), then the independent validation, the merged
+  Sitting-2 plan, the plan-critic, and the fresh Tier-3 go on the exact signed pins.
+  **NOTHING IS DEPLOYED.**
 
 *Offline, Tier-1 build only. The lead owns canonical grades and the Linear record.*

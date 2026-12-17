@@ -1,0 +1,285 @@
+{
+  "date": "2026-12-17",
+  "inputs": {
+    "c1_blob": {
+      "len": 216,
+      "sha256": "981bc750e8b2174b751ad79602655c8ef50ab884bf5d98d7a4c2af9a35da1591",
+      "source": "scripts/patches/t455_c1_emulation.py",
+      "source_sha256": "f18d4e22dc2d92161d9ce8cfccd452e7652f127d51742f1034b531afbfe7f158"
+    },
+    "owner_pub": {
+      "path": "owner_pub.pem",
+      "sha256": "14a06c8310712d48f7fb1d01ec760a0bae1d8d206cba5d59e84cfd568cc4b608"
+    },
+    "owner_signature_V": {
+      "path": "build/images/t461-V.bin",
+      "sha256": "f5e446fdd316c0e5c384a381bba3593508a147e127b0a8b0c16e1da9326af742",
+      "size": 256
+    },
+    "signed_data": {
+      "T": "0x9e1d16a",
+      "form": "[0,T) || [T+0x100,T+0x500)",
+      "path": "build/images/t461-signed-data.bin",
+      "sha256": "1a787cb8b8bdcbf0fa138b8117b757421e354aa28eaaac92cb6743bd9670c5de",
+      "size": 165795178
+    },
+    "stock": {
+      "path": "firmware/original/2.00/FPUPDATE.DAT",
+      "rehashed_after_run": true,
+      "sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+      "size": 165795434
+    },
+    "unsigned_image": {
+      "path": "build/images/t461-c1-lever-fix-candidate.dat",
+      "sha256": "59d66541a6966a6be20fae6f5e460dd019836db2fc43f6b96994cd3b5b558db0",
+      "size": 165795434,
+      "untouched_provenance": true
+    }
+  },
+  "linear": "XHF-708",
+  "not_done_here": [
+    "flash-readiness review on the signed hash",
+    "independent validation",
+    "merged sitting-2 plan",
+    "plan-critic",
+    "Tier-3 go",
+    "deployment/card copy/flash"
+  ],
+  "output": {
+    "deployable_name": false,
+    "git_ignored": true,
+    "note": "the exact hash the flash-readiness review and every go pin",
+    "path": "build/images/t461-c1-lever-fix-signed.dat",
+    "sha256": "1ae11809052901062c949379aa352154ccc4f003347b744e7f1830a7adaf782f",
+    "size": 165795434,
+    "unsigned_artifact_stays": "build/images/t461-c1-lever-fix-candidate.dat"
+  },
+  "post_splice_integrity": {
+    "additive_sum_32": "0x00000000 (impl A and impl B; V outside [0,T))",
+    "executed_verifier": {
+      "boundary_controls_signed_app": {
+        "blob_0xE37C10": {
+          "holds": true,
+          "log": [
+            "rom-entry r7=0xDEFAF5"
+          ]
+        },
+        "cave_0xE38274": {
+          "holds": true,
+          "log": [
+            "rom-entry r7=0xDEFAF5"
+          ]
+        },
+        "site_0x20F76C": {
+          "holds": true,
+          "log": [
+            "rom-entry r7=0xDEFAF5"
+          ]
+        }
+      },
+      "harness": {
+        "path": "tests/t377_verifier_emulation.py",
+        "sha256": "6254cfb4f95e3bb70b1a325b96a4bfa856e67bc8d50130d998f158c780f97836",
+        "xhalf_sha256": "aace83714471dea11c6872cfe0b6923eeb512ef1557758f53ba9eaa3f957d885"
+      },
+      "negative_control_in_loop_VA_0x40030000": {
+        "diverges_and_bites": true,
+        "expected": "r7 0xDEFAF5 -> 0xDEFBA2",
+        "log": [
+          "rom-entry r7=0xDEFBA2"
+        ]
+      },
+      "note": "the signature lives in the trailer [T,T+0x100), outside the APP part P7 and outside the verifier's sum regions; the signed APP part is byte-identical to the unsigned APP part",
+      "rom_leg_bound": "carried as the owner-accepted residual (T-391/T-399/T-401; T-402 flash-readiness \u00a72; T-461 build \u00a77.3)",
+      "signed": {
+        "log": [
+          "rom-entry r7=0xDEFAF5"
+        ],
+        "verdict": "TRAP: blx to ROM/outside 0x00004E34 @0x40000900 (unemulated leg)",
+        "visited_len": 123
+      },
+      "stock": {
+        "log": [
+          "rom-entry r7=0xDEFAF5"
+        ],
+        "verdict": "TRAP: blx to ROM/outside 0x00004E34 @0x40000900 (unemulated leg)",
+        "visited_len": 123
+      },
+      "stock_equals_unsigned_equals_signed": true,
+      "unsigned": {
+        "log": [
+          "rom-entry r7=0xDEFAF5"
+        ],
+        "verdict": "TRAP: blx to ROM/outside 0x00004E34 @0x40000900 (unemulated leg)",
+        "visited_len": 123
+      }
+    },
+    "gate_matrix": [
+      {
+        "candidate": "stock candidate 2.00.06",
+        "candidate_ffsd_version": "2.00.06",
+        "decision": "OlderVer",
+        "expected": "OlderVer",
+        "installed": "stock running (CurrVer 2.00.06)"
+      },
+      {
+        "candidate": "mod candidate 2.00.07",
+        "candidate_ffsd_version": "2.00.07",
+        "decision": "OK",
+        "expected": "OK",
+        "installed": "stock running (CurrVer 2.00.06)"
+      },
+      {
+        "candidate": "stock candidate 2.00.06",
+        "candidate_ffsd_version": "2.00.06",
+        "decision": "OK",
+        "expected": "OK",
+        "installed": "mod running (CurrVer 2.00.00)"
+      },
+      {
+        "candidate": "mod candidate 2.00.07",
+        "candidate_ffsd_version": "2.00.07",
+        "decision": "OK",
+        "expected": "OK",
+        "installed": "mod running (CurrVer 2.00.00)"
+      }
+    ],
+    "header_exception": {
+      "all_inside_0x1fc_word": true,
+      "changed_header_bytes": [
+        "0x1fc",
+        "0x1fd",
+        "0x1fe",
+        "0x1ff"
+      ],
+      "correction_word": "0x2989a2cb"
+    },
+    "protected_regions": {
+      "P0_header_except_correction_word": {
+        "identical_to_stock": true,
+        "range": [
+          "0x00000000",
+          "0x000001fc"
+        ],
+        "size": 508
+      },
+      "P10_trailer": {
+        "identical_to_stock": false,
+        "note": "differs from stock ONLY within the sanctioned V slot [T,T+0x100); the [T+0x100,T+0x500) trailer header is byte-identical to stock and the V slot holds the owner's 256 B signature",
+        "range": [
+          "0x09e1d16a",
+          "0x09e1d66a"
+        ],
+        "size": 1280,
+        "trailer_header_identical_to_stock": true,
+        "v_slot_equals_owner_v": true
+      },
+      "P1_updater_code_UPD": {
+        "identical_to_stock": true,
+        "range": [
+          "0x00000200",
+          "0x000a2c00"
+        ],
+        "size": 666112
+      },
+      "P2_hdr1": {
+        "identical_to_stock": true,
+        "range": [
+          "0x000a2c00",
+          "0x000a3c00"
+        ],
+        "size": 4096
+      },
+      "P3_hdr2": {
+        "identical_to_stock": true,
+        "range": [
+          "0x000a3c00",
+          "0x000a3d20"
+        ],
+        "size": 288
+      },
+      "P8_hdr3": {
+        "identical_to_stock": true,
+        "range": [
+          "0x09e1c120",
+          "0x09e1ca70"
+        ],
+        "size": 2384
+      }
+    },
+    "readbacks": {
+      "c1_blob_sha256": "981bc750e8b2174b751ad79602655c8ef50ab884bf5d98d7a4c2af9a35da1591",
+      "c1_site_word": "0xea30a2c0",
+      "ffsd_brn": {
+        "rev_digit_container_offset": "0x08fe46c0",
+        "string": "v2.0x00.0x07",
+        "version": "2.00.07"
+      },
+      "pad_tail_zero_bytes": 184,
+      "running_app_currver": {
+        "compare_word": "0xe3530000",
+        "struct_word": "0xe3a02000",
+        "version": "2.00.00"
+      }
+    },
+    "signed_data_recomputed_from_signed_equals_blob": true,
+    "signed_vs_stock_changed_bytes": 436
+  },
+  "splice": {
+    "T": "0x09e1d16a",
+    "changed_bytes_vs_unsigned": 256,
+    "diff_runs_vs_unsigned": [
+      {
+        "end": "0x09e1d26a",
+        "size": 256,
+        "start": "0x09e1d16a"
+      }
+    ],
+    "pre_trailer_identical_to_unsigned": true,
+    "trailer_header_0x100_0x500_identical_to_unsigned": true,
+    "v_bytes_equal_owner_signature": true,
+    "v_slot": [
+      "0x09e1d16a",
+      "0x09e1d26a"
+    ]
+  },
+  "splicer": {
+    "machinery": {
+      "path": "scripts/images/t396_build_both.py",
+      "pinned_sha256": "06475b5d35a9f393051b1cfa48a1c016702f5e652b3ad106488f2c8fc0555a8e"
+    },
+    "path": "scripts/images/t461_splice_signed.py",
+    "pins": {
+      "t377_verifier_harness": "6254cfb4f95e3bb70b1a325b96a4bfa856e67bc8d50130d998f158c780f97836",
+      "t455_c1_emulation": "f18d4e22dc2d92161d9ce8cfccd452e7652f127d51742f1034b531afbfe7f158",
+      "xhalf": "aace83714471dea11c6872cfe0b6923eeb512ef1557758f53ba9eaa3f957d885"
+    },
+    "sha256": "bd5af441e4c9e5d3f4f7e0068b0058c1f7acbb6cb162d36f9b0cd3748d208fbc"
+  },
+  "status": "SIGNED \u2014 the owner's V.bin received and spliced; the signed hash pinned",
+  "task": "T-461",
+  "title": "T-461 signed C1 candidate (post-signature splice): the owner's 256 B V spliced at [T,T+0x100); two-directional verify; post-splice integrity re-check; SIGNED \u2014 signed hash pinned",
+  "two_directional_verify": {
+    "negative_torn_v": {
+      "command": "openssl dgst -sha256 -verify owner_pub.pem -signature <torn_v> build/images/t461-signed-data.bin",
+      "mutation": "V byte 10 XOR 0x01 (temp copy)",
+      "output": "Verification Failure",
+      "refused": true,
+      "returncode": 1
+    },
+    "negative_wrong_key": {
+      "command": "openssl dgst -sha256 -verify <throwaway_pub.pem> -signature build/images/t461-V.bin build/images/t461-signed-data.bin",
+      "key": "throwaway RSA-2048 keypair generated temp-only (never persisted)",
+      "output": "Verification Failure",
+      "refused": true,
+      "returncode": 1
+    },
+    "positive_owner_key": {
+      "command": "openssl dgst -sha256 -verify owner_pub.pem -signature build/images/t461-V.bin build/images/t461-signed-data.bin",
+      "output": "Verified OK",
+      "returncode": 0,
+      "verified_ok": true
+    }
+  },
+  "verdict": "PASS \u2014 signed C1 candidate spliced; two-directional verify (owner key OK; wrong throwaway key refused; torn V refused); post-splice diff exactly the V slot; verifier/readbacks unchanged; SIGNED \u2014 the signed hash pinned"
+}
