@@ -198,6 +198,15 @@ the D-1 re-check, then the plan-critic reviews the session-plan draft
 protocol, the day-of attestation) — **before** the owner's Tier-2 go
 request. No live work until that go; the camera stays off and stock.
 
+**Post-validation fix (T-452 V3):** `grade()` now implements the O-rows
+(O-1/O-2/O-3 per T-450 §3.3 — layer `0x13` + L-1 markers → **INCONCLUSIVE**
+conflict; O-1/O-3 corroboration only) and the S-1 fresh qualifier
+(**PROVISIONAL on message identity** always). New pins after the fix:
+driver `bbb423c1…`, gates `1faf833a…`, wrapper `1cd01264…`; suites re-run
+green (self-test 40/40, simulate 18/18, gates 63/63); the validator's
+`t451-round.py` O-2 probe is green (the 2 red rows are that file's own
+hardcoded pre-fix SHAs, for the validator to re-pin).
+
 ---
 
 *Tier-1 build only. The lead owns canonical grades and the Linear record.*

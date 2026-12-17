@@ -36,7 +36,7 @@ def sha(p):
 pins = {
     "build/payloads/t367_read_code.bin": "f0f7174be63230cbfe37119d4918079e8e3eca190c0c5fce9cf208e0e6481849",
     "build/payloads/t367_manifest.json": "b83c8c662317545945a35a646a91a727491047d18abdf254f203fadf7fd81622",
-    "scripts/patches/t451_session_driver.py": "c93474a7b97c897214ce40b7975bb28520331c969122c14d3cd3b37fa0713a59",
+    "scripts/patches/t451_session_driver.py": "bbb423c1bd2b9048317c85273dbc63c6a938abe33331b3769bc46db7cd15252b",
     "tools/h12/sidc-payload.py": "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3",
     "owner_pub.pem": "14a06c8310712d48f7fb1d01ec760a0bae1d8d206cba5d59e84cfd568cc4b608",
 }

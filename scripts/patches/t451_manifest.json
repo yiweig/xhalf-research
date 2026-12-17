@@ -3,9 +3,9 @@
   "go_string": "OWNER-GO-T451-H12RESOLVE",
   "session_approved": false,
   "attestation_requirement": "day-of card-state attestation + owner at camera (standing rule; driver cannot enforce)",
-  "driver": {"path": "scripts/patches/t451_session_driver.py", "sha256": "c93474a7b97c897214ce40b7975bb28520331c969122c14d3cd3b37fa0713a59"},
-  "wrapper": {"path": "scripts/patches/t451_live_wrapper.py", "sha256": "7917291bff85a310f78d212f9dab3d2f5b619140dffb74ca13cff9d537bb1f46"},
-  "gates": {"path": "scripts/patches/t451_gates.py", "sha256": "263eb5116ef0787c467acd63c4ee8791c4bf1d520ccaaa96ed329c46a6afc830"},
+  "driver": {"path": "scripts/patches/t451_session_driver.py", "sha256": "bbb423c1bd2b9048317c85273dbc63c6a938abe33331b3769bc46db7cd15252b"},
+  "wrapper": {"path": "scripts/patches/t451_live_wrapper.py", "sha256": "1cd01264e7ed5d8f6afc73fa449ec6d2361f9c4999a62ce2507587e5b911ccc8"},
+  "gates": {"path": "scripts/patches/t451_gates.py", "sha256": "1faf833a898b618de020e3d71682042caf03b050136c6f213ee966697d96e6f6"},
   "payload_unchanged": {"path": "build/payloads/t367_read_code.bin", "sha256": "f0f7174be63230cbfe37119d4918079e8e3eca190c0c5fce9cf208e0e6481849", "length": 344},
   "payload_manifest": {"path": "build/payloads/t367_manifest.json", "sha256": "b83c8c662317545945a35a646a91a727491047d18abdf254f203fadf7fd81622"},
   "tool": {"path": "tools/h12/sidc-payload.py", "sha256": "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3"},
@@ -19,5 +19,5 @@
     "R4": {"dependent": "P = word_at(R2,8) (*[0x40E0F51C]); block (P, 0x60)"},
     "R5": {"dependent": "P = word_at(R1,8) (*[0x40D65424]); block (P, 0xA0)"}
   },
-  "gates": {"driver_self_test": "40/40", "driver_simulate": "14/14", "gates_suite": "60/60"}
+  "gates": {"driver_self_test": "40/40", "driver_simulate": "18/18", "gates_suite": "63/63"}
 }

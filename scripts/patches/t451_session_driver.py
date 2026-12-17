@@ -207,6 +207,16 @@ def load_baseline(base_path):
 # ---------------- T-450 §3 grading (driver-graded readout) ----------------
 FAMILY_SET = (0x8000, 0x310, 0x500, 0x501, 0x502, 0x503)
 PAIR_SET = {0x120, 0x200, 0x600, 0x700, 0x800, 0xA00, 0xB00}
+def layer_row(layer):
+    """T-450 §3.3 O-rows from the captured layer byte (bits 7:0 of the R1
+    layer word). Returns (row, text, conflicts_with_L2). O-1/O-3 are
+    non-discriminating corroboration; O-2 (0x13) conflicts with L-1
+    markers -> INCONCLUSIVE."""
+    if layer == 0x14:
+        return ("O-1", "layer 0x14 — non-discriminating (static default; set by both FSIM paths); corroboration only", False)
+    if layer == 0x13:
+        return ("O-2", "layer 0x13 — last setter was an FT1/ViewOsdSubDraw pattern; NOT an L2 FSIM-draw positive", True)
+    return ("O-3", f"layer {layer:#04x} — some other OSD draw last set the layer; non-discriminating (named follow-up: offline resolve among FUN_401FF9D4 callers; if L-1 markers=1, a subsequent draw may have changed it)", False)
 def pb_parse_evidence(pb):
     """T-450 P-1/P-2: does the 0x60 B PB block show a still-photo MakerNote parse?"""
     if pb is None or len(pb) < 0x60:
@@ -252,8 +262,12 @@ def grade(base_caps, post_caps, gate0_note=""):
     lines.append(f"DELTA P24 +0x9B (SnapOneHold): baseline={b9b if b9b is not None else 'n/a'} post={p9b}")
     lines.append(f"DELTA P24 +0x9A (SnapOneHold): baseline={b9a if b9a is not None else 'n/a'} post={p9a}")
     r1 = post_caps.get("R1")
+    layer = None
     if r1 is not None and len(r1) >= 12:
         lines.append(f"POST R1 raw: slot *[0x413B5B94]=0x{struct.unpack('<I', r1[0:4])[0]:08X} layer word=0x{struct.unpack('<I', r1[4:8])[0]:08X} (L={r1[4]:#04x}) P24slot=0x{struct.unpack('<I', r1[8:12])[0]:08X} (expected static 0x40E65D88; G-3)")
+        layer = r1[4]
+        orow, otext, _conf = layer_row(layer)
+        lines.append(f"LAYER row {orow}: {otext}")
     if pPB is not None and len(pPB) >= 0x60:
         fam = pPB[6] | (pPB[7] << 8); bf = pPB[0x5E] | (pPB[0x5F] << 8)
         lines.append(f"POST PB fields: [+0x6 family]={fam:#06x} [+0x5E bitfield]={bf:#06x} [+0x48]={pPB[0x48]} parse_evidence={pb_parse_evidence(pPB)} (P-1/P-2)")
@@ -273,10 +287,13 @@ def grade(base_caps, post_caps, gate0_note=""):
         return "INCONCLUSIVE", lines
     if p9b == 1 and p9a == 0 and p9d == 0:
         fresh = (b9b == 0)
-        lines.append(f"ROW S-1: +0x9B==1, +0x9A==0, +0x9D==0 -> SNAP2/ViewSnapOneHold supported"
-                     + (" (fresh vs baseline +0x9B==0 — stronger)" if fresh else " (baseline not fresh — PROVISIONAL on message identity)"))
+        lines.append(f"ROW S-1: +0x9B==1, +0x9A==0, +0x9D==0 -> SNAP2/ViewSnapOneHold supported (PROVISIONAL on message identity — supports the SnapOneHold state, not a direct message-word capture)"
+                     + (" (fresh vs baseline +0x9B==0)" if fresh else ""))
         return "SNAP2", lines
     if p9d != 0 and p9b == 0:
+        if layer == 0x13:
+            lines.append("ROW O-2 CONFLICT: L-1-family markers (+0x9D nonzero) with layer 0x13 (an FT1-pattern draw last set the layer) — per T-450 §3.3 this conjunction is INCONCLUSIVE, not L2")
+            return "INCONCLUSIVE", lines
         if pb_parse_evidence(pPB):
             if b9d == 0:
                 lines.append("ROW L-1: +0x9D==1 (fresh vs baseline 0), +0x9B==0, PB parse evidenced -> L2 arm's direct draw context")
@@ -311,7 +328,17 @@ def simulate() -> int:
     chk("grade L-1 stale -> L2 (PROVISIONAL qualifier printed)", v == "L2" and any("PROVISIONAL" in x for x in ln))
     # S-1: snap markers, no L2
     v, _ = grade({"R5": mk_p24(0, 0, 0)}, {"R5": mk_p24(0, 1, 0), "R4": mk_pb(0, 0)})
-    chk("grade S-1 -> SNAP2", v == "SNAP2")
+    chk("grade S-1 -> SNAP2 (PROVISIONAL on message identity qualifier)", v == "SNAP2")
+    # O-rows (T-450 §3.3): corroboration + the O-2 conflict rule
+    for layer, want in ((0x14, "O-1"), (0x99, "O-3")):
+        r1x = struct.pack("<III", 0, layer, 0)
+        v, ln = grade({"R5": mk_p24(0, 0, 0)}, {"R1": r1x, "R5": mk_p24(1, 0, 0), "R4": mk_pb(0x8000, 0x200)})
+        chk(f"grade {want} (layer {layer:#04x} + L-1) -> L2, row printed", v == "L2" and any(want in x for x in ln))
+    r1o2 = struct.pack("<III", 0, 0x13, 0)
+    v, ln = grade({"R5": mk_p24(0, 0, 0)}, {"R1": r1o2, "R5": mk_p24(1, 0, 0), "R4": mk_pb(0x8000, 0x200)})
+    chk("grade O-2 (layer 0x13 + L-1 markers) -> INCONCLUSIVE (conflict)", v == "INCONCLUSIVE" and any("O-2" in x for x in ln))
+    v, ln = grade({"R5": mk_p24(0, 0, 0)}, {"R1": r1o2, "R5": mk_p24(0, 1, 0), "R4": mk_pb(0, 0)})
+    chk("grade O-2 does not flip S-1 (conflict covers L2-direction only)", v == "SNAP2")
     # X-1: both markers
     v, _ = grade({}, {"R5": mk_p24(1, 1, 0), "R4": mk_pb(0x8000, 0x200)})
     chk("grade X-1 both markers -> INCONCLUSIVE", v == "INCONCLUSIVE")

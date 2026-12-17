@@ -140,8 +140,15 @@ def main():
     chk("grade L-1 fresh -> L2", v == "L2" and any("ROW L-1" in x for x in ln))
     v, ln = D.grade({"R5": mk_p24(1, 0, 0)}, {"R5": mk_p24(1, 0, 0), "R4": mk_pb(0x8000, 0x200)})
     chk("grade L-1 stale -> L2 PROVISIONAL (staleness falsifier carried)", v == "L2" and any("PROVISIONAL" in x for x in ln))
-    v, _ = D.grade({"R5": mk_p24(0, 0, 0)}, {"R5": mk_p24(0, 1, 0), "R4": mk_pb(0, 0)})
-    chk("grade S-1 -> SNAP2", v == "SNAP2")
+    v, ln = D.grade({"R5": mk_p24(0, 0, 0)}, {"R5": mk_p24(0, 1, 0), "R4": mk_pb(0, 0)})
+    chk("grade S-1 -> SNAP2 (+ PROVISIONAL-on-message-identity qualifier)", v == "SNAP2" and any("PROVISIONAL on message identity" in x for x in ln))
+    r1o2 = struct.pack("<III", 0, 0x13, 0)
+    v, ln = D.grade({"R5": mk_p24(0, 0, 0)}, {"R1": r1o2, "R5": mk_p24(1, 0, 0), "R4": mk_pb(0x8000, 0x200)})
+    chk("grade O-2 conflict (layer 0x13 + L-1) -> INCONCLUSIVE", v == "INCONCLUSIVE" and any("O-2" in x for x in ln))
+    v, ln = D.grade({"R5": mk_p24(0, 0, 0)}, {"R1": struct.pack("<III", 0, 0x14, 0), "R5": mk_p24(1, 0, 0), "R4": mk_pb(0x8000, 0x200)})
+    chk("grade O-1 (layer 0x14) -> L2, row printed", v == "L2" and any("O-1" in x for x in ln))
+    v, ln = D.grade({"R5": mk_p24(0, 0, 0)}, {"R1": struct.pack("<III", 0, 0x99, 0), "R5": mk_p24(1, 0, 0), "R4": mk_pb(0x8000, 0x200)})
+    chk("grade O-3 (other layer) -> L2, row printed", v == "L2" and any("O-3" in x for x in ln))
     v, _ = D.grade({}, {"R5": mk_p24(1, 1, 0), "R4": mk_pb(0x8000, 0x200)})
     chk("grade X-1 conflict -> INCONCLUSIVE", v == "INCONCLUSIVE")
     v, _ = D.grade({}, {"R5": mk_p24(0, 0, 0), "R4": mk_pb(0, 0)})
@@ -166,7 +173,7 @@ def main():
     pins = {
         "build/payloads/t367_read_code.bin": CODE_SHA,
         "build/payloads/t367_manifest.json": "b83c8c662317545945a35a646a91a727491047d18abdf254f203fadf7fd81622",
-        "scripts/patches/t451_session_driver.py": "c93474a7b97c897214ce40b7975bb28520331c969122c14d3cd3b37fa0713a59",
+        "scripts/patches/t451_session_driver.py": "bbb423c1bd2b9048317c85273dbc63c6a938abe33331b3769bc46db7cd15252b",
         "tools/h12/sidc-payload.py": "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3",
         "owner_pub.pem": "14a06c8310712d48f7fb1d01ec760a0bae1d8d206cba5d59e84cfd568cc4b608",
     }
