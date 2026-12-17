@@ -5,8 +5,17 @@
 > work, no Linear writes.** The design is emulation-validated offline
 > (`scripts/patches/t455_c1_emulation.py`, **76 PASS, 0 FAIL**) per the T-379
 > discipline. It is **not** presented as working: one residual is carried
-> (R1 layer visibility), closed by the owner's free screen observation before
-> any build (§3); R2 is closed by construction (the mode-byte gate, §4).
+> (R1 layer visibility), closed live on the patched draw at the combined
+> RAM-test + observation sitting (§3); R2's risk is closed by construction
+> (the mode-byte gate, §4). A stock-camera free observation cannot observe
+> ghosting and closes nothing; it is not a substitute for the RAM-test
+> observation.
+
+> **Rev notes (signoff):** the T-456 fold (`0x886==5` gate, 53-word cave /
+> 216 B) is in above. The plan-critic's signoff edits E1–E5 are applied
+> below (§§2–4, §6(c), §7): R1 sequencing, the two-photo verification
+> protocol (T-379 §9 in C1 form), the shared-screen reframe, the canonical
+> build chain, and the two gloss fixes. No bytes change in this pass.
 
 **Task:** T-455 (Linear XHF-701, team XHF), patch-engineer, 2026-12-16.
 **Inputs (hash-verified in-script):** APP slice `80350bd2…d923` (14,910,464 B);
@@ -21,7 +30,8 @@ Two corrections to T-453's byte budget: the gate's screen read
 8-bit immediate), so the cave is **53 words (212 B) and the total 216 B**
 (site word + cave), not 196 B. The cave still fits the 396 B pad (184 B pad
 remainder). The **T-456 fold** adds the `0x886==5` mode-byte gate (+4 words);
-it closes R2 by construction (a mismatch falls back to stock). Everything
+it risk-closes R2 (a mismatch falls back to stock; the value is observed at
+the RAM test, not known offline). Everything
 else is exactly the T-453 §5.1 shape.
 
 ---
@@ -86,15 +96,22 @@ Screen `0x2050` is **not lever-only** (T-454 §7, direct branches). C1 reroutes
 | Flash arm `F0000046` (current screen `0x2050/0x2051`) | re-enters reachers 1–2 | reroutes (gated by the runtime screen ID) |
 | Direct `BL 0x4020F70C` from the message dispatcher (`0x4041CDCC`) | preview dispatch while `0x2050` active | reroutes when the gate passes (found in this design's reacher census) |
 
-**Assessment (the honest behaviour-change statement):**
-- **Post-capture preview — benign, arguably desirable.** After a still
-  capture, `pb` holds the just-parsed photo (the `FUN_404470BC` parse), so
-  the reroute draws *that photo's actual film sim* instead of the live
-  selector's value — exactly the fix's intent, and more correct than stock
-  for the post-shoot review context.
-- **Transitions (`F4000035` etc.) — benign.** `pb` holds the last-opened
-  photo's parse; the draw shows a real photo's sim rather than the live
-  config. Cosmetic only if stale-relative-to-the-previewed-photo.
+**Assessment (a behaviour change beyond the bug report — stated, not judged;
+the owner's accept/reject at the sitting-2 Tier-3 go is the decision, with the
+readings below in hand):** the patch exceeds the reported bug ("when the lever
+reviews the previous image") for every post-capture and transition draw below.
+The engineer judges the whole-`0x2050` scope acceptable; **the owner decides**
+lever-only vs whole-`0x2050` at the go. The readings split as:
+- **Post-capture preview.** After a still capture, `pb` holds the just-parsed
+  photo (the `FUN_404470BC` parse), so a reroute there shows that photo's sim
+  — *intended-fresh* (the fix's intent).
+- **Transitions (`F4000035` etc.).** `pb` holds the last-opened photo's parse;
+  the draw shows a real photo's sim rather than the live config — but if `pb`
+  is *stale* relative to the previewed photo, the same code shows the wrong
+  photo's sim — *stale* (T-379 §6(b2); T-448 proved stale is the default
+  persistent state, not an edge case). A future plan grades a post-capture
+  draw against this split: fresh = intended, stale = failure — "any reroute
+  is benign" must not be the standing reading.
 - **Exclusions (gate properties):** non-`0x2050` screens are byte-excluded
   (`0x2010`/`0x2100` arms store no `0x2050`; capture handlers `0x2060/0x2061`
   never store it); mode-`0xa` callsites exit before the FSIM tail;
@@ -105,6 +122,32 @@ Screen `0x2050` is **not lever-only** (T-454 §7, direct branches). C1 reroutes
   `movw #0x2010 @0x404d88c4` — best-supported reading of the store census,
   PROVISIONAL name, byte-pinned exclusion mechanism since the gate compares
   the ID itself) and therefore never enters the site.
+
+### 2.4 Verification protocol (T-379 §9 in C1 form — the freshness premise is
+assumed, not proven, and needs its own falsifier)
+
+The fix's behaviour claim assumes `pb` holds the *reviewed* photo's parse at
+the draw. For the L2 path T-379 earned a parse-before-draw order proof; for
+the SNAP2 path the record maps the *draw* chain but no parse-before-draw
+order (the T-375 negative stands), and the single-photo check is INCONCLUSIVE
+by construction (stale-pb and live-config coincidence stay open). The
+mandatory two-photo protocol (rides the same combined RAM-test sitting):
+
+1. **Two photos back-to-back with different sims** (both MakerNote families
+   `[pb+6]`/`[pb+0x5E]` confirmed in-scope pre-go; canonical `0x8000`
+   families at minimum; AR/advanced named separately), **including a
+   live-config-mismatch photo** (live selector ≠ photo sim).
+2. **The lever review of the SECOND photo.**
+3. **Pre-declared readings:** the second photo's own sim shown = the fresh
+   parse (the fix works in that case); **the FIRST photo's sim shown = the
+   stale parse (the fix is FALSIFIED — it draws the wrong sim)**; still
+   Provia = patch inert / fell back / wrong path — report, INCONCLUSIVE for
+   mechanism; **band-only / no-icon on an advanced photo = the stated
+   converter-faithful divergence** (PB index out of range, or the mode gate
+   fell back) — expected per scope, not a failure, and the scope limit must
+   be stated (which photos the patch claims to fix and which it knows it
+   does not). This is the **only observation that can falsify the fix while
+   every current offline check passes**.
 
 ---
 
@@ -127,14 +170,17 @@ fill's opacity are not in the held bytes (the band program's bytes are
 proven; their composite effect is not). This is T-454's caveat, carried —
 not resolved by guessing.
 
-**Closer (free, before any build):** the owner's screen observation with a
-canonical CNEG/AR photo on the review screen — confirm the icon is the
-photo's sim and that no leftover pixels/ghosting from the omitted bands
-appear. (R2 is closed by construction, §4 — no observation needed for it.)
+**Closer (combined RAM-test + observation sitting — NOT a free stock look):**
+ghosting is a property of the *patched* draw, so it closes only on a patched
+draw at the combined RAM-test + owner-observation sitting (patch-payload build
+→ validation → critic → Tier-3 go → observation), before the mod image build.
+A stock-camera free observation cannot observe ghosting and closes nothing; it
+is not a substitute for the RAM-test observation. (R2 is risk-closed by
+construction, §4.)
 
 ---
 
-## 4. R2 — CLOSED by construction (the T-456 `0x886==5` gate)
+## 4. R2 — RISK-CLOSED by construction (the T-456 `0x886==5` gate)
 
 `PB_DrawFilmSimuFilter` requires `[*(0x40E0F514)+0x886] == 5`; otherwise it
 tails to the **main-screen** playback drawer `0x40508FB0` (`0x4056222C` →
@@ -214,7 +260,7 @@ reserved-block header, the image size.
 |---|---|---|---|
 | (a) | **R1 resolves against C1** (lower layers visible) | Ghost/stale pixels in the band region. Cosmetic/visible, bounded to `0x2050` preview draws; boot and USB unaffected. (Mode-byte failure now falls back to *known* stock behaviour by construction — no unknown draw.) | Stock revert (update menu) — a power cycle does **not** fix a flashed patch (persistent, stated plainly). |
 | (b) | **Gate wrong on a shared reacher** (post-capture/transition with stale `pb`) | A photo's stale sim shown instead of the live-config icon. Cosmetic; same scope as (a). | Stock revert. |
-| (c) | **Corrupted trampoline/cave** | UI draw fault/hang **on `0x2050` preview draws only** (boot/menu unaffected — the site is UI-thread preview code long after boot; the APP cannot be stopped before USB/PTP). | Stock revert from the update menu (update-menu separation PROVISIONAL — same caveat as T-379 §4.3). |
+| (c) | **Corrupted trampoline/cave** | UI draw fault/hang **on `0x2050` preview draws only** (boot: CONFIRMED-scoped — the site is UI-thread preview code long after boot and cannot stop the APP before USB/PTP; update-menu separation: PROVISIONAL, T-379 §4.3 carried — a non-caller check against the `DrawPreviewInfoEx`/`0x4020F70C` call set is a Tier-0 filler before the sitting-2 plan, not a design gate). | Stock revert from the update menu (conditionally — only if the menu path does not enter this site). |
 | (d) | **Verifier miscomputed** (builder error) | Update rejected at APP load; no APP init (T-336 §5). | Rebuild with recomputed sums. **If ever flashed: no APP init → update menu unreachable → H13 (first-stage load-failure class), not menu reflash.** |
 | (e) | **Boot-loop class** (T-402 framing) | Corruption of loader-domain bytes (load blocks/header) → boot loop; H13 covers only first-stage load failure, **not** an APP that loads then crashes. C1 touches no loader-domain bytes (cave is inside the APP image; the builder recomputes the verifier inputs). | H13 for the (d) class only; otherwise stock revert. |
 | (f) | **Cave contention** | Same 396 B pad as T-379/T-448 designs (216 B here; 124/176 B alternatives). | Design alternatives, not co-shipped. |
@@ -228,23 +274,57 @@ the gate, the fallbacks, and the stock revert).
 
 **Verdict: DESIGNED-VIABLE** — the C1 draw-reroute is byte-complete,
 emulation-validated (76/76), and gate-bounded, with exactly one open
-residual (R1 layer visibility), closed by the owner's **free screen
-observation** (canonical CNEG/AR photo, review screen, his eyes: icon
-correct + no ghosting) **before any build**. If R1 fails, C1 is dead as drawn
-— not forced. The T-456 gate closes R2 by construction (the RAM test at
-review is decisive: fires = was 5; falls back = was not).
+residual (R1 layer visibility), closed live on the patched draw at the
+combined RAM-test + observation sitting (patch-payload build → validation →
+critic → Tier-3 go → observation), before the mod image build. A
+stock-camera free observation cannot observe ghosting and closes nothing;
+it is not a substitute for the RAM-test observation. If R1 fails, C1 is dead
+as drawn — not forced. The T-456 gate risk-closes R2 by construction (the
+RAM test at review is decisive: fires = was 5; falls back = was not; the
+value itself remains offline-unknown).
 
 **Grades proposed (lead promotes):** C1 mechanics **CONFIRMED** (bytes +
 emulation); visual equivalence for canonical indices **PASS (static)**;
-layer visibility **UNKNOWN (R1)**; PB mode at review **CLOSED BY
-CONSTRUCTION (gated; T-456)**; "this fixes the lever review" **PROVISIONAL**
-until R1 closes and the mandatory RAM test runs.
+layer visibility **UNKNOWN (R1)**; PB-mode risk **risk-CLOSED BY
+CONSTRUCTION (gated; T-456)** — the gate decides the mode byte in hardware at the RAM
+test; the **value remains offline-unknown**; "this fixes the lever review"
+**PROVISIONAL** until R1 closes and the two-photo RAM test (§2.4) runs.
 
-**Single best next step:** the independent validator runs the 73-check suite
-+ the R1 review, then the plan-critic, then the owner observation — the
-build gates after all three, with the flash-readiness review and the Tier-3
-go on the exact patch hash. No live work until then; the camera stays off
-and stock.
+**The canonical build chain (tiers stated; a chain that omits a gate
+licenses a step it does not):**
+
+1. **Patch-payload build** — Tier 1 (lead + validator sign-off); the
+   builder fails closed unless the stock cave bytes are all zero; payload
+   hash pinned.
+2. **RAM-test session** — **Tier 3** (first live use of a new payload class):
+   its own Tier-0 design (trigger-state design: the two-photo protocol of
+   §2.4, incl. the live-config-mismatch photo and in-scope pre-confirmation)
+   → independent validation → plan-critic → **Tier-3 go on the exact
+   payload/driver hashes**, with the standing statutes (`.brn` guard,
+   day-of attestation, owner at the camera, 3600 s kill, new log,
+   fail-closed after). Live success closes R2 by construction (fires = was
+   5) and R1 by observation — one combined sitting.
+3. **Mod image build** — Tier 1: the F117 stock `FPUPDATE.DAT` round-trip
+   proof recorded **first**, the backdoor-verifier sum + first-stage load
+   sum recomputed over the built image, the first-stage bytes and NAND
+   reserved-block header never touched, the built image's diff checked
+   byte-for-byte against the declared 216 B (any other diff = build defect)
+   and the `lr`-sentinel + address/base mutants re-run on the built image.
+4. **Owner signing** (offline step; the inverse the lead records).
+5. **Independent-validator flash-readiness review on the exact signed image
+   hash** (signing changes the container — the patch hash pins the payload,
+   the image hash pins the flash), T-402 framing headline-first.
+6. **Merged sitting-2 plan + Tier-3 go on the exact image hash**, carrying
+   §2.4's protocol and the E3 owner-choice framing (whole-`0x2050` scope
+   accepted or rejected, fresh/stale readings stated).
+
+"Any camera-side change voids the go" (go-pinning rule) applies at (2) and
+(6).
+
+**Single best next step:** the independent validator's delta re-check on the
+final 216 B form (T-456's corrections carried), then the plan-critic, then
+the combined RAM-test + observation sitting as step (2) above. No live work
+until that go; the camera stays off and stock.
 
 ---
 
