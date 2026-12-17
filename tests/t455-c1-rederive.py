@@ -48,12 +48,12 @@ spec = importlib.util.spec_from_file_location(
     "t455emu", os.path.join(REPO, "scripts/patches/t455_c1_emulation.py"))
 E = importlib.util.module_from_spec(spec); spec.loader.exec_module(E)
 words = E.assemble_patch_fixups()
-chk("assembled cave is 49 words (196 B; 200 B with site)", len(words) == 49, f"{len(words)}")
+chk("assembled cave is 53 words (212 B; 216 B with site)", len(words) == 53, f"{len(words)}")
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM
 md = Cs(CS_ARCH_ARM, CS_MODE_ARM)
 text = b"".join(struct.pack("<I", x) for x in words)
 dec = list(md.disasm(text, 0x40E38274))
-chk("capstone decodes all 49 words", len(dec) == 49)
+chk("capstone decodes all 53 words", len(dec) == 53)
 chk("movw base 0xE3050950, movt, movw off 0xE3012008, register ldrh",
     words[1] == 0xE3050950 and words[3] == 0xE3012008 and dec[4].mnemonic == "ldrh" and "r1, [r0, r2]" in dec[4].op_str,
     f"{dec[4].mnemonic} {dec[4].op_str}")
@@ -61,10 +61,10 @@ def _bt_of_word(word, va):
     imm = (word & 0xFFFFFF) << 2
     if imm & 0x2000000: imm -= 0x4000000
     return va + 8 + imm
-chk("BL word 43 targets PB_Draw 0x405621D4 (own recompute)",
-    _bt_of_word(words[43], 0x40E38274 + 43*4) == 0x405621D4, f"{_bt_of_word(words[43], 0x40E38274+43*4):#x}")
-chk("B word 48 targets stock 0x402093CC (own recompute)",
-    _bt_of_word(words[48], 0x40E38274 + 48*4) == 0x402093CC)
+chk("BL word 47 targets PB_Draw 0x405621D4 (own recompute)",
+    _bt_of_word(words[47], 0x40E38274 + 47*4) == 0x405621D4, f"{_bt_of_word(words[47], 0x40E38274+47*4):#x}")
+chk("B word 52 targets stock 0x402093CC (own recompute)",
+    _bt_of_word(words[52], 0x40E38274 + 52*4) == 0x402093CC)
 chk("gate section word: pb>>20==0x413 via lsr #20", any(i.mnemonic == "lsr" and "#0x14" in i.op_str for i in dec))
 chk("marker strb r?, [#0x1a0] into [sp+0x1A0] present",
     any(i.mnemonic == "strb" and "#0x1a0" in i.op_str for i in dec))
@@ -78,7 +78,7 @@ chk("exactly one BL; sp sub/add 0x1A8 balanced; frame 440 B",
     sum(1 for i in dec if i.mnemonic == "bl") == 1 and 16 + 0x1A8 == 440 and 440 < 3840 and 440 % 8 == 0)
 # stock tail on refusals: the final two words pop + b stock
 chk("cave tail is pop {r0..lr} + b 0x402093CC (stock path restored)",
-    dec[47].mnemonic == "pop" and dec[48].mnemonic == "b", f"{dec[47].mnemonic} {dec[48].mnemonic} {dec[48].op_str}")
+    dec[51].mnemonic == "pop" and dec[52].mnemonic == "b", f"{dec[51].mnemonic} {dec[52].mnemonic} {dec[52].op_str}")
 
 print("=== V2 R1 attack: compositor source census ===")
 def refs(tgt):
