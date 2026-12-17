@@ -53,3 +53,22 @@ On the works readout, change "the chain proceeds to step (iii)" to "the lead re-
 
 ---
 *Plan-critic review, 2026-12-16. No live work; the camera is off and stock; the lead applies the edits and posts the verdict's effect on the Linear issues.*
+
+---
+
+## Conversion check (Rev 2 @ `057d34b`) — 2026-12-16
+
+**Verdict: READY — the `OWNER-GO-T457-RAMTEST` request proceeds to the owner.**
+
+I verified the `057d34b` diff (plan-only, 1 file, 8+/7−; no pin or artifact touched — re-hashed all seven pins from the working tree) against E1–E5 **word-for-word**, not the commit message:
+
+| Edit | Diff evidence | Closes? |
+|---|---|---|
+| **E1** | Status line now "Rev 2 … VALIDATED on the final bytes (the delta-close landed @ `9420cb6`, 27/27)" | Yes — no stale "in flight" premise remains. |
+| **E2** | Blob row now the full `981bc750e8b2174b751ad79602655c8ef50ab884bf5d98d7a4c2af9a35da1591` (identical to the driver's `PATCH_SHA` literal); new row pins the wrapper-enforced sidc tool `5cc2c9b5…` (`tools/h12/sidc-payload.py` — re-hashed, matches) | Yes — pin table complete (7/7). |
+| **E3** | Step 2 now the bound sequence: "photo A: a `0x8000`-family sim (e.g., Classic Neg); photo B: a `0x500`-family sim (e.g., Sepia); the live config set to a value C ≠ both — … a third-value live config means a reading matching C cannot be the patched draw's fresh parse" | Yes — families named (in the §1.2 gate set), live-config coincidence explicitly excluded. The "e.g." now illustrates binding families, not non-binding suggestions. |
+| **E4** | Step 4: "band-only (the band drawn, no icon) = the PB index out of range (`0xD..0x28`)" vs "the stock PROVIA icon shown = the mode byte not 5 (the gate's stock fallback…) or the gate not firing — the inconclusive reading"; readouts table split identically | Yes — matches design §1.2/§5. Minor seam: the readout's band-only line now appends "A stock PROVIA icon … merged below" pointing at the still-PRVIA row — redundant in phrasing but unambiguous in consequence (inconclusive, nothing proceeds). Not a blocker. |
+| **E5** | NOT-licensed now carries: "The shared-screen scope decision is DEFERRED: the post-capture reroutes … are intended-fresh behavior, NOT scope acceptance — the whole-`0x2050` vs lever-only scope stays the owner's explicit accept/reject at the sitting-2 Tier-3 go" | Yes — the deferral is stated where the owner reads it, not only inside the works row. |
+| **Best improvement** | Works readout now "the lead re-tasks step (iii) as its own gated task: the image build" (and echoed in NOT-licensed) | Yes — applied in both places. |
+
+Pins untouched by the diff: payload `ac48c1ef…`, blob `981bc750e8b2…da1591`, driver `eb9c7242…`, wrapper `94171d92…`, gates `7d88707d…`, `owner_pub.pem` `14a06c83…`, sidc tool `5cc2c9b5…` — the plan's Rev-2 pins are the validation's final bytes. No new finding; nothing re-checked differently from the checklist above. **READY.**
