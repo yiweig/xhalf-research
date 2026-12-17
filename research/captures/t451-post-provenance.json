@@ -1,0 +1,64 @@
+{
+ "sitting": "post",
+ "rounds": [
+  {
+   "round": "R1",
+   "entries": [
+    [
+     "0x413b5b94",
+     4,
+     "0x41315406"
+    ],
+    [
+     "0x40d7bcf4",
+     4,
+     "0x40d15406"
+    ],
+    [
+     "0x40d65424",
+     4,
+     "0x40d15406"
+    ]
+   ],
+   "status": 1,
+   "sha": "a07b7323c6cac7021e592491bda107eaa2d512fd6fd836d9b2bc91c2f75c4fcb"
+  },
+  {
+   "round": "R2",
+   "entries": [
+    [
+     "0x40e0f514",
+     16,
+     "0x40e15406"
+    ]
+   ],
+   "status": 1,
+   "sha": "4adeeac13cfaecf964df1ff6926e74f13e212d451a78ce20b069f4dac12dba66"
+  },
+  {
+   "round": "R4",
+   "entries": [
+    [
+     "0x413da2d4",
+     96,
+     "0x41315406"
+    ]
+   ],
+   "status": 1,
+   "sha": "5318ee96338a924a68ba053d03249a3c7a55ffc915d16922f23555c6ebda22d8"
+  },
+  {
+   "round": "R5",
+   "entries": [
+    [
+     "0x40e65d88",
+     160,
+     "0x40e15406"
+    ]
+   ],
+   "status": 1,
+   "sha": "83fbdef40846d224e3263f7f48c3d6a4146cb42963012cce8fadfb62ffd8a4e1"
+  }
+ ],
+ "gate0": "INCONCLUSIVE (node round SKIPPED: REFUSED dependent table construction (node): NULL slot word P 0x00000000; no entry built (fail-closed, before any camera traffic))"
+}
