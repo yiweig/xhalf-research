@@ -1,7 +1,7 @@
 ---
 description: Writes and emulation-tests H12 payloads and APP code patches for the X half; produces reviewable artifacts only, never sends or flashes them.
 mode: subagent
-model: opencode/muse-ember-1.0#max
+model: opencode/muse-ember-1.1#max
 permissions:
   # Read-only access to live Linear task/claim context; canonical records are lead-owned.
   # Verify the local MCP server name is "linear"; unrelated Linear actions fail closed.

@@ -1,7 +1,7 @@
 ---
 description: Quarantined read-only review of the legacy X half .txt plus FLASH ON/MOVIE/PLAY startup observations; produces hypotheses, not confirmed firmware claims.
 mode: subagent
-model: opencode/muse-ember-1.0#max
+model: opencode/muse-ember-1.1#max
 permissions:
   # Critical quarantine: both Notion (frozen) and Linear (live) contain prior claims/interpretations; neither may enter this session.
   - action: notion_*

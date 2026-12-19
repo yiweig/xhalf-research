@@ -1,7 +1,7 @@
 ---
 description: Blind, adversarially rechecks high-impact X half claims from primary firmware bytes and independent scripts, before seeing old interpretations.
 mode: subagent
-model: opencode/muse-ember-1.0#max
+model: opencode/muse-ember-1.1#max
 permissions:
   # Critical quarantine: both Notion (frozen) and Linear (live) contain prior claims/interpretations; neither may enter this session.
   - action: notion_*

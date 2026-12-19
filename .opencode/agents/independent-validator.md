@@ -1,7 +1,7 @@
 ---
 description: Independently reproduces firmware and hardware claims, finds false positives, writes objective acceptance tests, and gives the flash-readiness review of built payloads and images.
 mode: subagent
-model: opencode/muse-ember-1.0#max
+model: opencode/muse-ember-1.1#max
 permissions:
   # Read-only access to live Linear task/claim context; canonical records are lead-owned.
   # Verify the local MCP server name is "linear"; unrelated Linear actions fail closed.
