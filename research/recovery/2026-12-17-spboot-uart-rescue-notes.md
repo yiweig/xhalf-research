@@ -98,6 +98,14 @@ j 0x40000200                  # 4. Re-enter APP trampoline -> 0xDA0E == 0xDA0E -
 
 *(Optional fallback if `[0x3F000000]` were ever stale: run `loadfw` first, confirm `r l 0x40000b94 4` prints `00008e05`, then run steps 2–4. `cachef 0x40000b94 4` may also be run between steps 3 and 4 if needed.)*
 
+### Pre-rescue static verification of `j 0x40000200`, watchdog, and UART0 (2026-12-18)
+
+1. **Zero second checksum after `0x40000598`:** Once `0xDA0E == 0xDA0E` passes (`beq 0x400005E8`), the APP executes `0x40000878` (copies `0x200` B NAND header + `0x24` B ROM driver struct), `0x4000DF48` (`memcpy(0x40D5DE24, 0x3F000200, 0x3E00)` — config copy, no checksum), copies the `0x674`-byte bootstrap `[0x40E37C00, 0x40E38274)` to `0x3F000000`, zeroes BSS, prints `bk OK(%d)\n` (`0x40000A4E`), installs the 4 hooks at `0x40000BC0`, waits for UART0 TX empty, calls ROM `0x0788` (full cache disable + L1/L2 clean/invalidate + DSB/ISB), and executes `blx 0x40000000` directly.
+2. **State preservation across failed boot → `SPBoot>` → `j 0x40000200`:** Before jumping to `0x31D8`, `0x40000338` writes only to `[0x40000AD0..0x40000AE0)` (re-initialized cleanly by `0x4000081C` on re-entry) and stack slots; `[0x3F000000..0x3F004000)`, `[0x3F00C514..]`, and `[0x40000000..0x40040000)` remain intact.
+3. **Watchdog confirmed OFF at `SPBoot>`:** BootROM zeroes all 8 watchdog control regs (`0x10000A00..0x10000A70`) at reset (`0x02D0..0x02EC`). Its sole watchdog armer (`0xAF1C -> 0x2CEC`, channel 3 `0x10000A30`) is only called *after* `+0x200` returns (`0x1094`) or on a ROM-level load failure (`0x134C`). Because `0x40000338` jumps directly to `0x31D8` from inside `+0x200`, no BootROM watchdog is armed — giving unlimited calm typing time at `SPBoot>`.
+4. **UART0 init & backup commands:** `0x2D38` sets UART0 divisor (`0x10000914`), enables UART0 (`0x10000910 = 1`), and sets bit 0 of `0x10000901` without explicitly toggling GPIO pull-ups (so `RX` may idle HIGH via default/external pull-up or float low near `0 V`). Backup commands verified in ROM: `loadfw` (`0xBC04`, reloads NAND header + APP and returns to `SPBoot>`), `uartld <0xaddr>` (`0xBCD4`, raw UART0 byte stream until idle timeout), and `usbld` (`0xB0F4`, enables USB PHY / Mask-ISP download).
+5. **Exact UART0 assert text (`T-463` §3.2):** `(%d)ASSERT:load failed\n` passes `r1 = r6 = 1` (table index `r3 = 3`), so UART0 prints `(1)ASSERT:load failed` before `Entering SP-Boot`.
+
 ### Stock restoration after the UI boots
 1. Prepare an SD card (no `.brn` or `firmware*` files) containing genuine stock `firmware/original/2.00/FPUPDATE.DAT` (verify on-card SHA-256 = `3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68`).
 2. Because the flashed C1 APP reports running `CurrVer = 2.00.00`, genuine stock `2.00.06` (`6 > 0`) passes the version gate directly — **no key-swap needed**.
