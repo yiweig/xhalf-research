@@ -83,3 +83,40 @@ owner's map). Everything else is byte-verified by two independent layers.
 THE HOLD: no live work until the gear arrives AND the owner reviews this package AND gives the
 rescue go. The camera stays closed. No `.brn`, no H13/card paths, nothing near the forbidden boot
 routes. The no-opening rule reverses only on the owner's word for this rescue.
+
+---
+
+## Addendum (2026-12-20): the T-467 console-gating verdict — UNGATED IN SOFTWARE, BOTH CONSOLES
+
+The owner's question (is the console accessible-but-GATED?) answered from the bytes (@ `e3bc26f`,
+`research/recovery/T-467-console-gating-evidence.md`, 357/357):
+
+- **The assert-path `SPBoot>` console: UNGATED. The print-only RX trap is NOT SUPPORTED by the
+  bytes** — the register semantics refute it structurally: `0x2D38` writes one enable pair
+  (`0x10000914=468`, `0x10000910=1`, `0x10000901|=1`) with NO separate RX/TX enable — the same pair
+  serves both directions (the UPD's and APP's own UART code write the same pair and read status
+  bit 1 on `0x1000091C`). **The banner printing proves the receiver is enabled.** The call graph
+  confirms it: every media-loader path reaching the APP verifier runs `0x2D38` via `0xD9C`'s
+  dispatch tree; the UPD startup separately calls `uartInit(0,115200,0,0)` before the boot
+  decision. No flag/strap/GPIO/NAND/RTC read between the assert tail and the first getc.
+- **All 32 commands swept: no password/login/auth/secret/unlock strings anywhere in PA-0**; the
+  dispatcher calls handlers directly; `etfdump`'s `0xC5ACCE55` is the CoreSight hardware unlock
+  constant (not an operator gate); **no debug/console-enable strap exists** (the strap census: 55
+  loads, all media/controller, none in the prompt path).
+- **The APP-side console: FOUND and UNGATED** — a `"Cmd"` thread over UART0 (the line reader at
+  `0x401EF994`), created on BOTH boot-mode branches (`cmdTaskInit` and `appInit`), no auth gate; a
+  separate `"DEAD>"` fault console exists too. **A lasting asset: after the stock UI boots, `help`
+  + Enter should print the APP's own command list over UART0.**
+
+**The bench-read guidance (reading the capture live, per the bytes):**
+- Banner + prompt + the first typed `r l 0x40000b94 4` returning `..dump[40000b94]sz0x4` +
+  `00008e05` -> the console fully live; proceed with the four commands.
+- Banner + prompt but NO echo/response to the typed command -> **the bytes say it is NOT a
+  software gate**; redirect to the RX pad voltage/continuity and the Bus Pirate TX->camera RX path
+  (the 1 kOhm) — the hardware side.
+- A command replying not-found/help -> check the syntax and case (lowercase `l`; the `0x` prefix)
+  rather than assuming auth.
+- After the stock UI boots: `help` + Enter -> the APP command list (the ungated APP console).
+
+**The only remaining gate candidate is HARDWARE (the RX pad's electrical condition)** — exactly
+what the bench's measure-first + listen-only sequence resolves. THE HOLD STANDS.
