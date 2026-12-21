@@ -195,3 +195,17 @@ For the record only — **no build, no action, no recovery attempt**:
 5. **Labels/stop conditions:** V1/V2/V3/V4 **PASS**; V5 **NOTE only**; no hash mismatch (`BLOCKED` not triggered); no numeric contradiction with the owner; no live action; HOLD respected.
 
 **Script:** `scripts/disassembly/t463_bootverifier_verification.py` (`195 PASS, 0 FAIL`; hash-gated, read-only).
+
+---
+
+## LEAD ADDENDUM (2026-12-21): the V5 future-build rule WIDENED (the owner's audit + T-468 @ `e1e7249`)
+
+The V5 note above understated the required recomputation: a future correct build must recompute and
+update **ALL SIX expected-sum words `[0x40000B94..0x40000BA8]`** — the entry word AND the five
+`thrMboot` stage words (stages 11/23/28/29/32) — plus the final whole-APP checksum2 written at the
+NAND header `+0x44`, over the full decoded ranges (including the stage-11 hole and the range tails
+beyond the pinned slice). Updating only `[0x40000B94]` (the `0x1FC`-class correction) leaves
+`thrMboot` failing at stage 28 on any APP-bytes change in stage 28/29's ranges — as the signed C1
+demonstrated live. The X126 lesson extends: harnesses must be validated against the FULL decoded
+semantics — and the full decoded semantics includes the post-handoff stages this record initially
+mapped as "the" verifier.

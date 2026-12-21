@@ -432,3 +432,15 @@ the writer identification leaves the single-build hypothesis behind at no hardwa
   Both untracked; no commit; no Linear/Notion write; no device interaction; no extraction.
 * **Single best next experiment:** the staged-payload read `[0x3F000200,0x3F000900)` (§9), with the
   payload-precheck caveat (T-284 §9) stated before it is attempted.
+
+---
+
+## LEAD ADDENDUM (2026-12-21): the `+0x44` / ADC match is NOT a coincidence (the owner's audit + T-468 @ `e1e7249`)
+
+The `+0x44` header word's match with the updater's ADC-class checksum accumulation is explained:
+**`0x4002A174` — the `thrMboot` `+0xC` hook — is the reader that compares them.** The final
+whole-APP check reads `[0x40000C80+0x44]` (the copied header word, `checksum2`, written by the
+FW1 updater's op-3 during install) and compares it against the hook's accumulated sum. The
+signed C1's install wrote `0x8B36` at `+0x44`, so its final check passes — the byte-level reason
+the 3-word rescue needs no fourth patch. (The T-468 validation `e1e7249` verifies the reader, the
+op-3 write, and the comparison end to end.)
