@@ -1,8 +1,8 @@
 # Fujifilm X half (`X-HF1`) — Live UART Rescue Execution, `.bss` Cave Discovery & Post-Rescue Status
 
 **Date:** 2026-12-30  
-**Outcome:** **UNBRICKED & RESTORED TO GENUINE STOCK `2.00`** (`3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68`). Camera now boots genuine stock `2.00` independently with zero probes attached.  
-**Open post-rescue issue:** **`LENS ERROR`** (`FocusReset2DefProc` → `F_Rst_GoDef NG Err:1` / `W2 OK err Code:20`) persists on stock `2.00` after moving away from bench magnets — next investigation item before final reassembly.  
+**Outcome:** **100% RECOVERED — UNBRICKED, RESTORED TO GENUINE STOCK `2.00` (`3c1c6629…`), AND FULLY FUNCTIONAL** (autofocus, shutter, LCD, SD capture verified with `DSCF0022.JPG`, `5,343,741 B`, Dec 30 14:13).  
+**Status:** Recovery **CLOSED** (post-rescue `LENS ERROR` diagnosed & resolved; ready for Phase 7 reassembly).  
 **Transcripts (sanitized copies committed; Desktop originals untouched):**
 - Boot 1 (3-word patch → `.bss`-zeroed C1 cave `UNDEF` crash): `research/captures/2026-12-30-uart-boot1-3word-bss-crash.log`
 - Boot 2 (3-word patch + 6-word post-`.bss` C1 bypass → clean boot to stock UI; device serials, MACs, BLE keys redacted): `research/captures/2026-12-30-uart-boot2-6word-bypass-rescue.log`
@@ -139,13 +139,14 @@ Observed in the sanitized live boot log (recorded here rather than editing `hard
 
 ---
 
-## 6. Open Post-Rescue Issue — `LENS ERROR` (`F_Rst_GoDef NG Err:1`)
+## 6. Post-Rescue `LENS ERROR` (`F_Rst_GoDef NG Err:1`) — DIAGNOSED & RESOLVED
 
-- **Symptom:** After flashing genuine stock `2.00` and rebooting normally (and after 2 hours away from bench magnets), no focus motor buzz is heard on startup and attempting to take a photo displays **`LENS ERROR`**.
-- **Diagnostic clues already captured in Boot 2 log:**
-  - `MotorIC_INIT S` → `MotorIC_INIT E` (succeeded)
-  - `Zoom Go WIDE OK` (succeeded)
-  - `shutter on S` / `ShutterON_S CurStatus:8` → `shutter on E` (succeeded)
-  - `iris on S` → `iris on E` (succeeded)
-  - **`FocusReset2DefProc` → `motor_set_focus_keep_week` / `motor_set_focus_keep` → `F_Rst_GoDef NG Err:1` → `motor_set_focus_hold` / `motor_set_focus_down` → `W2 OK err Code:20` → `View_GetCurViewState :0x80` (`MSG_UI_WARNING_OSD_UPDATE [0x80]`)** (focus home-sensor / focus-reset failure!).
-- **Next step:** Inspect the exposed main board's top/side flex connectors and focus-motor/PI-sensor flex seating (battery OUT) — and if needed, capture a fresh stock `2.00` UART0 boot log on `C2/C3-P3` to compare `FocusReset2DefProc` behavior.
+- **Symptom:** After flashing genuine stock `2.00` and rebooting normally (including 2 hours away from bench magnets), no focus motor buzz was heard on startup and attempting to shoot displayed **`LENS ERROR`**.
+- **Firmware root-cause trace (byte-verified against stock `2.00` APP `80350bd2…`):**
+  - `FocusReset2DefProc` (`0x40045E30`) enables the focus home photo-interrupter (`0x40044F3C`), reads its GPIO (`[0x1000904E]` bit 4 via `0x40044FC0`), and calls `0x40045688` to step the focus stepping motor (`575` or `1144` steps) waiting for the home edge (event bit `0x10`).
+  - When all steps completed without a photo-interrupter edge (event bit `0x20`), `0x40045688` returned `1` → `0x40045ED8` printed **`F_Rst_GoDef NG Err:1`** → `0x40045EF0..0x40045EFC` stored **`0x14` (`20`)** at `[0x40D65170 + 0xA]` and sent `0xF0000096` (`MSG_LENS_ERROR`) → `0x401F2150` printed **`W2 OK err Code:20`** → `View_GetCurViewState :0x80` (`LENS ERROR`).
+- **Physical root cause & fix:**
+  - Directly on the underside (Side A) of the main PCB beneath the three top ZIF ribbon connectors (FCC `p2-p05-f0.png` `(5.0, 0.8)`, adjacent to the `PT5111` motor driver IC) sits the snap-in board-to-board connector for the lens stepper motor + photo-interrupter flex (`p3-p04-f0.png`).
+  - That underside snap-in connector had worked slightly loose while the three top ZIF ribbons were unplugged/replugged during disassembly.
+  - Pressing the underside connector firmly back into place restored the focus stepper motor immediately.
+- **Verification:** Camera booted genuine stock `2.00` with normal focus-motor startup, autofocused cleanly, captured **`DSCF0022.JPG` (`5,343,741 B`, Dec 30 14:13)** onto the SD card, and previewed it cleanly on the rear LCD. **Recovery 100% complete.**

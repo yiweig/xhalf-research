@@ -1,7 +1,7 @@
 # Fujifilm X half (`X-HF1`) — Step-by-Step Disassembly & UART Exploration Plan
 
-**Date:** 2026-12-23 (updated 2026-12-30 — **RESCUE COMPLETE**: camera unbricked & restored to genuine stock `2.00`)  
-**Status:** Phases 0–6 **COMPLETE** (camera now boots stock `2.00` independently; see `research/recovery/2026-12-30-uart-rescue-execution-and-findings.md`). Open follow-up before final Phase 7 reassembly: debug post-rescue `LENS ERROR` (`F_Rst_GoDef NG Err:1`).  
+**Date:** 2026-12-23 (updated 2026-12-30 — **RECOVERY COMPLETE & CLOSED**: camera unbricked, restored to genuine stock `2.00`, lens verified working)  
+**Status:** Phases 0–6 **COMPLETE** & post-rescue `LENS ERROR` **RESOLVED** (see `research/recovery/2026-12-30-uart-rescue-execution-and-findings.md`); ready for Phase 7 reassembly.  
 **Scope:** Hands-on bench procedure from dry-run gear warm-up (Phase 0) through minimal disassembly (Phase 1), electrical pad identification (Phases 2–3), listen-only UART `TX` capture (Phase 4), safe `RX` identification and read-only `SPBoot>` proof (Phase 5), and — only on explicit go — the verified 3-word volatile rescue & same-session stock revert (Phases 6–7).
 
 **Canonical references (all byte-verified & independently reconciled):**
@@ -382,7 +382,7 @@ Full technical write-up in `research/recovery/2026-12-30-uart-rescue-execution-a
 3. **Phase 3–5 COMPLETE:** Confirmed `C2/C3` is a `~3.05 V` 4-pin UART0 header (`P1=GND`, `P2=RX 3.041 V`, `P3=TX 3.055 V`, `P4=3.055 V rail`). Live `SPBoot>` banner matched byte-for-byte (`cksum: da0e != 8e05` / `(1)ASSERT:load failed`), ungated, no watchdog reset, and all 4 pre-patch reads matched (`00008e05`, `0000d350`, `00009677`, `8b36`).
 4. **Boot 1 discovery:** 3-word patch booted past `stg29 OK` and `View Creat End`, then hit `CORE#0 DEAD (UNDEF)` at `0x40E38584` because `0x40000684..0x400006C0` zeroes `.bss` `[0x40E37C00, 0x40E68880)` — wiping the C1 cave at `0x40E38274` (inside `crt_thr`'s stack `[0x40E381CC, 0x40E385CB]`).
 5. **Boot 2 & Stock Revert (SUCCESS):** Added 6-word post-`.bss` volatile RAM bypass at `0x400006C4..0x400006D8` (`cachef 0x400006c4 0x18`) writing `b #0x402093cc` (`0xEACF4454`) to `0x40E38274`. Camera booted cleanly past `stg32 OK` into live Fujifilm UI; probes lifted; genuine stock `FPUPDATE.DAT` (`3c1c6629…`, zero `.brn`) flashed via `2.00 -> 2.00` menu update; camera now boots genuine stock `2.00` independently!
-6. **Open before Phase 7 reassembly:** Investigate `LENS ERROR` (`FocusReset2DefProc` → `F_Rst_GoDef NG Err:1` / `W2 OK err Code:20`), which persists on stock `2.00` away from bench magnets.
+6. **Post-rescue `LENS ERROR` RESOLVED:** Disassembly of `FocusReset2DefProc` (`0x40045E30`) traced `F_Rst_GoDef NG Err:1` / `W2 OK err Code:20` to the focus stepper motor + home photo-interrupter (`[0x1000904E]` bit 4). Re-seating the slightly loose underside snap-in lens-motor B2B connector (Side A `p2-p05-f0.png` `(5.0, 0.8)`, beneath the 3 top ZIF connectors) immediately cleared the error; test photo `DSCF0022.JPG` (`5.34 MB`) captured and previewed cleanly on genuine stock `2.00`. Ready for Phase 7 reassembly.
 
 ### Bench Pad Measurement Table (Populated Through Phase 5 — CONFIRMED)
 
