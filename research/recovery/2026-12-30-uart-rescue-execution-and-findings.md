@@ -3,7 +3,9 @@
 **Date:** 2026-12-30  
 **Outcome:** **UNBRICKED & RESTORED TO GENUINE STOCK `2.00`** (`3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68`). Camera now boots genuine stock `2.00` independently with zero probes attached.  
 **Open post-rescue issue:** **`LENS ERROR`** (`FocusReset2DefProc` → `F_Rst_GoDef NG Err:1` / `W2 OK err Code:20`) persists on stock `2.00` after moving away from bench magnets — next investigation item before final reassembly.  
-**Privacy note:** Raw UART transcripts (`~/Desktop/boot.log`, `~/Desktop/boot_2.log`) stay out of git because they contain device-specific BT/Wi-Fi MAC addresses, BLE keys, and serial numbers; only sanitized technical excerpts are recorded here.
+**Transcripts (sanitized copies committed; Desktop originals untouched):**
+- Boot 1 (3-word patch → `.bss`-zeroed C1 cave `UNDEF` crash): `research/captures/2026-12-30-uart-boot1-3word-bss-crash.log`
+- Boot 2 (3-word patch + 6-word post-`.bss` C1 bypass → clean boot to stock UI; device serials, MACs, BLE keys redacted): `research/captures/2026-12-30-uart-boot2-6word-bypass-rescue.log`
 
 ---
 

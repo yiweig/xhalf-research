@@ -1,0 +1,1108 @@
+# Sanitized Boot 2 UART rescue transcript (2026-12-30, 6-word post-.bss C1 bypass + 3-word stage patch)
+# Copied from ~/Desktop/boot_2.log starting at Boot 2 (duplicated Boot 1 lines omitted; device serials, MACs, BLE keys redacted).
+
+UART> i
+
+This device complies with part 15 of the FCC Rules. Operation is subject to the following two conditions:
+(1) this device may not cause harmful interference, and
+(2) this device must accept any interference received, including interference that may cause undesired operation.
+
+Bus Pirate 6
+https://BusPirate.com/
+Firmware main branch @ 2deb6a4 (Dec 16 2026 05:39:35)
+RP2350B with 512KB RAM, 128Mbit FLASH
+S/N: [REDACTED]
+Storage: 0.10GB Micron MT29F1G01ABAFD (FAT16 File System)
+Terminal: 154x84
+
+Configuration file: Not Detected
+Active binmode: SUMP logic analyzer
+Available modes: HiZ 1WIRE UART HDUART I2C SPI 2WIRE 3WIRE DIO LED INFRARED JTAG PS2 USB I2S UNIPROG
+Active mode: UART
+ UART speed: 115200 baud
+ Data bits: 8
+ Parity: None
+ Stop bits: 1
+ Hardware flow control: None
+ Signal inversion: Non-inverted (Standard)
+
+Display format: Auto
+Data format: 8 bits, MSB bitorder
+Pull-up resistors: OFF
+Power supply: ON (3.0V/2.99V)
+Current limit: OK (0.8mA/10.0mA)
+Frequency generators: OFF
+
+UART> bridge
+
+UART bridge. Press Bus Pirate button or send a serial BREAK to exit.
+3VNAND0
+cksum: da0e != 8e05
+can't recovery
+(1)ASSERT:load failed
+Entering SP-Boot
+
+SPBoot>r l 0x40000b94 4
+..dump[40000b94]sz0x4
+40000b90          00008e05                   |     ....
+
+SPBoot>    r l 0x40000ba0 4
+..dump[40000ba0]sz0x4
+40000ba0 0000d350                            | P...
+
+SPBoot>    r l 0x40000ba4 4
+..dump[40000ba4]sz0x4
+40000ba0          00009677                   |     w...
+
+SPBoot>    r h 0x3f000044 2
+..dump[3f000044]sz0x2
+3f000040           8b36                          |     6.
+
+SPBoot>    r l 0x400006c4 4
+..dump[400006c4]sz0x4
+400006c0          ea000016                   |     ....
+
+SPBoot>    w l 0x40000b94 0x0000da0e
+
+SPBoot>    w l 0x40000ba0 0x0000d2e6
+
+SPBoot>    w l 0x40000ba4 0x0000966b
+
+SPBoot>    w l 0x400006c4 0xe3082274
+
+SPBoot>    w l 0x400006c8 0xe34420e3
+
+SPBoot>    w l 0x400006cc 0xe3043454
+
+SPBoot>    w l 0x400006d0 0xe34e3acf
+
+SPBoot>    w l 0x400006d4 0xe5823000
+
+SPBoot>    w l 0x400006d8 0xea000011
+
+SPBoot>    r l 0x40000b94 4
+..dump[40000b94]sz0x4
+40000b90          0000da0e                   |     ....
+
+SPBoot>    r l 0x40000ba0 4
+..dump[40000ba0]sz0x4
+40000ba0 0000d2e6                            | ....
+
+SPBoot>    r l 0x40000ba4 4
+..dump[40000ba4]sz0x4
+40000ba0          0000966b                   |     k...
+
+SPBoot>    r l 0x400006c4 24
+..dump[400006c4]sz0x18
+400006c0          e3082274-e34420e3 e3043454 |     t"... D.T4..
+400006d0 e34e3acf e5823000-ea000011          | .:N..0......
+
+SPBoot>    cachef 0x400006c4 0x18
+sync cache 400006c4, 24
+flush done
+
+SPBoot>    j 0x40000200
+bk OK(157343260)
+mount ram
+LCDReInitOn
+dispDsiRetry
+-- int_ret1=0, int_ret2=0, int_ret3=0
+!!!!!!!!!! CHECK a[2]0x98!!!!!!!!!!!0
+dispDsiRetry
+!!!!!!!!!! CHECK a[2]0x98!!!!!!!!!!!0
+dispDsiRetry
+!!!!!!!!!! CHECK a[2]0x98!!!!!!!!!!!0
+dispDsiRetry
+!!!!!!!!!! CHECK a[2]0x9C!!!!!!!!!!!0
+retryCount 3, time 31 ms
+
+-- psViewSet->nExpBias =9,exp#0 fif load A:\RO_RES\EXPOSURE.BIN
+ 0
+*** Switch to View E: 157894 ms
+stg29 OK(157920605)
+*** SP5K_MSG_HOST_TASK_INIT: 157921 ms
+gsLensState.nLensErr:0
+C_CfgTouch33=0
+View_Tup_Cfg_PreviewBtn 8005
+[View_Tup_Cfg_PreviewBtn] Config KC36D10 preview action !!
+TUP Enable 1
+<VC> View Creat End 158008
+
+***Timing Entry Dump***
+[Device Info]
+ModelName = X-HF1
+Version = 2.0006
+TimingGroup = Boot
+[TotalEntry]
+TotalEntry = 220
+[1]
+nEntryIdx = 1
+nStartTime = 157524
+nFinishTime = 157583
+strLabel = PreBootProc_1(59)
+[2]
+nEntryIdx = 2
+nStartTime = 157524
+nFinishTime = 157697
+strLabel = Load 2nd Section(173)
+[3]
+nEntryIdx = 3
+nStartTime = 157697
+nFinishTime = 157942
+strLabel = PreBootProc_2(245)
+[4]
+nEntryIdx = 4
+nStartTime = 157697
+nFinishTime = 157942
+strLabel = Load 3rd Section(245)
+[5]
+nEntryIdx = 5
+nStartTime = 157942
+nFinishTime = 0
+strLabel = PreBootProc_3(-157942)
+[8]
+nEntryIdx = 8
+nStartTime = 157733
+nFinishTime = 157928
+strLabel = TvLcd H/W Init.(195)
+[13]
+nEntryIdx = 13
+nStartTime = 157925
+nFinishTime = 157990
+strLabel = UI Init(65)
+[14]
+nEntryIdx = 14
+nStartTime = 157986
+nFinishTime = 157986
+strLabel = Show PreView
+[16]
+nEntryIdx = 16
+nStartTime = 157990
+nFinishTime = 157991
+strLabel = Proc.PowerOnEvent(1)
+[17]
+nEntryIdx = 17
+nStartTime = 157991
+nFinishTime = 158008
+strLabel = StartEnterStartMain(17)
+[19]
+nEntryIdx = 19
+nStartTime = 158008
+nFinishTime = 0
+strLabel = ViewDrawOsdThr(-158008)
+[21]
+nEntryIdx = 21
+nStartTime = 158008
+nFinishTime = 0
+strLabel = Mount(-158008)
+[23]
+nEntryIdx = 23
+nStartTime = 158008
+nFinishTime = 158008
+strLabel = Boot Lens Stop
+Boot Load first section 0 ms
+BOOT PreView = 157986
+***********************
+
+KC36D10, HCE: v2.0006 HW VER:0
+Base FW Ver: BR-07.01.03/BR26-37015
+============DrawPreviewInfoEx 1, 1  0 0
+[FilmSimuFilter] eFilter:0, ScrYOfs:2052, CI=5, TI=10
+##  View_PreviewInfoFilmSimulationFilter, Select(0) Par(14) ##
+HW_KC36D10_B0 @ 18:56:01, Aug 20 2026, Batt(0x3754)
+BarCode: BoxSeries:[REDACTED]
+== MSG_CHECK_CUR_VIDEO_KEY_STATE ==
+== MSG_CHECK_CUR_CARD_PLUG_STATE ==
+== MSG_UI_CHECK_EYESENSOR_STATUS S==
+SHOW_IMAGE_OSD
+F_Rst_GoDef NG Err:1
+Prof Log(6): from 157350817:us(rel)
+0:#S#devInitPrimary#N#
+5:#S#stg_wait#N#1
+7:#E#stg_wait#N#1
+8:#S#stg_wait#N#2
+9:#E#stg_wait#N#2
+11:#S#stg_wait#N#3
+12:#E#stg_wait#N#3
+13:#S#stg_wait#N#4
+15:#E#stg_wait#N#4
+16:#S#stg_wait#N#5
+17:#E#stg_wait#N#5
+19:#S#stg_wait#N#6
+20:#E#stg_wait#N#6
+21:#S#stg_wait#N#7
+23:#E#stg_wait#N#7
+24:#S#stg_wait#N#8
+25:#E#stg_wait#N#8
+27:#S#stg_wait#N#9
+28:#E#stg_wait#N#9
+29:#S#stg_wait#N#10
+1538:#S#FastLensInit#N#
+1559:#S#Motor_Control_Init#N#
+1564:#S#Motor_Control_Init_By_Thread#N#
+1571:MotorIC_INIT S
+1589:#E#Motor_Control_Init#N#
+1591:#E#FastLensInit#N#
+1595:FastBootProcessLens
+1597:FastBoot S
+1598:FastBoot1 S
+72739:#E#stg_wait#N#10
+72740:#S#stg_wait#N#11
+72742:#E#stg_wait#N#11
+72743:#S#stg_wait#N#12
+72750:#S#__devDispEnum#N#
+72788:#S#__devDiskEnumBoot#N#
+110099:MotorIC_INIT E
+110118:#E#Motor_Control_Init_By_Thread#N#
+115248:Zoom Go WIDE OK
+115249:FastBoot1 E
+115250:FastBoot 2S
+115253:shutter on S
+115255:ShutterON_S CurStatus:8
+115268:FocusReset2DefProc
+130689:motor_set_focus_keep_week
+131178:motor_set_focus_keep
+141830:MLmiSet On
+147126:motor_set_focus_keep
+168079:#E#stg_wait#N#12
+168081:#S#stg_wait#N#13
+168083:#E#stg_wait#N#13
+168085:#S#stg_wait#N#14
+168086:#E#stg_wait#N#14
+168087:#S#stg_wait#N#15
+168089:#E#stg_wait#N#15
+168092:#S#stg_wait#N#16
+168094:#E#stg_wait#N#16
+168095:#S#stg_wait#N#17
+168097:#E#stg_wait#N#17
+168098:#S#stg_wait#N#18
+168099:#E#stg_wait#N#18
+168101:#S#stg_wait#N#19
+168102:#E#stg_wait#N#19
+168103:#S#stg_wait#N#20
+168105:#E#stg_wait#N#20
+168106:#S#stg_wait#N#21
+168108:#E#stg_wait#N#21
+168109:#S#stg_wait#N#22
+168110:#E#stg_wait#N#22
+168112:#S#stg_wait#N#23
+168113:#E#stg_wait#N#23
+168114:#S#stg_wait#N#24
+172286:shutter on E
+173567:#S#devDiskEnumMedia#N#
+173636:#E#devDiskEnumMedia#N#
+173638:#E#__devDiskEnumBoot#N#
+173641:#P#stg_done#N#11
+173656:#S#App_PreBootProc#N#sec1
+173664:PreBoot 1
+173673:pwrSrc = 0x8001
+173682:BootKey = 0x4
+173685:bFBtHdmiIn:0
+173697:#S#devFrontEnum#N#
+173706:#E#devFrontEnum#N#
+173707:hostInitCb
+173717:#S#appHostWaitStart#N#
+173720:#E#devInitPrimary#N#
+174297:Wait IsDevDiskEnumDone S
+174298:Wait IsDevDiskEnumDone E
+174302:***fast boot DataLoad S A:\RO_RES\COLDDATA.BIN
+189063:#S#devInitSecondary#N#
+189065:#S#devAudioEnum#N#
+219188:iris on S
+232019:#E#devAudioEnum#N#
+232021:devKeyBtnEnum s
+232022:devKeyBtnEnum e
+232062:******fast boot DataLoad E A:\RO_RES\COLDDATA.BIN
+232064:ColdDataReady
+232068:***uiDataLoad S B:\USER_RES\UIBOOT00.BIN
+232175:devUsbEnum s
+232176:devUsbEnum e
+232178:#E#devInitSecondary#N#
+232581:#S#rsvBufInit#N#
+232588:#E#rsvBufInit#N#
+232732:***uiDataFifInit
+232741:***uiDataLoad E B:\USER_RES\UIBOOT00.BIN
+232745:#E#App_PreBootProc#N#sec1
+233269:#P#stg_done#N#23
+268650:iris on E
+343489:#E#stg_wait#N#24
+343491:#S#stg_wait#N#25
+343492:#E#stg_wait#N#25
+343494:#S#stg_wait#N#26
+343495:#E#stg_wait#N#26
+343496:#S#stg_wait#N#27
+343498:#E#stg_wait#N#27
+343499:#S#stg_wait#N#28
+343501:#E#stg_wait#N#28
+343502:#S#stg_wait#N#29
+343518:#S#appInit#N#
+343521:#S#GoGoOsd_Thr#N#_bUseThread=1
+343528:#E#GoGoOsd_Thr#N#
+344923:MULTI_BOOT_STAGE_CMD:E
+346558:#S#__gogoOsd#N#
+346561:SAVE_LoadOpenPara S
+346564:***uiDataLoad S B:\USER_RES\UIOPEN.BIN
+346582:***uiDataLoad E B:\USER_RES\UIOPEN.BIN
+346585:SAVE_LoadOpenPara E
+346589:***uiDataLoad S B:\USER_RES\UIGENERA.BIN
+346594:***uiDataLoad E B:\USER_RES\UIGENERA.BIN
+346597:#P#__gogoOsd#N#L=242
+346614:[__gogoOsd:255]guiEffectSwipeScrCurrItem = 5
+346617:#S#ViewMenuOsdSubFilmMenuCfg2#N#
+347115:#S#App_PreBootProc#N#sec2
+347128:Wait IsDevDispEnumDone S
+347175:#P#appInit#N#
+347177:#E#appInit#N#
+349268:#E#appHostWaitStart#N#
+349270:#S#App_Main#N#
+349271:App_Main
+349302:#S#VQIQ_InitImageQuality_Thr#N#_bUseThread=1
+349309:#E#VQIQ_InitImageQuality_Thr#N#
+349359:APP_AaaInit S
+350193:===============AE_SetAssignVideoExposureTime[-1]==============T:157701 0
+350220:addr.sh 4002199c 40059210 4023d7a4 40242c7c 40200c78 400de464 400dee28 400dfdb0 4004a084
+350226:===============AE_UpdateBvEntryLimit==============T:157701 0
+350229:Set PrvTv Limit Min:117 Max:272
+350231:Set PrvSv Limit Min:0 Max:0
+350233:Set PrvAv Limit Min:0 Max:0
+350236:Set PrvBv Limit Min:-11 Max:144
+350240:===============AE_SetAssignVideoIris[-1]==============T:157701 0
+350266:addr.sh 4002199c 40059210 4023d82c 40242c84 40200c78 400de464 400dee28 400dfdb0 4004a084
+350274:===============AE_UpdateBvEntryLimit==============T:157701 0
+350277:Set PrvTv Limit Min:117 Max:272
+350279:Set PrvSv Limit Min:0 Max:0
+350281:Set PrvAv Limit Min:0 Max:64
+350283:Set PrvBv Limit Min:-11 Max:208
+350287:===============AE_UpdateBvEntryLimit==============T:157701 0
+350290:Set PrvTv Limit Min:117 Max:272
+350292:Set PrvSv Limit Min:16 Max:128
+350294:Set PrvAv Limit Min:0 Max:64
+350296:Set PrvBv Limit Min:5 Max:336
+351007:AE_FastConverge3A S
+351009:APP_AaaInit E
+351013:#S#SilegoSensor_Init#N#App_Main_1277
+351015:#S#SilgoInit_Thr#N#_bUseThread=1
+351019:#E#SilgoInit_Thr#N#
+351022:#E#SilegoSensor_Init#N#App_Main_1279
+351025:#S#AppMainStartPv_Thr#N#_bUseThread=1
+351029:#E#AppMainStartPv_Thr#N#
+351043:KC36D10, HCE: v2.06 HW VER:0
+351066:#S#__AppMainStartPv#N#
+351070:#S#IsVQIQ_InitImageQualitydone#N#__AppMainStartPv_1023
+351271:HW_KC36D10_B0 @ 18:56:01, Aug 20 2026, Batt(0x3778)
+351482:**ReCheckBatteryLevel:0x3758
+351485:**gsUI.nBattState:1
+351486:[App_Main] MULTI_BOOT_STAGE_APP_DELAY:S
+359200:#S#__VQIQ_InitImageQuality#N#
+359207:Load IQBootResource S
+359227:Load IQBootResource E
+359228:sp5kIqModeSet S
+359242:sp5kIqModeSet E
+359539:#S#__SilgoInit#N#
+360349:#E#ViewMenuOsdSubFilmMenuCfg2#N#
+360352:#E#__gogoOsd#N#
+368261:sp5kIqModeSetDone S
+368278:sp5kIqModeSetDone E
+368411:#E#__VQIQ_InitImageQuality#N#
+369042:#E#IsVQIQ_InitImageQualitydone#N#__AppMainStartPv_1025
+369063:DPPreview_FixDefPix S
+369068:DPPreview_FixDefPix S
+369105:DPPreview_FixDefPix E
+369108:Config PV S
+369126:View_RegisterPreviewCB
+369131:bSetPVCB:1
+369201:bSetDispCB:1
+369210:~~~~~~~~~~~LCD cbs.interva = 1 60FPS~~~~~~~~~~
+369214:Config PV E
+369215:PwrtoView S
+369252: View_SetCdspTargetFps fps_mhz=60000000, pvcdspDoTargetFps: 0
+369254: View_SetCdspTargetFps(0)
+369265:DPPreview_FixDefPix S
+369269:DPPreview_FixDefPix S
+369290:DPPreview_FixDefPix E
+369293:sp5kModeSet(SP5K_MODE_STILL_PREVIEW) S
+382550:#E#__devDispEnum#N#
+383061:Wait IsDevDispEnumDone E
+394794:#P#SilegoSensor_InterruptThread#N#_772
+394805:#E#__SilgoInit#N#
+430368:#P#SilegoSensor_InterruptThread#N#_784
+460370:#P#SilegoSensor_InterruptThread#N#_784
+490367:#P#SilegoSensor_InterruptThread#N#_784
+521948:#P#SilegoSensor_InterruptThread#N#_784
+528216:#P#SilegoSensor_InterruptThread#N#_820_nExpBias=9
+543196:sp5kModeSet(SP5K_MODE_STILL_PREVIEW) E
+545503:PwrtoView E
+545507:#S#Wait bBootComplete#N#__AppMainStartPv_1117
+565970:HceFbViewUrgentYUVManipulation NULL
+566000:HceViewSecUrgentYUVManipulationCb NULL
+566028:[HceViewPIPDoNormalCB] wait PV ready id=62 , 0 , 0, 0
+566030:#E#HceViewPIPDoNormalCB#N#
+570967:#E#stg_wait#N#29
+570968:#S#stg_wait#N#30
+570972:[App_Main] MULTI_BOOT_STAGE_APP_DELAY:E
+570975:#E#App_Main#N#
+570983:#S#BootHostMsg#N#0x10_0
+570986:TASK_INIT
+570992:#S#appInitDelay#N#
+570999:#S#HceLastStaeInit#N#
+574777:#S#App_InitPreviewOsd_Thr#N#_bUseThread=1
+574788:#E#App_InitPreviewOsd_Thr#N#
+574790:--IS_FILM_CAMERA_MODE = 0
+574794:#S#App_PowerOnShowImageOSD_Thr#N#_bUseThread=1
+574800:#S#_PowerOnShowImageOSD_Thr#N#
+574804:#E#App_PowerOnShowImageOSD_Thr#N#
+577576:#S#__App_InitPreviewOsdThr#N#
+577579:#P#__App_InitPreviewOsdThr#N#init_291
+577776:Init TV LCD_E
+577781:SAVE_LoadOpenPara S
+577784:***uiDataLoad S B:\USER_RES\UIOPEN.BIN
+577801:***uiDataLoad E B:\USER_RES\UIOPEN.BIN
+577804:SAVE_LoadOpenPara E
+577807:***uiDataLoad S B:\USER_RES\UIGENERA.BIN
+577813:***uiDataLoad E B:\USER_RES\UIGENERA.BIN
+577819:***uiDataLoad S B:\USER_RES\UIVIEW.BIN
+577838:***uiDataLoad E B:\USER_RES\UIVIEW.BIN
+577846:[App_UiParaInitForBootUp] bNeedFastBootShowPreview = 1
+577847:<VC>SunpPIP_Init S
+578197:#S#tup_Init_by_Thr#N#tup_Init_by_Thr_1452
+578207:#E#tup_Init_by_Thr#N#tup_Init_by_Thr_1461
+578210:#S#InitUIPara#N#ProcessCurMessage_496
+578214:1 psViewSet->nExpBias = 9 , psViewSet->nUserAper = 13
+578229:#S#InitUISetupGroup#N#InitUISetupGroup_20529
+578233:***uiDataLoad S B:\USER_RES\UISETUPO.BIN
+578251:***uiDataLoad E B:\USER_RES\UISETUPO.BIN
+578256:#P#InitUISetupGroup#N#InitUISetupGroup_20531
+578259:#P#InitUISetupGroup#N#InitUISetupGroup_20537
+578262:#P#InitUISetupGroup#N#InitUISetupGroup_20568
+578265:#P#InitUISetupGroup#N#InitUISetupGroup_20737
+578288:#P#InitUISetupGroup#N#InitUISetupGroup_20742
+578292:#P#InitUISetupGroup#N#InitUISetupGroup_20744
+578295:#S#Setup_SetLanguage_BootThr#N#_Language=0
+578300:#E#Setup_SetLanguage_BootThr#N#
+578303:#P#InitUISetupGroup#N#InitUISetupGroup_20747
+578324:#P#InitUISetupGroup#N#InitUISetupGroup_20750
+578328:#P#InitUISetupGroup#N#InitUISetupGroup_20752
+578332:#P#InitUISetupGroup#N#bBootComplete_20755
+578338:tup_Init S
+582578:Bv:143 __tmpStep -86 T:159 A:0 S:112
+582646:isVideoAESyncErr Tv:128 Sv:112 curTv:159 curSv:108 T:157933 0
+582651:AF_SetSubAFWin:0
+582929:[HceViewPIPDoNormalCB] wait PV ready id=63 , 0 , 0, 0
+582931:#E#HceViewPIPDoNormalCB#N#
+591407:<VC>SunpPIP_Init E
+591416:#E#App_PreBootProc#N#sec2
+591422:#S#App_PreBootProc#N#sec3
+591444:[App_PreBootProc] MULTI_BOOT_STAGE_ALL:S
+591455:#E#Wait bBootComplete#N#__AppMainStartPv_1122
+591456:<VC>App_InitOsdMode S
+591459:#S#App_InitOsdMode_Thr#N#_bUseThread=0
+591462:#S#__App_InitOsdModeThr#N#
+591463:Init OsdMode_S
+591465:== [SetOSDLcdMode] S==
+591483:== [SetOSDLcdMode]LCD(480,640)==
+591496:== [OSDInit] S==
+591517:sp5kGfxInit S
+591916:#P#InitUISetupGroup#N#bBootComplete_20760
+592158:BackLightOn b
+599534:[HceViewPIPDoNormalCB] wait PV ready id=64 , 0 , 0, 0
+599536:#E#HceViewPIPDoNormalCB#N#
+606852:sp5kGfxInit E
+606964:osd init done
+606966:== [OSDInit] E==
+606971:== [SetOSDLcdMode] E==
+606972:Init OsdMode_E
+606975:#E#__App_InitOsdModeThr#N#
+606977:#E#App_InitOsdMode_Thr#N#
+606978:<VC>App_InitOsdMode E
+606983:#S#AppMainPostStartPv_Thr#N#_bUseThread=1
+606992:#S#__AppMainPostStartPv#N#
+607002:#E#AppMainPostStartPv_Thr#N#
+607003:#E#__AppMainStartPv#N#
+607545:#P#__App_InitPreviewOsdThr#N#init_293
+607547:#P#__App_InitPreviewOsdThr#N#init_295
+607550:#P#__App_InitPreviewOsdThr#N#init_297
+607553:#S#DrawPreviewInfoSimple#N#
+607576:[DrawPreviewInfoSimple:10198]guiEffectSwipeScrCurrItem = 5
+607579:#S#ViewMenuOsdSubFilmMenuCfg2#N#
+607585:#E#ViewMenuOsdSubFilmMenuCfg2#N#
+608499:#P#DrawPreviewInfoSimple#N#L=10231
+608501:#E#DrawPreviewInfoSimple#N#
+608503:#E#__App_InitPreviewOsdThr#N#
+616271:[HceViewPIPDoNormalCB] wait PV ready id=65 , 0 , 0, 0
+616274:#E#HceViewPIPDoNormalCB#N#
+620714:LCD_LoadColorMatrix
+620726:#P#InitUISetupGroup#N#InitUISetupGroup_20763
+620735:#P#InitUISetupGroup#N#InitUISetupGroup_20765
+620745:#P#InitUISetupGroup#N#InitUISetupGroup_20767
+620748:#P#InitUISetupGroup#N#InitUISetupGroup_20769
+620752:#S#EyeSensor_Detect_En_Thr#N#EyeSensor_Detect_En_Thr_666
+632125:AE_FastConverge3A E
+632136:isVideoAESyncErr Tv:128 Sv:112 curTv:127 curSv:79 T:157982 0
+632766:[HceViewPIPDoNormalCB] wait PV ready id=66 , 0 , 1, 1
+632768:#E#HceViewPIPDoNormalCB#N#
+632829:#E#EyeSensor_Detect_En_Thr#N#EyeSensor_Detect_En_Thr_679
+632833:#P#InitUISetupGroup#N#InitUISetupGroup_20774
+633268:#P#InitUISetupGroup#N#InitUISetupGroup_20786
+633279:#P#InitUISetupGroup#N#InitUISetupGroup_20788
+633282:#P#InitUISetupGroup#N#InitUISetupGroup_20792
+633285:#E#InitUISetupGroup#N#InitUISetupGroup_20795
+633292:***uiDataLoad S B:\USER_RES\UIPLAYBZ.BIN
+633310:***uiDataLoad E B:\USER_RES\UIPLAYBZ.BIN
+633323:++++++++ViewExif_Init++++++++
+633782:++++++++ViewExif_SetGPSInfo++++++++
+633790:bNeedSaveGPSInfo:0
+633818:2 psViewSet->nExpBias = 9 , psViewSet->nUserAper = 13
+635362:3 psViewSet->nExpBias = 9 , psViewSet->nUserAper = 13
+635367:===============AE_SetAssignCaptureIris -1===============
+635411:addr.sh 4002199c 40059210 4023d574 4043f068 40401168 404025fc 400defd4 400dfdb0 4004a084
+635416:===============AE_SetAssignVideoIris[-1]==============T:157986 0
+635449:addr.sh 4002199c 40059210 4023d82c 40401168 404025fc 400defd4 400dfdb0 4004a084
+635460:===============AE_UpdateBvEntryLimit==============T:157986 0
+635463:Set PrvTv Limit Min:117 Max:272
+635465:Set PrvSv Limit Min:16 Max:128
+635467:Set PrvAv Limit Min:0 Max:64
+635470:Set PrvBv Limit Min:5 Max:336
+635560:#E#InitUIPara#N#ProcessCurMessage_534
+635579:*** Show to View S***
+635585:SHOW_IMAGE_HIDE_OSD T:157986
+635605:*** Show to View E***
+635621:++++++++AW_LOG_Init++++++++
+635623:#S#AW_LOG_Init#N#_2861
+638940:--------AW_LOG_Init--------
+638943:#E#AW_LOG_Init#N#_2888
+639414:#S#ProcessPowerOnEvent#N#_166
+639425:PowerOnCheckRTC devRtcFail = 0
+640429:#E#ProcessPowerOnEvent#N#_440
+640441:#E#BootHostMsg#N#
+640449:#S#BootHostMsg#N#0x201_2
+640456:#E#BootHostMsg#N#
+640460:#S#BootHostMsg#N#0xF40000C4_0
+640466:#E#BootHostMsg#N#
+640469:#S#BootHostMsg#N#0x58510000_17
+640472:#E#BootHostMsg#N#
+640474:#S#BootHostMsg#N#0xF200000F_0
+640477:ChkMount
+640485:#E#BootHostMsg#N#
+640488:#S#BootHostMsg#N#0xF2000000_0
+640489:StartMain
+640501:#E#BootHostMsg#N#
+640504:#S#BootHostMsg#N#0xF2000010_0
+640505:DialMode
+640507:#S#DialMode#N#UIMode_CameraStart_968
+640518:GetDialMode:103
+640524:#S#UIMode_CameraStart_wait_pv#N#
+640527:#E#UIMode_CameraStart_wait_pv#N#L=1074
+640532:#S#EnterUIViewGroup#N#
+640649:addr.sh 4002199c 40059210 404250c0 404d5b30 405183d4 404024f4 404025fc 400defd4 400dfdb0
+640651:[EnterUIViewGroup S]
+640655:EnterUIViewGroup...
+640662:[View_GetLensInfo S]
+640667:[View_GetLensInfo E]
+640669:[View_Register S]
+640671:[View_Register E]
+640700:[View_InitViewSetPara]
+640706:*** gbFirstLoadOpenPara: 0
+640708:*** (0)UIMode: 2
+640710:[View_LDCProcess]
+640717:[Tup_MenuDestroy]
+642525:Video Light Enable : 0
+642528:Adjust Flash Led Current : 36
+642540:"SendUIMsg( MSG_UI_VIEW_CREATE )"
+642544:#S#UIMode_ViewCreate#N# MSG_UI_VIEW_CREATE_1511
+642555:"~~~~~~~MSG_UI_VIEW_CREATE~~~~~~~~"
+642556:[VIEW CREATE]
+642581:[View_ModeParaInit]
+642619:===============AE_SetAssignCaptureIris -1===============
+642737:addr.sh 4002199c 40059210 4023d574 4046ec38 404230b0 404257ac 404d5b30 405183d4 404024f4
+642744:==============AE_SetISORange 5=================
+642819:addr.sh 4002199c 40059210 4024067c 4043f188 4046ec40 404230b0 404257ac 404d5b30 405183d4
+642960:===============AE_SetISONumber -1===============
+643074:addr.sh 4002199c 40059210 402474cc 4046ec40 404230b0 404257ac 404d5b30 405183d4 404024f4
+643079:===============AE_SetCaptureProgramCurve 0===============
+643193:addr.sh 4002199c 40059210 4023d4ec 4046ec58 404230b0 404257ac 404d5b30 405183d4 404024f4
+643214:===============AE_SetAssignVideoExposureTime[-1]==============T:157994 0
+643331:addr.sh 4002199c 40059210 4023d7a4 4046ec78 404230b0 404257ac 404d5b30 405183d4 404024f4
+643339:===============AE_UpdateBvEntryLimit==============T:157994 0
+643341:Set PrvTv Limit Min:117 Max:272
+643344:Set PrvSv Limit Min:16 Max:128
+643346:Set PrvAv Limit Min:0 Max:64
+643348:Set PrvBv Limit Min:5 Max:336
+643361:===============AE_UpdateBvEntryLimit==============T:157994 0
+643363:Set PrvTv Limit Min:117 Max:272
+643365:Set PrvSv Limit Min:16 Max:128
+643367:Set PrvAv Limit Min:0 Max:64
+643369:Set PrvBv Limit Min:5 Max:336
+643374:===============AE_SetAssignCaptureExposureTime -1===============
+643489:addr.sh 4002199c 40059210 4023d530 4046ec94 404230b0 404257ac 404d5b30 405183d4 404024f4
+645271:#E#UIMode_ViewCreate#N# MSG_UI_VIEW_CREATE_1584
+645275:#S#UIMode_ViewCreate#N# MSG_UI_VIEW_WITHOUT_INIT1587
+645280:[View_ConfigSettings S]
+645295:"~~~~~~~ View_ConfigSettings S ~~~~~~~~"
+645298:#S#View_ConfigSettings#N#
+647489:===== DZoom Funtion Run ====uwLevel[0]=====
+647709:zm fac set:0 (ret:0)
+647729:===============AE_SetAssignCaptureExposureTime -1===============
+647866:addr.sh 4002199c 40059210 4023d530 4046f3b0 404232c8 404257ac 404d5b30 405183d4 404024f4
+647871:===============AE_SetAssignCaptureIris -1===============
+647942:addr.sh 4002199c 40059210 4023d574 4043f068 4046f3b8 404232c8 404257ac 404d5b30 405183d4
+647948:===============AE_SetAssignVideoIris[-1]==============T:157998 0
+648070:addr.sh 4002199c 40059210 4023d82c 4046f3b8 404232c8 404257ac 404d5b30 405183d4 404024f4
+648081:===============AE_UpdateBvEntryLimit==============T:157998 0
+648084:Set PrvTv Limit Min:117 Max:272
+648087:Set PrvSv Limit Min:16 Max:128
+648089:Set PrvAv Limit Min:0 Max:64
+648091:Set PrvBv Limit Min:5 Max:336
+648098:==============AE_SetISORange 5=================
+648172:addr.sh 4002199c 40059210 4024067c 4043f188 4046f3e0 404232c8 404257ac 404d5b30 405183d4
+648322:===============AE_SetISONumber -1===============
+648445:addr.sh 4002199c 40059210 402474cc 4046f3e0 404232c8 404257ac 404d5b30 405183d4 404024f4
+648458:===============AE_UpdateBvEntryLimit==============T:157999 0
+648461:Set PrvTv Limit Min:117 Max:272
+648463:Set PrvSv Limit Min:16 Max:128
+648465:Set PrvAv Limit Min:0 Max:64
+648467:Set PrvBv Limit Min:5 Max:336
+648590:#P#View_ConfigSettings#N#L_2775
+648592:#S#__trdPvEffect#N#
+657421:#E#__trdPvEffect#N#
+657425:#P#View_ConfigSettings#N#L_2784
+657427:#E#View_ConfigSettings#N#
+657440:"~~~~~~~ View_ConfigSettings E ~~~~~~~~"
+657442:[View_ConfigSettings E]
+657451:View_PowerOnShowPreview#1
+657457:SHOW_IMAGE_OSD T:158008
+657483:#S#View_WaitMount#N#_0_0_0
+657618:addr.sh 4002199c 40059210 40471d2c 40471e5c 40423418 404257ac 404d5b30 405183d4 404024f4
+657621:#E#View_WaitMount#N#
+657622:<VC>PowerOnMount by Thread
+657634:Mount S
+657648:++++++++MountStoreMemory++++++++
+657680:++++++++MountMedia++++++++
+657685:nMedia:2
+657697:sp5kDiskMountDirect: 0x2
+657722:<VC> MSG_UI_VIEW_CREATE ok ...
+657741:#E#UIMode_ViewCreate#N# MSG_UI_VIEW_WITHOUT_INIT1796
+657747:[EnterUIViewGroup E]
+657748:#E#EnterUIViewGroup#N#
+657752:#E#DialMode#N#UIMode_CameraStart_1077
+657763:#E#BootHostMsg#N#
+657770:#S#BootHostMsg#N#0xF4000001_0
+657778:#S#UIMode_ViewCreate#N# MSG_UI_VIEW_ENTER_VIEW_MAIN1812
+657818:AAA_LENS_GetLensErrorCode:0
+657826:View_GetCurViewState  :0x0
+657829:[psPreview->nViewState:0]
+657838:~~~~View_DrawOsdProc~~~
+657843:<VC>DrawPV Thread s
+657844:<VC>DrawPV_OSD S
+657859:Wait Lens_S
+657859:Wait Lens_E
+657863:<VC> <L=2020> NEED_DRAW_OSD_BY_THREAD:1
+657866:<VC> <L=2021> IS_VIEW_STATE_NORMAL:1
+657869:<VC> <L=2022> NEED_DRAW_PREVIEW_OSD:0
+657874: UIMode_ViewCreate turn off caf
+657878:[View_SetCAFEnable S en:0 mode:7]
+657895:View_PowerOnShowPreview#4
+657900:SHOW_IMAGE_OSD T:158008
+657910:<VC> Set UI_MODE_VIEW_MAIN
+657926:#S#BtResLoads#N#_bUseThread=1
+657930:#E#BtResLoads#N#
+657931:<VC> Aaa_WaitNewFrameReady...
+657934:<VC> <L=2486> IS_PWRONCAP_START:0
+657936:<VC> <L=2487> IS_FILM_CAMERA_MODE:0
+657940:<VC> <L=2488> NEED_DRAW_PREVIEW_OSD:0
+657943:<VC> <L=2489> IS_PREVIEW_OSD_THREAD_RUNNING:1
+657961:[View_Tup_Config] S nTupBtnType 0, eMenuType  11
+658074:[View_Tup_Config] E
+658076:<VC> View Creat End...
+658700:KC36D10, HCE: v2.06 HW VER:0
+658728:#S#DrawPreviewInfoEx#N#L=574
+658848:#S#ViewMenuOsdSubFilmMenuCfg#N#
+659198:Load APPIQ S
+659211:Load APPIQ E
+659212:Load LensIQ S
+665628:[HceViewPIPDoNormalCB] wait PV ready id=67 , 1 , 1, 2
+665630:#E#HceViewPIPDoNormalCB#N#
+665908:HW_KC36D10_B0 @ 18:56:01, Aug 20 2026, Batt(0x3778)
+665914:#E#UIMode_ViewCreate#N# MSG_UI_VIEW_ENTER_VIEW_MAIN2698
+665926:#E#BootHostMsg#N#
+680383:SHOW_IMAGE_OSD T:158031
+706834:#E#_PowerOnShowImageOSD_Thr#N#
+708516:Load LensIQ E
+728934:motor_set_focus_hold
+745445:motor_set_focus_down
+W2 OK err Code:20 T:158110
+-- Send MSG_EYE_AWAY
+== MSG_UI_CHECK_EYESENSOR_STATUS E==
+== MSG_EYE_AWAY ==
+--Enter Func[BtRes_WifiPassword_Load]
+vfsOpen(654): errcode=-16
+--Enter Func[BtRes_WifiPassword_Save]
+ST1633I_TupInit E
+Tup GPIO Init
+Set interrupt FUNC
+Tup GPIO Init E
+Tup GPIO Init_0 158193
+Tup THR Init_1 158193
+DrawTHR Init. 158193
+TUP Disable 0
+View_Tup_Cfg_PreviewBtn 8005
+[View_Tup_Cfg_PreviewBtn] Config KC36D10 preview action !!
+TUP Enable 1
+..Boot Bv=78, Exp=127, Av=0, Agc=79, Luma=2, Step=-119..158249
+AE Change_mode =1
+current frame rate is 20 fps
+Debug cmd == Normal PreV DPC..
+SENSOR_DEFAULT_PREVIEW_MODE
+UHS-I SD Card
+switch 1.8V
+SD Switch 1.8V OK!
+CID:03 53 44 53 4b 33 32 47 85 74 05 5f a2 01 93 3f
+Get RCA AA AA
+CSD:40 0e 00 32 db 79 00 00 ed c8 7f 80 0a 40 40 e5
+Identify SD
+capability=30436 MB
+CMD23 support:1
+CMD20 support:1
+SDHC
+SD switch to 4 bit mode
+SD speed C10 U1 V10 (discard:1)
+####SD type = SDHC
+Set 198MHz
+switch to SDR104 Mode
+adj SD driving:1
+result phase\latch
+  -8-7-6-5-4-3-2-1 0 1 2 3 4 5 6 7
+-8 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6
+-7 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+-6 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0
+-5 0 0 0 1 0 2 0 0 0 0 0 0 0 3 0 0
+-4 0 0 0 1 0 0 0 0 0 0 0 0 0 3 0 0
+-3 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0
+-2 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6
+-1 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6
+ 0 4 0 0 0 0 0 3 0 0 0 0 0 4 0 0 0
+ 1 4 0 0 0 0 0 2 0 0 0 0 0 4 0 0 0
+ 2 4 0 0 0 0 0 1 0 0 0 0 0 4 0 0 0
+ 3 4 0 0 0 0 0 3 0 0 0 0 0 4 0 0 0
+ 4 4 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6
+ 5 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 6 4 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6
+ 7 4 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6
+Qscan phase/latch = 1/-5, 31 ms
+
+**************** sdReDetect ****************
+CID:03 53 44 53 4b 33 32 47 85 74 05 5f a2 01 93 3f
+Get RCA AA AA
+CSD:40 0e 00 32 db 79 00 00 ed c8 7f 80 0a 40 40 e5
+SD switch to 4 bit mode
+adj SD driving:1
+sdReDetect spent 40 ms
+sd patch = 0, 0, 0
+mount D:
+Sdio PinMux 1
+[halSdioPhaseMgntSet] 4 0 0 0 0 1
+[halSdioPhaseMgntSet] 4 0 1 0 1 1
+[HceWiFi_LinuxBoot][273] =========WiFi_LinuxIPC_Connected is falsed===========.
+[WiFiMain_WiFiSysEnablePreWork][217] waitting for semaphore
+[L:E][LinuxCtrl_IsLinuxAlive][461]Null Mutex Ptr
+[WiFiMain_WiFiSysEnablePreWork][225] Linux isn't ready yet, booting...
+switch UART control to Linux
+[HceLinuxOS_Start 112][DBG] boot linux and enable AbilityWiFi
+[LinuxCtrl_PowerMode 568]pwrmode get[1] [0, 0]
+ampIpcInit has been called, do nothing
+[LinuxCtrl_InitThread 323][CP]
+ampUpgradeIpcInit has been called, do nothing
+ampNandrawcInit has been called, do nothing
+ampFsdInit has been called, do nothing
+[WiFiMain_WiFiSysEnablePreWork][239] Wait for Linux booting...
+15 Fragment = 15(>=0KB) + 0
+**** Mount 1-2: 158551 ms
+**** ulResult: 0xc
+**** diskCapacity: 30432 MB
+**** sMount.bFastDCF: 1
+vfsFDel(1353): errcode=-17
+prepare amp boot linux cost:179795us 179ms
+setup sdio pwr_sel pin:0 pinmux:0 pwrselGroup:0 pwrselActive:0
+DualOsTunnel_MonitorIPCUsage_Thread monitor tunnel 0
+[error]ampIpcEvtSend 313 ret:-3
+[error]ampIpcInquiryReq 240:-3
+[LinuxCtrl_InitThread 442]Linux and system cmd ipc done
+DualOsTunnel_MonitorIPCUsage_Thread monitor tunnel 1
+[error]ampIpcEvtSend 313 ret:-3
+[error]ampIpcInquiryReq 240:-3
+DualOsTunnel_MonitorIPCUsage_Thread monitor tunnel 4
+[error]ampIpcEvtSend 313 ret:-3
+[error]ampIpcInquiryReq 240:-3
+[HceWiFi_PTPIP_OSIPC_Init][262] init IPC channel:RTOS PTPIP IPC channel_0 successufully!!
+[HceWiFi_PTPIP_OSIPC_Init][262] init IPC channel:RTOS PTPIP IPC channel_1 successufully!!
+uiSizeOfWrite:20
+**** Mount 1-3: 158762 ms
+*** GetMediaSpeed : Media Speed: 10
+**** Mount 1-4: 158762, 0 ms
+--------MountMedia--------
+SD type: 1
+HCE>MountStoreMemory - sMount.Fail=0x0
+--------MountStoreMemory--------
+++++++++AW_LOG_MediaInit++++++++
+ftime : 261230
+LOG_ScanLogFile logFileCount:4294967295  ret:2
+log file count : -1
+--------AW_LOG_MediaInit--------
+<VC> Mount end:
+CARD_IS_4G_ABOVE
+
+@@@ulVdoMegaPerSec=10 ul1Mega=1048576 uReserveSize=0
+@@@ulVdoBitsPerSec: 10485760
+nVdoSize = 3;[VdoBytePerSec] 1597767
+--View_CalculateRemainSec, MediaSize:31585697792,RemainMedia:31585390592, uReserveSize:307200, ulBytesPerSec:1597767
+1*pulRemainSec = 19668
+Final pulRemainSec = 19668
+--DCF_GetAvailDcfObjNum Max_obj in [100]Dir:9978
+DCF_GetAvailDcfObjNum: wAvailDcfObjNum=[8999079]
+PIC Size = 0, PIC_Qty = 0, EstimateSize = 11599052
+CARD_IS_4G_ABOVE
+
+
+ MediaBlockSize = 0
+
+ MediaSize = 31585697792
+Pic Estimate Size 11599052
+pulRemain:2721 pulRemainSec:19668
+SP5K_RES_BP_VIEW = 40, nRet = 0
+--Enter Func[BtRes_LoadEx]
+uiSizeOfRead:8300
+uiNumOfDev:(1)
+(BluetoothLoadResource) r:1
+[BtRes_WifiPassword_Generate] time=772
+--Enter Func[BtRes_GpsInfo_Load]
+uiSizeOfRead:121
+Get gps time:(2026/11/23 11:03:32)
+[BTInterface_GpsInfo_IconUpdateTimerSet] nDifferenceInTime=0
+MSG_UI_WIFI_BLE_BROADCAST, psSetup->byBtConn:0 bBtHasValidData:1 nAdvertiseMode:0
+[NetLib_Linux_PowerOn_WaitDone] Start : 158977
+[NetLib_Linux_PowerOn_WaitDone] Start : 158978
+stg32 OK(159108720)
+demo/api/omf_api_cmd.cpp/12/regisgerOmfCmd:
+___Still_DP_Fix: Start 159109
+appOmfActivateCommand
+[OSD] OSDLib_SetLanguage [0]
+
+
+ ===== VF_LoadLanguageInitial, szFullFileNameTxt: A:\RO_RES\TXT\ENG.txt, szFullFileNameTxtOffset: A:\RO_RES\TXT\offset_ENG.txt
+___Hot pixel fix num: 8690
+
+==============DrawCentralInfo (0)===========
+___End_DP_Fix: Start 159124
+OSDVectorFontSizeInit nCurVectorFontSizeW: 30  nCurVectorFontSizeH : 30
+Del Mount Thr
+Del FastInit Thr
+
+ ***** CurFileSize :198662 *****
+FDLDataSize :198662
+OpenFDL Time cost : 52
+
+ ***** CurFileSize :692385 *****
+@@@@@@@@@@ VF_FILE_ICON @@@@@@@@@@@@@@@
+FDLIconSize :a90a1
+OpenFDL Time cost : 174
+IsBgStor: wt(0), ava(4).
+LED_FlickerWarning(0)
+DrawCentralMessage 1, 0, 1
+bEnShowAfWin = 1, IS_NEED_FACE_FIND = 0 AfArea=8
+==============DrawPreviewInfo===========
+============DrawPreviewInfoEx 1, 1  0 0
+[FilmSimuFilter] eFilter:0, ScrYOfs:2052, CI=5, TI=10
+##  View_PreviewInfoFilmSimulationFilter, Select(0) Par(14) ##
+ViewDrawOsdThread Destroy
+[Status] Connection Lost! uiOppositeClient_Sendable = false
+[Monitor] Waiting for semaphore recovery...
+[Status] Connection Lost! uiOppositeClient_Sendable = false
+[Monitor] Waiting for semaphore recovery...
+[Status] Connection Lost! uiOppositeClient_Sendable = false
+[Monitor] Waiting for semaphore recovery...
+--DCF_GetAvailDcfObjNum Max_obj in [100]Dir:9978
+DCF_GetAvailDcfObjNum: wAvailDcfObjNum=[8999079]
+
+====View_GetCurViewState  :0x80 ====
+MSG_UI_WARNING_OSD_UPDATE [0x80]
+==============DrawCentralInfo (0)===========
+DrawCentralMessage 0, 0, 1
+AfArea=8
+==============DrawPreviewInfo===========
+============DrawPreviewInfoEx 1, 4  0 2
+TUP Disable 0
+View_Tup_Cfg_PreviewBtn 8005
+[View_Tup_Cfg_PreviewBtn] Config KC36D10 preview action !!
+TUP Enable 1
+[WiFiMain_LinuxStartIPCs][207] DONE
+[WiFiMain_LinuxStartIPCs][208] === IPC lib ver [20260601_1500] ===
+PowerOn Linux SUCCESS
+[NetLib_Linux_PowerOn_Thrd] End
+MSG_UI_WIFI_LINUX_POWER_THREAD_DONE [0]
+[NetLib_Linux_PowerOn_WaitDone] End : 161400
+[NetLib_WifiSystem_BtMacAddr_WaitDone] Start : 161400
+[NetLib_Linux_PowerOn_WaitDone] End : 161400
+(ThrdUiBtBroadcast)start
+(UiBluetoothBroadcastDirect)LoadRes:1, nAdvertiseMode:0 DoBleOffOn:1
+UiBtBoardcastMutexPut not init
+**UiBtBoardcastMutexGet(0)
+TurnOn BT
+BTInterface_MsgSend_Init 161400
+[HceWiFiMsgQueue_Init][403] WiFi message queue initialization already done
+
+ === Remote_Send === 0xE126
+pBLELocalKey->key_size=64 keys=[REDACTED]
+==BTInterface_SetBLELocalKey==
+ HceWiFi_TransferHceRemote2WiFiDeviceMsg e126
+[HCE_RemoteDevice_SendMsg] HceMsg:0x1000111 RemoteMsg:0xE126
+ HceWiFi_TransferHceWifiMsg2RemoteDeviceMsg 1000111
+
+ === Remote_R_Gene e126 ===
+
+ === Remote_Send === 0xE111
+dwDeviceIndex=0 pPairedDeviceInfo->MACAddress=[REDACTED]
+==BTInterface_GetPairedDeviceInfoToAdd==
+ HceWiFi_TransferHceRemote2WiFiDeviceMsg e111
+[HCE_RemoteDevice_SendMsg] HceMsg:0x1000010 RemoteMsg:0xE111
+ HceWiFi_TransferHceWifiMsg2RemoteDeviceMsg 1000010
+
+ === Remote_R_Gene e111 ===
+
+ === Remote_Send === 0xE102
+ HceWiFi_TransferHceRemote2WiFiDeviceMsg e102
+[HCE_RemoteDevice_SendMsg] HceMsg:0x1000001 RemoteMsg:0xE102
+MSG_UI_SHOW_INFO_TIME_OUT, ShowIQTimer:0
+==============DrawCentralInfo (0)===========
+DrawCentralMessage 0, 0, 0
+AfArea=8
+==============DrawCentralInfo (0)===========
+IsBgStor: wt(0), ava(4).
+LED_FlickerWarning(0)
+DrawCentralMessage 1, 0, 1
+bEnShowAfWin = 1, IS_NEED_FACE_FIND = 0 AfArea=8
+==============DrawPreviewInfo===========
+============DrawPreviewInfoEx 1, 4  0 2
+ HceWiFi_TransferHceWifiMsg2RemoteDeviceMsg 1000001
+
+ === Remote_R_Gene e102 ===
+
+ === Remote_Send === 0xE105
+ HceWiFi_TransferHceRemote2WiFiDeviceMsg e105
+[HCE_RemoteDevice_SendMsg] HceMsg:0x1000013 RemoteMsg:0xE105
+ HceWiFi_TransferHceWifiMsg2RemoteDeviceMsg 1000013
+
+ === Remote_R_Gene e105 ===
+
+ === Remote_Send === 0xE161
+REMOTE_BLUETOOTH_GET_MAC_ADDRESS==SendMsg==
+ HceWiFi_TransferHceRemote2WiFiDeviceMsg e161
+[HCE_RemoteDevice_SendMsg] HceMsg:0x1001021 RemoteMsg:0xE161
+ HceWiFi_TransferHceWifiMsg2RemoteDeviceMsg 1001021
+
+ === Remote_R_Gene e161 ===
+REMOTE_BLUETOOTH_GET_MAC_ADDRESS
+BTMacAddress[[REDACTED]]
+BT_MacAddress[[REDACTED]]
+==BTInterface_GetBtChipMacAddress==
+
+ === Remote_Send === 0xE182
+pDscDeviceName->DeviceNameString=X-HF1
+==BTInterface_GetDscDeviceName==
+ HceWiFi_TransferHceRemote2WiFiDeviceMsg e182
+[HCE_RemoteDevice_SendMsg] HceMsg:0x1001010 RemoteMsg:0xE182
+ HceWiFi_TransferHceWifiMsg2RemoteDeviceMsg 1001010
+
+ === Remote_R_Gene e182 ===
+
+ === Remote_Send === 0xE122
+ HceWiFi_TransferHceRemote2WiFiDeviceMsg e122
+[HCE_RemoteDevice_SendMsg] HceMsg:0x1000101 RemoteMsg:0xE122
+ HceWiFi_TransferHceWifiMsg2RemoteDeviceMsg 1000101
+
+ === Remote_R_Gene e122 ===
+[NetLib_WifiSystem_BtMacAddr_WaitDone] End : 163700
+[NetLib_WifiSystem_Enable_Thrd] Start
+Wifi System Enable
+WifiInterface_MsgSend_Init 163700
+[HceWiFiMsgQueue_Init][403] WiFi message queue initialization already done
+
+ === Remote_Send === 0xF11E
+pWifiMacSetting->MACAddress.MAC_AddrArray=[REDACTED]
+==WifiInterface_GetWifiMacAddressSetting==
+ HceWiFi_TransferHceRemote2WiFiDeviceMsg f11e
+[HCE_RemoteDevice_SendMsg] HceMsg:0x501 RemoteMsg:0xF11E
+
+ === Remote_Send === 0xE211
+ HceWiFi_TransferHceRemote2WiFiDeviceMsg e211
+[HCE_RemoteDevice_SendMsg] HceMsg:0x1002011 RemoteMsg:0xE211
+ HceWiFi_TransferHceWifiMsg2RemoteDeviceMsg 501
+
+ === Remote_R_WiFi f11e ===
+
+ === Remote_Send === 0xF102
+pWifiApSetting->Target_WiFiInterface=0x01 MaxWiFiChannel=11 remove_type=0x6
+==WifiInterface_GetWifiApEnableSetting==
+ HceWiFi_TransferHceRemote2WiFiDeviceMsg f102
+[HCE_RemoteDevice_SendMsg] HceMsg:0x1 RemoteMsg:0xF102
+ HceWiFi_TransferHceWifiMsg2RemoteDeviceMsg 1002011
+
+ === Remote_R_BLE e211 ===
+ HceWiFi_TransferHceWifiMsg2RemoteDeviceMsg 100c000
+
+ === Remote_R_BLE e284 ===
+REMOTE_BLUETOOTH_BLE_GATT_SERVICE_READY
+
+ === Remote_Send === 0xE902
+ HceWiFi_TransferHceRemote2WiFiDeviceMsg e902
+[HCE_RemoteDevice_SendMsg] HceMsg:0x1006001 RemoteMsg:0xE902
+ HceWiFi_TransferHceWifiMsg2RemoteDeviceMsg 1006001
+
+ === Remote_R_BLE e902 ===
+
+ === Remote_Send === 0xE212
+**** use BoxSeries:[REDACTED]
+nAdvertisingType=0 pAdvertisingData->PairingKey=[REDACTED] AdvertisingName=X-HF1
+==BTInterface_GetAdvertisingData==
+ HceWiFi_TransferHceRemote2WiFiDeviceMsg e212
+[HCE_RemoteDevice_SendMsg] HceMsg:0x1002012 RemoteMsg:0xE212
+ HceWiFi_TransferHceWifiMsg2RemoteDeviceMsg 1002012
+
+ === Remote_R_BLE e212 ===
+TurnOn BT [0] SUCCESS
+**UiBtBoardcastMutexPut(0)
+(ThrdUiBtBroadcast)end
+MSG_UI_WIFI_BLE_BROADCAST_THREAD_DONE [0]
+ HceWiFi_TransferHceWifiMsg2RemoteDeviceMsg 1
+
+ === Remote_R_WiFi f102 ===
+[NetLib_WifiSystem_Enable_Thrd] End
+MSG_UI_WIFI_SYSTEM_ENABLE_THREAD_DONE
+== MSG_EYE_CLOSE ==
+HIDE_IMAGE_OSD
+View_EnableFaceDetection already 0
+[ui_TupSetOvfMode] 1
+TUP Disable 0
+
+Wait IDLE MODE from 0x11 mode<<<
+
+snapRawStartAddr snapRawStartAddr snapRawStartAddr 0x63023d00
+== wait HIDE_IMAGE_OSD stable ==
+== wait HIDE_IMAGE_OSD stable ==
+== wait HIDE_IMAGE_OSD stable ==
+== wait HIDE_IMAGE_OSD stable ==
+== wait HIDE_IMAGE_OSD stable ==
+== wait HIDE_IMAGE_OSD stable ==
+== wait HIDE_IMAGE_OSD stable ==
+== wait HIDE_IMAGE_OSD stable ==
+== wait HIDE_IMAGE_OSD stable ==
+== wait HIDE_IMAGE_OSD stable ==
+
+*** I2C Level = 0x0  ***
+******* OVF(1): gLcdBrightness: 25 *******
+-- Send MSG_EYE_CLOSE
+SHOW_IMAGE_OSD
+[ViewMain_ProcessTouchMsg] msg=0x58510000
+
+Vout: 2.99V/10.0mA max/2.69V min |
+1.Vout  2.IO0   3.IO1   4.IO2   5.IO3   6.IO4   7.IO5   8.IO6   9.IO7   10.GND
+000.7mA -       -       -       -       TX->    RX<-    -       -       GND
+3.0V    0.0V    0.0V    0.0V    0.0V    2.8V    0.0V    0.0V    0.0V    GND
