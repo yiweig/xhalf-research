@@ -1,7 +1,7 @@
 # Fujifilm X half (`X-HF1`) — Step-by-Step Disassembly & UART Exploration Plan
 
-**Date:** 2026-12-23 (updated 2026-12-25 with Bench Session 1: Phase 0 PASS, Phase 1 complete, Phase 2 Pass 1 readings logged)  
-**Status:** Phases 0–2 complete (**zero power applied to camera**); paused before Phase 3 (live DC voltage). **THE HOLD STANDS** on live Bus Pirate probing (Phases 4–5, awaiting `1 kΩ` resistors) and on Phase 6 rescue/flash (explicit owner go required).  
+**Date:** 2026-12-23 (updated 2026-12-30 — **RESCUE COMPLETE**: camera unbricked & restored to genuine stock `2.00`)  
+**Status:** Phases 0–6 **COMPLETE** (camera now boots stock `2.00` independently; see `research/recovery/2026-12-30-uart-rescue-execution-and-findings.md`). Open follow-up before final Phase 7 reassembly: debug post-rescue `LENS ERROR` (`F_Rst_GoDef NG Err:1`).  
 **Scope:** Hands-on bench procedure from dry-run gear warm-up (Phase 0) through minimal disassembly (Phase 1), electrical pad identification (Phases 2–3), listen-only UART `TX` capture (Phase 4), safe `RX` identification and read-only `SPBoot>` proof (Phase 5), and — only on explicit go — the verified 3-word volatile rescue & same-session stock revert (Phases 6–7).
 
 **Canonical references (all byte-verified & independently reconciled):**
@@ -374,22 +374,32 @@ j 0x40000200                  # 11. re-enter trampoline -> boots normal UI
    - Run **Phase 3 (Pass 2: Live DC Voltage, Fluke 107 `V⎓`, battery IN, zero resistors needed)** on `C2/C3` Pads 2–4 and `TP1`–`TP4`.
    - Hold **Phases 4–5** until the `1 kΩ` resistors arrive; hold **Phase 6** behind explicit owner go.
 
-### Bench Pad Measurement Table (Populated Through Pass 1)
+### Bench Session 2 (2026-12-30) — Phases 3–6 COMPLETE (Camera Unbricked to Stock `2.00`!)
 
-| Bench Pad ID | Physical Location / Shape | Pass 1: Continuity / `R` to `GND` (Battery OUT) | Pass 2: `V_boot` (`0–3 s`) | Pass 2: `V_steady` (`> 5 s`) | Pass 3: `115200 8N1` RX capture | Pass 4: `1 kΩ`-to-GND `V_DC` | Role / Notes |
-|---|---|---|---|---|---|---|---|
-| `C2/C3-P1` | Edge group, top rect (nearest screw hole, exposed) | **BEEP `0.5–1.0 Ω`** *(fluctuated on later `MΩ` pass — probe contact/oxide)* | *(GND)* | *(GND)* | — | — | **Confirmed `GND`** |
-| `C2/C3-P2` | Edge group, 2nd rect (at black board edge) | No beep; **`4.95–5.00 MΩ`** | *pending* | *pending* | *pending* | *pending* | Matched CMOS I/O candidate #1 (paired with `P3`) |
-| `C2/C3-P3` | Edge group, 3rd rect (under black board edge; reachable w/ `8017S`) | No beep; **`4.95–5.00 MΩ`** | *pending* | *pending* | *pending* | *pending* | Matched CMOS I/O candidate #2 (paired with `P2`) |
-| `C2/C3-P4` | Edge group, 4th oval (under black board edge; reachable w/ `8017S`) | No beep; **fluctuating / drifting** | *pending* | *pending* | *pending* | *pending* | Capacitor-like drift (possible `VCC` or reset/control; check in Phase 3) |
-| `TP1` | Round silver dot, top-left above `H274D` (exposed) | No beep; **`~14 kΩ`** | *pending* | *pending* | *pending* | *pending* | Matched pair w/ `TP2` (pulled-up/down signal candidate) |
-| `TP2` | Round silver dot, top-center above `H274D` (exposed) | No beep; **`~15 kΩ`** | *pending* | *pending* | *pending* | *pending* | Matched pair w/ `TP1` (pulled-up/down signal candidate) |
-| `TP3` | Round silver dot, right of `D-Q` transistor (exposed) | No beep; **`~5.11 MΩ`** | *pending* | *pending* | *pending* | *pending* | High-Z signal candidate |
-| `TP4` | Round silver dot, directly above `H274D` crystal (exposed) | No beep; **`~125 kΩ`** | *pending* | *pending* | *pending* | *pending* | Signal candidate |
+Full technical write-up in `research/recovery/2026-12-30-uart-rescue-execution-and-findings.md`. Summary:
+1. **Resistors verified:** `1 kΩ` resistors passed Fluke `Ω` and breadboard `115200` loopback (`["hello" r:5]` + `bridge`).
+2. **Battery recovered:** Initial `0.000 V` across all rails traced to `NP-W126S` discharged to `4.8 V` (below PMIC UVLO); in-camera hardware charger IC recovered it independently of booted firmware (`4.8 V → 6.9 V` in 30 min, then charged full).
+3. **Phase 3–5 COMPLETE:** Confirmed `C2/C3` is a `~3.05 V` 4-pin UART0 header (`P1=GND`, `P2=RX 3.041 V`, `P3=TX 3.055 V`, `P4=3.055 V rail`). Live `SPBoot>` banner matched byte-for-byte (`cksum: da0e != 8e05` / `(1)ASSERT:load failed`), ungated, no watchdog reset, and all 4 pre-patch reads matched (`00008e05`, `0000d350`, `00009677`, `8b36`).
+4. **Boot 1 discovery:** 3-word patch booted past `stg29 OK` and `View Creat End`, then hit `CORE#0 DEAD (UNDEF)` at `0x40E38584` because `0x40000684..0x400006C0` zeroes `.bss` `[0x40E37C00, 0x40E68880)` — wiping the C1 cave at `0x40E38274` (inside `crt_thr`'s stack `[0x40E381CC, 0x40E385CB]`).
+5. **Boot 2 & Stock Revert (SUCCESS):** Added 6-word post-`.bss` volatile RAM bypass at `0x400006C4..0x400006D8` (`cachef 0x400006c4 0x18`) writing `b #0x402093cc` (`0xEACF4454`) to `0x40E38274`. Camera booted cleanly past `stg32 OK` into live Fujifilm UI; probes lifted; genuine stock `FPUPDATE.DAT` (`3c1c6629…`, zero `.brn`) flashed via `2.00 -> 2.00` menu update; camera now boots genuine stock `2.00` independently!
+6. **Open before Phase 7 reassembly:** Investigate `LENS ERROR` (`FocusReset2DefProc` → `F_Rst_GoDef NG Err:1` / `W2 OK err Code:20`), which persists on stock `2.00` away from bench magnets.
 
-**Measured UART logic rail (`V_IO`):** *pending Phase 3*  
-**Confirmed `GND` point:** `C2/C3-P1` (`0.5–1.0 Ω`) & SD card metal cage / chassis screw rings  
-**Confirmed `UART0 TX` pad:** *pending Phase 4*  
-**Confirmed `UART0 RX` pad:** *pending Phase 5*  
-**Idle-watchdog check (`>= 60 s` at `SPBoot>`):** *pending Phase 4*  
-**Pre-patch readbacks:** `0xB94 = ________`, `0xBA0 = ________`, `0xBA4 = ________`, `0x3F000044 = ________`
+### Bench Pad Measurement Table (Populated Through Phase 5 — CONFIRMED)
+
+| Bench Pad ID | Physical Location / Shape | Pass 1: Continuity / `R` to `GND` (Battery OUT) | Pass 2: `V_steady` (Battery IN) | Pass 3: `115200 8N1` RX capture | Pass 4: Bidirectional `SPBoot>` | Role / Notes |
+|---|---|---|---|---|---|---|
+| `C2/C3-P1` | Edge group, top rect (nearest screw hole, exposed) | **BEEP `0.5–1.0 Ω`** | `0.000 V` | — | — | **CONFIRMED `GND`** |
+| `C2/C3-P2` | Edge group, 2nd rect (at black board edge) | `4.95–5.00 MΩ` | **`3.041 V`** | Silent | **Confirmed `RX`** (via `1 kΩ` from `IO4`) | **CONFIRMED `UART0 RX`** |
+| `C2/C3-P3` | Edge group, 3rd rect (under black board edge; reachable w/ `8017S`/`SP10`) | `4.95–5.00 MΩ` | **`3.055 V`** | **`Entering SP-Boot` / `SPBoot>`** | **Confirmed `TX`** (via `1 kΩ` to `IO5`) | **CONFIRMED `UART0 TX`** |
+| `C2/C3-P4` | Edge group, 4th oval (under black board edge) | Fluctuating / drifting | **`3.055 V`** | — | — | `3.05 V` rail (untouched) |
+| `TP1` | Round silver dot, top-left above `H274D` (exposed) | `~14 kΩ` | *skipped* | — | — | Not needed (UART found on `C2/C3`) |
+| `TP2` | Round silver dot, top-center above `H274D` (exposed) | `~15 kΩ` | *skipped* | — | — | Not needed |
+| `TP3` | Round silver dot, right of `D-Q` transistor (exposed) | `~5.11 MΩ` | *skipped* | — | — | Not needed |
+| `TP4` | Round silver dot, directly above `H274D` crystal (exposed) | `~125 kΩ` | *skipped* | — | — | Not needed |
+
+**Measured UART logic rail (`V_IO`):** **`~3.05 V`** (`3.041–3.055 V`)  
+**Confirmed `GND` point:** `C2/C3-P1` (`0.5–1.0 Ω`) & SD card metal cage  
+**Confirmed `UART0 TX` pad:** **`C2/C3-P3`** (3rd from top, next to oval)  
+**Confirmed `UART0 RX` pad:** **`C2/C3-P2`** (2nd from top, between `GND` and `TX`)  
+**Idle-watchdog check at `SPBoot>`:** **PASS** (no timeout/reset)  
+**Pre-patch readbacks:** `0xB94 = 00008e05`, `0xBA0 = 0000d350`, `0xBA4 = 00009677`, `0x3F000044 = 8b36` (**4/4 EXACT MATCH**)
