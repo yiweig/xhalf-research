@@ -1,0 +1,141 @@
+{
+  "description": "Owner-signature splice for the V1+V3 proving unsigned candidate: V verified by openssl and pure-Python PKCS#1 v1.5, negative controls refused in temp only, [T,T+0x100) <- V, flash_gate and T-469 verify recorded verbatim on the signed image.",
+  "flash_gate_on_signed": {
+    "command": ".venv/bin/python3 -B scripts/images/flash_gate.py build/images/t482-v1v3-proving-signed.dat",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "image  build/images/t482-v1v3-proving-signed.dat\nsha256 579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4\n\nPASS          container sum: 0x00000000, must be 0\nPASS          protected regions: identical to stock\nPASS          boot-check code: identical to stock\nPASS          boot checksum, stage 9: sum 0x8e05, word at 0x40000b94 is 0x8e05\nPASS          boot checksum, stage 11: sum 0xbde6, word at 0x40000b98 is 0xbde6\nPASS          boot checksum, stage 23: sum 0xcd8f, word at 0x40000b9c is 0xcd8f\nPASS          boot checksum, stage 28: sum 0xd350, word at 0x40000ba0 is 0xd350\nPASS          boot checksum, stage 29: sum 0x9671, word at 0x40000ba4 is 0x9671\nPASS          boot checksum, stage 32: sum 0xb757, word at 0x40000ba8 is 0xb757\nPASS          memory overwritten at startup: no changes there\n\nNot in the image: the updater must write these to the NAND header:\n  +0x42 0x3823 (APP below 0x40000)\n  +0x44 0x3f9d (the rest)\nNot covered by this gate:\n  - whether the patched code is correct\n  - whether an unused-looking area is really unused while the camera runs\n  - whether the updater accepts the signature and version\n  - anything that depends on the hardware\n\nVERDICT: PASS\n"
+  },
+  "negative_controls_temp_only": {
+    "flipped_signed_data_one_byte": {
+      "mutation": "signed-data byte at offset 0x1234 XOR 0x01 (temp copy)",
+      "openssl": {
+        "ok": false,
+        "returncode": 1,
+        "stderr": "",
+        "stdout": "Verification Failure\n"
+      },
+      "pure_python_ok": false,
+      "refused_by_both_methods": true,
+      "splicer_refused": true
+    },
+    "torn_V_one_byte_flip": {
+      "mutation": "V byte 10 XOR 0x01 (temp copy)",
+      "openssl": {
+        "ok": false,
+        "returncode": 1,
+        "stderr": "",
+        "stdout": "Verification Failure\n"
+      },
+      "pure_python_ok": false,
+      "refused_by_both_methods": true,
+      "splicer_refused": true
+    },
+    "wrong_key_signature": {
+      "note": "throwaway RSA-2048 keypair generated temp-only; its material is not recorded",
+      "openssl": {
+        "ok": false,
+        "returncode": 1,
+        "stderr": "",
+        "stdout": "Verification Failure\n"
+      },
+      "pure_python_detail": "EM mismatch",
+      "pure_python_ok": false,
+      "refused_by_both_methods": true,
+      "splicer_refused": true
+    }
+  },
+  "owner_signature_V": {
+    "path": "build/images/t482-V.bin",
+    "sha256": "57985a4054034ce243f643db840fd9dca3940328d3b4715ea738d54f248e2015",
+    "size": 256
+  },
+  "pins": {
+    "owner_pub": {
+      "e": 65537,
+      "modulus_len": 256,
+      "modulus_sha256": "2b2b5c0d24450ac9f3705c5d2b388a26c9a64bc5d0654aa5ed87c887318ae51e",
+      "oid": "1.2.840.113549.1.1.1",
+      "path": "owner_pub.pem",
+      "sha256": "14a06c8310712d48f7fb1d01ec760a0bae1d8d206cba5d59e84cfd568cc4b608",
+      "size": 451,
+      "spki_der_len": 294,
+      "spki_der_sha256": "eff9a166bedb2cccf229fa85c4220d348ef92a858bc5244760ff932baf7635fe"
+    },
+    "signed_data": {
+      "T": "0x09e1d16a",
+      "form": "[0,T) || [T+0x100,T+0x500)",
+      "path": "build/images/t482-v1v3-signed-data.bin",
+      "sha256": "b7dd760a8cb2c23c03beb4b317870de647ed58bc793240b5bff2e56764a2f711",
+      "size": 165795178
+    },
+    "stock": {
+      "path": "firmware/original/2.00/FPUPDATE.DAT",
+      "sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+      "size": 165795434
+    },
+    "unsigned": {
+      "path": "build/images/T-469-v1v3-proving-t482-candidate.dat",
+      "sha256": "f9d4cedf2ac24e3caeb35cbb5e9cfaffce9ae2543d4ad418f85162e5a2c76ba7",
+      "size": 165795434
+    }
+  },
+  "signed": {
+    "deployable_name": false,
+    "git_ignored": true,
+    "path": "build/images/t482-v1v3-proving-signed.dat",
+    "sha256": "579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4",
+    "size": 165795434
+  },
+  "splice": {
+    "T": "0x09e1d16a",
+    "changed_bytes_vs_unsigned": 256,
+    "diff_runs_vs_unsigned": [
+      {
+        "end": "0x09e1d26a",
+        "size": 256,
+        "start": "0x09e1d16a"
+      }
+    ],
+    "pre_trailer_identical_to_unsigned": true,
+    "trailer_header_identical_to_unsigned": true,
+    "v_bytes_equal_V": true,
+    "v_slot": [
+      "0x09e1d16a",
+      "0x09e1d26a"
+    ]
+  },
+  "splicer": {
+    "path": "scripts/images/t482_splice_signed.py",
+    "sha256": "1f51597d224b67df6d66547613ace6a22745804424e8200a5d6a2fb210fcef98"
+  },
+  "t469_verify_on_signed": {
+    "classification": "T-469 verify REFUSED (non-zero exit) - expected solely from the sanctioned V slot: the builder compares the trailer to stock, and the signed trailer differs from stock only within [T,T+0x100) (proven by the splice diff vs unsigned plus the unsigned candidate's byte-identical trailer vs stock). Classify from the verbatim stdout in this manifest; do NOT edit the builder to force PASS.",
+    "command": ".venv/bin/python3 -B scripts/images/t469_build_6stage.py verify build/images/t482-v1v3-proving-signed.dat",
+    "exit_code": 1,
+    "stderr": "",
+    "stdout": "PASS stock provenance: firmware/original/2.00/FPUPDATE.DAT 165795434 B sha256=3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68\nPASS UPD slice: firmware/extracted/2.00/updater_0x000200-0x0A2C00.bin 666112 B sha256=4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976\nPASS APP slice: firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin 14910464 B sha256=80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923\nPASS machinery pins: t396=06475b5d35a9f393... t339=b63c85329f7f9b98... inventory=9aab0148c71402b9...\nPASS byte decode: 86 instruction pins + 16 literal pins\nPASS decode: entry ranges + stage bands + hole tile [0x20000,0xE38400) exactly\nPASS container provenance: build/images/t482-v1v3-proving-signed.dat sha256=579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4\n--- verify: build/images/t482-v1v3-proving-signed.dat sha256=579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4\n    container sum: a=0x00000000 b=0x00000000 0x1FC=0x03b263cb (required 0x03b263cb)\n    stage 9 (entry): recomputed=0x8e05 present=0x8e05 read@0x40000b94 [OK ]\n    stage        11: recomputed=0xbde6 present=0xbde6 read@0x40000b98 [OK ]\n    stage        23: recomputed=0xcd8f present=0xcd8f read@0x40000b9c [OK ]\n    stage        28: recomputed=0xd350 present=0xd350 read@0x40000ba0 [OK ]\n    stage        29: recomputed=0x9671 present=0x9671 read@0x40000ba4 [OK ]\n    stage        32: recomputed=0xb757 present=0xb757 read@0x40000ba8 [OK ]\n    checksum1=0x3823 checksum2=0x3f9d\n    diff vs stock: 5 runs / 260 bytes\n    VIOLATION: {'check': 'protected_region', 'region': 'P10_trailer', 'range': ['0x09e1d16a', '0x09e1d66a']}\n    verdict: REFUSED\n"
+  },
+  "task": "T-482",
+  "verdict": "PASS - V dual-verified, controls refused, splice diff only in V slot, signed hash pinned (see flash_gate verdict in flash_gate_on_signed)",
+  "verify_genuine_V": {
+    "ok": true,
+    "openssl": {
+      "command": "openssl dgst -sha256 -verify owner_pub.pem -signature build/images/t482-V.bin build/images/t482-v1v3-signed-data.bin",
+      "ok": true,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "Verified OK\n"
+    },
+    "pure_python": {
+      "detail": "exact PKCS#1 v1.5 EM match",
+      "em_digest_matches": true,
+      "em_equals_expected": true,
+      "k": 256,
+      "ok": true,
+      "pow_equals_expected_int": true,
+      "sig_int_lt_n": true
+    },
+    "signature_len": 256
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "topic": "v1v3-proving-t482",
+  "task": "T-482",
+  "description": "V1+V3 proving candidate: exactly 2 APP content bytes vs stock (V1 FFSD_BRN rev 6->7 at VA 0x400009A0; V3 cmp r3,#6 -> cmp r3,#0 at VA 0x40486228). No V2, no strings/EXIF, no cave bytes, no .bss changes. Builder-owned recomputations only: container correction word 0x1FC and the affected stage-29 expected word.",
+  "changes": [
+    {
+      "va_start": "0x400009A0",
+      "va_end": "0x400009A1",
+      "hex_bytes": "37",
+      "class": "data",
+      "note": "V1 FFSD_BRN rev digit '6'->'7' (NewVer 2.00.07)"
+    },
+    {
+      "va_start": "0x40486228",
+      "va_end": "0x40486229",
+      "hex_bytes": "00",
+      "class": "code-imm",
+      "note": "V3 cmp r3,#6 -> cmp r3,#0 LSB 0x06->0x00 (owner-authorized 2026-12-31)"
+    }
+  ]
+}
