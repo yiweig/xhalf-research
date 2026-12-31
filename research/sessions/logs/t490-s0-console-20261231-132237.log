@@ -1,0 +1,4 @@
+SMOKE PINS PASS: wrapper/driver/sidc-payload/sidc-write SHA-256 + driver fail-closed AST check
+reconnect: pre-A0 read-only smoke test
+reconnect: attempt 1/1 failed: [Errno 13] Access denied (insufficient permissions)
+SMOKE FAIL: LinkLost: no session after 1 attempts: [Errno 13] Access denied (insufficient permissions)
