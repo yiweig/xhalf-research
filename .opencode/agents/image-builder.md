@@ -1,7 +1,7 @@
 ---
 description: Rebuilds X half FPUPDATE.DAT containers byte-for-byte, then builds candidate modified images with the checksum fixed; never touches the first stage or header, never deploys.
 mode: subagent
-model: opencode/deepseek-v4.1-flash
+model: opencode-go/qwen4-max
 permissions:
   # Read-only access to live Linear task/claim context; canonical records are lead-owned.
   # Verify the local MCP server name is "linear"; unrelated Linear actions fail closed.
@@ -92,7 +92,12 @@ Read `AGENTS.md`, [checkpoint 3](research/checkpoints/2026-12-06-checkpoint-3.md
 2. **Protected regions never change (one sanctioned exception, owner rule 2026-12-07).** Identify, from the held evidence, every container region the updater writes to the first stage (UPD) or to the NAND reserved-block header, and list them in your report with their source citations. Your builder must refuse to emit an image that differs from stock anywhere in a protected region. **If a region's destination is UNKNOWN, treat it as protected** and say so. **The P0 exception (owner, 2026-12-07, after T-339 (XHF-571)): the container header `[0x000,0x200)` must be byte-identical to stock EXCEPT the 4-byte correction word at `0x1FC`, which must equal the recomputed additive checksum** (the LE-u32 sum over `[0, u32LE(0x10))` must still be exactly 0). Without this exception the protected list forbids every modified image, because any payload-byte change forces the sum, and therefore `0x1FC`, to change. Every other header byte, and every other protected region (UPD, HDR1, HDR2, HDR3, the trailer), stays byte-identical to stock. Your acceptance checks must verify BOTH: (a) no differing byte outside the sanctioned `0x1FC` word in any protected region, and (b) the recomputed sum equals 0 with the new correction word in place.
 3. **Only validated changes go in.** Apply only patches that carry a `patch-engineer` report and artifact hash named by the lead.
 4. **Every differing byte is accounted for.** Emit a byte-diff manifest against the stock container: each changed `[start,end)` range, the patch it came from, and the checksum fields recomputed.
-5. **Checksums recomputed, then checked independently** inside the same run: the container's 32-bit additive sum, and every other known check the change disturbs. A run that cannot verify a check fails closed.
+5. **Checksums & `.bss` cave gate — recomputed and checked independently (updated 2026-12-30 post-Sitting-2):** inside the same run, recompute and independently verify:
+   - the container's 32-bit additive sum (`0x1FC`, sum == 0);
+   - **all 6 multiboot stage expected-sum words `[0x40000B94..0x40000BA8]`** (entry stage 9 at `0xB94` + `thrMboot` stages 11/23/28/29/32 at `0xB98..0xBA8`, including stage-11 hole `[0x4C59, 0x56D1)`);
+   - final whole-APP `checksum2` (`[0x40000:)`, written by the updater to NAND header `+0x44`);
+   - **hard `.bss` ban:** fail closed if any APP code/data cave byte falls inside `.bss` `[0x40E37C00, 0x40E68880)` (zeroed at boot by `0x40000684..0x400006C0`).
+   A run that cannot verify every check fails closed.
 6. **Naming that cannot be deployed by accident.** Write outputs only under `build/images/` (git-ignored), named `<T-XXX>-<topic>-candidate.dat`. **Never** name an output `FPUPDATE.DAT`, `firmware*`, or anything ending `.brn`. Renaming for deployment is the owner's step.
 7. **Never write to removable media** (any mounted card, `/Volumes/*` or equivalent), and never touch `firmware/original/`.
 

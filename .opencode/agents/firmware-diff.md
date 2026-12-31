@@ -1,7 +1,7 @@
 ---
 description: Compares independently verified X half firmware releases, aligns structures, and locates real changed regions without inventing causality.
 mode: subagent
-model: opencode/deepseek-v4.1-flash
+model: opencode-go/deepseek-v4.1-flash-fast
 permissions:
   # Read-only access to live Linear task/claim context; canonical records are lead-owned.
   # Verify the local MCP server name is "linear"; unrelated Linear actions fail closed.

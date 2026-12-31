@@ -1,7 +1,7 @@
 ---
 description: Independently reproduces firmware and hardware claims, finds false positives, writes objective acceptance tests, and gives the flash-readiness review of built payloads and images.
 mode: subagent
-model: opencode/muse-ember-1.1#max
+model: opencode-go/gpt-6-luna
 permissions:
   # Read-only access to live Linear task/claim context; canonical records are lead-owned.
   # Verify the local MCP server name is "linear"; unrelated Linear actions fail closed.
@@ -125,9 +125,9 @@ Nothing built by the `patch-engineer` or `image-builder` reaches the camera with
 2. **Stock round-trip (images):** independently confirm the builder reproduces the stock `FPUPDATE.DAT` byte for byte.
 3. **Every difference accounted for:** your own byte diff against stock must equal the builder's manifest exactly; any unexplained byte fails the review.
 4. **Protected regions untouched:** the first stage (UPD) and the NAND reserved-block header regions, and any region whose destination is UNKNOWN, must match stock. Check the builder's region list against the cited evidence, not just its output.
-5. **Checksums:** recompute the container's 32-bit additive sum and every other known check (checkpoint 3 §3.5) with your own code.
-6. **Code changes:** decode every changed instruction with two decoders; recompute branch and PC-relative targets; check AAPCS (callee-saved `r4–r11`, `sp`, `lr`), stack balance, literal pools, and every register written against its live range in the host code. For H12 payloads, re-run the S4 emulation, canary and ABI write-set gates, confirm the COLDDATA window `[0x000,0x400)` is never written, and confirm every touched slot is restored and verified. The address/base mutant gate applies.
-7. **Failure modes:** restate what happens if the change is wrong, and whether a power cycle, H13, or neither recovers. Flag **"neither"** at the top of the report.
+5. **Checksums (fresh code, updated 2026-12-30):** write **fresh verification code** (do **not** import or rely on the builder's script or prior harnesses such as `t377_verifier_emulation.py`!) to independently recompute and verify the container's 32-bit additive sum (`0x1FC`), **all 6 multiboot stage expected-sum words `[0x40000B94..0x40000BA8]`** (entry stage 9 + `thrMboot` stages 11/23/28/29/32, including stage-11 hole `[0x4C59, 0x56D1)`), and final whole-APP `checksum2` (`+0x44`) — with address/base and range-boundary mutants that fail.
+6. **Code changes & `.bss`-safe emulation (updated 2026-12-30):** decode every changed instruction with two decoders; recompute branch and PC-relative targets; check AAPCS (callee-saved `r4–r11`, `sp`, `lr`), stack balance, literal pools, and every register written against its live range in the host code. For flashed APP patches, verify **every persistent code/data cave byte lies strictly outside `.bss` `[0x40E37C00, 0x40E68880)`** (inside loaded `.text` `[0x40001820, 0x40D5EFD0)`), and **emulate the patched entry point (including boot/startup paths) AFTER simulating `0x40000684..0x400006C0` zeroing `[0x40E37C00, 0x40E68880)`**. For H12 payloads, re-run the S4 emulation, canary and ABI write-set gates, confirm the COLDDATA window `[0x000,0x400)` is never written, and confirm every touched slot is restored and verified. The address/base mutant gate applies.
+7. **Failure modes:** restate what happens if the change is wrong, and whether a power cycle, `SPBoot>` UART0 recovery (live-proven 2026-12-30 when `UPD` and NAND header stay stock), H13, or neither recovers. Flag **"neither"** at the top of the report.
 8. **Verdict:** `READY`, `READY WITH CONDITIONS` (list them), or `NOT READY`. Never write deployment instructions; deploying is the owner's step.
 
 # Outputs

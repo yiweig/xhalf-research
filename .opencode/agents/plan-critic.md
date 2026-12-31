@@ -1,7 +1,7 @@
 ---
 description: Adversarially reviews live-session plans, finding promotions and Tier-3 proposals against the record before they reach the owner; writes critiques only.
 mode: subagent
-model: opencode/muse-ember-1.1#max
+model: opencode-go/kimi-k3.1-pro
 permissions:
   # Read-only access to live Linear task/claim context; canonical records are lead-owned.
   # Verify the local MCP server name is "linear"; unrelated Linear actions fail closed.

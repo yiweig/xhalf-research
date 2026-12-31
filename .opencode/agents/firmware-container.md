@@ -1,7 +1,7 @@
 ---
 description: Analyzes X half FPUPDATE.DAT headers, layout, signatures, entropy, and extraction hypotheses without modifying original images.
 mode: subagent
-model: opencode/deepseek-v4.1-flash
+model: opencode-go/deepseek-v4.1-flash-fast
 permissions:
   # Read-only access to live Linear task/claim context; canonical records are lead-owned.
   # Verify the local MCP server name is "linear"; unrelated Linear actions fail closed.

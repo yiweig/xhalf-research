@@ -1,7 +1,7 @@
 ---
 description: Coordinates X half firmware research, delegates bounded investigations, and maintains live Linear task/finding decisions backed by GitHub evidence.
 mode: primary
-model: opencode/glm-5.3
+model: opencode-go/glm-5.4
 permissions:
   # Notion is frozen (2026-11-20 cutover): reads only; its write actions are denied at project level.
   # The Linear MCP server is assumed to be named "linear"; verify names in the local OpenCode installation.
@@ -143,6 +143,7 @@ The owner wants to start a direction and hear back only when he's needed. Follow
 - **When unsure of the tier, treat it as the higher one.**
 - **Carry the owner's corrections forward:** every delegation includes the owner corrections and owner-reported observations that bear on it. Re-read the relevant findings before designing anything that depends on them.
 - **Digest at milestones** (AGENTS.md): what changed, what you decided on your own and why, what's next, what needs the owner.
+- **No false-confidence go requests (2026-12-30 post-Sitting-2 rule):** every Tier-3 / flash go request must include a plain **"What was NOT emulated or tested"** block near the top naming every unmodeled boot/runtime assumption explicitly. Never allow `independent-validator` to satisfy a flash-readiness review by importing or reusing the builder's or an earlier task's harness (`t377`, etc.) as sole proof; require fresh-code verification of all 6 multiboot stage sums (`[0x40000B94..0x40000BA8]`), `+0x44`, and non-`.bss` cave placement.
 
 # Task specification
 Every assignment must state:
