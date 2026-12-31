@@ -23,6 +23,7 @@ and must already exist non-empty (lead pre-creates the header).
 import ast
 import contextlib
 import hashlib
+import math
 import os
 import signal
 import sys
@@ -94,14 +95,37 @@ def check_driver_ast(repo_root):
     except SyntaxError as exc:
         return f"driver AST parse failed: {exc}"
     found = {"SESSION_APPROVED": [], "GO_REQUIRED": []}
+
+    def _record(name, value):
+        # SESSION_APPROVED accepts ONLY the constant False by identity
+        # (`SESSION_APPROVED = 0` must fail: 0 == False but 0 is not False);
+        # anything else records a non-matching marker so the failure
+        # message format is preserved.
+        if name == "SESSION_APPROVED":
+            found[name].append(value if value is False else "<non-False>")
+        else:
+            found[name].append(value)
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name) and target.id in found:
                     if isinstance(node.value, ast.Constant):
-                        found[target.id].append(node.value.value)
+                        _record(target.id, node.value.value)
                     else:
-                        found[target.id].append("<non-constant>")
+                        _record(target.id, "<non-constant>")
+        elif isinstance(node, ast.AnnAssign):
+            if isinstance(node.target, ast.Name) \
+                    and node.target.id in found:
+                _record(node.target.id, "<annassign>")
+        elif isinstance(node, ast.AugAssign):
+            if isinstance(node.target, ast.Name) \
+                    and node.target.id in found:
+                _record(node.target.id, "<augassign>")
+        elif isinstance(node, ast.Delete):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id in found:
+                    _record(target.id, "<delete>")
     if found["SESSION_APPROVED"] != [False]:
         return (f"SESSION_APPROVED assignments are "
                 f"{found['SESSION_APPROVED']!r}, expected exactly [False]")
@@ -136,41 +160,70 @@ def check_pins(repo_root=REPO, hash_map=None):
     return failures
 
 
+def _valid_timeout(timeout_s):
+    """True iff timeout_s is None (internal no-timer test seam) or a
+    finite positive int/float (bool rejected)."""
+    if timeout_s is None:
+        return True
+    if isinstance(timeout_s, bool) \
+            or not isinstance(timeout_s, (int, float)):
+        return False
+    return math.isfinite(timeout_s) and timeout_s > 0
+
+
 @contextlib.contextmanager
 def _time_limit(timeout_s):
     """Raise TimeoutError if the body runs past timeout_s seconds.
 
+    Yields a mutable state dict; the SIGALRM handler sets
+    state["expired"] = True BEFORE raising, so a TimeoutError that a
+    callee swallows internally (pinned PtpUsb.close_session catches
+    Exception) is still observable by the caller afterwards.
+
     Uses signal.setitimer(ITIMER_REAL) on the main thread; a no-op
-    when timeout_s is None or signals are unavailable (non-main
-    thread), in which case cancellation/restore is still safe.
+    when timeout_s is None (internal/test seam) or signals are
+    unavailable (non-main thread). Invalid (non-finite / <= 0 /
+    non-numeric) budgets raise ValueError BEFORE anything is
+    installed. The previous SIGALRM handler is restored whenever
+    OUR handler was successfully installed, even if arming the
+    timer itself failed, so no handler is ever left behind.
     """
-    if not timeout_s:
-        yield
+    state = {"expired": False}
+    if timeout_s is None:
+        yield state
         return
+    if not _valid_timeout(timeout_s):
+        raise ValueError(f"invalid timeout_s {timeout_s!r}: must be a "
+                         f"finite positive number")
     try:
         previous_handler = signal.getsignal(signal.SIGALRM)
     except Exception:
         previous_handler = None
 
     def _handler(signum, frame):
+        state["expired"] = True
         raise TimeoutError(f"smoke exceeded {timeout_s}s budget")
 
-    installed = False
+    handler_installed = False
     try:
         signal.signal(signal.SIGALRM, _handler)
+        handler_installed = True
         signal.setitimer(signal.ITIMER_REAL, float(timeout_s))
-        installed = True
-    except (ValueError, OSError, AttributeError):
-        installed = False
+    except (ValueError, OSError, OverflowError, AttributeError):
+        pass
     try:
-        yield
+        yield state
     finally:
-        if installed:
+        if handler_installed:
             try:
                 signal.setitimer(signal.ITIMER_REAL, 0)
-                signal.signal(signal.SIGALRM, previous_handler)
             except Exception:
                 pass
+            if previous_handler is not None:
+                try:
+                    signal.signal(signal.SIGALRM, previous_handler)
+                except Exception:
+                    pass
 
 
 def _default_load_driver(driver_module_dir):
@@ -189,7 +242,14 @@ def run_smoke(log_rel, repo_root=REPO, timeout_s=DEFAULT_TIMEOUT_S,
 
     `load_driver_fn` and `suppressor_factory` are injectable so offline
     tests never import the real driver and never touch USB.
+    `timeout_s=None` is an internal no-timer seam for offline tests
+    (the CLI rejects it); any other value must be finite and > 0,
+    validated here before the suppressor starts or any driver loads.
     """
+    if not _valid_timeout(timeout_s):
+        print(f"SMOKE PIN FAIL: invalid timeout_s {timeout_s!r} (must "
+              f"be finite and > 0)", flush=True)
+        return 2
     repo_root = str(repo_root)
     log_path, err = _resolve_inside_logs(repo_root, log_rel)
     if err is not None:
@@ -221,8 +281,9 @@ def run_smoke(log_rel, repo_root=REPO, timeout_s=DEFAULT_TIMEOUT_S,
         suppressor_factory = lambda: Suppressor()
 
     passed = False
+    close_errs = []
     try:
-        with _time_limit(timeout_s):
+        with _time_limit(timeout_s) as tstate:
             with suppressor_factory():
                 driver = load_driver_fn()
                 mod = driver._load_module()
@@ -241,20 +302,47 @@ def run_smoke(log_rel, repo_root=REPO, timeout_s=DEFAULT_TIMEOUT_S,
                         raise RuntimeError(
                             "brn_guard returned False (card state not "
                             "verified clean)")
-                    passed = True
                 finally:
+                    # Both closes are always attempted, even if the
+                    # first raises. Errors are recorded AND logged with
+                    # the historical SMOKE NOTE wording.
                     try:
                         link.close_session()
                     except Exception as exc:
+                        close_errs.append(
+                            ("close_session", type(exc).__name__, str(exc)))
                         log(f"SMOKE NOTE: close_session raised "
                             f"{type(exc).__name__}: {exc} (logged; "
                             f"best-effort close)")
                     try:
                         link.close()
                     except Exception as exc:
+                        close_errs.append(
+                            ("close", type(exc).__name__, str(exc)))
                         log(f"SMOKE NOTE: close raised "
                             f"{type(exc).__name__}: {exc} (logged; "
                             f"best-effort close)")
+                # Teardown gate (T-491/F1): a pass requires a clean
+                # teardown AND an unexpired budget. The expired flag
+                # is set by the SIGALRM handler BEFORE it raises, so
+                # it also catches a TimeoutError that the pinned
+                # transport swallowed internally during close. Fatal
+                # close errors: any close() exception, and any
+                # TimeoutError from either close. A non-timeout
+                # close_session exception alone stays NOTE-only: the
+                # pinned transport documents CloseSession as
+                # best-effort/informational (0x200A refusal), and the
+                # frozen T-489 self-test pins that semantics.
+                fatal_close_errs = [
+                    e for e in close_errs
+                    if e[0] == "close" or e[1] == "TimeoutError"]
+                if fatal_close_errs or tstate["expired"]:
+                    raise RuntimeError(
+                        f"smoke teardown not clean: "
+                        f"budget_expired={tstate['expired']} "
+                        f"fatal_close_errors={fatal_close_errs!r} "
+                        f"all_close_errors={close_errs!r}")
+                passed = True
     except Exception as exc:
         log(f"SMOKE FAIL: {type(exc).__name__}: {exc}")
         return 1
@@ -280,6 +368,10 @@ def main(argv):
             except ValueError:
                 print(f"SMOKE PIN FAIL: bad --timeout {argv[i+1]!r}",
                       flush=True)
+                return 2
+            if not math.isfinite(timeout_s) or timeout_s <= 0:
+                print(f"SMOKE PIN FAIL: bad --timeout {argv[i+1]!r} "
+                      f"(must be finite and > 0)", flush=True)
                 return 2
             i += 2
         else:
