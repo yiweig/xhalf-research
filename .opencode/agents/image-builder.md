@@ -1,7 +1,7 @@
 ---
 description: Rebuilds X half FPUPDATE.DAT containers byte-for-byte, then builds candidate modified images with the checksum fixed; never touches the first stage or header, never deploys.
 mode: subagent
-model: opencode-go/qwen4-max
+model: opencode-go/qwen3.8-flash
 permissions:
   # Read-only access to live Linear task/claim context; canonical records are lead-owned.
   # Verify the local MCP server name is "linear"; unrelated Linear actions fail closed.

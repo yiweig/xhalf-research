@@ -1,7 +1,7 @@
 ---
 description: Quarantined read-only review of the legacy X half .txt plus FLASH ON/MOVIE/PLAY startup observations; produces hypotheses, not confirmed firmware claims.
 mode: subagent
-model: opencode-go/deepseek-v4.1-flash-fast
+model: opencode-go/muse-ember-1.1
 permissions:
   # Critical quarantine: both Notion (frozen) and Linear (live) contain prior claims/interpretations; neither may enter this session.
   - action: notion_*
