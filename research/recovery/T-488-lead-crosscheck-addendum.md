@@ -15,7 +15,7 @@ Common non-IRQ exception vector stubs at `0x40000230` (UND, `r1=1`), `0x40000250
 
 | VA | Hex | Instruction |
 |---|---|---|
-| `0x40002134` | `E59F3154` | `ldr r3, [pc, #0x54]` → pool `0x40002190` (`=0x40E37C00` hook struct, inside `.bss` `[0x40E37C00,0x40E68880)`) |
+| `0x40002134` | `E59F3018` | `ldr r3, [pc, #0x18]` → pool `0x40002154` (value `0x40E37C00` hook struct, inside `.bss` `[0x40E37C00,0x40E68880)`) |
 | `0x40002138` | `E5933004` | `ldr r3, [r3, #4]` → loads hook callback `[0x40E37C00 + 4]` |
 | `0x4000213C` | `E3530000` | `cmp r3, #0` |
 | `0x40002140` | `0A000001` | `beq 0x4000214C` |
@@ -23,7 +23,7 @@ Common non-IRQ exception vector stubs at `0x40000230` (UND, `r1=1`), `0x40000250
 | `0x40002148` | `EA000000` | `b 0x40002150` |
 | `0x4000214C` | `EAFFFFFE` | **`b 0x4000214C` (`b .` infinite loop — no UART read, `<ENTER>` never read here)** |
 
-(Note: pool offset above is computed by capstone; raw words at `0x40002134` etc. are reproduced by decoding from APP slice offset `0x2134`.)
+(Hex words read directly from APP slice file offsets `0x2134..0x2150`; literal pool word at file offset `0x2154` = `0x40E37C00`.)
 
 Registrar `0x40001D9C` is `ldr r3,[pc,#4]; stm r3,{r0,r1,r2}; bx lr` with pool = `0x40E37C00` — stores `{r0,r1,r2}` to `[0x40E37C00, 0x40E37C04, 0x40E37C08]`. **Whole-APP direct `BL` census to `0x40001D9C`: exactly ONE caller, `0x401EFC54` inside `CmdThreadEntry` (`0x401EFC38`):**
 ```
