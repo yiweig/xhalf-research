@@ -1,7 +1,7 @@
 ---
 description: Blind, adversarially rechecks high-impact X half claims from primary firmware bytes and independent scripts, before seeing old interpretations.
 mode: subagent
-model: opencode-go/claude-haiku-5-5
+model: opencode-go/kimi-k3.2-flash#max
 permissions:
   # Critical quarantine: both Notion (frozen) and Linear (live) contain prior claims/interpretations; neither may enter this session.
   - action: notion_*

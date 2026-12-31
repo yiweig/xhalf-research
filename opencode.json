@@ -1,4 +1,7 @@
 {
+  "compaction": {
+    "buffer": "70%"
+  },
   "mcp": {
     "servers": {
       "linear": {

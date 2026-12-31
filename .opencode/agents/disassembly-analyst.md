@@ -1,7 +1,7 @@
 ---
 description: Identifies X half executable code and CPU architecture, then maps functions with Ghidra or other offline static-analysis tools.
 mode: subagent
-model: opencode-go/mimo-v2.6-pro
+model: opencode-go/muse-ember-1.1#max
 permissions:
   # Read-only access to live Linear task/claim context; canonical records are lead-owned.
   # Verify the local MCP server name is "linear"; unrelated Linear actions fail closed.
