@@ -1,7 +1,7 @@
 ---
 description: Verifies X half FCC photos, IC markings, iCatch chipset family and manufacturer datasheets with source provenance.
 mode: subagent
-model: opencode-go/deepseek-v4.1-flash-fast
+model: opencode-go/muse-ember-1.1
 permissions:
   # Read-only access to live Linear task/claim context; canonical records are lead-owned.
   # Verify the local MCP server name is "linear"; unrelated Linear actions fail closed.
