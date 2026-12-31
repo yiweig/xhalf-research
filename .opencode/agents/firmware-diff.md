@@ -9,16 +9,31 @@ permissions:
   - action: linear_*
     resource: "*"
     effect: deny
-  - action: linear_list_*
+  - action: linear_List*
     resource: "*"
     effect: allow
-  - action: linear_get_*
+  - action: linear_Get*
     resource: "*"
     effect: allow
-  - action: linear_search_*
+  - action: linear_Search*
     resource: "*"
     effect: allow
-  - action: linear_extract_*
+  - action: linear_Retrieve*
+    resource: "*"
+    effect: allow
+  - action: linear_Describe*
+    resource: "*"
+    effect: allow
+  - action: linear_Query*
+    resource: "*"
+    effect: allow
+  - action: linear_Read*
+    resource: "*"
+    effect: allow
+  - action: linear_ExtractImages
+    resource: "*"
+    effect: allow
+  - action: linear_ViewImage
     resource: "*"
     effect: allow
   - action: external_directory

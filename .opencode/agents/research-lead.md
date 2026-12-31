@@ -24,28 +24,61 @@ permissions:
   - action: linear_*
     resource: "*"
     effect: deny
-  - action: linear_list_*
+  - action: linear_List*
     resource: "*"
     effect: allow
-  - action: linear_get_*
+  - action: linear_Get*
     resource: "*"
     effect: allow
-  - action: linear_search_*
+  - action: linear_Search*
     resource: "*"
     effect: allow
-  - action: linear_extract_*
+  - action: linear_Retrieve*
     resource: "*"
     effect: allow
-  - action: linear_save_*
+  - action: linear_Describe*
     resource: "*"
     effect: allow
-  - action: linear_create_issue_label
+  - action: linear_Query*
     resource: "*"
     effect: allow
-  - action: linear_create_attachment*
+  - action: linear_Read*
     resource: "*"
     effect: allow
-  - action: linear_prepare_*
+  - action: linear_ExtractImages
+    resource: "*"
+    effect: allow
+  - action: linear_ViewImage
+    resource: "*"
+    effect: allow
+  - action: linear_CreateIssue
+    resource: "*"
+    effect: allow
+  - action: linear_UpdateIssue
+    resource: "*"
+    effect: allow
+  - action: linear_PostComment
+    resource: "*"
+    effect: allow
+  - action: linear_EditComment
+    resource: "*"
+    effect: allow
+  - action: linear_CreateDocument
+    resource: "*"
+    effect: allow
+  - action: linear_UpdateDocument
+    resource: "*"
+    effect: allow
+  - action: linear_CreateIssueLabel
+    resource: "*"
+    effect: allow
+  - action: linear_UpdateIssueLabel
+    resource: "*"
+    effect: allow
+  - action: linear_CreateAttachmentFromUpload
+    resource: "*"
+    effect: allow
+  - action: linear_PrepareFileUpload
     resource: "*"
     effect: allow
   - action: external_directory
