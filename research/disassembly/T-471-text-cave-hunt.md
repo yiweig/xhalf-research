@@ -628,3 +628,189 @@ plan-critic. No live work; HOLD stands.
 *Deliverables: this report + `scripts/disassembly/t471_text_cave_scan.py`
 (hash above). Files left uncommitted for the lead. No other agent's files,
 indexes, ledgers, or canonical records were touched.*
+
+---
+
+## 16. Addendum (2026-12-30, lead follow-up) — resource-region reader bounds
+
+**Scope:** offline, static, read-only; the one bounded residual from §12
+item 1. New script `scripts/disassembly/t471_region_reader_bounds.py`
+(SHA-256 `4d69d94ee6ac0fa4c98f957925a4fe2ad9c8464d5ada069f751658a41101d6a6`,
+`--selftest` 22 checks PASS, full census green, hash-gated). This section is
+appended; §§1–15 are unchanged.
+
+**Question:** can any reader of the resource region at/above `0x4093E000`
+read below `0x4093E000`, in particular into the cave
+`[0x4093DB1C, 0x4093DBF0)`?
+
+### 16.1 Item 1 — the `0x4090D16C` "pointer table": REFUTED as a pointer
+
+The words around `0x4090D16C` are a **VFP double-precision constant pool**,
+not a pointer table. The 8-byte element at `0x4090D168` is
+`{lo=0x00000000, hi=0x40965C00}` = the IEEE754 double **1431.0**; the
+"entry `0x40965C00` at `0x4090D16C`" is its **high word**. The pool is
+`[0x4090D0E0, 0x4090D1D8)` (31 doubles: …168.0, 6077.0, 1024.0, **1431.0**,
+138.0, 137.0…), immediately after the VFP epilogue of `FUN_4090cdc8`
+(`[0x4090CDC8, 0x4090D0DC)`): `0x4090D0D4: ECBD8B10 vpop {d8–d15}`,
+`0x4090D0D8: E8BD87F0 pop {r4–r10,pc}`.
+
+The consumer reads the pool **only** with `VLDR dX,[pc,#imm8]` (double,
+U=1). The 1431.0 element is loaded at
+`0x4090CFD4: ED9F6B63 vldr d6,[pc,#0x18c]` → pool
+`(0x4090CFD4+8)&~3 + 0x18C = 0x4090D168`, and used as a **divisor**
+(`0x4090CFD0: EE8BBB06 vdiv.f64 d11,d11,d6`); the whole function is
+`vmul.f64`/`vdiv.f64`/`vcvt.f64.s32`/`vcmpe.f64` arithmetic. The script's
+VLDR census finds **31** double loads into the pool, **all U=1 and
+8-byte-aligned**; the pointer census (raw words at every offset, A32/T32
+PC-relative, A32/T32 MOVW/MOVT) finds **0** references into the pool. The
+value 1431.0 is never used as an address. **Item 1 settled: not a pointer;
+no backward dereference.** (The blind audit's "aligned table entry pointing
+into the same resource-like format" was a bit-pattern coincidence: the
+double's high word `0x40965C00` happens to equal a resource-region address.)
+
+### 16.2 Item 2 — every static reference into `[0x4093E000, 0x4098B200)`
+
+Whole-slice census (A32 **and T32** LDR-literal/ADR/MOVW-MOVT, raw words at
+every byte offset incl. bit 0, VLDR): **18 aligned raw words**, 1 A32 ADR
+hit, **0** A32 MOVW/MOVT pairs, **0** T32 MOVW/MOVT pairs, 0 genuine T32
+PC-relative sites outside the region. (5449 T32 "ADR/LDR" hits and 233
+unaligned raw hits are **data-as-instruction noise**: the region is packed
+data full of halfwords like `0xA9B0/0xAAB0` that match the T32 ADR mask, and
+unaligned instruction straddles; the single A32 ADR hit word `0x725F6964` at
+unindexed `0x40AF2704` is ASCII `"di_r"`.) The 18 aligned words:
+
+| Site | Value | Classification |
+|---|---|---|
+| `0x400710E8` | `0x4096D850` | symbol-table **base** pool (consumer below) |
+| `0x400710EC` | `0x4098B1F0` | symbol-table **limit** pool |
+| `0x401F32B4` | `0x40977000` | pool word, **no LDR-literal site loads it** (dead/computed); high region |
+| `0x4090D16C` | `0x40965C00` | double 1431.0 high word (§16.1), not a pointer |
+| `0x409CEB28`,`0x409EBA78/7C`,`0x409F3F64`,`0x409FD2E0`,`0x40A06924` | `0x409840xx/0x409841xx` | data-region words → upper resource |
+| `0x40AA5034`,`0x40B29364`,`0x40BEB170` | `0x4097CEDF`,`0x409837F0`,`0x4097BC3F` | data-region words (odd = string ptrs) → upper resource |
+| `0x40DBA5D8`,`0x40DBAF68/7C`,`0x40DC4794`,`0x40DE2F50` | `0x40984A8C`,`0x40975696`,`0x40972392`,`0x40980467`,`0x40974093` | `.data` slots → upper-resource strings/records |
+
+**No aligned word anywhere in the slice points into `[0x4093E000,
+0x40965C00)`** (the lower region, including the `0x4093E000` packed table);
+the minimum referenced value is `0x40965C00` (the double coincidence) and
+the lowest genuine pointer base is `0x4096D850`. Every consumer is based
+≥ `0x4096D850` and reads forward, **except** the symbol table, which reads
+backward into code but is data-bounded (§16.3).
+
+### 16.3 The symbol table IS a backward reader — but bounded below the cave
+
+`FUN_40070ff0` binary-searches `[0x4096D850, 0x4098B1F0)`,
+`count = (limit−base)>>3 = 15156` 8-byte elements
+(`0x40071030: E0603003 rsb r3,r0,r3`; `0x40071034: E1A031C3 asr r3,r3,#3`).
+The search index is forward and bounded (`0x40070ED0: E08A5184
+add r5,sl,r4,lsl#3`, `mid ∈ [0,count−1]`). Each element's word0 is a
+**signed relative offset**, decoded by the element reader `0x40070E8C`:
+
+```
+0x40070E8C: E5903000  ldr   r3,[r0]            ; element word0
+0x40070E90: E3130101  tst   r3,#0x40000000     ; bit30
+0x40070E94: 13833102  orrne r3,r3,#0x80000000  ; bit30=1 -> set bit31 (negative)
+0x40070E98: 03C33102  biceq r3,r3,#0x80000000  ; bit30=0 -> clear bit31 (positive)
+0x40070E9C: E0800003  add   r0,r0,r3           ; target = element_addr + signed offset
+```
+
+and the decoded target **is dereferenced** (`0x400710A0: E594004C
+ldr r0,[r4,#0x4c]`; `0x400710A4: E5903000 ldr r3,[r0]`). So this reader
+*can* read below `0x4093E000` — and in fact **all 15156 offsets are
+negative**: it is a relative **function-pointer / symbol table** (word1 =
+odd string pointers `0x80B1xxxx`/flags; **10128** decoded targets are exact
+indexed function entries). Decoded targets span
+**`[0x400496A8, 0x4093C290]`**, all in the code region below `0x4093E000`.
+
+**The bound that protects the cave:** the maximum target is
+**`0x4093C290` = `FUN_4093c290` `[0x4093C290,0x4093C2D0)`**; the cave starts
+at `0x4093DB1C`, **`0x188C` bytes above the highest target**. **Zero** of the
+15156 targets lands in `[0x4093DB1C, 0x4093DBF0)` (script asserts
+`targets_in_cave == 0` and `max_target < cave_start`, fail-closed).
+`FUN_4093dad4` (`0x4093DAD4`, the function immediately before the cave) is
+**not** a target. The targets are fixed by the stock element words and
+element addresses; the C1 patch changes neither (it edits only the site word
+`0x4020F76C` and the cave bytes), so the bound holds for the patched image.
+
+### 16.4 Item 3 — record structure
+
+- **Symbol table** `[0x4096D850,0x4098B1F0)`: 8-byte elements
+  `{word0 = signed relative offset to a function, word1 = name-string
+  pointer (odd) or flag 0x1}`, 15156 elements, count derived as `(limit−base)>>3`.
+  No header length field; the count comes from the base/limit pools. The
+  offsets are data, bounded as above; no count/length makes a reader step
+  into the cave.
+- **The `0x4093E000` packed table**: heterogeneous packed data (the
+  `0x8101B1xx` words recur at variable strides — dense `0xC` blocks and
+  `0x24`-spaced headers — not a uniform fixed-stride array). **No static
+  base reference points to it or to anything in `[0x4093E000,0x40965C00)`**;
+  no consumer of it was identified. It is forward-packed; no backward-walk
+  code (`sub rX,rX,#stride`, `ldmdb`/`ldm` downward writeback, negative-index
+  `ldr`) anchored to it was found. A data-driven length could only walk
+  below `0x4093E000` if some consumer read it backward — none is evidenced.
+
+### 16.5 Verdict (scoped)
+
+**Cave CLOSED (static, data-bounded): no reader reaches
+`[0x4093DB1C, 0x4093DBF0)`.** This is the conclusion of (A) for the cave,
+**but (A)'s premise "every consumer reads at/above its own base with
+non-negative offsets" is REFUTED**: the resource region's relative-offset
+symbol table genuinely reads *backward* into code (`0x40070E8C` signed
+offset, dereferenced at `0x400710A4`). It is **not (B)** (no target lands in
+the cave; max target `0x4093C290` is `0x188C` below the cave start) and
+**not (C)** (the consumer is fully resolved and its targets enumerated).
+The cave's safety rests on two independent facts: (1) **0 static references**
+to the cave in every census class (A32+T32 literal/PC-relative/MOVW-MOVT,
+raw words at every offset incl. bit 0, VLDR), matching the blind audit; and
+(2) the only backward reader's targets are **data-bounded to ≤ `0x4093C290`**,
+strictly below the cave. The `0x4090D16C` "pointer" is refuted (double
+1431.0). The alternate `[0x40C1147C,0x40C118E0)` is likewise far above all
+symbol targets and individually-referenced-string padding (§11); the primary
+remains better placed (section-boundary padding, no stage-sum coverage,
+`0x188C` above the highest symbol target).
+
+**Scan scope:** whole 14,910,464-byte slice; aligned A32 + every-halfword T32
++ every-byte-offset raw words + A32 VLDR-double; symbol-table targets
+enumerated exhaustively (15156). **Blind spots:** fully computed register
+bases (arithmetic not captured as literal/MOVW-MOVT/PC-relative) targeting
+the lower region with a backward walk; register-offset addressing forms not
+bounded; other cores (Linux), DMA, runtime-only writers; the unidentified
+consumer of the `0x4093E000` packed block (no static base reference exists,
+so a computed-base reader is conceivable but unevidenced, and would have to
+read backward below its own base to threaten the cave). The symbol-table
+bound is **data-dependent** (stock offsets); a different firmware build with
+different offsets could retarget it — not the pinned 2.00 + C1 case.
+
+### 16.6 What was NOT verified (addendum)
+
+1. The consumer of the `0x4093E000` packed block (no static reference; not
+   identified). It does not threaten the cave unless it reads backward below
+   `0x4093E000`, for which there is no evidence.
+2. Computed-base readers reaching `[0x4093E000,0x40965C00)` via register
+   arithmetic (invisible to the lexical census); other cores / DMA / runtime.
+3. T32 coverage is a halfword census of the whole slice, but the resource
+   region is data, so T32 hits there are noise; no coherent Thumb code was
+   identified in the region (not exhaustively proven absent).
+4. On-device behaviour: nothing here observes the camera; the bound is static.
+5. The symbol-table target bound is stock-data-dependent (C1 preserves it).
+
+### 16.7 Reproduction (addendum)
+
+```bash
+.venv/bin/python3 scripts/disassembly/t471_region_reader_bounds.py --selftest  # 22 checks
+.venv/bin/python3 scripts/disassembly/t471_region_reader_bounds.py             # human
+.venv/bin/python3 scripts/disassembly/t471_region_reader_bounds.py --json      # full ledger
+```
+
+Script SHA-256
+`4d69d94ee6ac0fa4c98f957925a4fe2ad9c8464d5ada069f751658a41101d6a6`.
+Pinned consumer words: element reader `0x40070E8C..0x40070E9C`, forward index
+`0x40070ED0`, deref `0x400710A0/A4`, double load `0x4090CFD4`, VFP epilogue
+`0x4090D0D4/D8`. Fail-closed asserts: `targets_in_cave==0`,
+`max_target<cave_start`, all offsets negative, all pool VLDRs U=1/8-aligned.
+
+**Single best next step (unchanged):** the residual is closed for the cave;
+proceed to the C1 re-site design (212 B blob at `0x4093DB1C`, trampoline
+`b 0x4093DB1C` at `0x4020F76C`, recompute entry + stage-28 + cksum2) →
+validator → plan-critic. If the lead wants the `0x4093E000` packed-block
+consumer identified for completeness, that is a separate bounded data-flow
+task, not a cave-safety blocker. HOLD stands; no live work.
