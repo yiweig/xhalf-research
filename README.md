@@ -147,6 +147,10 @@ python3 tests/verify_fcc_pdfs.py
 # Static discovery over the verified 2.00 APP slice (fails closed on bad hash or missing index)
 python3 scripts/analysis/locate.py func 0x4005C490
 
+# Flash gate: run on every built image before any flash (exit 0 = PASS; needs local firmware)
+python3 scripts/images/flash_gate.py build/images/CANDIDATE.dat
+python3 tests/test_flash_gate.py
+
 # BootROM rescue path & 3-word stage-gate verification suites
 .venv/bin/python3 scripts/disassembly/t465_rescue_path_verify.py --check
 .venv/bin/python3 tests/t468-3word-rescue-verification.py
