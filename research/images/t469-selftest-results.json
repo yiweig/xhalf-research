@@ -1,0 +1,3173 @@
+{
+  "checks": [
+    {
+      "detail": "(0 violations)",
+      "name": "D1 stock verify: zero violations",
+      "result": "PASS"
+    },
+    {
+      "detail": "",
+      "name": "D1 stock: 6 recomputed words == stock table words (stage 11 absolute 0xBDE6)",
+      "result": "PASS"
+    },
+    {
+      "detail": "(got 0x3828/0x3fa3)",
+      "name": "D1 stock checksum1/2 == 0x3828/0x3FA3",
+      "result": "PASS"
+    },
+    {
+      "detail": "",
+      "name": "D2 signed verify: REFUSED (non-zero exit class)",
+      "result": "PASS"
+    },
+    {
+      "detail": "(got ['0xda0e', '0xbde6', '0xcd8f', '0xd2e6', '0x966b', '0xb757'])",
+      "name": "D2 signed recompute == live ground truth [DA0E,BDE6,CD8F,D2E6,966B,B757]",
+      "result": "PASS"
+    },
+    {
+      "detail": "(got 0x3829/0x8b36)",
+      "name": "D2 signed checksum1/2 == 0x3829/0x8B36 (live-read +0x44)",
+      "result": "PASS"
+    },
+    {
+      "detail": "(30 cave run(s) flagged, union [0x40e38274,0x40e38348))",
+      "name": "D2 .bss ban FIRES on the Sitting-2 cave [0x40E38274,0x40E38348)",
+      "result": "PASS"
+    },
+    {
+      "detail": "(mismatched: ['28', '29', '9 (entry)'])",
+      "name": "D2 X126 caught: stage words 9/28/29 mismatch the unpatched table",
+      "result": "PASS"
+    },
+    {
+      "detail": "(protected diffs: ['P10_trailer'])",
+      "name": "D2 trailer V-slot (signature splice) flagged as protected-region diff",
+      "result": "PASS"
+    },
+    {
+      "detail": "(got 176)",
+      "name": "D2 signed APP diff == 176 bytes (V1 1 + site 3 + V2 1 + V3 1 + cave 170)",
+      "result": "PASS"
+    },
+    {
+      "detail": "(entry recomputed=0xda0e present=0xda0e)",
+      "name": "D3 X126 regression: word-only entry check PASSES on the entry-fixed image",
+      "result": "PASS"
+    },
+    {
+      "detail": "(the T-461-era narrowing would have shipped this)",
+      "name": "D3 X126 regression: full 6-stage gate still FAILS stages 28/29",
+      "result": "PASS"
+    },
+    {
+      "detail": "stg23: chained=0xcd8f==table, fixed=0x81c2==T-468, prefix=0xb433, -prefix=0x4bcd==T-468 'D const'; stg28: chained=0xd350==table, fixed=0xbcce==T-468, prefix=0xe97e, -prefix=0x1682==T-468 'D const'; stg29: chained=0x9677==table, fixed=0x8e2f==T-468, prefix=0xf7b8, -prefix=0x0848==T-468 'D const'; stg32: chained=0xb757==table, fixed=0x10b1==T-468, prefix=0x595a, -prefix=0xa6a6==T-468 'D const'; NOTE: T-468 \u00a77 stage-28 'D constant' 0x1282 is a typo; its own \u00a72.3 table gives 0xD350-0xBCCE=0x1682",
+      "name": "D5 T-468 correction: fixed-start model = chained + double-counted B/C prefixes; its 'D constants' are exactly -prefix mod 2^16; chained decode anchors all 6 words",
+      "result": "PASS"
+    },
+    {
+      "detail": "",
+      "name": "M1 address mutant: stage-28 read shifted +4 (0xBA0->0xBA4) FAILS on stock",
+      "result": "PASS"
+    },
+    {
+      "detail": "(stage-11 ABSOLUTE stock anchor: in-file partial 0x527b != table word 0xbde6 (band decode drift?))",
+      "name": "M2a range mutant: hole end 0x56D1->0x56D2 moves stage-11 off 0xBDE6",
+      "result": "PASS"
+    },
+    {
+      "detail": "(stage-11 ABSOLUTE stock anchor: in-file partial 0x56dd != table word 0xbde6 (band decode drift?))",
+      "name": "M2b range mutant: hole start 0x4C59->0x4C5A moves stage-11 off 0xBDE6",
+      "result": "PASS"
+    },
+    {
+      "detail": "(stage-11 ABSOLUTE stock anchor: in-file partial 0xbdb2 != table word 0xbde6 (band decode drift?))",
+      "name": "M3 range mutant: stage-11 A-band start +1 byte moves the sum off 0xBDE6",
+      "result": "PASS"
+    },
+    {
+      "detail": "refused (CheckFail: change 0: cave [0x40e37bf8,0x40e37c00) outside .text [0x40001820,0x40d5efd0) \u2014 REFUSED)",
+      "name": "M4a cave @0x40E37BF8 (below .bss, outside .text) refused",
+      "result": "PASS"
+    },
+    {
+      "detail": "refused (CheckFail: change 0: [0x40e37c00,0x40e37c08) touches .bss [0x40e37c00,0x40e68880) \u2014 REFUSED (Failure X127: .bss is zeroed at boot by 0x40000684..0x400006C0))",
+      "name": "M4b cave @0x40E37C00 (.bss start) refused",
+      "result": "PASS"
+    },
+    {
+      "detail": "refused (CheckFail: change 0: [0x40e6887c,0x40e68884) outside the editable APP body)",
+      "name": "M4c cave @0x40E6887C (.bss last word) refused",
+      "result": "PASS"
+    },
+    {
+      "detail": "refused (CheckFail: change 0: [0x40e68880,0x40e68888) outside the editable APP body)",
+      "name": "M4d cave @0x40E68880 (.bss end, outside .text) refused",
+      "result": "PASS"
+    },
+    {
+      "detail": "refused (CheckFail: change 0: [0x40e383f8,0x40e38400) touches .bss [0x40e37c00,0x40e68880) \u2014 REFUSED (Failure X127: .bss is zeroed at boot by 0x40000684..0x400006C0))",
+      "name": "M4c2 cave @0x40E383F8 (8 B, ends at APP end, inside .bss) refused by the ban",
+      "result": "PASS"
+    },
+    {
+      "detail": "",
+      "name": "M4e cave @0x40200000 (212 B, inside .text, outside .bss) ACCEPTED by the gate",
+      "result": "PASS"
+    },
+    {
+      "detail": "",
+      "name": "M4f base mutant: .bss base shifted to 0x40E38348 wrongly clears the cave (the true gate's refusal is base-sensitive)",
+      "result": "PASS"
+    },
+    {
+      "detail": "",
+      "name": "M5 control: synthetic V1 build passes its own full gate",
+      "result": "PASS"
+    },
+    {
+      "detail": "",
+      "name": "M5 sum mutant: flipped payload byte with stale 0x1FC is REFUSED",
+      "result": "PASS"
+    },
+    {
+      "detail": "(verdict=REFUSED, checks=['0x1fc_relation', 'container_sum', 'protected_region'])",
+      "name": "M6a UPD byte flip (0x210) refused",
+      "result": "PASS"
+    },
+    {
+      "detail": "(verdict=REFUSED, checks=['0x1fc_relation', 'container_sum', 'p0_exception', 'protected_region'])",
+      "name": "M6b header byte flip outside 0x1FC (0x100) refused",
+      "result": "PASS"
+    },
+    {
+      "detail": "(verdict=REFUSED, checks=['layout'])",
+      "name": "M6b2 extent-byte flip (0x10) refused fail-closed at parse",
+      "result": "PASS"
+    },
+    {
+      "detail": "(verdict=REFUSED, checks=['0x1fc_relation', 'container_sum', 'protected_region'])",
+      "name": "M6c HDR1 byte flip refused",
+      "result": "PASS"
+    },
+    {
+      "detail": "(verdict=REFUSED, checks=['0x1fc_relation', 'container_sum', 'protected_region'])",
+      "name": "M6d HDR3 byte flip refused",
+      "result": "PASS"
+    },
+    {
+      "detail": "(verdict=REFUSED, checks=['protected_region'])",
+      "name": "M6e trailer byte flip refused",
+      "result": "PASS"
+    },
+    {
+      "detail": "(verdict=REFUSED, checks=['0x1fc_relation', 'container_sum', 'protected_region'])",
+      "name": "M6f DRAMPAR3V byte flip refused",
+      "result": "PASS"
+    },
+    {
+      "detail": "refused (CheckFail: change 0: [0x40e38274,0x40e38278) touches .bss [0x40e37c00,0x40e68880) \u2014 REFUSED (Failure X127: .bss is zeroed at boot by 0x40000684..0x400006C0))",
+      "name": "M7a .bss-touching non-cave edit refused (any class)",
+      "result": "PASS"
+    },
+    {
+      "detail": "refused (CheckFail: change 0: intersects the builder-owned table region [0x40000b00,0x40000bc0))",
+      "name": "M7b edit into the builder-owned table region refused",
+      "result": "PASS"
+    },
+    {
+      "detail": "refused (CheckFail: change 0: [0x40000100,0x40000104) outside the editable APP body)",
+      "name": "M7c edit into the low vector region (VA 0x40000100 < editable body) refused",
+      "result": "PASS"
+    },
+    {
+      "detail": "refused (CheckFail: change 0: [0x40e38400,0x40e38404) outside the editable APP body)",
+      "name": "M7d edit beyond the APP end (VA 0x40E38400) refused",
+      "result": "PASS"
+    },
+    {
+      "detail": "refused (StopInput: STOP: computed SHA-256 != pinned (simulated drift))",
+      "name": "M8 provenance drift (pinned SHA mutated) refused",
+      "result": "PASS"
+    },
+    {
+      "detail": "",
+      "name": "D4 determinism: two synthetic builds byte-identical",
+      "result": "PASS"
+    },
+    {
+      "detail": "",
+      "name": "D4 synthetic written file re-verify: zero violations",
+      "result": "PASS"
+    },
+    {
+      "detail": "(2 B, 0x1FC=0x03b263bf, checksum1=0x3829, checksum2=0x3fa3)",
+      "name": "D4 synthetic diff == 2 bytes (0x1FC low byte + V1), stage words unchanged",
+      "result": "PASS"
+    }
+  ],
+  "failures": [],
+  "inputs": {
+    "app_slice_sha256": "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
+    "signed_sha256": "1ae11809052901062c949379aa352154ccc4f003347b744e7f1830a7adaf782f",
+    "stock_sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+    "upd_slice_sha256": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976"
+  },
+  "script_sha256": "d302571214af6c307895dfd186d1d293fef35e119ff4dbacfe73fb68827cd349",
+  "sitting2_signed_verify": {
+    "bss_ban": {
+      "bounds": [
+        "0x40e37c00",
+        "0x40e68880"
+      ],
+      "violations": [
+        {
+          "container_range": [
+            "0x09e1bf94",
+            "0x09e1bf9d"
+          ],
+          "va_range": [
+            "0x40e38274",
+            "0x40e3827d"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bf9e",
+            "0x09e1bfad"
+          ],
+          "va_range": [
+            "0x40e3827e",
+            "0x40e3828d"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfae",
+            "0x09e1bfb1"
+          ],
+          "va_range": [
+            "0x40e3828e",
+            "0x40e38291"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfb3",
+            "0x09e1bfb9"
+          ],
+          "va_range": [
+            "0x40e38293",
+            "0x40e38299"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfba",
+            "0x09e1bfbc"
+          ],
+          "va_range": [
+            "0x40e3829a",
+            "0x40e3829c"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfbd",
+            "0x09e1bfc5"
+          ],
+          "va_range": [
+            "0x40e3829d",
+            "0x40e382a5"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfc6",
+            "0x09e1bfc9"
+          ],
+          "va_range": [
+            "0x40e382a6",
+            "0x40e382a9"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfcb",
+            "0x09e1bfcd"
+          ],
+          "va_range": [
+            "0x40e382ab",
+            "0x40e382ad"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfce",
+            "0x09e1bfd0"
+          ],
+          "va_range": [
+            "0x40e382ae",
+            "0x40e382b0"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfd2",
+            "0x09e1bfd5"
+          ],
+          "va_range": [
+            "0x40e382b2",
+            "0x40e382b5"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfd7",
+            "0x09e1bfd8"
+          ],
+          "va_range": [
+            "0x40e382b7",
+            "0x40e382b8"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfd9",
+            "0x09e1bfe2"
+          ],
+          "va_range": [
+            "0x40e382b9",
+            "0x40e382c2"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfe3",
+            "0x09e1bfe5"
+          ],
+          "va_range": [
+            "0x40e382c3",
+            "0x40e382c5"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfe6",
+            "0x09e1bfe9"
+          ],
+          "va_range": [
+            "0x40e382c6",
+            "0x40e382c9"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfeb",
+            "0x09e1bff0"
+          ],
+          "va_range": [
+            "0x40e382cb",
+            "0x40e382d0"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bff1",
+            "0x09e1bff5"
+          ],
+          "va_range": [
+            "0x40e382d1",
+            "0x40e382d5"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bff6",
+            "0x09e1bff9"
+          ],
+          "va_range": [
+            "0x40e382d6",
+            "0x40e382d9"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bffb",
+            "0x09e1c001"
+          ],
+          "va_range": [
+            "0x40e382db",
+            "0x40e382e1"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c003",
+            "0x09e1c009"
+          ],
+          "va_range": [
+            "0x40e382e3",
+            "0x40e382e9"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c00b",
+            "0x09e1c00e"
+          ],
+          "va_range": [
+            "0x40e382eb",
+            "0x40e382ee"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c00f",
+            "0x09e1c011"
+          ],
+          "va_range": [
+            "0x40e382ef",
+            "0x40e382f1"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c012",
+            "0x09e1c015"
+          ],
+          "va_range": [
+            "0x40e382f2",
+            "0x40e382f5"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c017",
+            "0x09e1c01d"
+          ],
+          "va_range": [
+            "0x40e382f7",
+            "0x40e382fd"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c01e",
+            "0x09e1c021"
+          ],
+          "va_range": [
+            "0x40e382fe",
+            "0x40e38301"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c023",
+            "0x09e1c029"
+          ],
+          "va_range": [
+            "0x40e38303",
+            "0x40e38309"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c02a",
+            "0x09e1c02c"
+          ],
+          "va_range": [
+            "0x40e3830a",
+            "0x40e3830c"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c02f",
+            "0x09e1c031"
+          ],
+          "va_range": [
+            "0x40e3830f",
+            "0x40e38311"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c033",
+            "0x09e1c038"
+          ],
+          "va_range": [
+            "0x40e38313",
+            "0x40e38318"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c039",
+            "0x09e1c049"
+          ],
+          "va_range": [
+            "0x40e38319",
+            "0x40e38329"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c04a",
+            "0x09e1c068"
+          ],
+          "va_range": [
+            "0x40e3832a",
+            "0x40e38348"
+          ]
+        }
+      ]
+    },
+    "checksums": {
+      "checksum1_lt_0x40000": "0x3829",
+      "checksum2_ge_0x40000": "0x8b36",
+      "note": "device-side NAND header +0x40/+0x44 via FW1Updater op 3; not a container field"
+    },
+    "container_sum": {
+      "impl_a": "0x00000000",
+      "impl_b": "0x00000000",
+      "required_0x1fc": "0x2989a2cb",
+      "stored_0x1fc": "0x2989a2cb"
+    },
+    "diff": {
+      "bytes": 436,
+      "manifest": [
+        {
+          "cand_bytes": "cba28929",
+          "container_range": [
+            "0x000001fc",
+            "0x00000200"
+          ],
+          "region": "P0_header",
+          "size": 4,
+          "stock_bytes": "c063b203",
+          "va_range": null
+        },
+        {
+          "cand_bytes": "37",
+          "container_range": [
+            "0x08fe46c0",
+            "0x08fe46c1"
+          ],
+          "region": "APP",
+          "size": 1,
+          "stock_bytes": "36",
+          "va_range": [
+            "0x400009a0",
+            "0x400009a1"
+          ]
+        },
+        {
+          "cand_bytes": "c0a230",
+          "container_range": [
+            "0x091f348c",
+            "0x091f348f"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "16e7ff",
+          "va_range": [
+            "0x4020f76c",
+            "0x4020f76f"
+          ]
+        },
+        {
+          "cand_bytes": "00",
+          "container_range": [
+            "0x09469db4",
+            "0x09469db5"
+          ],
+          "region": "APP",
+          "size": 1,
+          "stock_bytes": "06",
+          "va_range": [
+            "0x40486094",
+            "0x40486095"
+          ]
+        },
+        {
+          "cand_bytes": "00",
+          "container_range": [
+            "0x09469f48",
+            "0x09469f49"
+          ],
+          "region": "APP",
+          "size": 1,
+          "stock_bytes": "06",
+          "va_range": [
+            "0x40486228",
+            "0x40486229"
+          ]
+        },
+        {
+          "cand_bytes": "07402de9500905e3e6",
+          "container_range": [
+            "0x09e1bf94",
+            "0x09e1bf9d"
+          ],
+          "region": "APP",
+          "size": 9,
+          "stock_bytes": "000000000000000000",
+          "va_range": [
+            "0x40e38274",
+            "0x40e3827d"
+          ]
+        },
+        {
+          "cand_bytes": "44e3082001e3b21090e150c002e30c",
+          "container_range": [
+            "0x09e1bf9e",
+            "0x09e1bfad"
+          ],
+          "region": "APP",
+          "size": 15,
+          "stock_bytes": "000000000000000000000000000000",
+          "va_range": [
+            "0x40e3827e",
+            "0x40e3828d"
+          ]
+        },
+        {
+          "cand_bytes": "51e12a",
+          "container_range": [
+            "0x09e1bfae",
+            "0x09e1bfb1"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e3828e",
+            "0x40e38291"
+          ]
+        },
+        {
+          "cand_bytes": "1a14050fe3e0",
+          "container_range": [
+            "0x09e1bfb3",
+            "0x09e1bfb9"
+          ],
+          "region": "APP",
+          "size": 6,
+          "stock_bytes": "000000000000",
+          "va_range": [
+            "0x40e38293",
+            "0x40e38299"
+          ]
+        },
+        {
+          "cand_bytes": "44e3",
+          "container_range": [
+            "0x09e1bfba",
+            "0x09e1bfbc"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "0000",
+          "va_range": [
+            "0x40e3829a",
+            "0x40e3829c"
+          ]
+        },
+        {
+          "cand_bytes": "1090e58618d1e505",
+          "container_range": [
+            "0x09e1bfbd",
+            "0x09e1bfc5"
+          ],
+          "region": "APP",
+          "size": 8,
+          "stock_bytes": "0000000000000000",
+          "va_range": [
+            "0x40e3829d",
+            "0x40e382a5"
+          ]
+        },
+        {
+          "cand_bytes": "51e324",
+          "container_range": [
+            "0x09e1bfc6",
+            "0x09e1bfc9"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e382a6",
+            "0x40e382a9"
+          ]
+        },
+        {
+          "cand_bytes": "1a08",
+          "container_range": [
+            "0x09e1bfcb",
+            "0x09e1bfcd"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "0000",
+          "va_range": [
+            "0x40e382ab",
+            "0x40e382ad"
+          ]
+        },
+        {
+          "cand_bytes": "90e5",
+          "container_range": [
+            "0x09e1bfce",
+            "0x09e1bfd0"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "0000",
+          "va_range": [
+            "0x40e382ae",
+            "0x40e382b0"
+          ]
+        },
+        {
+          "cand_bytes": "50e321",
+          "container_range": [
+            "0x09e1bfd2",
+            "0x09e1bfd5"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e382b2",
+            "0x40e382b5"
+          ]
+        },
+        {
+          "cand_bytes": "0a",
+          "container_range": [
+            "0x09e1bfd7",
+            "0x09e1bfd8"
+          ],
+          "region": "APP",
+          "size": 1,
+          "stock_bytes": "00",
+          "va_range": [
+            "0x40e382b7",
+            "0x40e382b8"
+          ]
+        },
+        {
+          "cand_bytes": "10a0e1211aa0e113c4",
+          "container_range": [
+            "0x09e1bfd9",
+            "0x09e1bfe2"
+          ],
+          "region": "APP",
+          "size": 9,
+          "stock_bytes": "000000000000000000",
+          "va_range": [
+            "0x40e382b9",
+            "0x40e382c2"
+          ]
+        },
+        {
+          "cand_bytes": "e30c",
+          "container_range": [
+            "0x09e1bfe3",
+            "0x09e1bfe5"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "0000",
+          "va_range": [
+            "0x40e382c3",
+            "0x40e382c5"
+          ]
+        },
+        {
+          "cand_bytes": "51e11c",
+          "container_range": [
+            "0x09e1bfe6",
+            "0x09e1bfe9"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e382c6",
+            "0x40e382c9"
+          ]
+        },
+        {
+          "cand_bytes": "1ab610d0e1",
+          "container_range": [
+            "0x09e1bfeb",
+            "0x09e1bff0"
+          ],
+          "region": "APP",
+          "size": 5,
+          "stock_bytes": "0000000000",
+          "va_range": [
+            "0x40e382cb",
+            "0x40e382d0"
+          ]
+        },
+        {
+          "cand_bytes": "c008e30c",
+          "container_range": [
+            "0x09e1bff1",
+            "0x09e1bff5"
+          ],
+          "region": "APP",
+          "size": 4,
+          "stock_bytes": "00000000",
+          "va_range": [
+            "0x40e382d1",
+            "0x40e382d5"
+          ]
+        },
+        {
+          "cand_bytes": "51e10d",
+          "container_range": [
+            "0x09e1bff6",
+            "0x09e1bff9"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e382d6",
+            "0x40e382d9"
+          ]
+        },
+        {
+          "cand_bytes": "0a310e51e30b",
+          "container_range": [
+            "0x09e1bffb",
+            "0x09e1c001"
+          ],
+          "region": "APP",
+          "size": 6,
+          "stock_bytes": "000000000000",
+          "va_range": [
+            "0x40e382db",
+            "0x40e382e1"
+          ]
+        },
+        {
+          "cand_bytes": "0a050c51e309",
+          "container_range": [
+            "0x09e1c003",
+            "0x09e1c009"
+          ],
+          "region": "APP",
+          "size": 6,
+          "stock_bytes": "000000000000",
+          "va_range": [
+            "0x40e382e3",
+            "0x40e382e9"
+          ]
+        },
+        {
+          "cand_bytes": "0a01c5",
+          "container_range": [
+            "0x09e1c00b",
+            "0x09e1c00e"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e382eb",
+            "0x40e382ee"
+          ]
+        },
+        {
+          "cand_bytes": "e30c",
+          "container_range": [
+            "0x09e1c00f",
+            "0x09e1c011"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "0000",
+          "va_range": [
+            "0x40e382ef",
+            "0x40e382f1"
+          ]
+        },
+        {
+          "cand_bytes": "51e106",
+          "container_range": [
+            "0x09e1c012",
+            "0x09e1c015"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e382f2",
+            "0x40e382f5"
+          ]
+        },
+        {
+          "cand_bytes": "0a01c08ce20c",
+          "container_range": [
+            "0x09e1c017",
+            "0x09e1c01d"
+          ],
+          "region": "APP",
+          "size": 6,
+          "stock_bytes": "000000000000",
+          "va_range": [
+            "0x40e382f7",
+            "0x40e382fd"
+          ]
+        },
+        {
+          "cand_bytes": "51e103",
+          "container_range": [
+            "0x09e1c01e",
+            "0x09e1c021"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e382fe",
+            "0x40e38301"
+          ]
+        },
+        {
+          "cand_bytes": "0a01c08ce20c",
+          "container_range": [
+            "0x09e1c023",
+            "0x09e1c029"
+          ],
+          "region": "APP",
+          "size": 6,
+          "stock_bytes": "000000000000",
+          "va_range": [
+            "0x40e38303",
+            "0x40e38309"
+          ]
+        },
+        {
+          "cand_bytes": "51e1",
+          "container_range": [
+            "0x09e1c02a",
+            "0x09e1c02c"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "0000",
+          "va_range": [
+            "0x40e3830a",
+            "0x40e3830c"
+          ]
+        },
+        {
+          "cand_bytes": "0a0a",
+          "container_range": [
+            "0x09e1c02f",
+            "0x09e1c031"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "0000",
+          "va_range": [
+            "0x40e3830f",
+            "0x40e38311"
+          ]
+        },
+        {
+          "cand_bytes": "ea6adf4de2",
+          "container_range": [
+            "0x09e1c033",
+            "0x09e1c038"
+          ],
+          "region": "APP",
+          "size": 5,
+          "stock_bytes": "0000000000",
+          "va_range": [
+            "0x40e38313",
+            "0x40e38318"
+          ]
+        },
+        {
+          "cand_bytes": "10a0e3c010cde52910a0e3a011cde501",
+          "container_range": [
+            "0x09e1c039",
+            "0x09e1c049"
+          ],
+          "region": "APP",
+          "size": 16,
+          "stock_bytes": "00000000000000000000000000000000",
+          "va_range": [
+            "0x40e38319",
+            "0x40e38329"
+          ]
+        },
+        {
+          "cand_bytes": "a0e30d10a0e1a7a7dceb6adf8de20740bde81eff2fe10740bde82044cfea",
+          "container_range": [
+            "0x09e1c04a",
+            "0x09e1c068"
+          ],
+          "region": "APP",
+          "size": 30,
+          "stock_bytes": "000000000000000000000000000000000000000000000000000000000000",
+          "va_range": [
+            "0x40e3832a",
+            "0x40e38348"
+          ]
+        },
+        {
+          "cand_bytes": "<256 B>",
+          "container_range": [
+            "0x09e1d16a",
+            "0x09e1d26a"
+          ],
+          "region": "trailer",
+          "size": 256,
+          "stock_bytes": "<256 B>",
+          "va_range": null
+        }
+      ],
+      "runs": 36
+    },
+    "header_diff_bytes": [
+      "0x1fc",
+      "0x1fd",
+      "0x1fe",
+      "0x1ff"
+    ],
+    "label": "sitting-2-signed (TEST INPUT)",
+    "layout": "PASS (11 parts tile [0,size); offsets pinned)",
+    "protected": {
+      "P0_header_except_correction_word": {
+        "identical": true,
+        "range": [
+          "0x00000000",
+          "0x000001fc"
+        ]
+      },
+      "P10_trailer": {
+        "identical": false,
+        "range": [
+          "0x09e1d16a",
+          "0x09e1d66a"
+        ]
+      },
+      "P1_updater_code_UPD": {
+        "identical": true,
+        "range": [
+          "0x00000200",
+          "0x000a2c00"
+        ]
+      },
+      "P2_hdr1": {
+        "identical": true,
+        "range": [
+          "0x000a2c00",
+          "0x000a3c00"
+        ]
+      },
+      "P3_hdr2": {
+        "identical": true,
+        "range": [
+          "0x000a3c00",
+          "0x000a3d20"
+        ]
+      },
+      "P8_hdr3": {
+        "identical": true,
+        "range": [
+          "0x09e1c120",
+          "0x09e1ca70"
+        ]
+      },
+      "P9_drampar3v (persistence UNKNOWN -> protected)": {
+        "identical": true,
+        "range": [
+          "0x09e1ca70",
+          "0x09e1d16a"
+        ]
+      }
+    },
+    "sha256": "1ae11809052901062c949379aa352154ccc4f003347b744e7f1830a7adaf782f",
+    "size": 165795434,
+    "stages": [
+      {
+        "detail": {
+          "delta": 19465,
+          "method": "absolute (6 in-file ranges) + delta cross-check",
+          "value": 55822
+        },
+        "expected_word_va": "0x40000b94",
+        "match": false,
+        "present": "0x8e05",
+        "read_va": "0x40000b94",
+        "recomputed": "0xda0e",
+        "stage": "9 (entry)"
+      },
+      {
+        "detail": {
+          "absolute_check": "PASS (live-proven 0xBDE6, T-468 S4a; D(11) contribution 0)",
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 48614,
+          "delta": 0,
+          "method": "delta (in-file A/B/C + hole); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 48614,
+          "value": 48614
+        },
+        "expected_word_va": "0x40000b98",
+        "match": true,
+        "present": "0xbde6",
+        "read_va": "0x40000b98",
+        "recomputed": "0xbde6",
+        "stage": "11"
+      },
+      {
+        "detail": {
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 52623,
+          "delta": 0,
+          "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 52623,
+          "value": 52623
+        },
+        "expected_word_va": "0x40000b9c",
+        "match": true,
+        "present": "0xcd8f",
+        "read_va": "0x40000b9c",
+        "recomputed": "0xcd8f",
+        "stage": "23"
+      },
+      {
+        "detail": {
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 53990,
+          "delta": 65430,
+          "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 54096,
+          "value": 53990
+        },
+        "expected_word_va": "0x40000ba0",
+        "match": false,
+        "present": "0xd350",
+        "read_va": "0x40000ba0",
+        "recomputed": "0xd2e6",
+        "stage": "28"
+      },
+      {
+        "detail": {
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 38507,
+          "delta": 65524,
+          "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 38519,
+          "value": 38507
+        },
+        "expected_word_va": "0x40000ba4",
+        "match": false,
+        "present": "0x9677",
+        "read_va": "0x40000ba4",
+        "recomputed": "0x966b",
+        "stage": "29"
+      },
+      {
+        "detail": {
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 46935,
+          "delta": 0,
+          "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 46935,
+          "value": 46935
+        },
+        "expected_word_va": "0x40000ba8",
+        "match": true,
+        "present": "0xb757",
+        "read_va": "0x40000ba8",
+        "recomputed": "0xb757",
+        "stage": "32"
+      }
+    ],
+    "verdict": "REFUSED",
+    "violations": [
+      {
+        "check": "protected_region",
+        "range": [
+          "0x09e1d16a",
+          "0x09e1d66a"
+        ],
+        "region": "P10_trailer"
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bf94",
+          "0x09e1bf9d"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e38274",
+          "0x40e3827d"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bf9e",
+          "0x09e1bfad"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e3827e",
+          "0x40e3828d"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfae",
+          "0x09e1bfb1"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e3828e",
+          "0x40e38291"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfb3",
+          "0x09e1bfb9"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e38293",
+          "0x40e38299"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfba",
+          "0x09e1bfbc"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e3829a",
+          "0x40e3829c"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfbd",
+          "0x09e1bfc5"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e3829d",
+          "0x40e382a5"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfc6",
+          "0x09e1bfc9"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382a6",
+          "0x40e382a9"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfcb",
+          "0x09e1bfcd"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382ab",
+          "0x40e382ad"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfce",
+          "0x09e1bfd0"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382ae",
+          "0x40e382b0"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfd2",
+          "0x09e1bfd5"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382b2",
+          "0x40e382b5"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfd7",
+          "0x09e1bfd8"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382b7",
+          "0x40e382b8"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfd9",
+          "0x09e1bfe2"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382b9",
+          "0x40e382c2"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfe3",
+          "0x09e1bfe5"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382c3",
+          "0x40e382c5"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfe6",
+          "0x09e1bfe9"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382c6",
+          "0x40e382c9"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfeb",
+          "0x09e1bff0"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382cb",
+          "0x40e382d0"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bff1",
+          "0x09e1bff5"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382d1",
+          "0x40e382d5"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bff6",
+          "0x09e1bff9"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382d6",
+          "0x40e382d9"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bffb",
+          "0x09e1c001"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382db",
+          "0x40e382e1"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c003",
+          "0x09e1c009"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382e3",
+          "0x40e382e9"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c00b",
+          "0x09e1c00e"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382eb",
+          "0x40e382ee"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c00f",
+          "0x09e1c011"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382ef",
+          "0x40e382f1"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c012",
+          "0x09e1c015"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382f2",
+          "0x40e382f5"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c017",
+          "0x09e1c01d"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382f7",
+          "0x40e382fd"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c01e",
+          "0x09e1c021"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382fe",
+          "0x40e38301"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c023",
+          "0x09e1c029"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e38303",
+          "0x40e38309"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c02a",
+          "0x09e1c02c"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e3830a",
+          "0x40e3830c"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c02f",
+          "0x09e1c031"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e3830f",
+          "0x40e38311"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c033",
+          "0x09e1c038"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e38313",
+          "0x40e38318"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c039",
+          "0x09e1c049"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e38319",
+          "0x40e38329"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c04a",
+          "0x09e1c068"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e3832a",
+          "0x40e38348"
+        ]
+      },
+      {
+        "check": "stage_word",
+        "present": "0x8e05",
+        "read_va": "0x40000b94",
+        "recomputed": "0xda0e",
+        "stage": "9 (entry)"
+      },
+      {
+        "check": "stage_word",
+        "present": "0xd350",
+        "read_va": "0x40000ba0",
+        "recomputed": "0xd2e6",
+        "stage": "28"
+      },
+      {
+        "check": "stage_word",
+        "present": "0x9677",
+        "read_va": "0x40000ba4",
+        "recomputed": "0x966b",
+        "stage": "29"
+      }
+    ]
+  },
+  "stock_verify": {
+    "bss_ban": {
+      "bounds": [
+        "0x40e37c00",
+        "0x40e68880"
+      ],
+      "violations": []
+    },
+    "checksums": {
+      "checksum1_lt_0x40000": "0x3828",
+      "checksum2_ge_0x40000": "0x3fa3",
+      "note": "device-side NAND header +0x40/+0x44 via FW1Updater op 3; not a container field"
+    },
+    "container_sum": {
+      "impl_a": "0x00000000",
+      "impl_b": "0x00000000",
+      "required_0x1fc": "0x03b263c0",
+      "stored_0x1fc": "0x03b263c0"
+    },
+    "diff": {
+      "bytes": 0,
+      "manifest": [],
+      "runs": 0
+    },
+    "header_diff_bytes": [],
+    "label": "stock",
+    "layout": "PASS (11 parts tile [0,size); offsets pinned)",
+    "protected": {
+      "P0_header_except_correction_word": {
+        "identical": true,
+        "range": [
+          "0x00000000",
+          "0x000001fc"
+        ]
+      },
+      "P10_trailer": {
+        "identical": true,
+        "range": [
+          "0x09e1d16a",
+          "0x09e1d66a"
+        ]
+      },
+      "P1_updater_code_UPD": {
+        "identical": true,
+        "range": [
+          "0x00000200",
+          "0x000a2c00"
+        ]
+      },
+      "P2_hdr1": {
+        "identical": true,
+        "range": [
+          "0x000a2c00",
+          "0x000a3c00"
+        ]
+      },
+      "P3_hdr2": {
+        "identical": true,
+        "range": [
+          "0x000a3c00",
+          "0x000a3d20"
+        ]
+      },
+      "P8_hdr3": {
+        "identical": true,
+        "range": [
+          "0x09e1c120",
+          "0x09e1ca70"
+        ]
+      },
+      "P9_drampar3v (persistence UNKNOWN -> protected)": {
+        "identical": true,
+        "range": [
+          "0x09e1ca70",
+          "0x09e1d16a"
+        ]
+      }
+    },
+    "sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+    "size": 165795434,
+    "stages": [
+      {
+        "detail": {
+          "delta": 0,
+          "method": "absolute (6 in-file ranges) + delta cross-check",
+          "value": 36357
+        },
+        "expected_word_va": "0x40000b94",
+        "match": true,
+        "present": "0x8e05",
+        "read_va": "0x40000b94",
+        "recomputed": "0x8e05",
+        "stage": "9 (entry)"
+      },
+      {
+        "detail": {
+          "absolute_check": "PASS (live-proven 0xBDE6, T-468 S4a; D(11) contribution 0)",
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 48614,
+          "delta": 0,
+          "method": "delta (in-file A/B/C + hole); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 48614,
+          "value": 48614
+        },
+        "expected_word_va": "0x40000b98",
+        "match": true,
+        "present": "0xbde6",
+        "read_va": "0x40000b98",
+        "recomputed": "0xbde6",
+        "stage": "11"
+      },
+      {
+        "detail": {
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 52623,
+          "delta": 0,
+          "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 52623,
+          "value": 52623
+        },
+        "expected_word_va": "0x40000b9c",
+        "match": true,
+        "present": "0xcd8f",
+        "read_va": "0x40000b9c",
+        "recomputed": "0xcd8f",
+        "stage": "23"
+      },
+      {
+        "detail": {
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 54096,
+          "delta": 0,
+          "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 54096,
+          "value": 54096
+        },
+        "expected_word_va": "0x40000ba0",
+        "match": true,
+        "present": "0xd350",
+        "read_va": "0x40000ba0",
+        "recomputed": "0xd350",
+        "stage": "28"
+      },
+      {
+        "detail": {
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 38519,
+          "delta": 0,
+          "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 38519,
+          "value": 38519
+        },
+        "expected_word_va": "0x40000ba4",
+        "match": true,
+        "present": "0x9677",
+        "read_va": "0x40000ba4",
+        "recomputed": "0x9677",
+        "stage": "29"
+      },
+      {
+        "detail": {
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 46935,
+          "delta": 0,
+          "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 46935,
+          "value": 46935
+        },
+        "expected_word_va": "0x40000ba8",
+        "match": true,
+        "present": "0xb757",
+        "read_va": "0x40000ba8",
+        "recomputed": "0xb757",
+        "stage": "32"
+      }
+    ],
+    "verdict": "PASS",
+    "violations": []
+  },
+  "synthetic_candidate": {
+    "checksum1": "0x3829",
+    "checksum2": "0x3fa3",
+    "correction_word": {
+      "new": "0x03b263bf",
+      "old": "0x03b263c0"
+    },
+    "path": "build/images/T-469-selftest-NOT-FOR-FLASH-candidate.dat",
+    "sha256": "c672e9c1073f4cdaf5aa655371fef41a9c0ddf9068c39fdae3f293d1955a623d",
+    "size": 165795434,
+    "spec_path": "research/images/t469-selftest-changespec.json",
+    "stage_words": {
+      "0x40000b94": "0x8e05",
+      "0x40000b98": "0xbde6",
+      "0x40000b9c": "0xcd8f",
+      "0x40000ba0": "0xd350",
+      "0x40000ba4": "0x9677",
+      "0x40000ba8": "0xb757"
+    }
+  },
+  "task": "T-469",
+  "verdict": "PASS",
+  "x126_regression_demo": {
+    "bss_ban": {
+      "bounds": [
+        "0x40e37c00",
+        "0x40e68880"
+      ],
+      "violations": [
+        {
+          "container_range": [
+            "0x09e1bf94",
+            "0x09e1bf9d"
+          ],
+          "va_range": [
+            "0x40e38274",
+            "0x40e3827d"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bf9e",
+            "0x09e1bfad"
+          ],
+          "va_range": [
+            "0x40e3827e",
+            "0x40e3828d"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfae",
+            "0x09e1bfb1"
+          ],
+          "va_range": [
+            "0x40e3828e",
+            "0x40e38291"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfb3",
+            "0x09e1bfb9"
+          ],
+          "va_range": [
+            "0x40e38293",
+            "0x40e38299"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfba",
+            "0x09e1bfbc"
+          ],
+          "va_range": [
+            "0x40e3829a",
+            "0x40e3829c"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfbd",
+            "0x09e1bfc5"
+          ],
+          "va_range": [
+            "0x40e3829d",
+            "0x40e382a5"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfc6",
+            "0x09e1bfc9"
+          ],
+          "va_range": [
+            "0x40e382a6",
+            "0x40e382a9"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfcb",
+            "0x09e1bfcd"
+          ],
+          "va_range": [
+            "0x40e382ab",
+            "0x40e382ad"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfce",
+            "0x09e1bfd0"
+          ],
+          "va_range": [
+            "0x40e382ae",
+            "0x40e382b0"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfd2",
+            "0x09e1bfd5"
+          ],
+          "va_range": [
+            "0x40e382b2",
+            "0x40e382b5"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfd7",
+            "0x09e1bfd8"
+          ],
+          "va_range": [
+            "0x40e382b7",
+            "0x40e382b8"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfd9",
+            "0x09e1bfe2"
+          ],
+          "va_range": [
+            "0x40e382b9",
+            "0x40e382c2"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfe3",
+            "0x09e1bfe5"
+          ],
+          "va_range": [
+            "0x40e382c3",
+            "0x40e382c5"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfe6",
+            "0x09e1bfe9"
+          ],
+          "va_range": [
+            "0x40e382c6",
+            "0x40e382c9"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bfeb",
+            "0x09e1bff0"
+          ],
+          "va_range": [
+            "0x40e382cb",
+            "0x40e382d0"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bff1",
+            "0x09e1bff5"
+          ],
+          "va_range": [
+            "0x40e382d1",
+            "0x40e382d5"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bff6",
+            "0x09e1bff9"
+          ],
+          "va_range": [
+            "0x40e382d6",
+            "0x40e382d9"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1bffb",
+            "0x09e1c001"
+          ],
+          "va_range": [
+            "0x40e382db",
+            "0x40e382e1"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c003",
+            "0x09e1c009"
+          ],
+          "va_range": [
+            "0x40e382e3",
+            "0x40e382e9"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c00b",
+            "0x09e1c00e"
+          ],
+          "va_range": [
+            "0x40e382eb",
+            "0x40e382ee"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c00f",
+            "0x09e1c011"
+          ],
+          "va_range": [
+            "0x40e382ef",
+            "0x40e382f1"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c012",
+            "0x09e1c015"
+          ],
+          "va_range": [
+            "0x40e382f2",
+            "0x40e382f5"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c017",
+            "0x09e1c01d"
+          ],
+          "va_range": [
+            "0x40e382f7",
+            "0x40e382fd"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c01e",
+            "0x09e1c021"
+          ],
+          "va_range": [
+            "0x40e382fe",
+            "0x40e38301"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c023",
+            "0x09e1c029"
+          ],
+          "va_range": [
+            "0x40e38303",
+            "0x40e38309"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c02a",
+            "0x09e1c02c"
+          ],
+          "va_range": [
+            "0x40e3830a",
+            "0x40e3830c"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c02f",
+            "0x09e1c031"
+          ],
+          "va_range": [
+            "0x40e3830f",
+            "0x40e38311"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c033",
+            "0x09e1c038"
+          ],
+          "va_range": [
+            "0x40e38313",
+            "0x40e38318"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c039",
+            "0x09e1c049"
+          ],
+          "va_range": [
+            "0x40e38319",
+            "0x40e38329"
+          ]
+        },
+        {
+          "container_range": [
+            "0x09e1c04a",
+            "0x09e1c068"
+          ],
+          "va_range": [
+            "0x40e3832a",
+            "0x40e38348"
+          ]
+        }
+      ]
+    },
+    "checksums": {
+      "checksum1_lt_0x40000": "0x387e",
+      "checksum2_ge_0x40000": "0x8b36",
+      "note": "device-side NAND header +0x40/+0x44 via FW1Updater op 3; not a container field"
+    },
+    "container_sum": {
+      "impl_a": "0x00000000",
+      "impl_b": "0x00000000",
+      "required_0x1fc": "0x298956c2",
+      "stored_0x1fc": "0x298956c2"
+    },
+    "diff": {
+      "bytes": 438,
+      "manifest": [
+        {
+          "cand_bytes": "c2568929",
+          "container_range": [
+            "0x000001fc",
+            "0x00000200"
+          ],
+          "region": "P0_header",
+          "size": 4,
+          "stock_bytes": "c063b203",
+          "va_range": null
+        },
+        {
+          "cand_bytes": "37",
+          "container_range": [
+            "0x08fe46c0",
+            "0x08fe46c1"
+          ],
+          "region": "APP",
+          "size": 1,
+          "stock_bytes": "36",
+          "va_range": [
+            "0x400009a0",
+            "0x400009a1"
+          ]
+        },
+        {
+          "cand_bytes": "0eda",
+          "container_range": [
+            "0x08fe48b4",
+            "0x08fe48b6"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "058e",
+          "va_range": [
+            "0x40000b94",
+            "0x40000b96"
+          ]
+        },
+        {
+          "cand_bytes": "c0a230",
+          "container_range": [
+            "0x091f348c",
+            "0x091f348f"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "16e7ff",
+          "va_range": [
+            "0x4020f76c",
+            "0x4020f76f"
+          ]
+        },
+        {
+          "cand_bytes": "00",
+          "container_range": [
+            "0x09469db4",
+            "0x09469db5"
+          ],
+          "region": "APP",
+          "size": 1,
+          "stock_bytes": "06",
+          "va_range": [
+            "0x40486094",
+            "0x40486095"
+          ]
+        },
+        {
+          "cand_bytes": "00",
+          "container_range": [
+            "0x09469f48",
+            "0x09469f49"
+          ],
+          "region": "APP",
+          "size": 1,
+          "stock_bytes": "06",
+          "va_range": [
+            "0x40486228",
+            "0x40486229"
+          ]
+        },
+        {
+          "cand_bytes": "07402de9500905e3e6",
+          "container_range": [
+            "0x09e1bf94",
+            "0x09e1bf9d"
+          ],
+          "region": "APP",
+          "size": 9,
+          "stock_bytes": "000000000000000000",
+          "va_range": [
+            "0x40e38274",
+            "0x40e3827d"
+          ]
+        },
+        {
+          "cand_bytes": "44e3082001e3b21090e150c002e30c",
+          "container_range": [
+            "0x09e1bf9e",
+            "0x09e1bfad"
+          ],
+          "region": "APP",
+          "size": 15,
+          "stock_bytes": "000000000000000000000000000000",
+          "va_range": [
+            "0x40e3827e",
+            "0x40e3828d"
+          ]
+        },
+        {
+          "cand_bytes": "51e12a",
+          "container_range": [
+            "0x09e1bfae",
+            "0x09e1bfb1"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e3828e",
+            "0x40e38291"
+          ]
+        },
+        {
+          "cand_bytes": "1a14050fe3e0",
+          "container_range": [
+            "0x09e1bfb3",
+            "0x09e1bfb9"
+          ],
+          "region": "APP",
+          "size": 6,
+          "stock_bytes": "000000000000",
+          "va_range": [
+            "0x40e38293",
+            "0x40e38299"
+          ]
+        },
+        {
+          "cand_bytes": "44e3",
+          "container_range": [
+            "0x09e1bfba",
+            "0x09e1bfbc"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "0000",
+          "va_range": [
+            "0x40e3829a",
+            "0x40e3829c"
+          ]
+        },
+        {
+          "cand_bytes": "1090e58618d1e505",
+          "container_range": [
+            "0x09e1bfbd",
+            "0x09e1bfc5"
+          ],
+          "region": "APP",
+          "size": 8,
+          "stock_bytes": "0000000000000000",
+          "va_range": [
+            "0x40e3829d",
+            "0x40e382a5"
+          ]
+        },
+        {
+          "cand_bytes": "51e324",
+          "container_range": [
+            "0x09e1bfc6",
+            "0x09e1bfc9"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e382a6",
+            "0x40e382a9"
+          ]
+        },
+        {
+          "cand_bytes": "1a08",
+          "container_range": [
+            "0x09e1bfcb",
+            "0x09e1bfcd"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "0000",
+          "va_range": [
+            "0x40e382ab",
+            "0x40e382ad"
+          ]
+        },
+        {
+          "cand_bytes": "90e5",
+          "container_range": [
+            "0x09e1bfce",
+            "0x09e1bfd0"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "0000",
+          "va_range": [
+            "0x40e382ae",
+            "0x40e382b0"
+          ]
+        },
+        {
+          "cand_bytes": "50e321",
+          "container_range": [
+            "0x09e1bfd2",
+            "0x09e1bfd5"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e382b2",
+            "0x40e382b5"
+          ]
+        },
+        {
+          "cand_bytes": "0a",
+          "container_range": [
+            "0x09e1bfd7",
+            "0x09e1bfd8"
+          ],
+          "region": "APP",
+          "size": 1,
+          "stock_bytes": "00",
+          "va_range": [
+            "0x40e382b7",
+            "0x40e382b8"
+          ]
+        },
+        {
+          "cand_bytes": "10a0e1211aa0e113c4",
+          "container_range": [
+            "0x09e1bfd9",
+            "0x09e1bfe2"
+          ],
+          "region": "APP",
+          "size": 9,
+          "stock_bytes": "000000000000000000",
+          "va_range": [
+            "0x40e382b9",
+            "0x40e382c2"
+          ]
+        },
+        {
+          "cand_bytes": "e30c",
+          "container_range": [
+            "0x09e1bfe3",
+            "0x09e1bfe5"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "0000",
+          "va_range": [
+            "0x40e382c3",
+            "0x40e382c5"
+          ]
+        },
+        {
+          "cand_bytes": "51e11c",
+          "container_range": [
+            "0x09e1bfe6",
+            "0x09e1bfe9"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e382c6",
+            "0x40e382c9"
+          ]
+        },
+        {
+          "cand_bytes": "1ab610d0e1",
+          "container_range": [
+            "0x09e1bfeb",
+            "0x09e1bff0"
+          ],
+          "region": "APP",
+          "size": 5,
+          "stock_bytes": "0000000000",
+          "va_range": [
+            "0x40e382cb",
+            "0x40e382d0"
+          ]
+        },
+        {
+          "cand_bytes": "c008e30c",
+          "container_range": [
+            "0x09e1bff1",
+            "0x09e1bff5"
+          ],
+          "region": "APP",
+          "size": 4,
+          "stock_bytes": "00000000",
+          "va_range": [
+            "0x40e382d1",
+            "0x40e382d5"
+          ]
+        },
+        {
+          "cand_bytes": "51e10d",
+          "container_range": [
+            "0x09e1bff6",
+            "0x09e1bff9"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e382d6",
+            "0x40e382d9"
+          ]
+        },
+        {
+          "cand_bytes": "0a310e51e30b",
+          "container_range": [
+            "0x09e1bffb",
+            "0x09e1c001"
+          ],
+          "region": "APP",
+          "size": 6,
+          "stock_bytes": "000000000000",
+          "va_range": [
+            "0x40e382db",
+            "0x40e382e1"
+          ]
+        },
+        {
+          "cand_bytes": "0a050c51e309",
+          "container_range": [
+            "0x09e1c003",
+            "0x09e1c009"
+          ],
+          "region": "APP",
+          "size": 6,
+          "stock_bytes": "000000000000",
+          "va_range": [
+            "0x40e382e3",
+            "0x40e382e9"
+          ]
+        },
+        {
+          "cand_bytes": "0a01c5",
+          "container_range": [
+            "0x09e1c00b",
+            "0x09e1c00e"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e382eb",
+            "0x40e382ee"
+          ]
+        },
+        {
+          "cand_bytes": "e30c",
+          "container_range": [
+            "0x09e1c00f",
+            "0x09e1c011"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "0000",
+          "va_range": [
+            "0x40e382ef",
+            "0x40e382f1"
+          ]
+        },
+        {
+          "cand_bytes": "51e106",
+          "container_range": [
+            "0x09e1c012",
+            "0x09e1c015"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e382f2",
+            "0x40e382f5"
+          ]
+        },
+        {
+          "cand_bytes": "0a01c08ce20c",
+          "container_range": [
+            "0x09e1c017",
+            "0x09e1c01d"
+          ],
+          "region": "APP",
+          "size": 6,
+          "stock_bytes": "000000000000",
+          "va_range": [
+            "0x40e382f7",
+            "0x40e382fd"
+          ]
+        },
+        {
+          "cand_bytes": "51e103",
+          "container_range": [
+            "0x09e1c01e",
+            "0x09e1c021"
+          ],
+          "region": "APP",
+          "size": 3,
+          "stock_bytes": "000000",
+          "va_range": [
+            "0x40e382fe",
+            "0x40e38301"
+          ]
+        },
+        {
+          "cand_bytes": "0a01c08ce20c",
+          "container_range": [
+            "0x09e1c023",
+            "0x09e1c029"
+          ],
+          "region": "APP",
+          "size": 6,
+          "stock_bytes": "000000000000",
+          "va_range": [
+            "0x40e38303",
+            "0x40e38309"
+          ]
+        },
+        {
+          "cand_bytes": "51e1",
+          "container_range": [
+            "0x09e1c02a",
+            "0x09e1c02c"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "0000",
+          "va_range": [
+            "0x40e3830a",
+            "0x40e3830c"
+          ]
+        },
+        {
+          "cand_bytes": "0a0a",
+          "container_range": [
+            "0x09e1c02f",
+            "0x09e1c031"
+          ],
+          "region": "APP",
+          "size": 2,
+          "stock_bytes": "0000",
+          "va_range": [
+            "0x40e3830f",
+            "0x40e38311"
+          ]
+        },
+        {
+          "cand_bytes": "ea6adf4de2",
+          "container_range": [
+            "0x09e1c033",
+            "0x09e1c038"
+          ],
+          "region": "APP",
+          "size": 5,
+          "stock_bytes": "0000000000",
+          "va_range": [
+            "0x40e38313",
+            "0x40e38318"
+          ]
+        },
+        {
+          "cand_bytes": "10a0e3c010cde52910a0e3a011cde501",
+          "container_range": [
+            "0x09e1c039",
+            "0x09e1c049"
+          ],
+          "region": "APP",
+          "size": 16,
+          "stock_bytes": "00000000000000000000000000000000",
+          "va_range": [
+            "0x40e38319",
+            "0x40e38329"
+          ]
+        },
+        {
+          "cand_bytes": "a0e30d10a0e1a7a7dceb6adf8de20740bde81eff2fe10740bde82044cfea",
+          "container_range": [
+            "0x09e1c04a",
+            "0x09e1c068"
+          ],
+          "region": "APP",
+          "size": 30,
+          "stock_bytes": "000000000000000000000000000000000000000000000000000000000000",
+          "va_range": [
+            "0x40e3832a",
+            "0x40e38348"
+          ]
+        },
+        {
+          "cand_bytes": "<256 B>",
+          "container_range": [
+            "0x09e1d16a",
+            "0x09e1d26a"
+          ],
+          "region": "trailer",
+          "size": 256,
+          "stock_bytes": "<256 B>",
+          "va_range": null
+        }
+      ],
+      "runs": 37
+    },
+    "header_diff_bytes": [
+      "0x1fc",
+      "0x1fd",
+      "0x1fe",
+      "0x1ff"
+    ],
+    "label": "entry-word-only fix (X126 regression demo)",
+    "layout": "PASS (11 parts tile [0,size); offsets pinned)",
+    "protected": {
+      "P0_header_except_correction_word": {
+        "identical": true,
+        "range": [
+          "0x00000000",
+          "0x000001fc"
+        ]
+      },
+      "P10_trailer": {
+        "identical": false,
+        "range": [
+          "0x09e1d16a",
+          "0x09e1d66a"
+        ]
+      },
+      "P1_updater_code_UPD": {
+        "identical": true,
+        "range": [
+          "0x00000200",
+          "0x000a2c00"
+        ]
+      },
+      "P2_hdr1": {
+        "identical": true,
+        "range": [
+          "0x000a2c00",
+          "0x000a3c00"
+        ]
+      },
+      "P3_hdr2": {
+        "identical": true,
+        "range": [
+          "0x000a3c00",
+          "0x000a3d20"
+        ]
+      },
+      "P8_hdr3": {
+        "identical": true,
+        "range": [
+          "0x09e1c120",
+          "0x09e1ca70"
+        ]
+      },
+      "P9_drampar3v (persistence UNKNOWN -> protected)": {
+        "identical": true,
+        "range": [
+          "0x09e1ca70",
+          "0x09e1d16a"
+        ]
+      }
+    },
+    "sha256": "6656f55fe2ca33037a842817d9b86ee9778d5ff29094fda5a3d1286c3d454cd5",
+    "size": 165795434,
+    "stages": [
+      {
+        "detail": {
+          "delta": 19465,
+          "method": "absolute (6 in-file ranges) + delta cross-check",
+          "value": 55822
+        },
+        "expected_word_va": "0x40000b94",
+        "match": true,
+        "present": "0xda0e",
+        "read_va": "0x40000b94",
+        "recomputed": "0xda0e",
+        "stage": "9 (entry)"
+      },
+      {
+        "detail": {
+          "absolute_check": "PASS (live-proven 0xBDE6, T-468 S4a; D(11) contribution 0)",
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 48614,
+          "delta": 0,
+          "method": "delta (in-file A/B/C + hole); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 48614,
+          "value": 48614
+        },
+        "expected_word_va": "0x40000b98",
+        "match": true,
+        "present": "0xbde6",
+        "read_va": "0x40000b98",
+        "recomputed": "0xbde6",
+        "stage": "11"
+      },
+      {
+        "detail": {
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 52623,
+          "delta": 0,
+          "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 52623,
+          "value": 52623
+        },
+        "expected_word_va": "0x40000b9c",
+        "match": true,
+        "present": "0xcd8f",
+        "read_va": "0x40000b9c",
+        "recomputed": "0xcd8f",
+        "stage": "23"
+      },
+      {
+        "detail": {
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 53990,
+          "delta": 65430,
+          "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 54096,
+          "value": 53990
+        },
+        "expected_word_va": "0x40000ba0",
+        "match": false,
+        "present": "0xd350",
+        "read_va": "0x40000ba0",
+        "recomputed": "0xd2e6",
+        "stage": "28"
+      },
+      {
+        "detail": {
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 38507,
+          "delta": 65524,
+          "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 38519,
+          "value": 38507
+        },
+        "expected_word_va": "0x40000ba4",
+        "match": false,
+        "present": "0x9677",
+        "read_va": "0x40000ba4",
+        "recomputed": "0x966b",
+        "stage": "29"
+      },
+      {
+        "detail": {
+          "absolute_stock_anchor": "PASS",
+          "cand_partial": 46935,
+          "delta": 0,
+          "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+          "stock_partial": 46935,
+          "value": 46935
+        },
+        "expected_word_va": "0x40000ba8",
+        "match": true,
+        "present": "0xb757",
+        "read_va": "0x40000ba8",
+        "recomputed": "0xb757",
+        "stage": "32"
+      }
+    ],
+    "verdict": "REFUSED",
+    "violations": [
+      {
+        "check": "protected_region",
+        "range": [
+          "0x09e1d16a",
+          "0x09e1d66a"
+        ],
+        "region": "P10_trailer"
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bf94",
+          "0x09e1bf9d"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e38274",
+          "0x40e3827d"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bf9e",
+          "0x09e1bfad"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e3827e",
+          "0x40e3828d"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfae",
+          "0x09e1bfb1"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e3828e",
+          "0x40e38291"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfb3",
+          "0x09e1bfb9"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e38293",
+          "0x40e38299"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfba",
+          "0x09e1bfbc"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e3829a",
+          "0x40e3829c"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfbd",
+          "0x09e1bfc5"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e3829d",
+          "0x40e382a5"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfc6",
+          "0x09e1bfc9"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382a6",
+          "0x40e382a9"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfcb",
+          "0x09e1bfcd"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382ab",
+          "0x40e382ad"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfce",
+          "0x09e1bfd0"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382ae",
+          "0x40e382b0"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfd2",
+          "0x09e1bfd5"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382b2",
+          "0x40e382b5"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfd7",
+          "0x09e1bfd8"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382b7",
+          "0x40e382b8"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfd9",
+          "0x09e1bfe2"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382b9",
+          "0x40e382c2"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfe3",
+          "0x09e1bfe5"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382c3",
+          "0x40e382c5"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfe6",
+          "0x09e1bfe9"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382c6",
+          "0x40e382c9"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bfeb",
+          "0x09e1bff0"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382cb",
+          "0x40e382d0"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bff1",
+          "0x09e1bff5"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382d1",
+          "0x40e382d5"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bff6",
+          "0x09e1bff9"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382d6",
+          "0x40e382d9"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1bffb",
+          "0x09e1c001"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382db",
+          "0x40e382e1"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c003",
+          "0x09e1c009"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382e3",
+          "0x40e382e9"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c00b",
+          "0x09e1c00e"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382eb",
+          "0x40e382ee"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c00f",
+          "0x09e1c011"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382ef",
+          "0x40e382f1"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c012",
+          "0x09e1c015"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382f2",
+          "0x40e382f5"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c017",
+          "0x09e1c01d"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382f7",
+          "0x40e382fd"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c01e",
+          "0x09e1c021"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e382fe",
+          "0x40e38301"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c023",
+          "0x09e1c029"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e38303",
+          "0x40e38309"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c02a",
+          "0x09e1c02c"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e3830a",
+          "0x40e3830c"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c02f",
+          "0x09e1c031"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e3830f",
+          "0x40e38311"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c033",
+          "0x09e1c038"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e38313",
+          "0x40e38318"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c039",
+          "0x09e1c049"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e38319",
+          "0x40e38329"
+        ]
+      },
+      {
+        "check": "bss_ban",
+        "container_range": [
+          "0x09e1c04a",
+          "0x09e1c068"
+        ],
+        "reason": "APP diff inside .bss (zeroed at boot; Failure X127)",
+        "va_range": [
+          "0x40e3832a",
+          "0x40e38348"
+        ]
+      },
+      {
+        "check": "stage_word",
+        "present": "0xd350",
+        "read_va": "0x40000ba0",
+        "recomputed": "0xd2e6",
+        "stage": "28"
+      },
+      {
+        "check": "stage_word",
+        "present": "0x9677",
+        "read_va": "0x40000ba4",
+        "recomputed": "0x966b",
+        "stage": "29"
+      }
+    ]
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "inputs": {
+    "app_slice": {
+      "path": "firmware/extracted/2.00/main-app_0x8FE3D20-0x9E1C120.bin",
+      "sha256": "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
+      "size": 14910464
+    },
+    "stock": {
+      "path": "firmware/original/2.00/FPUPDATE.DAT",
+      "sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+      "size": 165795434
+    },
+    "upd_slice": {
+      "path": "firmware/extracted/2.00/updater_0x000200-0x0A2C00.bin",
+      "sha256": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976",
+      "size": 666112
+    }
+  },
+  "output": {
+    "byte_compare_first_diff": null,
+    "equals_stock": true,
+    "path": "build/images/T-469-stock-roundtrip-candidate.dat",
+    "sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+    "size": 165795434
+  },
+  "parts": [
+    {
+      "name": "P0_container_header",
+      "range": [
+        "0x00000000",
+        "0x00000200"
+      ],
+      "sha256": "9e3118a4754c020b5ae09d9d818ecd4d0bb34e08e679fbb572a02f563d75c6f3",
+      "size": 512
+    },
+    {
+      "name": "P1_updater_code",
+      "range": [
+        "0x00000200",
+        "0x000a2c00"
+      ],
+      "sha256": "4bdcdb060c89dcaa18b77d9d7b5f1a4e337627137f0b7c8d9a79a9dcf4048976",
+      "size": 666112
+    },
+    {
+      "name": "P2_hdr1",
+      "range": [
+        "0x000a2c00",
+        "0x000a3c00"
+      ],
+      "sha256": "561cf7699f396b2f369cd50e9f58e823f645412e3ab9f8740f4e875aefcc130b",
+      "size": 4096
+    },
+    {
+      "name": "P3_hdr2",
+      "range": [
+        "0x000a3c00",
+        "0x000a3d20"
+      ],
+      "sha256": "69edc5231a0305051c75fe796caafb47f1213fc93ade35b69b0b869cca0444ac",
+      "size": 288
+    },
+    {
+      "name": "P4_volume_A",
+      "range": [
+        "0x000a3d20",
+        "0x078a3d20"
+      ],
+      "sha256": "2d693dbf7bf96aed2f5455bf3af39381f59071691d879ab364518051f5fcb05f",
+      "size": 125829120
+    },
+    {
+      "name": "P5_volume_B",
+      "range": [
+        "0x078a3d20",
+        "0x082a3d20"
+      ],
+      "sha256": "b8827f21b399642484767a357ba0dfb67403bc6b5eb4ed40aceb73ada65eba89",
+      "size": 10485760
+    },
+    {
+      "name": "P6_linux_raw_image",
+      "range": [
+        "0x082a3d20",
+        "0x08fe3d20"
+      ],
+      "sha256": "9207675155ecad52f9167105bdb2cdd9f630e37edee4afdf1a85a34d456f4783",
+      "size": 13893632
+    },
+    {
+      "name": "P7_app_image",
+      "range": [
+        "0x08fe3d20",
+        "0x09e1c120"
+      ],
+      "sha256": "80350bd2bc37b4ce985742ff85a747f7c7ad1ed9be401534ba57ac3262f1d923",
+      "size": 14910464
+    },
+    {
+      "name": "P8_hdr3",
+      "range": [
+        "0x09e1c120",
+        "0x09e1ca70"
+      ],
+      "sha256": "7cd46e1ea118be690550c095a5f74b2aeb80fa1b1d2465e953fe279ae0442ff3",
+      "size": 2384
+    },
+    {
+      "name": "P9_drampar3v",
+      "range": [
+        "0x09e1ca70",
+        "0x09e1d16a"
+      ],
+      "sha256": "97cc52ee2732967b8d8e4a0ac38ae44e4589120cf716ac39446f73e8e1f8858a",
+      "size": 1786
+    },
+    {
+      "name": "P10_trailer",
+      "range": [
+        "0x09e1d16a",
+        "0x09e1d66a"
+      ],
+      "sha256": "5dba09a03aa61629638f6a861da21910d83674777a86dd222c29af6ebb9d69c3",
+      "size": 1280
+    }
+  ],
+  "reassembly_11part_sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+  "reconstruction_from_slices_sha256": "3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68",
+  "task": "T-469",
+  "verdict": "PASS \u2014 stock round-trip byte-identical (three independent proofs)"
+}

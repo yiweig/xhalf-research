@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "class": "version-digit",
+      "hex_bytes": "37",
+      "note": "V1 FFSD_BRN revision digit '6'->'7' (T-392 \u00a73.2/\u00a76 declared site); synthetic build-path proof, NOT FOR FLASH",
+      "va_end": "0x400009A1",
+      "va_start": "0x400009A0"
+    }
+  ],
+  "topic": "selftest-NOT-FOR-FLASH"
+}

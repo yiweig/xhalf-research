@@ -1,0 +1,307 @@
+{
+  "build": {
+    "changes": [
+      {
+        "class": "version-digit",
+        "container_range": [
+          "0x08fe46c0",
+          "0x08fe46c1"
+        ],
+        "new_bytes": "37",
+        "note": "V1 FFSD_BRN revision digit '6'->'7' (T-392 \u00a73.2/\u00a76 declared site); synthetic build-path proof, NOT FOR FLASH",
+        "va_range": [
+          "0x400009a0",
+          "0x400009a1"
+        ]
+      }
+    ],
+    "checksum1_candidate": "0x3829",
+    "checksum2_candidate": "0x3fa3",
+    "correction_word": {
+      "new": "0x03b263bf",
+      "old": "0x03b263c0"
+    },
+    "stage_detail": {
+      "11": {
+        "absolute_check": "PASS (live-proven 0xBDE6, T-468 S4a; D(11) contribution 0)",
+        "absolute_stock_anchor": "PASS",
+        "cand_partial": 48614,
+        "delta": 0,
+        "method": "delta (in-file A/B/C + hole); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+        "stock_partial": 48614,
+        "value": 48614
+      },
+      "23": {
+        "absolute_stock_anchor": "PASS",
+        "cand_partial": 52623,
+        "delta": 0,
+        "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+        "stock_partial": 52623,
+        "value": 52623
+      },
+      "28": {
+        "absolute_stock_anchor": "PASS",
+        "cand_partial": 54096,
+        "delta": 0,
+        "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+        "stock_partial": 54096,
+        "value": 54096
+      },
+      "29": {
+        "absolute_stock_anchor": "PASS",
+        "cand_partial": 38519,
+        "delta": 0,
+        "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+        "stock_partial": 38519,
+        "value": 38519
+      },
+      "32": {
+        "absolute_stock_anchor": "PASS",
+        "cand_partial": 46935,
+        "delta": 0,
+        "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+        "stock_partial": 46935,
+        "value": 46935
+      },
+      "9": {
+        "delta": 0,
+        "method": "absolute (6 in-file ranges) + delta cross-check",
+        "value": 36357
+      }
+    },
+    "stage_words_written": {
+      "0x40000b94": "0x8e05",
+      "0x40000b98": "0xbde6",
+      "0x40000b9c": "0xcd8f",
+      "0x40000ba0": "0xd350",
+      "0x40000ba4": "0x9677",
+      "0x40000ba8": "0xb757"
+    },
+    "verify": {
+      "bss_ban": {
+        "bounds": [
+          "0x40e37c00",
+          "0x40e68880"
+        ],
+        "violations": []
+      },
+      "checksums": {
+        "checksum1_lt_0x40000": "0x3829",
+        "checksum2_ge_0x40000": "0x3fa3",
+        "note": "device-side NAND header +0x40/+0x44 via FW1Updater op 3; not a container field"
+      },
+      "container_sum": {
+        "impl_a": "0x00000000",
+        "impl_b": "0x00000000",
+        "required_0x1fc": "0x03b263bf",
+        "stored_0x1fc": "0x03b263bf"
+      },
+      "diff": {
+        "bytes": 2,
+        "manifest": [
+          {
+            "cand_bytes": "bf",
+            "container_range": [
+              "0x000001fc",
+              "0x000001fd"
+            ],
+            "region": "P0_header",
+            "size": 1,
+            "stock_bytes": "c0",
+            "va_range": null
+          },
+          {
+            "cand_bytes": "37",
+            "container_range": [
+              "0x08fe46c0",
+              "0x08fe46c1"
+            ],
+            "region": "APP",
+            "size": 1,
+            "stock_bytes": "36",
+            "va_range": [
+              "0x400009a0",
+              "0x400009a1"
+            ]
+          }
+        ],
+        "runs": 2
+      },
+      "header_diff_bytes": [
+        "0x1fc"
+      ],
+      "label": "built-candidate",
+      "layout": "PASS (11 parts tile [0,size); offsets pinned)",
+      "protected": {
+        "P0_header_except_correction_word": {
+          "identical": true,
+          "range": [
+            "0x00000000",
+            "0x000001fc"
+          ]
+        },
+        "P10_trailer": {
+          "identical": true,
+          "range": [
+            "0x09e1d16a",
+            "0x09e1d66a"
+          ]
+        },
+        "P1_updater_code_UPD": {
+          "identical": true,
+          "range": [
+            "0x00000200",
+            "0x000a2c00"
+          ]
+        },
+        "P2_hdr1": {
+          "identical": true,
+          "range": [
+            "0x000a2c00",
+            "0x000a3c00"
+          ]
+        },
+        "P3_hdr2": {
+          "identical": true,
+          "range": [
+            "0x000a3c00",
+            "0x000a3d20"
+          ]
+        },
+        "P8_hdr3": {
+          "identical": true,
+          "range": [
+            "0x09e1c120",
+            "0x09e1ca70"
+          ]
+        },
+        "P9_drampar3v (persistence UNKNOWN -> protected)": {
+          "identical": true,
+          "range": [
+            "0x09e1ca70",
+            "0x09e1d16a"
+          ]
+        }
+      },
+      "sha256": "c672e9c1073f4cdaf5aa655371fef41a9c0ddf9068c39fdae3f293d1955a623d",
+      "size": 165795434,
+      "stages": [
+        {
+          "detail": {
+            "delta": 0,
+            "method": "absolute (6 in-file ranges) + delta cross-check",
+            "value": 36357
+          },
+          "expected_word_va": "0x40000b94",
+          "match": true,
+          "present": "0x8e05",
+          "read_va": "0x40000b94",
+          "recomputed": "0x8e05",
+          "stage": "9 (entry)"
+        },
+        {
+          "detail": {
+            "absolute_check": "PASS (live-proven 0xBDE6, T-468 S4a; D(11) contribution 0)",
+            "absolute_stock_anchor": "PASS",
+            "cand_partial": 48614,
+            "delta": 0,
+            "method": "delta (in-file A/B/C + hole); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+            "stock_partial": 48614,
+            "value": 48614
+          },
+          "expected_word_va": "0x40000b98",
+          "match": true,
+          "present": "0xbde6",
+          "read_va": "0x40000b98",
+          "recomputed": "0xbde6",
+          "stage": "11"
+        },
+        {
+          "detail": {
+            "absolute_stock_anchor": "PASS",
+            "cand_partial": 52623,
+            "delta": 0,
+            "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+            "stock_partial": 52623,
+            "value": 52623
+          },
+          "expected_word_va": "0x40000b9c",
+          "match": true,
+          "present": "0xcd8f",
+          "read_va": "0x40000b9c",
+          "recomputed": "0xcd8f",
+          "stage": "23"
+        },
+        {
+          "detail": {
+            "absolute_stock_anchor": "PASS",
+            "cand_partial": 54096,
+            "delta": 0,
+            "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+            "stock_partial": 54096,
+            "value": 54096
+          },
+          "expected_word_va": "0x40000ba0",
+          "match": true,
+          "present": "0xd350",
+          "read_va": "0x40000ba0",
+          "recomputed": "0xd350",
+          "stage": "28"
+        },
+        {
+          "detail": {
+            "absolute_stock_anchor": "PASS",
+            "cand_partial": 38519,
+            "delta": 0,
+            "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+            "stock_partial": 38519,
+            "value": 38519
+          },
+          "expected_word_va": "0x40000ba4",
+          "match": true,
+          "present": "0x9677",
+          "read_va": "0x40000ba4",
+          "recomputed": "0x9677",
+          "stage": "29"
+        },
+        {
+          "detail": {
+            "absolute_stock_anchor": "PASS",
+            "cand_partial": 46935,
+            "delta": 0,
+            "method": "delta (in-file A/B/C); D beyond file, contribution 0 mod 2^16 (exact stock anchor)",
+            "stock_partial": 46935,
+            "value": 46935
+          },
+          "expected_word_va": "0x40000ba8",
+          "match": true,
+          "present": "0xb757",
+          "read_va": "0x40000ba8",
+          "recomputed": "0xb757",
+          "stage": "32"
+        }
+      ],
+      "verdict": "PASS",
+      "violations": []
+    }
+  },
+  "output": {
+    "path": "build/images/T-469-selftest-NOT-FOR-FLASH-candidate.dat",
+    "sha256": "c672e9c1073f4cdaf5aa655371fef41a9c0ddf9068c39fdae3f293d1955a623d",
+    "size": 165795434
+  },
+  "script_sha256": "d302571214af6c307895dfd186d1d293fef35e119ff4dbacfe73fb68827cd349",
+  "spec": {
+    "changes": [
+      {
+        "class": "version-digit",
+        "hex_bytes": "37",
+        "note": "V1 FFSD_BRN revision digit '6'->'7' (T-392 \u00a73.2/\u00a76 declared site); synthetic build-path proof, NOT FOR FLASH",
+        "va_end": "0x400009A1",
+        "va_start": "0x400009A0"
+      }
+    ],
+    "topic": "selftest-NOT-FOR-FLASH"
+  },
+  "task": "T-469"
+}
