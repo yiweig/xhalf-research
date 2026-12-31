@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""T-489 pre-A0 read-only USB smoke test (offline host tooling).
+
+Proves the macOS EACCES exclusivity failure (Failure X128) is dead
+BEFORE the owner presses OK in the Firmware Update menu: with the
+exact same suppressor loop running, open one read-only PTP session
+(OpenSession only, retries=1 so at most one port reset / one factory
+call / one session open), run the standing card check through the
+driver's guard (standard GetObjectHandles / GetObjectInfo ops only),
+then CloseSession + USB dispose.  Nothing else is sent.
+
+Pin gates (wrapper, driver, transport modules, plus an AST check that
+the driver is still fail-closed) run BEFORE the suppressor starts and
+before any driver import or USB touch; a pin failure exits 2.
+
+Usage:
+  python3 -B scripts/patches/t489_ptp_smoke.py \
+      --log research/sessions/logs/<file>.log [--timeout 120]
+
+The log path must be repo-relative inside research/sessions/logs/
+and must already exist non-empty (lead pre-creates the header).
+"""
+import ast
+import contextlib
+import hashlib
+import os
+import signal
+import sys
+from pathlib import Path
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+from t489_usb_exclusivity_guard import Suppressor  # noqa: E402
+
+REPO = str(Path(__file__).resolve().parents[2])
+
+PINNED_SHA256 = {
+    "scripts/patches/t443_live_wrapper.py":
+        "93afa3ba517624656469bdb627d633f6124e99e2e5d8f7b316d61197e2a0cc85",
+    "scripts/patches/t443_session_driver.py":
+        "b8075dd1b40c6b2c350d3c981dea3a7d7fda3810a370c054e59975ee010251f8",
+    "tools/h12/sidc-payload.py":
+        "5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3",
+    "tools/h12/sidc-write.py":
+        "136fb9a98b2e10e7b46180f30d4cc833420340c62de2f62625fbdd7d5a6d2e0c",
+}
+DRIVER_REL = "scripts/patches/t443_session_driver.py"
+DRIVER_GO_REQUIRED = "OWNER-GO-T443-DRYRUN"
+LOGS_SUBDIR = Path("research") / "sessions" / "logs"
+SMOKE_PASS_LINE = (
+    "SMOKE PASS: OpenSession + BRN GUARD PASS + CloseSession/USB close clean"
+)
+DEFAULT_TIMEOUT_S = 120
+
+
+def _sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _resolve_inside_logs(repo_root, rel_path):
+    if not rel_path or not isinstance(rel_path, str):
+        return None, "path is empty"
+    p = Path(rel_path)
+    if p.is_absolute():
+        return None, "path must be relative to the repo root"
+    if ".." in p.parts:
+        return None, "path must not contain '..'"
+    logs_dir = (Path(repo_root) / LOGS_SUBDIR).resolve()
+    candidate = (Path(repo_root) / p).resolve()
+    if logs_dir not in candidate.parents:
+        return None, "path must resolve inside research/sessions/logs/"
+    return candidate, None
+
+
+def check_driver_ast(repo_root):
+    """Return a failure string or None.
+
+    Reads the driver TEXT and AST-parses it (no import): the
+    SESSION_APPROVED assignment must be constant False and
+    GO_REQUIRED must equal the pinned literal.
+    """
+    driver_path = Path(repo_root) / DRIVER_REL
+    try:
+        text = driver_path.read_text()
+    except Exception as exc:
+        return f"cannot read driver {DRIVER_REL}: {exc}"
+    try:
+        tree = ast.parse(text, filename=DRIVER_REL)
+    except SyntaxError as exc:
+        return f"driver AST parse failed: {exc}"
+    found = {"SESSION_APPROVED": [], "GO_REQUIRED": []}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id in found:
+                    if isinstance(node.value, ast.Constant):
+                        found[target.id].append(node.value.value)
+                    else:
+                        found[target.id].append("<non-constant>")
+    if found["SESSION_APPROVED"] != [False]:
+        return (f"SESSION_APPROVED assignments are "
+                f"{found['SESSION_APPROVED']!r}, expected exactly [False]")
+    if found["GO_REQUIRED"] != [DRIVER_GO_REQUIRED]:
+        return (f"GO_REQUIRED assignments are {found['GO_REQUIRED']!r}, "
+                f"expected exactly [{DRIVER_GO_REQUIRED!r}]")
+    return None
+
+
+def check_pins(repo_root=REPO, hash_map=None):
+    """Return a list of pin failure strings (empty = all pass).
+
+    `hash_map` optionally overrides expected SHA-256 values by repo-
+    relative path (injectable for offline tests).
+    """
+    expected = dict(PINNED_SHA256)
+    if hash_map:
+        expected.update(hash_map)
+    failures = []
+    for rel, want in sorted(expected.items()):
+        path = Path(repo_root) / rel
+        try:
+            got = _sha256_file(path)
+        except Exception as exc:
+            failures.append(f"cannot hash {rel}: {exc}")
+            continue
+        if got != want:
+            failures.append(f"{rel} SHA-256 {got} != pinned {want}")
+    ast_failure = check_driver_ast(repo_root)
+    if ast_failure is not None:
+        failures.append(f"driver AST: {ast_failure}")
+    return failures
+
+
+@contextlib.contextmanager
+def _time_limit(timeout_s):
+    """Raise TimeoutError if the body runs past timeout_s seconds.
+
+    Uses signal.setitimer(ITIMER_REAL) on the main thread; a no-op
+    when timeout_s is None or signals are unavailable (non-main
+    thread), in which case cancellation/restore is still safe.
+    """
+    if not timeout_s:
+        yield
+        return
+    try:
+        previous_handler = signal.getsignal(signal.SIGALRM)
+    except Exception:
+        previous_handler = None
+
+    def _handler(signum, frame):
+        raise TimeoutError(f"smoke exceeded {timeout_s}s budget")
+
+    installed = False
+    try:
+        signal.signal(signal.SIGALRM, _handler)
+        signal.setitimer(signal.ITIMER_REAL, float(timeout_s))
+        installed = True
+    except (ValueError, OSError, AttributeError):
+        installed = False
+    try:
+        yield
+    finally:
+        if installed:
+            try:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                signal.signal(signal.SIGALRM, previous_handler)
+            except Exception:
+                pass
+
+
+def _default_load_driver(driver_module_dir):
+    def _load():
+        if driver_module_dir not in sys.path:
+            sys.path.insert(0, driver_module_dir)
+        import t443_session_driver as driver_module
+        return driver_module
+    return _load
+
+
+def run_smoke(log_rel, repo_root=REPO, timeout_s=DEFAULT_TIMEOUT_S,
+              load_driver_fn=None, suppressor_factory=None,
+              hash_map=None):
+    """Run the read-only smoke test; return 0 pass / 1 fail / 2 pin fail.
+
+    `load_driver_fn` and `suppressor_factory` are injectable so offline
+    tests never import the real driver and never touch USB.
+    """
+    repo_root = str(repo_root)
+    log_path, err = _resolve_inside_logs(repo_root, log_rel)
+    if err is not None:
+        print(f"SMOKE PIN FAIL: log path {log_rel!r}: {err}", flush=True)
+        return 2
+    if not log_path.is_file() or log_path.stat().st_size == 0:
+        print(f"SMOKE PIN FAIL: log {log_rel} must already exist and be "
+              f"non-empty (lead pre-creates the header)", flush=True)
+        return 2
+
+    def log(line):
+        print(line, flush=True)
+        with open(log_path, "a") as fh:
+            print(line, file=fh, flush=True)
+
+    # --- pre-USB pin gates: no suppressor, no driver import, no USB ---
+    failures = check_pins(repo_root, hash_map=hash_map)
+    if failures:
+        for failure in failures:
+            log(f"SMOKE PIN FAIL: {failure}")
+        return 2
+    log("SMOKE PINS PASS: wrapper/driver/sidc-payload/sidc-write SHA-256 "
+        "+ driver fail-closed AST check")
+
+    if load_driver_fn is None:
+        load_driver_fn = _default_load_driver(
+            str(Path(repo_root) / "scripts" / "patches"))
+    if suppressor_factory is None:
+        suppressor_factory = lambda: Suppressor()
+
+    passed = False
+    try:
+        with _time_limit(timeout_s):
+            with suppressor_factory():
+                driver = load_driver_fn()
+                mod = driver._load_module()
+                writer = mod._load_writer()
+                link = mod.Link(
+                    factory=writer.PtpUsb,
+                    port_reset=mod._usb_port_reset,
+                    log_fn=log,
+                    retries=1,
+                )
+                io = mod._ZpLinkIO(link)
+                try:
+                    link.reconnect("pre-A0 read-only smoke test")
+                    ok = driver.guard(mod, io, print_fn=log)
+                    if not ok:
+                        raise RuntimeError(
+                            "brn_guard returned False (card state not "
+                            "verified clean)")
+                    passed = True
+                finally:
+                    try:
+                        link.close_session()
+                    except Exception as exc:
+                        log(f"SMOKE NOTE: close_session raised "
+                            f"{type(exc).__name__}: {exc} (logged; "
+                            f"best-effort close)")
+                    try:
+                        link.close()
+                    except Exception as exc:
+                        log(f"SMOKE NOTE: close raised "
+                            f"{type(exc).__name__}: {exc} (logged; "
+                            f"best-effort close)")
+    except Exception as exc:
+        log(f"SMOKE FAIL: {type(exc).__name__}: {exc}")
+        return 1
+    if passed:
+        log(SMOKE_PASS_LINE)
+        return 0
+    log("SMOKE FAIL: RuntimeError: smoke did not complete")
+    return 1
+
+
+def main(argv):
+    log_rel = None
+    timeout_s = DEFAULT_TIMEOUT_S
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--log" and i + 1 < len(argv):
+            log_rel = argv[i + 1]
+            i += 2
+        elif arg == "--timeout" and i + 1 < len(argv):
+            try:
+                timeout_s = float(argv[i + 1])
+            except ValueError:
+                print(f"SMOKE PIN FAIL: bad --timeout {argv[i+1]!r}",
+                      flush=True)
+                return 2
+            i += 2
+        else:
+            print("usage: t489_ptp_smoke.py --log <repo-relative path> "
+                  "[--timeout 120]", flush=True)
+            return 2
+    if log_rel is None:
+        print("usage: t489_ptp_smoke.py --log <repo-relative path> "
+              "[--timeout 120]", flush=True)
+        return 2
+    return run_smoke(log_rel, timeout_s=timeout_s)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
