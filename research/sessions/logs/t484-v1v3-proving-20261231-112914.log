@@ -1,0 +1,137 @@
+=== T-484 V1+V3 PROVING-FLASH LIVE SESSION LOG ===
+Log opened: 2026-12-31T11:29:14.078869
+Host interpreter: Python 3.14.6 (/usr/local/bin/python3 -B)
+Plan: research/plans/2026-12-31-v1v3-proving-session-plan.md
+  Plan commit (owner go pin): f4d2e13505ff085bee0f640bc861cf106845087f
+  Plan git blob verified identical at working HEAD 1b9b947d2e3916c84dd21b2b1e1a6a8b113c031d: 4a5bb36916580cc4398518f72e8135fe6b6b9b51
+Plan-critic gate: CONVERTED READY at 461c030b8ceac293e2ed06aee4c49b0ade7cbede (on exact plan commit f4d2e13)
+
+OWNER GO PINS:
+  Signed candidate V1+V3: build/images/t482-v1v3-proving-signed.dat
+    SHA-256 579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4 (165795434 B)
+  Live wrapper: scripts/patches/t443_live_wrapper.py
+    SHA-256 93afa3ba517624656469bdb627d633f6124e99e2e5d8f7b316d61197e2a0cc85
+  Genuine stock revert: firmware/original/2.00/FPUPDATE.DAT
+    SHA-256 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68
+  Session preflight script: scripts/patches/t482_session_preflight.py
+    SHA-256 691eeeac90eb0e3a1cbc483c409309c822222ebde110a7456d4abc74f316ec3d
+
+OWNER EXPLICIT GO + ATTESTATION (recorded at go time; pre-checkpoint message body not re-extracted from DB, terms preserved verbatim in session record):
+  - Explicit Option A — EXPLICIT GO, sitting at the camera now, SINGLE-CARD contingency (one card used for both candidate and stock phases, reloaded only while camera is OFF).
+  - Owner explicitly accepted the "NEITHER" unrecovered boot-hang risk (0x4000F290 / 0x4000F35C hangs or post-load crashes that neither power cycle, SPBoot>, nor H13 recovers).
+  - Day-of attestation (owner-reported, card sweep run on host before ejecting):
+      * Single-card Card A at root: FPUPDATE.DAT (candidate SHA-256 579872bb...a9a4) + EnablePTPAP.txt (content 1\n) + camera JPEGs only.
+      * No .brn file and no firmware* file of any name anywhere on the card (card dir and sweep clean).
+      * t482_session_preflight.py --expect candidate -> SUMMARY: 8 PASS, 0 FAIL; card cleanly ejected from host and seated in camera.
+      * Between Phase A and Phase B, with camera OFF: delete root FPUPDATE.DAT and FW_TEMP.DAT (plus ._FPUPDATE.DAT / ._FW_TEMP.DAT sidecars if present), copy genuine stock FPUPDATE.DAT (3c1c6629...5d68), verify t482_session_preflight.py --expect stock -> SUMMARY: 8 PASS, 0 FAIL, cleanly eject, reinsert while camera is still OFF.
+      * Battery full; physically at the camera for every press and for both ~5-minute update burns; understands H13 post-load-crash exclusion and engine-firing OK presses (A7, B4).
+
+OWNER LIVE INSTRUCTION ON icdd (verbatim, 2026-12-31 during preflight):
+  "we can ignore icdd. let's continue"
+  Status: Image Capture and Photos confirmed NOT running on host. icdd (launchd keepalive, PID 23583 at log open) left running per this explicit owner instruction overriding the plan's icdd-stop item. Never killed mid-round.
+
+CONSOLE CAPTURE FILE (separate from this canonical wrapper log): research/sessions/logs/t484-console-20261231-112914.log
+Host wrapper timeout: 3600 s (rc=99 on timeout). Zero mid-sitting driver edits; SESSION_APPROVED=False / GO_REQUIRED untouched.
+
+--- HOST OFFLINE PREFLIGHT OUTPUTS ---
+=== flash_gate.py signed candidate (rc=0) ===
+image  build/images/t482-v1v3-proving-signed.dat
+sha256 579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4
+
+PASS          container sum: 0x00000000, must be 0
+PASS          protected regions: identical to stock
+PASS          boot-check code: identical to stock
+PASS          boot checksum, stage 9: sum 0x8e05, word at 0x40000b94 is 0x8e05
+PASS          boot checksum, stage 11: sum 0xbde6, word at 0x40000b98 is 0xbde6
+PASS          boot checksum, stage 23: sum 0xcd8f, word at 0x40000b9c is 0xcd8f
+PASS          boot checksum, stage 28: sum 0xd350, word at 0x40000ba0 is 0xd350
+PASS          boot checksum, stage 29: sum 0x9671, word at 0x40000ba4 is 0x9671
+PASS          boot checksum, stage 32: sum 0xb757, word at 0x40000ba8 is 0xb757
+PASS          memory overwritten at startup: no changes there
+
+Not in the image: the updater must write these to the NAND header:
+  +0x42 0x3823 (APP below 0x40000)
+  +0x44 0x3f9d (the rest)
+Not covered by this gate:
+  - whether the patched code is correct
+  - whether an unused-looking area is really unused while the camera runs
+  - whether the updater accepts the signature and version
+  - anything that depends on the hardware
+
+VERDICT: PASS
+
+=== flash_gate.py stock control (rc=0) ===
+image  firmware/original/2.00/FPUPDATE.DAT
+sha256 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68
+
+PASS          container sum: 0x00000000, must be 0
+PASS          protected regions: identical to stock
+PASS          boot-check code: identical to stock
+PASS          boot checksum, stage 9: sum 0x8e05, word at 0x40000b94 is 0x8e05
+PASS          boot checksum, stage 11: sum 0xbde6, word at 0x40000b98 is 0xbde6
+PASS          boot checksum, stage 23: sum 0xcd8f, word at 0x40000b9c is 0xcd8f
+PASS          boot checksum, stage 28: sum 0xd350, word at 0x40000ba0 is 0xd350
+PASS          boot checksum, stage 29: sum 0x9677, word at 0x40000ba4 is 0x9677
+PASS          boot checksum, stage 32: sum 0xb757, word at 0x40000ba8 is 0xb757
+PASS          memory overwritten at startup: no changes there
+
+Not in the image: the updater must write these to the NAND header:
+  +0x42 0x3828 (APP below 0x40000)
+  +0x44 0x3fa3 (the rest)
+Not covered by this gate:
+  - whether the patched code is correct
+  - whether an unused-looking area is really unused while the camera runs
+  - whether the updater accepts the signature and version
+  - anything that depends on the hardware
+
+VERDICT: PASS
+
+=== t482_session_preflight.py pins (rc=0) ===
+PASS  pin build/images/t482-v1v3-proving-signed.dat (165795434 B): 579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4
+PASS  pin build/images/T-469-v1v3-proving-t482-candidate.dat (165795434 B): f9d4cedf2ac24e3caeb35cbb5e9cfaffce9ae2543d4ad418f85162e5a2c76ba7
+PASS  pin firmware/original/2.00/FPUPDATE.DAT (165795434 B): 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68
+PASS  pin scripts/patches/t443_live_wrapper.py (3932 B): 93afa3ba517624656469bdb627d633f6124e99e2e5d8f7b316d61197e2a0cc85
+PASS  pin build/payloads/t443_slice.bin (468 B): 03ca7e22149e5e9d86d9c22fac9c711800662fd85a2a002853e410bc06198629
+PASS  pin build/payloads/t443_verify.bin (324 B): 7d57610cd00a88a82b7baaf5bb18de104b71fc62a44cbe941c38bce6c13e2ada
+PASS  pin scripts/patches/t443_session_driver.py (28389 B): b8075dd1b40c6b2c350d3c981dea3a7d7fda3810a370c054e59975ee010251f8
+PASS  pin scripts/patches/t437_session_driver.py (71020 B): 90330acdc62e497cfbe04a8b6fe8593ef32e34a739cc2211b3462d15b22ec152
+PASS  pin build/payloads/t422_read_code.bin (320 B): 79f8e71daf5b2e62441d11e6c72fe4e75520b7fe58a052fe238a976599eefef2
+PASS  pin build/payloads/t424_sweep_code.bin (456 B): 468c6a1b3fbcf11e8ff017938e90fcfe25a68534a6b028baec371a18c9d1594f
+PASS  pin scripts/patches/t433_candidate_build.py (22891 B): 606f629b68c4e40a2c66b989b5389a739198245311ac4490d01b8f44fec8d6bd
+PASS  pin build/images/t433-resigned-stock.dat (165795434 B): 866dbd8d6282f62ffb2de8c33daf83035d96583f5b307ca48d6d6d30da021d92
+PASS  pin tools/h12/sidc-payload.py (244806 B): 5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3
+PASS  pin owner_pub.pem (451 B): 14a06c8310712d48f7fb1d01ec760a0bae1d8d206cba5d59e84cfd568cc4b608
+PASS  pin tools/h12/sidc-write.py (13628 B): 136fb9a98b2e10e7b46180f30d4cc833420340c62de2f62625fbdd7d5a6d2e0c
+PASS  pin firmware/extracted/2.00/linux-rootfs.unpacked/etc/.bpub.pem (451 B): 515276866bceaaf6a225fd8b649e5d08323fe699245e235c76a4f19f6bcc9c22
+PASS  pin research/captures/l1-map-complete.json (22657 B): a3a49196db8ee4217e13d3b9935bec8dd8aebafaf4d428276c70b64c992a4aae
+PASS  pin build/payloads/t424_example_hdr.bin (40 B): 71ebc24a89ee16abf53b12d8a3f694fb3adb488d64a001f599c2e2adcc5d2b12
+PASS  pin build/payloads/t424_example_der.bin (24 B): 1bdfab9a657d2ef25ff540bef938b0fb78808ee5f95b611df832f4f589d570b8
+PASS  pin build/payloads/t424_example_b64.bin (32 B): 21c53cc2da50ff3fb1421a608026d76b71a286006dde0f28e8a965eadff42bdf
+PASS  pin scripts/images/flash_gate.py (9558 B): 57d24270ef35711951d3ec5bade4aed558d7e4c257dc15c7a1297d8c609d53b0
+PASS  driver SESSION_APPROVED is False (AST, not imported): False
+PASS  driver GO_REQUIRED unchanged: 'OWNER-GO-T443-DRYRUN'
+PASS  owner_pub.pem length == 451 B: 451
+PASS  wrapper embedded pins dict (10 files) matches plan pins verbatim: 10 entries
+SUMMARY: 25 PASS, 0 FAIL
+
+=== END LOG HEADER (wrapper appends below) ===
+=== OPERATOR NOTE 2026-12-31T11:48:30.925083 ===
+Owner reported A1/A2 expected priming refusal: "firmware file is corrupted / turn off the camera". USB plugged into Mac; owner now sees "USB" screen. Camera ON, card untouched. icdd left running per owner live instruction ("we can ignore icdd. let's continue"). Launching A3 wrapper ONCE under 3600 s timeout.
+THE INVOCATION (stated in the log per the plan): the import path real_run(mod, io, link, owner_pem) — NOT --run (the critic's E3); the t443 driver (pin above); the host kill 3600 s (the watchdog).
+PIN PASS: build/payloads/t443_slice.bin 03ca7e22149e5e9d…
+PIN PASS: build/payloads/t443_verify.bin 7d57610cd00a88a8…
+PIN PASS: scripts/patches/t443_session_driver.py b8075dd1b40c6b2c…
+PIN PASS: scripts/patches/t437_session_driver.py 90330acdc62e497c…
+PIN PASS: build/payloads/t422_read_code.bin 79f8e71daf5b2e62…
+PIN PASS: build/payloads/t424_sweep_code.bin 468c6a1b3fbcf11e…
+PIN PASS: scripts/patches/t433_candidate_build.py 606f629b68c4e40a…
+PIN PASS: build/images/t433-resigned-stock.dat 866dbd8d6282f62f…
+PIN PASS: tools/h12/sidc-payload.py 5cc2c9b599256aa9…
+PIN PASS: owner_pub.pem 14a06c8310712d48…
+PRE-FLIGHT PASS — opening the link.
+
+=== LEAD STOP RECORD 2026-12-31T11:48:54.722145 ===
+A3 wrapper exited rc=1 BEFORE real_run() was called: link.reconnect('the T-443 dry-run sitting (sitting 1): open a session') raised LinkLost('no session after 3 attempts: [Errno 13] Access denied (insufficient permissions)').
+Nothing sent to camera (no PTP session opened, no brn_guard, no payload, zero RAM writes). Camera RAM remains pure stock.
+Host cause candidate: PTP interface held by macOS daemons icdd (PID 23583, launchd keepalive) and/or /usr/libexec/ptpcamerad (PID 50261, user-owned). Owner had instructed ignoring icdd; interface claim failed EACCES.
+Disposition: plan §6 R-RC1 final clause explicitly classifies non-'REFUSED: no JPG handle found' rc=1 / Python traceback as host/USB exception -> treat as STOP/wedge per §5 (R-WEDGE), NEVER re-run wrapper on same boot. Stopping live camera work tonight per pre-committed plan. Told owner to power off cleanly via power switch (USB unplug after power off OK; card stays in, no format/OK on prompts).
