@@ -135,6 +135,15 @@ class FlashGate(unittest.TestCase):
         self.assertEqual(sum(app[0xE37C00:0xE38274]), sum(STOCK_APP[0xE37C00:0xE38274]))
         self.assertNotEqual(sum(app[0xE37C00:0xE38400]), sum(STOCK_APP[0xE37C00:0xE38400]))
 
+    def test_prints_nand_header_sums(self):
+        """Stock must give the values captured from the camera's header (T-293)."""
+        stock = str(ROOT / "firmware/original/2.00/FPUPDATE.DAT")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            g.main([stock, "--stock", stock])
+        self.assertIn("+0x42 0x3828", out.getvalue())
+        self.assertIn("+0x44 0x3fa3", out.getvalue())
+
     def test_exit_codes(self):
         stock = ROOT / "firmware/original/2.00/FPUPDATE.DAT"
         c1 = ROOT / "build/images/t461-c1-lever-fix-signed.dat"

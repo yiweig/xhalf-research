@@ -219,8 +219,11 @@ def main(argv=None):
     results = check_image(image, stock)
     for status, name, detail in results:
         print(f"{status:<13} {name}: {detail}")
-    checksum2 = sum(image[APP + 0x40000:APP + APP_SIZE]) & 0xFFFF
-    print(f"\nNot in the image: the updater must write {checksum2:#06x} to NAND header +0x44.")
+    split = APP + 0x40000
+    checksum1 = sum(image[APP:split]) & 0xFFFF
+    checksum2 = sum(image[split:APP + APP_SIZE]) & 0xFFFF
+    print("\nNot in the image: the updater must write these to the NAND header:")
+    print(f"  +0x42 {checksum1:#06x} (APP below 0x40000)\n  +0x44 {checksum2:#06x} (the rest)")
     print("Not covered by this gate:")
     for item in NOT_COVERED:
         print(f"  - {item}")
