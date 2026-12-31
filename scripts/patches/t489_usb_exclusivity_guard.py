@@ -3,8 +3,9 @@
 
 Runs the pinned T-443 live wrapper (`t443_live_wrapper.py`) exactly once
 as a child in its own process group, while a background suppressor loop
-repeatedly SIGTERMs only the macOS PTP holders `icdd` and `ptpcamerad`
-(launchd KeepAlive respawns `icdd` ~1 s after SIGTERM, and the driver
+repeatedly SIGKILLs only the macOS PTP holders `icdd` and `ptpcamerad`
+(T-493/Failure X129: `ptpcamerad` ignores SIGTERM; launchd KeepAlive
+respawns `icdd` ~1 s after a kill, and the driver
 reconnects between legs, so suppression must span the WHOLE child
 lifetime, not just the first USB open).
 
@@ -14,7 +15,9 @@ Safety properties:
     call no killall: wrapper SHA-256 mismatch, canonical log not a
     pre-existing non-empty file under research/sessions/logs/, or the
     console log already existing / outside that directory.
-  * No sudo, no SIGKILL on daemons, exact process names only.
+  * No sudo; SIGKILL (`killall -KILL`) to the two exact daemon names
+    only (both are the owner's own user daemons, respawned by
+    launchd/Mach demand after the loop stops).
   * Child rc passes through verbatim; 99 = guard timeout (3600 s,
     SIGTERM then SIGKILL to the child's process GROUP only); 130 =
     KeyboardInterrupt; 98 = unexpected guard exception.  The
@@ -56,15 +59,20 @@ def _sha256_file(path):
 
 
 def default_killall_fn(names, timeout_s=2.0, runner=None):
-    """SIGTERM each named process (exact names only, never sudo/SIGKILL).
+    """SIGKILL each named daemon (exact names only, never sudo).
 
-    Nonzero exits mean "process not running" and are ignored.
-    `runner` is injectable for offline tests.
+    T-493 (Failure X129): `ptpcamerad` ignores SIGTERM, so the
+    suppressor sends `-KILL` uniformly to both exact names
+    (`icdd`, `ptpcamerad`). Nonzero `killall` exits are ignored:
+    with a 0.1 s loop the process may already be absent (or already
+    killed this tick), which is the desired state, not an error.
+    `check=False` with DEVNULL is retained. `runner` is injectable
+    for offline tests.
     """
     run = runner if runner is not None else subprocess.run
     for name in names:
         run(
-            ["/usr/bin/killall", "-TERM", name],
+            ["/usr/bin/killall", "-KILL", name],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             timeout=timeout_s,

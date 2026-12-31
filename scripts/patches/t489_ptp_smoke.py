@@ -26,7 +26,9 @@ import hashlib
 import math
 import os
 import signal
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -53,6 +55,9 @@ SMOKE_PASS_LINE = (
     "SMOKE PASS: OpenSession + BRN GUARD PASS + CloseSession/USB close clean"
 )
 DEFAULT_TIMEOUT_S = 120
+DEFAULT_SETTLE_S = 0.3
+DAEMON_NAMES = ("icdd", "ptpcamerad")
+PGREP_PATH = "/usr/bin/pgrep"  # verified with `command -v pgrep` (T-493)
 
 
 def _sha256_file(path):
@@ -226,6 +231,36 @@ def _time_limit(timeout_s):
                     pass
 
 
+def _valid_settle(settle_s):
+    """True iff settle_s is a finite numeric >= 0 (bool/str rejected).
+
+    Unlike the timeout budget there is no None seam: 0 is the
+    explicit no-wait value used by offline tests.
+    """
+    if isinstance(settle_s, bool) \
+            or not isinstance(settle_s, (int, float)):
+        return False
+    return math.isfinite(settle_s) and settle_s >= 0
+
+
+def _default_daemon_check(names=DAEMON_NAMES, runner=None):
+    """Return the subset of exact daemon names currently alive.
+
+    Uses `/usr/bin/pgrep -x <name>` (exact-name match); pgrep exit 0
+    means alive. Runner failures propagate (fail-closed: the caller
+    turns them into SMOKE FAIL rather than a false "quiet").
+    """
+    run = runner if runner is not None else subprocess.run
+    alive = []
+    for name in names:
+        res = run([PGREP_PATH, "-x", name],
+                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                  timeout=2.0, check=False)
+        if res.returncode == 0:
+            alive.append(name)
+    return alive
+
+
 def _default_load_driver(driver_module_dir):
     def _load():
         if driver_module_dir not in sys.path:
@@ -237,7 +272,8 @@ def _default_load_driver(driver_module_dir):
 
 def run_smoke(log_rel, repo_root=REPO, timeout_s=DEFAULT_TIMEOUT_S,
               load_driver_fn=None, suppressor_factory=None,
-              hash_map=None):
+              hash_map=None, settle_s=DEFAULT_SETTLE_S, sleep_fn=None,
+              daemon_check_fn=None):
     """Run the read-only smoke test; return 0 pass / 1 fail / 2 pin fail.
 
     `load_driver_fn` and `suppressor_factory` are injectable so offline
@@ -245,10 +281,19 @@ def run_smoke(log_rel, repo_root=REPO, timeout_s=DEFAULT_TIMEOUT_S,
     `timeout_s=None` is an internal no-timer seam for offline tests
     (the CLI rejects it); any other value must be finite and > 0,
     validated here before the suppressor starts or any driver loads.
+    `settle_s` (default 0.3) is how long the suppressor runs before
+    the pre-link daemon-quiet check; it must be finite and >= 0
+    (0 is allowed for offline tests). `sleep_fn`/`daemon_check_fn`
+    default to `time.sleep` and a real `pgrep -x` check and are
+    injectable so offline tests signal nothing.
     """
     if not _valid_timeout(timeout_s):
         print(f"SMOKE PIN FAIL: invalid timeout_s {timeout_s!r} (must "
               f"be finite and > 0)", flush=True)
+        return 2
+    if not _valid_settle(settle_s):
+        print(f"SMOKE PIN FAIL: invalid settle_s {settle_s!r} (must "
+              f"be finite and >= 0)", flush=True)
         return 2
     repo_root = str(repo_root)
     log_path, err = _resolve_inside_logs(repo_root, log_rel)
@@ -279,12 +324,31 @@ def run_smoke(log_rel, repo_root=REPO, timeout_s=DEFAULT_TIMEOUT_S,
             str(Path(repo_root) / "scripts" / "patches"))
     if suppressor_factory is None:
         suppressor_factory = lambda: Suppressor()
+    if sleep_fn is None:
+        sleep_fn = time.sleep
+    if daemon_check_fn is None:
+        daemon_check_fn = _default_daemon_check
 
     passed = False
     close_errs = []
     try:
         with _time_limit(timeout_s) as tstate:
             with suppressor_factory():
+                # T-493 pre-link quiet check: give the SIGKILL
+                # suppressor a settle beat, then verify BOTH daemons
+                # are actually absent BEFORE loading the driver or
+                # touching USB. A busy refusal returns 1 directly
+                # inside the suppressor context (clean teardown, no
+                # SMOKE FAIL line, zero USB touched).
+                sleep_fn(settle_s)
+                busy = list(daemon_check_fn())
+                if busy:
+                    log(f"SMOKE PRE-LINK REFUSAL: daemons still present "
+                        f"after {settle_s} s SIGKILL settle: "
+                        f"{', '.join(busy)} (zero USB touched)")
+                    return 1
+                log("SMOKE PRE-LINK DAEMONS QUIET: icdd and ptpcamerad "
+                    "absent after SIGKILL settle")
                 driver = load_driver_fn()
                 mod = driver._load_module()
                 writer = mod._load_writer()
