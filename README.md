@@ -84,6 +84,10 @@ Local git-ignored extracted binaries under `firmware/extracted/` (see [`extracti
 | Step-by-step disassembly & UART bench playbook | [`research/recovery/2026-12-23-disassembly-and-uart-exploration-plan.md`](research/recovery/2026-12-23-disassembly-and-uart-exploration-plan.md) |
 | Reconciled `SPBoot>` rescue readiness package (`T-465`–`T-468`) | [`research/recovery/T-465-T-466-reconciliation.md`](research/recovery/T-465-T-466-reconciliation.md) |
 | Sanitized live UART boot & rescue transcripts | [`2026-12-30-uart-boot1-3word-bss-crash.log`](research/captures/2026-12-30-uart-boot1-3word-bss-crash.log), [`2026-12-30-uart-boot2-6word-bypass-rescue.log`](research/captures/2026-12-30-uart-boot2-6word-bypass-rescue.log) |
+| 6-stage / `.bss`-ban builder (all six stage words, `checksum2`, the `.bss` refusal) | [`research/images/T-469-6stage-bss-gate-builder.md`](research/images/T-469-6stage-bss-gate-builder.md), `scripts/images/t469_build_6stage.py` |
+| `.text` code-cave hunt (the trap: census-clean silence inside an embedded WAV) | [`research/disassembly/T-471-text-cave-hunt.md`](research/disassembly/T-471-text-cave-hunt.md), `scripts/disassembly/t471_*.py` |
+| C1 lever fix re-sited into `.text` (flags gate, post-zeroing emulation) | [`research/patches/T-472-c1-resite.md`](research/patches/T-472-c1-resite.md) |
+| Blind audits of the boot gate and the cave | [`research/audits/T-474-boot-gate.md`](research/audits/T-474-boot-gate.md), [`research/audits/T-474-text-cave.md`](research/audits/T-474-text-cave.md) |
 | Rules every agent and human follows | [`AGENTS.md`](AGENTS.md) |
 | Phase checkpoints (2026-12-06 & 2026-12-11) | [`research/checkpoints/2026-12-06-checkpoint-3.md`](research/checkpoints/2026-12-06-checkpoint-3.md), [`research/checkpoints/2026-12-11-checkpoint-4.md`](research/checkpoints/2026-12-11-checkpoint-4.md) |
 | Live-session log (H12 rounds) | [`research/runbooks/h12-live-session-log.md`](research/runbooks/h12-live-session-log.md) |
@@ -122,8 +126,8 @@ Consequential claims also state a **BASIS**: `LIVE`, `STATIC+VALIDATED`, or `STA
 
 ## What Remains Open / Next Up
 
-1. **Builder & verifier harness updates (offline, Tier 0):** Update the image builder and flash-readiness suite to enforce the two newly discovered gates before any next mod build — recomputing all 6 multiboot stage sums (`[0x40000B94..0x40000BA8]`) + `+0x44`, and verifying every code cave lies outside `.bss` `[0x40E37C00, 0x40E68880)` and runtime stacks.
-2. **Re-siting the C1 lever playback fix (`Finding F120`):** Move the 216-byte C1 patch into a verified non-`.bss` code cave and re-run full static + emulation + flash-readiness gates before any new Sitting-2 proposal.
+1. **Builder & verifier harness updates (offline, Tier 0):** The builder side is implemented ([T-469](research/images/T-469-6stage-bss-gate-builder.md): all 6 multiboot stage sums (`[0x40000B94..0x40000BA8]`) + `checksum2` recomputed, a fail-closed `.bss` refusal `[0x40E37C00, 0x40E68880)`, address/base and range-boundary mutants). Its **independent fresh-code validation is still open** (T-470, paused) — no modified image is to be offered until it passes.
+2. **Re-siting the C1 lever playback fix (`Finding F120`):** A `.text` cave candidate and a re-sited 216-byte patch exist ([T-471](research/disassembly/T-471-text-cave-hunt.md), [T-472](research/patches/T-472-c1-resite.md)), emulation-tested on the author's harness after simulating the `.bss` zeroing. Both the cave (one single-source bound) and the patch (T-473, paused) still await independent validation and the flash-readiness gates before any new Sitting-2 proposal.
 3. **Future modification targets (owner-directed):** Raw shooting, custom aspect ratios, film simulations, and exploring the ungated APP `Cmd` UART console (`T-467`) when useful.
 4. **Remaining low-priority unknowns:** `RawCBoot` on-flash record contents, `RTC[0xC0]/[0xD0]` chip semantics on failed H13 boots, and the T-279 GetObject wedge cause (governed by the drain rule).
 
