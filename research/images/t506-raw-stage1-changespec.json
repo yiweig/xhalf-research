@@ -1,0 +1,56 @@
+{
+  "topic": "raw-stage1-t506",
+  "task": "T-506",
+  "description": "Stage-1 single-shot .RAW+.JPG candidate (Phase 1 unsigned): V1 (FFSD_BRN rev 6->7 at 0x400009A0), V3 (cmp r3,#6 -> cmp r3,#0 at 0x40486228), and RAW-1..RAW-5 in Stage 29 (22 APP content bytes total, 0 cave, 0 .bss). Builder-owned recomputations only: container correction word 0x1FC and stage-29 expected word at 0x40000BA4.",
+  "changes": [
+    {
+      "va_start": "0x400009A0",
+      "va_end": "0x400009A1",
+      "hex_bytes": "37",
+      "class": "data",
+      "note": "V1 FFSD_BRN rev digit '6'->'7' (NewVer 2.00.07)"
+    },
+    {
+      "va_start": "0x40486228",
+      "va_end": "0x40486229",
+      "hex_bytes": "00",
+      "class": "code-imm",
+      "note": "V3 cmp r3,#6 -> cmp r3,#0 (clean menu revert to stock 2.00)"
+    },
+    {
+      "va_start": "0x4049F1D8",
+      "va_end": "0x4049F1DC",
+      "hex_bytes": "010000ea",
+      "class": "code",
+      "note": "RAW-1 b #0x4049F1E4 (enter save block directly in ViewCB_RawData)"
+    },
+    {
+      "va_start": "0x4049F1E8",
+      "va_end": "0x4049F1EC",
+      "hex_bytes": "080002eb",
+      "class": "code",
+      "note": "RAW-2 bl #0x4051F210 (call .RAW writer directly, bypassing 0x4051F76C so View_RawDPCProcess and Clbt_RawData stay 100% stock)"
+    },
+    {
+      "va_start": "0x4051F254",
+      "va_end": "0x4051F258",
+      "hex_bytes": "0230a0e3",
+      "class": "code",
+      "note": "RAW-3 mov r3, #2 (force Mode 2 write path without reading COLDDATA)"
+    },
+    {
+      "va_start": "0x4051F450",
+      "va_end": "0x4051F454",
+      "hex_bytes": "070000ea",
+      "class": "code",
+      "note": "RAW-4 b #0x4051F474 (skip VFP toggle + leaky ClbtClacRawSnr)"
+    },
+    {
+      "va_start": "0x4051F604",
+      "va_end": "0x4051F608",
+      "hex_bytes": "0230a0e3",
+      "class": "code",
+      "note": "RAW-5 mov r3, #2 (defensively skip Mode 3 footer / NULL deref)"
+    }
+  ]
+}
