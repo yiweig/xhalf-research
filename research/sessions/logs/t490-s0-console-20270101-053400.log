@@ -1,0 +1,8 @@
+SMOKE PINS PASS: wrapper/driver/sidc-payload/sidc-write SHA-256 + driver fail-closed AST check
+SMOKE PRE-LINK DAEMONS QUIET: icdd and ptpcamerad absent after SIGKILL settle
+reconnect: pre-A0 read-only smoke test
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/1)
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 27 enumerated card objects (best-effort: the PTP listing is format-filtered)
+[05:38:54] CloseSession -> 0x200a
+SMOKE PASS: OpenSession + BRN GUARD PASS + CloseSession/USB close clean
