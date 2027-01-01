@@ -39,6 +39,10 @@ def main() -> int:
     s_a = parent_t[parent_t.index("### 2.1 Image pins"):parent_t.index("## 3. Pre-flight gates")]
     r_a = rev21_t[rev21_t.index("### 2.1 Image pins"):rev21_t.index("## 3. Pre-flight gates")]
     assert s_a == r_a, "§2.1–§2.3 pin section differs from 2d01372"
+    assert '" + CARD_' not in rev21_t and "CARD_SCRIPT_SHA" not in rev21_t and "CARD_TEST_SHA" not in rev21_t, "unexpanded template/placeholder token in plan"
+    assert "5c4b4b3e79fb06980e508a3aafaa3a548163b3d2b5acb4f2bcd8ace1d3726a08" in rev21_t, "card script full SHA missing"
+    assert "4232153e0e5c697d8c473a2788286637bdf60f3176efe531ea434ed61a604e57" in rev21_t, "card test full SHA missing"
+    print("Freeze checks: zero unexpanded placeholder tokens; both full card script/test SHAs present: PASS")
     print("§2.1–§2.3 pin tables byte-identical to 2d01372: True")
 
     spec = importlib.util.spec_from_file_location("t495_suite_on_rev21", REPO / "tests/t495_s0_gate_test.py")
