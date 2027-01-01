@@ -1,0 +1,65 @@
+Host-prep log created 20270101-063440 (S0.0 clean-candidate)
+script SHA-256 = 5c4b4b3e79fb06980e508a3aafaa3a548163b3d2b5acb4f2bcd8ace1d3726a08
+git status --porcelain -- scripts/images/t498_card_prep.py -> empty (rc=0)
+gate wrapper t498_rev21_plan_gate_test.py -> SUMMARY: 31 PASS, 0 FAIL (rc=0)
+pgrep Image Capture / Photos / Preview / ptpcamerad all empty; camera 04cb:030a NOT on IOUSB bus; camera attested OFF by owner.
+RUN: '/usr/local/bin/python3 -B scripts/images/t498_card_prep.py --mode clean-candidate --vol /Volumes/NO NAME --camera-off-confirmed --eject'
+--- stdout+stderr ---
+clean-candidate: removed card-root temp/sidecars = ['._FPUPDATE.DAT']; FPUPDATE.DAT untouched (candidate SHA verified)
+=== t482_session_preflight.py --card /Volumes/NO NAME --expect candidate (exit 0) ===
+PASS  card full-walk had zero OS walk errors (fail-closed): 0 errors []
+PASS  zero *.brn files/dirs anywhere on full filesystem walk (case-insensitive): 0 hits []
+PASS  zero firmware* files/dirs anywhere on full filesystem walk (case-insensitive): 0 hits []
+PASS  exactly one FPUPDATE* file on entire card, at root /FPUPDATE.DAT: ['FPUPDATE.DAT']
+PASS  card root FPUPDATE.DAT SHA-256 == exact candidate hash: 579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4
+PASS  card root FPUPDATE.DAT size == 165,795,434 B: 165795434
+PASS  card root EnablePTPAP.txt exists, regular, non-empty: 2 B sha256=4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865
+PASS  at least one .jpg present on card (real_run rc=1 guard needs a JPG handle): 25 .jpg files
+SUMMARY: 8 PASS, 0 FAIL
+=== diskutil eject /Volumes/NO NAME (exit 0) ===
+Disk /Volumes/NO NAME ejected
+EJECT OK: /Volumes/NO NAME is no longer mounted. Safe for owner to insert into powered-OFF camera.
+CARD_PREP PASS: mode=clean-candidate vol=/Volumes/NO NAME
+--- end (rc=0) ---
+
+=== A7/A8 live outcome record (owner report, 2027-01-01 sitting on daf059c) ===
+- A4 detach landed cleanly; A5 reached eStage=2 confirm 2.00 -> 2.00 (candidate under swapped owner RAM key); A6 OK -> PowerMsgDrawer; A7 OK pressed promptly (10-15 s target, no idle drawer).
+- ~5-minute NAND update completed without error. Completion screen instructed TURN OFF THE CAMERA (did not auto-reboot by itself). Owner powered OFF via power switch per screen instruction, waited, then powered ON once: camera booted installed candidate from NAND to normal shooting UI and owner took ONE ordinary test photo successfully ("started up and took a photo fine") -> satisfies A8 NAND-boot evidence and B0 R-PHOTO-OK.
+- No UART attached; no vendor ops 0x1021-0x1026; no key-swap needed for Phase B (stock public key reloaded natively on cold boot).
+
+=== B0 reload-stock (2027-01-01 06:46:13) camera OFF owner-attested ===
+pgrep pre-reload-stock: Image Capture/Photos/Preview/ptpcamerad all EMPTY; camera 04cb:030a NOT on IOUSB.
+script SHA-256 = 5c4b4b3e79fb06980e508a3aafaa3a548163b3d2b5acb4f2bcd8ace1d3726a08; git status clean; gate test 31 PASS, 0 FAIL (rc=0) re-verified pre-reload.
+RUN: ['/usr/local/bin/python3', '-B', 'scripts/images/t498_card_prep.py', '--mode', 'reload-stock', '--vol', '/Volumes/NO NAME', '--camera-off-confirmed', '--eject']
+--- stdout+stderr ---
+reload-stock: removed card-root files = ['FPUPDATE.DAT']
+reload-stock: copied stock to /Volumes/NO NAME/FPUPDATE.DAT and fsynced (SHA 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68)
+POST-CHECK FAIL: ._FPUPDATE.DAT still exists on card
+--- end (rc=4) ---
+=== B0 reload-stock host-only AppleDouble sidecar completion (2027-01-01 06:47:41) camera OFF ===
+Pinned script SHA 5c4b4b3e79fb06980e508a3aafaa3a548163b3d2b5acb4f2bcd8ace1d3726a08 unchanged; script had already copied exact stock and verified SHA/size+fsync, failing rc=4 only on fcopyfile-copied xattr sidecar ._/FPUPDATE.DAT.
+Pre-completion card FPUPDATE.DAT SHA = 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68 (EXACT STOCK)
+Card FPUPDATE.DAT xattrs before clear (names/lines):
+com.apple.provenance: 
+com.apple.quarantine: 0283;6b37bc35;;052A5A9F-B1F7-414B-88B6-17EA45352E9B
+
+xattr -c rc=0 out='' err=''
+xattrs after clear (rc=0): 'com.apple.provenance: \x01\x02\n'
+Unlinked validated literal sidecars/temp: ['._FPUPDATE.DAT']
+Pre-preflight os.path.lexists absent check for FW_TEMP.DAT / ._FW_TEMP.DAT / ._FPUPDATE.DAT: PASS
+Post-cleanup card FPUPDATE.DAT SHA still exact stock: 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68
+=== pinned preflight --expect stock (exit 0) ===
+PASS  card full-walk had zero OS walk errors (fail-closed): 0 errors []
+PASS  zero *.brn files/dirs anywhere on full filesystem walk (case-insensitive): 0 hits []
+PASS  zero firmware* files/dirs anywhere on full filesystem walk (case-insensitive): 0 hits []
+PASS  exactly one FPUPDATE* file on entire card, at root /FPUPDATE.DAT: ['FPUPDATE.DAT']
+PASS  card root FPUPDATE.DAT SHA-256 == exact stock hash: 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68
+PASS  card root FPUPDATE.DAT size == 165,795,434 B: 165795434
+PASS  card root EnablePTPAP.txt exists, regular, non-empty: 2 B sha256=4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865
+PASS  at least one .jpg present on card (real_run rc=1 guard needs a JPG handle): 26 .jpg files
+SUMMARY: 8 PASS, 0 FAIL
+Post-preflight os.path.lexists absent check for all 3 names: PASS
+=== diskutil eject /Volumes/NO NAME (exit 0) ===
+Disk /Volumes/NO NAME ejected
+EJECT OK: /Volumes/NO NAME is no longer mounted. Safe for owner to insert into powered-OFF camera.
+B0 RELOAD-STOCK COMPLETION PASS: stock SHA 3c1c6629… verified, 8 PASS, 0 FAIL, sidecars/temp absent pre+post preflight, ejected+unmounted. (Pinned script bytes unchanged; follow-up script fix for source xattrs / non-xattr copy noted for separate offline task after sitting.)

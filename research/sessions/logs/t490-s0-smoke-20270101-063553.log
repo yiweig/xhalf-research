@@ -1,0 +1,253 @@
+=== T-499 / Rev 2.1 replay S0 smoke canonical log header (20270101-063553) ===
+Plan commit: daf059c847e82cbc9f124a481e83b0bf6d5fe9ca
+Plan file SHA-256: ab49be6e5bf74ab340867e8dadf2d3fc71efc1fe3f38b252caebe6245e2a3834
+Plan-critic final CONVERTED READY commit: b6bae2214e90fcbc7fb8befa9b32e8d3fc4f392e
+Plan-critic report link: https://github.com/yiweig/xhalf-research/blob/b6bae2214e90fcbc7fb8befa9b32e8d3fc4f392e/research/critiques/2027-01-01-v1v3-proving-rev2-1-replay-critique-3.md (Round 1 @ e22a102 SHA 37025f76…, Round 2 SHA 562ab5fd… — all dispositions verified closed; non-blocking OBS-1..7 dispositions recorded on T-499 / XHF-755)
+Host card script scripts/images/t498_card_prep.py SHA-256: 5c4b4b3e79fb06980e508a3aafaa3a548163b3d2b5acb4f2bcd8ace1d3726a08
+Guard script SHA-256: 1376573ba814dd8c2d671447aeba2caa57f90011e153a4a1b3cddca8d35f0811
+Smoke script SHA-256: a4ff8fc0c15dfc2642a6d56db0eefed18a90d46b7b1ead65a21385bfe5a57ff3
+T-493 validation verdict: PASS @ 4e61e6a on current guard/smoke SHAs (T-490 as prior lineage only)
+Python version command output: Python 3.14.6 (rc=0)
+
+--- S0.0 clean-candidate verbatim output (from research/sessions/logs/t499-host-prep-20270101-063440.log, exit 0) ---
+clean-candidate: removed card-root temp/sidecars = ['._FPUPDATE.DAT']; FPUPDATE.DAT untouched (candidate SHA verified)
+=== t482_session_preflight.py --card /Volumes/NO NAME --expect candidate (exit 0) ===
+PASS  card full-walk had zero OS walk errors (fail-closed): 0 errors []
+PASS  zero *.brn files/dirs anywhere on full filesystem walk (case-insensitive): 0 hits []
+PASS  zero firmware* files/dirs anywhere on full filesystem walk (case-insensitive): 0 hits []
+PASS  exactly one FPUPDATE* file on entire card, at root /FPUPDATE.DAT: ['FPUPDATE.DAT']
+PASS  card root FPUPDATE.DAT SHA-256 == exact candidate hash: 579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4
+PASS  card root FPUPDATE.DAT size == 165,795,434 B: 165795434
+PASS  card root EnablePTPAP.txt exists, regular, non-empty: 2 B sha256=4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865
+PASS  at least one .jpg present on card (real_run rc=1 guard needs a JPG handle): 25 .jpg files
+SUMMARY: 8 PASS, 0 FAIL
+=== diskutil eject /Volumes/NO NAME (exit 0) ===
+Disk /Volumes/NO NAME ejected
+EJECT OK: /Volumes/NO NAME is no longer mounted. Safe for owner to insert into powered-OFF camera.
+CARD_PREP PASS: mode=clean-candidate vol=/Volumes/NO NAME
+
+--- t482_session_preflight.py (exit 0) ---
+PASS  pin build/images/t482-v1v3-proving-signed.dat (165795434 B): 579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4
+PASS  pin build/images/T-469-v1v3-proving-t482-candidate.dat (165795434 B): f9d4cedf2ac24e3caeb35cbb5e9cfaffce9ae2543d4ad418f85162e5a2c76ba7
+PASS  pin firmware/original/2.00/FPUPDATE.DAT (165795434 B): 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68
+PASS  pin scripts/patches/t443_live_wrapper.py (3932 B): 93afa3ba517624656469bdb627d633f6124e99e2e5d8f7b316d61197e2a0cc85
+PASS  pin build/payloads/t443_slice.bin (468 B): 03ca7e22149e5e9d86d9c22fac9c711800662fd85a2a002853e410bc06198629
+PASS  pin build/payloads/t443_verify.bin (324 B): 7d57610cd00a88a82b7baaf5bb18de104b71fc62a44cbe941c38bce6c13e2ada
+PASS  pin scripts/patches/t443_session_driver.py (28389 B): b8075dd1b40c6b2c350d3c981dea3a7d7fda3810a370c054e59975ee010251f8
+PASS  pin scripts/patches/t437_session_driver.py (71020 B): 90330acdc62e497cfbe04a8b6fe8593ef32e34a739cc2211b3462d15b22ec152
+PASS  pin build/payloads/t422_read_code.bin (320 B): 79f8e71daf5b2e62441d11e6c72fe4e75520b7fe58a052fe238a976599eefef2
+PASS  pin build/payloads/t424_sweep_code.bin (456 B): 468c6a1b3fbcf11e8ff017938e90fcfe25a68534a6b028baec371a18c9d1594f
+PASS  pin scripts/patches/t433_candidate_build.py (22891 B): 606f629b68c4e40a2c66b989b5389a739198245311ac4490d01b8f44fec8d6bd
+PASS  pin build/images/t433-resigned-stock.dat (165795434 B): 866dbd8d6282f62ffb2de8c33daf83035d96583f5b307ca48d6d6d30da021d92
+PASS  pin tools/h12/sidc-payload.py (244806 B): 5cc2c9b599256aa93c65bc50e3587faffae1132a6a37db01336ac8a4da8e2dc3
+PASS  pin owner_pub.pem (451 B): 14a06c8310712d48f7fb1d01ec760a0bae1d8d206cba5d59e84cfd568cc4b608
+PASS  pin tools/h12/sidc-write.py (13628 B): 136fb9a98b2e10e7b46180f30d4cc833420340c62de2f62625fbdd7d5a6d2e0c
+PASS  pin firmware/extracted/2.00/linux-rootfs.unpacked/etc/.bpub.pem (451 B): 515276866bceaaf6a225fd8b649e5d08323fe699245e235c76a4f19f6bcc9c22
+PASS  pin research/captures/l1-map-complete.json (22657 B): a3a49196db8ee4217e13d3b9935bec8dd8aebafaf4d428276c70b64c992a4aae
+PASS  pin build/payloads/t424_example_hdr.bin (40 B): 71ebc24a89ee16abf53b12d8a3f694fb3adb488d64a001f599c2e2adcc5d2b12
+PASS  pin build/payloads/t424_example_der.bin (24 B): 1bdfab9a657d2ef25ff540bef938b0fb78808ee5f95b611df832f4f589d570b8
+PASS  pin build/payloads/t424_example_b64.bin (32 B): 21c53cc2da50ff3fb1421a608026d76b71a286006dde0f28e8a965eadff42bdf
+PASS  pin scripts/images/flash_gate.py (9558 B): 57d24270ef35711951d3ec5bade4aed558d7e4c257dc15c7a1297d8c609d53b0
+PASS  driver SESSION_APPROVED is False (AST, not imported): False
+PASS  driver GO_REQUIRED unchanged: 'OWNER-GO-T443-DRYRUN'
+PASS  owner_pub.pem length == 451 B: 451
+PASS  wrapper embedded pins dict (10 files) matches plan pins verbatim: 10 entries
+SUMMARY: 25 PASS, 0 FAIL
+
+--- flash_gate.py candidate (exit 0) ---
+image  build/images/t482-v1v3-proving-signed.dat
+sha256 579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4
+
+PASS          container sum: 0x00000000, must be 0
+PASS          protected regions: identical to stock
+PASS          boot-check code: identical to stock
+PASS          boot checksum, stage 9: sum 0x8e05, word at 0x40000b94 is 0x8e05
+PASS          boot checksum, stage 11: sum 0xbde6, word at 0x40000b98 is 0xbde6
+PASS          boot checksum, stage 23: sum 0xcd8f, word at 0x40000b9c is 0xcd8f
+PASS          boot checksum, stage 28: sum 0xd350, word at 0x40000ba0 is 0xd350
+PASS          boot checksum, stage 29: sum 0x9671, word at 0x40000ba4 is 0x9671
+PASS          boot checksum, stage 32: sum 0xb757, word at 0x40000ba8 is 0xb757
+PASS          memory overwritten at startup: no changes there
+
+Not in the image: the updater must write these to the NAND header:
+  +0x42 0x3823 (APP below 0x40000)
+  +0x44 0x3f9d (the rest)
+Not covered by this gate:
+  - whether the patched code is correct
+  - whether an unused-looking area is really unused while the camera runs
+  - whether the updater accepts the signature and version
+  - anything that depends on the hardware
+
+VERDICT: PASS
+
+--- flash_gate.py stock (exit 0) ---
+image  firmware/original/2.00/FPUPDATE.DAT
+sha256 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68
+
+PASS          container sum: 0x00000000, must be 0
+PASS          protected regions: identical to stock
+PASS          boot-check code: identical to stock
+PASS          boot checksum, stage 9: sum 0x8e05, word at 0x40000b94 is 0x8e05
+PASS          boot checksum, stage 11: sum 0xbde6, word at 0x40000b98 is 0xbde6
+PASS          boot checksum, stage 23: sum 0xcd8f, word at 0x40000b9c is 0xcd8f
+PASS          boot checksum, stage 28: sum 0xd350, word at 0x40000ba0 is 0xd350
+PASS          boot checksum, stage 29: sum 0x9677, word at 0x40000ba4 is 0x9677
+PASS          boot checksum, stage 32: sum 0xb757, word at 0x40000ba8 is 0xb757
+PASS          memory overwritten at startup: no changes there
+
+Not in the image: the updater must write these to the NAND header:
+  +0x42 0x3828 (APP below 0x40000)
+  +0x44 0x3fa3 (the rest)
+Not covered by this gate:
+  - whether the patched code is correct
+  - whether an unused-looking area is really unused while the camera runs
+  - whether the updater accepts the signature and version
+  - anything that depends on the hardware
+
+VERDICT: PASS
+
+--- Rev 2.1 direct T-495 gate wrapper tests/t498_rev21_plan_gate_test.py (exit 0) ---
+SUMMARY line + tail: ['PASS 027: [missing BRN GUARD: PASS in canonical log rejected even with 0x200a] main rc=1, retry GATE_RC=1, outputs agree (exp 1)', 'PASS 028: [empty console rejected] main rc=1, retry GATE_RC=1, outputs agree (exp 1)', 'PASS 029: retry runner outer timeout (TimeoutExpired) -> smoke_outer_rc=99, GATE_RC=1, checker still appended', 'PASS 030: retry runner refuses pre-existing console with exit 2 and never calls subprocess.run', 'PASS 031: old strict 0x2001-only clause label absent from pre-§13.6 plan body', 'SUMMARY: 31 PASS, 0 FAIL']
+Full gate wrapper output:
+BLOCK 0 SHA-256 == 8057cedc1fb303f479ebdedb9653aaf8640313bce7c4596ff10483dae67abbef (byte-identical to 2d01372)
+BLOCK 1 SHA-256 == 8fb794189b7a109a3f7035f8761a484bafa82dc89bfaa7e36971d00aec8cce41 (byte-identical to 2d01372)
+BLOCK 2 SHA-256 == 3d19e0f3f52024d1a0fba2006e11e6831759d9a16c4ee6a8b35b0f68ee6c2880 (byte-identical to 2d01372)
+Freeze checks: zero unexpanded placeholder tokens; both full card script/test SHAs present: PASS
+§2.1–§2.3 pin tables byte-identical to 2d01372: True
+PASS 001: all 6 multiline Python -c snippets in plan AST-parse
+PASS 002: all 3 sh blocks pass bash -n
+PASS 003: exactly 1 main S0 checker snippet and 1 combined retry runner snippet found
+PASS 004: main and retry `checks` lists are AST-identical (labels + all 4 expressions)
+PASS 005: SHA-256 unchanged on disk: scripts/patches/t489_usb_exclusivity_guard.py (1376573ba814…)
+PASS 006: SHA-256 unchanged on disk: scripts/patches/t489_ptp_smoke.py (a4ff8fc0c15d…)
+PASS 007: SHA-256 unchanged on disk: scripts/patches/t443_live_wrapper.py (93afa3ba5176…)
+PASS 008: SHA-256 unchanged on disk: scripts/patches/t443_session_driver.py (b8075dd1b40c…)
+PASS 009: SHA-256 unchanged on disk: build/images/t482-v1v3-proving-signed.dat (579872bb751d…)
+PASS 010: SHA-256 unchanged on disk: firmware/original/2.00/FPUPDATE.DAT (3c1c66295700…)
+PASS 011: SHA-256 unchanged on disk: tests/t489-selftest.py (92980bd50daf…)
+PASS 012: SHA-256 unchanged on disk: tests/t490_revalidate_t491.py (c9b0cdfbd1cf…)
+PASS 013: sidc-write.py formats CloseSession via {code:#06x} (4 lowercase hex digits)
+PASS 014: X130 smoke log/console bodies verified from immutable commit 7e1c9c8
+PASS 015: [exact X130 replay (0x200a on console, smoke rc 0)] main rc=0, retry GATE_RC=0, outputs agree (exp 0)
+PASS 016: [0x2001 on console (clean) also passes] main rc=0, retry GATE_RC=0, outputs agree (exp 0)
+PASS 017: [both 0x2001 and 0x200a lines present passes] main rc=0, retry GATE_RC=0, outputs agree (exp 0)
+PASS 018: [uppercase 0x200A rejected (exact lowercase format required)] main rc=1, retry GATE_RC=1, outputs agree (exp 1)
+PASS 019: [0x2002 GeneralError rejected (narrow two-value allowlist)] main rc=1, retry GATE_RC=1, outputs agree (exp 1)
+PASS 020: [0x2003 rejected] main rc=1, retry GATE_RC=1, outputs agree (exp 1)
+PASS 021: [missing CloseSession reply line (timeout class) rejected] main rc=1, retry GATE_RC=1, outputs agree (exp 1)
+PASS 022: [CloseSession reply ONLY in canonical log (not console) rejected] main rc=1, retry GATE_RC=1, outputs agree (exp 1)
+PASS 023: [0x2001 present BUT SMOKE NOTE in console still rejected (clause 4)] main rc=1, retry GATE_RC=1, outputs agree (exp 1)
+PASS 024: [0x200a present BUT SMOKE FAIL in console still rejected (clause 4)] main rc=1, retry GATE_RC=1, outputs agree (exp 1)
+PASS 025: [0x200a present BUT CloseSession best-effort failed in console rejected] main rc=1, retry GATE_RC=1, outputs agree (exp 1)
+PASS 026: [missing SMOKE PASS in canonical log rejected even with 0x200a] main rc=1, retry GATE_RC=1, outputs agree (exp 1)
+PASS 027: [missing BRN GUARD: PASS in canonical log rejected even with 0x200a] main rc=1, retry GATE_RC=1, outputs agree (exp 1)
+PASS 028: [empty console rejected] main rc=1, retry GATE_RC=1, outputs agree (exp 1)
+PASS 029: retry runner outer timeout (TimeoutExpired) -> smoke_outer_rc=99, GATE_RC=1, checker still appended
+PASS 030: retry runner refuses pre-existing console with exit 2 and never calls subprocess.run
+PASS 031: old strict 0x2001-only clause label absent from pre-§13.6 plan body
+SUMMARY: 31 PASS, 0 FAIL
+
+
+--- §2 pin tables verbatim from frozen Rev 2.1 plan ---
+
+
+--- Owner's exact fresh go message verbatim (includes refreshed day-of attestation verbatim) ---
+GO — V1+V3 proving-flash session on Rev 2.1 CONVERTED READY plan
+commit daf059c847e82cbc9f124a481e83b0bf6d5fe9ca (plan file SHA-256
+ab49be6e5bf74ab340867e8dadf2d3fc71efc1fe3f38b252caebe6245e2a3834), plan-critic
+CONVERTED READY critique committed at b6bae2214e90fcbc7fb8befa9b32e8d3fc4f392e,
+on 2027-01-01.
+
+Pinned artifact SHA-256 (all verified full 64-hex):
+- guard scripts/patches/t489_usb_exclusivity_guard.py = 1376573ba814dd8c2d671447aeba2caa57f90011e153a4a1b3cddca8d35f0811
+- smoke scripts/patches/t489_ptp_smoke.py = a4ff8fc0c15dfc2642a6d56db0eefed18a90d46b7b1ead65a21385bfe5a57ff3
+- wrapper scripts/patches/t443_live_wrapper.py = 93afa3ba517624656469bdb627d633f6124e99e2e5d8f7b316d61197e2a0cc85
+- driver scripts/patches/t443_session_driver.py = b8075dd1b40c6b2c350d3c981dea3a7d7fda3810a370c054e59975ee010251f8
+- candidate build/images/t482-v1v3-proving-signed.dat = 579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4
+- stock firmware/original/2.00/FPUPDATE.DAT = 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68
+- host card script scripts/images/t498_card_prep.py SHA-256 = 5c4b4b3e79fb06980e508a3aafaa3a548163b3d2b5acb4f2bcd8ace1d3726a08
+- flash_gate.py = 57d24270ef35711951d3ec5bade4aed558d7e4c257dc15c7a1297d8c609d53b0
+- t482_session_preflight.py = 691eeeac90eb0e3a1cbc483c409309c822222ebde110a7456d4abc74f316ec3d
+
+Day-of owner attestation and risk acceptances (2027-01-01):
+- I am physically at the camera. I have verified camera is currently OFF and USB-unplugged
+  (if it was ON at sitting start I powered it OFF via power switch and waited ~10 s — never
+  card removed while ON). T-498 status: I read version 2.00 on the post-T-498 boot and powered
+  off cleanly.
+- Battery is FULL before S0.1, and I will re-confirm it before A6 and before B4. I will STAY
+  physically at the camera continuously without leaving the room/desk from A5 confirm through
+  A7 OK and the entire ~5-minute install + reboot, and likewise B3 confirm through B4 OK and
+  the entire ~5-minute revert + reboot. I will verify each screen on sight before its single
+  OK (10-15 s target on PowerMsgDrawer, never leave a drawer idle), NEVER double-press or press
+  blind back-to-back, and on any unknown screen press neither OK nor CANCEL (power off and STOP).
+- Image Capture, Photos, AND Preview are ALL quit via Cmd+Q (Preview never force-killed); I will
+  not reopen them during the sitting. Guard/smoke full-lifetime -KILL suppressor on icdd and
+  ptpcamerad is accepted for entire child lifetime; explicitly NO icdd waiver and NO SIGSTOP
+  icdd or launchctl kickstart. Lead's pre-S0.3, pre-A1, pre-A2 and pre-A3 pgrep gates apply.
+- Every card inserted has ZERO .brn files (any name, any folder, any case), ZERO firmware*
+  files/folders, and EnablePTPAP.txt at root. I alone perform every physical card removal and
+  reinsertion while camera is OFF; card door never opened and card never touched while ON.
+- I have only ONE physical SD card (Card A; there is no physical Card B). I acknowledge T-498 A1
+  priming left staging copy FW_TEMP.DAT on the card root and accept mandatory S0.0 clean-candidate
+  before S0.1 and Phase B reload-stock via the pinned script (including FW_TEMP.DAT and ._* sidecar
+  removal, script test ! -e / lexists checks, --expect candidate / --expect stock 8 PASS, clean
+  diskutil eject and confirmed unmounted before OFF reinsert).
+CARD_COPY_LEAD: I explicitly authorize the lead to run on the Mac host (only with camera confirmed
+  OFF and card mounted in reader, USB-unplugged from camera) the pinned script
+  t498_card_prep.py in both modes, INCLUDING the host-only copy of exact genuine stock image
+  SHA-256 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68 to card root
+  FPUPDATE.DAT during Phase B reload-stock (AGENTS.md line-41 owner image-to-card action
+  explicitly delegated under this go for that exact hash and destination only).
+C1_RUN: I choose to run optional C1 negative control at the end.
+- I explicitly re-accept:
+  (a) the "NEITHER" unrecovered boot-hang risk (camera may fail to boot either candidate or stock
+      and enter an unrecoverable b. loop / pre-UI hang that power cycling and H13 cannot recover);
+  (b) H13 recovery exclusion (H13 .brn cold recovery is NOT proven / constrained on this unit and
+      is NOT a backstop for this modification);
+  (c) engine-firing / flash-engine OKs at A7 (PowerMsgDrawer) and B4 (PowerMsgDrawer) for the pinned
+      candidate 579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4 and stock
+      3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68 respectively ONLY;
+  (d) §9.0/§9.2 classification and rescue limits (no UART writes w/j without §9.0 R-BOOT-STG9
+      classification plus owner election and ALL §9.2 preconditions including stock card already
+      seated — on pre-B0 candidate card or failed preconditions no w/j, treated as no validated
+      rescue; R-BOOT-UNCLASSIFIED zero repeated power cycles, no .brn card ever);
+  (e) R-IDLE-PREOFF (Phase A pre-A7 power-off: no same-go wrapper retry after A3 rc=0, ZERO power-ons
+      if I am unsure whether A7 OK fired, at most one stock check power-on only under certainty,
+      pre-install boot failure is not §9.0) and R-B4-PREOFF (Phase B pre-B4 power-off: candidate
+      remains installed and NOT stock, revert scope of this go STOPS, later revert needs a fresh
+      plan/go, zero power-ons when unsure);
+  (f) max-2 S0 smoke budget under this fresh go (retries only via unchanged R-SMOKE-PRELINK or
+      non-Errno-13 R-SMOKE-LINK rows; any Errno 13 / EACCES in S0 -> no retry, STOP sitting), wrapper
+      at most once per boot, second wrapper run under this go ONLY via unchanged R-RC1 (rc=1 WITH
+      exact REFUSED: no JPG handle found, power OFF host card check, one cold A0 restart without
+      re-running S0), all other rc!=0/traceback/wedge -> STOP no wrapper re-run;
+  (g) no vendor ops 0x1021-0x1026 ever sent, no writes to 0x1027 window offsets [0x000, 0x400),
+      SESSION_APPROVED=False and GO_REQUIRED never edited.
+- All prior goes (on f4d2e13, de7452b, ffc70c8, and the 2027-01-01 go on 2d01372) are CLOSED/dead
+  and never reused. This go is the only live authorization and expires at the end of this sitting
+  or on any stop/abort condition.
+
+
+--- Lead checklist confirmation of refreshed day-of attestation elements (§3.3) ---
+Single-card contingency: Card A holds candidate SHA 579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4 (verified by S0.0 script + 8 PASS); Phase B reload-stock to stock SHA 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68 while camera OFF via pinned t498_card_prep.py (FW_TEMP.DAT / ._* deletion, os.path.lexists/test ! -e absence checks, --expect stock 8 PASS, --eject EJECT OK).
+Zero .brn / zero firmware* on card (verified by host full-filesystem walk 8 PASS).
+Battery full attested by owner before S0.1 (and re-confirm required before A6 and B4).
+Image Capture, Photos and Preview all quit via owner Cmd+Q (Preview never force-killed): pgrep -x empty for Image Capture, Photos, Preview and ptpcamerad while USB unplugged pre-S0.3 (re-checked pre-A1, pre-A2 and pre-A3).
+Guard/smoke full-lifetime -KILL suppressor on icdd and ptpcamerad accepted for entire child lifetime; explicitly NOT waiving icdd and NO SIGSTOP icdd / launchctl kickstart.
+Owner physically at camera continuously for every press and both ~5-minute burns, verifying each screen on sight before its single OK, never blind back-to-back/double-press, never leaving drawers idle (target 10-15 s on PowerMsgDrawer).
+Owner understands and re-accepts H13 exclusion, engine-firing OKs at A7 and B4, and explicit NEITHER unrecovered boot-hang risk.
+Lead host-only stock-image copy to card root explicitly authorized by CARD_COPY_LEAD option (b) under this exact-hash go (stock SHA 3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68 only); owner performs all physical card removal/insertion with camera OFF. C1_RUN selected.
+S0.1 normal boot observed by owner: "everything normal" (normal shooting screen, no card error).
+=== end header ===
+SMOKE PINS PASS: wrapper/driver/sidc-payload/sidc-write SHA-256 + driver fail-closed AST check
+SMOKE PRE-LINK DAEMONS QUIET: icdd and ptpcamerad absent after SIGKILL settle
+reconnect: pre-A0 read-only smoke test
+OpenSession OK (tid 1)
+reconnect: fresh session (attempt 1/1)
+BRN GUARD: PASS -- no '.brn' (UTF-16) among the 27 enumerated card objects (best-effort: the PTP listing is format-filtered)
+SMOKE PASS: OpenSession + BRN GUARD PASS + CloseSession/USB close clean
+S0-GATE PASS exact SMOKE PASS line in canonical log
+S0-GATE PASS BRN GUARD PASS line in canonical log
+S0-GATE PASS CloseSession 0x2001 or 0x200a reply in console stdout capture
+S0-GATE PASS no SMOKE NOTE / SMOKE FAIL / CloseSession best-effort failed in console
+OPERATOR POST-RUN smoke_outer_rc=0 s0_gate_checker_rc=0
