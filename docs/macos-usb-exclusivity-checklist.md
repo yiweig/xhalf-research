@@ -1,0 +1,29 @@
+# Standing macOS USB exclusivity checklist (X half `04cb:030a` PTP sessions)
+
+*Standing operational reference — not a task tracker. Created 2026-12-31 by owner direction after resolving the `EACCES` root cause. Does not relax any `AGENTS.md` rule, frozen plan pin, wrapper/driver pin, or owner go gate. Plan commit `2d013723339b780bf0bfc5ad8f5b7cc71df66ca7` and all pinned script/image hashes remain unchanged and authoritative for their frozen text; the extra read-only `pgrep` checks below are lead-run host preflight checks around those frozen commands and are attested by the owner.*
+
+## Root cause of repeated `EACCES` (2026-12-31 — `Preview.app`)
+
+- **CONFIRMED — owner read-only unified-log (`log show`) analysis across 8 hours:** **15 out of 15** Mach connections to `com.apple.ptpcamerad` came from **`Preview.app` (PID 2264 during window)** — **0** from `icdd`, `photolibraryd`, `photoanalysisd` or `mscamerad-xpc`.
+  - At **Failure X131** (`16:23:24`): `16:23:24.063 Preview [2264]: activating connection: mach=true name=com.apple.ptpcamerad` → `ptpcamerad` (`48586`) spawned **78 ms later** (`New Connection: 2264`).
+  - At **T-497 C1** (`18:44:15`): `18:44:15.430 Preview [2264]: activating connection: mach=true name=com.apple.ptpcamerad` → `launchd: Successfully spawned ptpcamerad[59750] because ipc (mach)` → `PTPCameraDevice | + 02264-com.apple.Preview:[00001]`. This resolves the previously `UNKNOWN` non-`icdd` Mach client left open by T-497 (`research/validation/T-497-offline-suppression-rca.md`).
+- **CONFIRMED — empirical host test after quitting `Preview.app` (`Cmd+Q`, camera OFF/unplugged):** `killall -9 ptpcamerad && sleep 3 && pgrep -l ptpcamerad` returned `No matching processes belonging to you were found` — `ptpcamerad` exited on its own and stayed dead with zero respawns and **zero kill loop**. Matches plist `/System/Library/LaunchAgents/com.apple.ptpcamerad.plist` (`RunAtLoad => false`, no `KeepAlive`, `EnablePressuredExit => true`, `MachServices => {"com.apple.ptpcamerad" => true}`).
+- **CONFIRMED — independent lead read-only check later on 2026-12-31:** `pgrep -x Preview` rc=1, `pgrep -x ptpcamerad` rc=1 (still absent with no loop), `pgrep -x "Image Capture"`/`Photos` rc=1, `ioreg` no `04cb`, `icdd` running normally `S`.
+- **Why X130 vs X131 differed on identical `-KILL` guard/smoke SHAs (`PROVISIONAL` mechanism detail, consistent with above):** while `Preview` remained running, `ptpcamerad` could be re-triggered via Mach during `link.reconnect()`'s `dev.reset()` USB re-enumeration window (`0.75 s` settle), racing `OpenSession` — winning at X130 and losing at X131 despite `DAEMONS QUIET` at the 0.3 s pre-link check. Exact pyusb call line raising `Errno 13` inside `reconnect` was not instrumented (still bounded to pre-session failure before `OpenSession OK`).
+- **Decision recorded (owner, 2026-12-31):** **skip T-498 / `SIGSTOP icdd` rewrite** — unnecessary now that upstream `Preview` demand is removed (`icdd` accounted for 0/15 Mach triggers). Keep frozen plan `2d01372` and pins: guard `1376573ba814dd8c2d671447aeba2caa57f90011e153a4a1b3cddca8d35f0811`, smoke `a4ff8fc0c15dfc2642a6d56db0eefed18a90d46b7b1ead65a21385bfe5a57ff3`, wrapper `93afa3ba517624656469bdb627d633f6124e99e2e5d8f7b316d61197e2a0cc85`, driver `b8075dd1b40c6b2c350d3c981dea3a7d7fda3810a370c054e59975ee010251f8`, candidate `579872bb751d41cce93f1fbad4713e1ac354bb3935a712b0c2ccc49e50a2a9a4`, stock `3c1c662957003e5bab4f2a8fcb184180d72a92dbdec4fbeea030dac0df755d68`, `sidc-payload.py` `5cc2c9b5…`, `sidc-write.py` `136fb9a9…`. T-493's existing `-KILL` suppressor stays as defense-in-depth inside guard/smoke unchanged.
+
+## Mandatory pre-session checklist (every sitting)
+
+1. **Owner quits all three GUI camera-access apps normally with `Cmd+Q`:** **Image Capture**, **Photos**, and **Preview**.
+   - Closing windows is **not** quitting on macOS — check `pgrep`.
+   - **Preview must be quit by owner via `Cmd+Q`** (handle any save/unsaved-annotation dialogs): **never force-kill `Preview`** (`killall`/`kill -9`) because Preview can hold unsaved document/PDF annotations.
+2. **Lead host read-only fail-closed checks before S0.3 USB plug** (never open USB device — pure process checks):
+   - `pgrep -x "Image Capture"` → must print nothing (`rc=1`)
+   - `pgrep -x Photos` → must print nothing (`rc=1`)
+   - `pgrep -x Preview` → must print nothing (`rc=1`)
+   - `pgrep -x ptpcamerad` → must print nothing (`rc=1`) while camera is unplugged and `Preview` is quit. If `ptpcamerad` is still running here, **do not plug USB yet**: find its Mach client read-only (`log show` / `launchctl print`) or re-check which GUI app reopened it; never proceed assuming suppressor will win a race.
+3. **During S0.4 and A3:** lead never runs with `set -e`; always records exit code, runs gate checker and appends `OPERATOR POST-RUN ...` lines verbatim from the pinned plan; guard/smoke T-493 suppressor runs for full child lifetime unchanged.
+4. **Before A3 wrapper run (camera already at priming-refusal `USB` screen, USB connected):**
+   - Re-verify on host `pgrep -x "Image Capture"`, `pgrep -x Photos` and `pgrep -x Preview` all print nothing — **fail closed** if any is non-empty (ask owner to `Cmd+Q` that app first; pure host process check, never touch camera). Record the three empty `pgrep` results in `$LOGA3` operator note before launching guard.
+   - Record `pgrep -x ptpcamerad` status (informational — guard's full-lifetime `-KILL` loop on `ptpcamerad` is unchanged and runs for the entire wrapper child lifetime).
+5. **Standing `.brn` and camera rules unchanged:** zero `.brn` and `firmware*` on every card, never touch/remove card or open doors while powered ON, no vendor ops `0x1021–0x1026`, no `0x1027` `[0x000, 0x400)` writes, no `icdd` waivers (never `ignore icdd` again), wrapper once per boot per `R-RC1`/`R-WEDGE`.
