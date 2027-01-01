@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T-498 host-only SD card prep for Rev 2.1 session (camera OFF, card in host reader ONLY).
+"""T-498/T-501 host-only SD card prep for Rev 2.1+ sessions (camera OFF, card in host reader ONLY).
 
 Modes (all destructive steps run ONLY after every precondition and every target file
 has been pre-validated):
@@ -9,10 +9,14 @@ has been pre-validated):
                            579872bb...a9a4. Runs preflight --expect candidate (8 PASS).
   --mode reload-stock    : Phase B one-card stock reload. Removes root FPUPDATE.DAT
                            (candidate), FW_TEMP.DAT and the two ._ sidecars at exact
-                           literal paths, then copies genuine stock FPUPDATE.DAT
-                           (source SHA verified BEFORE deleting card files) to root
-                           FPUPDATE.DAT, fsyncs, runs preflight --expect stock (8 PASS),
-                           and re-checks test ! -e on all temp/sidecar names.
+                           literal paths, then streams genuine stock FPUPDATE.DAT raw
+                           bytes via open(src,'rb') -> open(dst,'xb') (T-501: avoids
+                           macOS shutil.copyfile/fcopyfile xattr inheritance onto FAT32;
+                           source SHA verified BEFORE deleting card files), cleans any
+                           genuine OS-materialized AppleDouble ._FPUPDATE.DAT sidecar
+                           (magic 00051607, regular file <= 64 KiB) if present, fsyncs,
+                           runs preflight --expect stock (8 PASS), and re-checks
+                           os.path.lexists on all temp/sidecar names.
 Optional --eject runs `diskutil eject <real_vol>` and confirms unmounted.
 
 Hard refusals (exit 2 precondition / exit 3 card-content precondition, nothing deleted):
@@ -29,7 +33,6 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
-import shutil
 import stat
 import subprocess
 import sys
@@ -46,6 +49,50 @@ PREFLIGHT_SHA = "691eeeac90eb0e3a1cbc483c409309c822222ebde110a7456d4abc74f316ec3
 
 SIDECARS_AND_TEMP = ("FW_TEMP.DAT", "._FW_TEMP.DAT", "._FPUPDATE.DAT")
 PREFLIGHT_OK_LINE = "SUMMARY: 8 PASS, 0 FAIL"
+APPLEDOUBLE_MAGIC = b"\x00\x05\x16\x07"
+APPLEDOUBLE_MAX_BYTES = 65536
+COPY_CHUNK_BYTES = 1 << 20
+
+
+def copy_file_data_only(src: Path, dest: Path) -> None:
+    """Stream raw bytes from src to newly-created dest without xattr/metadata copy.
+
+    Uses open(src,'rb') -> open(dest,'xb') (never shutil.copyfile / Darwin fcopyfile)
+    so source extended attributes (e.g. com.apple.quarantine) are never copied onto
+    FAT32 volumes.
+    """
+    with open(src, "rb") as s_fh, open(dest, "xb") as d_fh:
+        while True:
+            chunk = s_fh.read(COPY_CHUNK_BYTES)
+            if not chunk:
+                break
+            d_fh.write(chunk)
+        d_fh.flush()
+        os.fsync(d_fh.fileno())
+
+
+def maybe_unlink_appledouble_sidecar(vol: Path, name: str = "._FPUPDATE.DAT") -> bool:
+    """Unlink a genuine macOS AppleDouble sidecar materialized during copy, if any.
+
+    Refuses symlinks/non-regular entries (raises Refuse). Leaves non-AppleDouble
+    regular files untouched so the strict post-check fails closed (rc=4).
+    """
+    p = vol / name
+    if p.parent != vol or p.name != name:
+        raise Refuse(f"path construction sanity failed for {name!r}")
+    if not os.path.lexists(p):
+        return False
+    st = os.lstat(p)
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
+        raise Refuse(f"refuse non-regular/symlink sidecar created during copy: {p}")
+    if st.st_size > APPLEDOUBLE_MAX_BYTES:
+        return False
+    with open(p, "rb") as fh:
+        head = fh.read(len(APPLEDOUBLE_MAGIC))
+    if head != APPLEDOUBLE_MAGIC:
+        return False
+    os.unlink(p)
+    return True
 
 
 class Refuse(Exception):
@@ -119,6 +166,7 @@ def run(
     usb_camera_present_fn=real_usb_camera_present,
     eject_fn=real_eject,
     preflight_fn=run_preflight,
+    copy_fn=copy_file_data_only,
     vols_root: Path = Path("/Volumes"),
 ) -> int:
     if not camera_off_confirmed:
@@ -175,12 +223,15 @@ def run(
             if os.path.lexists(dest):
                 raise Refuse("destination FPUPDATE.DAT still exists after unlink")
             print(f"reload-stock: removed card-root files = {removed}")
-            shutil.copyfile(str(STOCK_SRC), str(dest))
+            copy_fn(STOCK_SRC, dest)
+            cleaned_ad = maybe_unlink_appledouble_sidecar(real, "._FPUPDATE.DAT")
+            if cleaned_ad:
+                print("reload-stock: removed OS-materialized AppleDouble ._FPUPDATE.DAT sidecar")
             fsync_file_and_dir(dest, real)
             got = sha256_file(dest)
             if got != STOCK_SHA or dest.stat().st_size != IMAGE_SIZE:
                 raise Refuse(f"copied card FPUPDATE.DAT failed SHA/size verification ({got})")
-            print(f"reload-stock: copied stock to {dest} and fsynced (SHA {got})")
+            print(f"reload-stock: copied stock data-only to {dest} and fsynced (SHA {got})")
     except Refuse as e:
         print(f"REFUSE (rc=3): {e}")
         return 3

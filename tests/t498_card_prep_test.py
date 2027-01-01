@@ -178,24 +178,41 @@ def main() -> int:
 
         # 7. MUTANT B: corrupt copied bytes -> post-copy SHA check fails, never reaches preflight or eject
         vroot, v = make_fixture(td / "m_copy", "candidate_with_temp")
-        real_copyfile = M.shutil.copyfile
-        def bad_copyfile(src, dst):
-            real_copyfile(src, dst)
+        def bad_copy(src, dst):
+            M.copy_file_data_only(src, dst)
             with open(dst, "r+b") as fh:
                 fh.seek(-1, os.SEEK_END)
                 b = fh.read(1)
                 fh.seek(-1, os.SEEK_END)
                 fh.write(bytes([b[0] ^ 1]))
         pf_called = []
-        try:
-            M.shutil.copyfile = bad_copyfile
-            kw = dict(base_kwargs)
-            kw["preflight_fn"] = lambda *a: (pf_called.append(1) or (0, "SUMMARY: 8 PASS, 0 FAIL"))
-            rc, out = call_run("reload-stock", str(v), True, vols_root=vroot, **kw)
-        finally:
-            M.shutil.copyfile = real_copyfile
+        kw = dict(base_kwargs)
+        kw["copy_fn"] = bad_copy
+        kw["preflight_fn"] = lambda *a: (pf_called.append(1) or (0, "SUMMARY: 8 PASS, 0 FAIL"))
+        rc, out = call_run("reload-stock", str(v), True, vols_root=vroot, **kw)
         check("MUTANT B torn/corrupt card copy caught by post-copy SHA check, preflight & eject never called",
               rc == 3 and "failed SHA/size verification" in out and not pf_called, f"rc={rc} {out}")
+
+        # 7b. T-501: OS-materialized AppleDouble ._FPUPDATE.DAT cleaned; non-AppleDouble fails closed (rc=4)
+        vroot, v = make_fixture(td / "t501_ad", "candidate_with_temp")
+        def copy_with_ad(src, dst):
+            M.copy_file_data_only(src, dst)
+            (Path(dst).parent / "._FPUPDATE.DAT").write_bytes(M.APPLEDOUBLE_MAGIC + b"\x00\x02\x00\x00" + b"\x00" * 64)
+        kw = dict(base_kwargs)
+        kw["copy_fn"] = copy_with_ad
+        rc, out = call_run("reload-stock", str(v), True, vols_root=vroot, **kw)
+        check("T-501 genuine AppleDouble ._FPUPDATE.DAT created during copy is cleaned and passes (rc=0)",
+              rc == 0 and not os.path.lexists(v / "._FPUPDATE.DAT") and "removed OS-materialized AppleDouble" in out, f"rc={rc}\n{out[-400:]}")
+
+        vroot, v = make_fixture(td / "t501_non_ad", "candidate_with_temp")
+        def copy_with_non_ad(src, dst):
+            M.copy_file_data_only(src, dst)
+            (Path(dst).parent / "._FPUPDATE.DAT").write_bytes(b"NOT_APPLEDOUBLE_DATA")
+        kw = dict(base_kwargs)
+        kw["copy_fn"] = copy_with_non_ad
+        rc, out = call_run("reload-stock", str(v), True, vols_root=vroot, **kw)
+        check("T-501 non-AppleDouble ._FPUPDATE.DAT is NOT auto-deleted and fails closed (rc=4)",
+              rc == 4 and "POST-CHECK FAIL: ._FPUPDATE.DAT still exists" in out and os.path.lexists(v / "._FPUPDATE.DAT"), f"rc={rc}\n{out[-400:]}")
 
         # 8. nested FPUPDATE*.bak -> real preflight 8 PASS fails -> rc=4, eject never called
         vroot, v = make_fixture(td / "n_fpu", "stock_with_extras")
