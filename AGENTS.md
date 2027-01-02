@@ -89,6 +89,23 @@ The lead answers each point in writing (accepted and fixed, or rejected with the
 
   The owner may redirect at any point.
 
+### Owner messages and short goes (owner, 2027-01-02)
+
+The owner should never have to paste a block back to approve a step. Detail belongs in the committed plan or report; the message to the owner links to it.
+
+- **Updates:** lead with the result and what, if anything, the owner must do. Aim for about 10 lines. Subagents may report in full to the lead; the lead summarizes rather than forwarding.
+- **Go requests:** about one screen, in this order:
+  1. what the owner is approving, in one sentence;
+  2. what could go wrong, and what recovers it (say plainly if nothing does);
+  3. what was NOT emulated or tested (complete, one line per item; never shortened to fit);
+  4. the day-of checklist the owner must physically confirm;
+  5. any separate yes/no choices;
+  6. the short reply to send.
+- **Short go:** `GO T-XXX @ <short commit>`, plus the day-of attestation (for example, "checklist confirmed") and answers to any separate choices. It names every hash pinned in the plan at that commit and accepts the risks stated in the request, so the owner does not repeat either. It satisfies the go-pinning rule and any rule that asks for a go on an exact image or payload hash.
+- **The lead does the expansion:** before the first round, resolve the commit to its full SHA, copy the owner's reply verbatim and every pin from the plan into the session log, and verify each file against its pin. A commit that doesn't resolve to the frozen plan, a missing pin, or a mismatch means there is no valid go: stop and report.
+- **Never bundle an exception into a go.** Anything a standing rule forbids or parks (for example, opening the camera for UART), and any conditional extra action, is its own yes/no question. No answer means no.
+- Plans must not contain a go template that asks the owner to repeat hashes or risk text.
+
 ## Blind audit and quarantined legacy-mode research
 
 - The separate repository `yiweig/fujifilm-firmware-playground` remains **prohibited for all independent discovery, evidence audit, disassembly, validation, and ordinary research-lead workflows**. The owner has authorized exactly one exception: the `calibration-mode-researcher` may read the old repository solely to document the X half `.txt` plus FLASH ON + MOVIE + PLAY startup combination (historically called debug/loader/calibration mode). It may not borrow code, scripts, firmware components or historical interpretations as proof of modern findings.
