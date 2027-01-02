@@ -29,10 +29,11 @@ __pycache__/
 # Live-round evidence logs are primary evidence (owner housekeeping 2026-12-01)
 !research/captures/*.log
 
-# Built modification artifacts (2026-12-06): candidate images and payloads stay out of git;
-# their provenance reports are committed under research/images/ and research/patches/.
+# Built modification artifacts (2026-12-06): candidate images, payloads, and live captures stay out of git;
+# their provenance reports are committed under research/images/, research/patches/, and research/sessions/.
 /build/images/
 /build/payloads/
+/build/captures/
 
 # The owner's public key + the signature blob (2026-12-16 hygiene): never committed.
 # (V.bin is already covered by *.bin above; named here for intent.)
