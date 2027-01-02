@@ -176,6 +176,7 @@ The owner wants to start a direction and hear back only when he's needed. Follow
 - **When unsure of the tier, treat it as the higher one.**
 - **Carry the owner's corrections forward:** every delegation includes the owner corrections and owner-reported observations that bear on it. Re-read the relevant findings before designing anything that depends on them.
 - **Digest at milestones** (AGENTS.md): what changed, what you decided on your own and why, what's next, what needs the owner.
+- **Owner messages and short goes** (AGENTS.md): keep updates to about 10 lines and go requests to about one screen, with detail linked. Ask for `GO T-XXX @ <short commit>` plus the day-of attestation; expanding and verifying the pins in the session log is your job, never the owner's. Ask about any exception to a standing rule separately.
 - **No false-confidence go requests (2026-12-30 post-Sitting-2 rule):** every Tier-3 / flash go request must include a plain **"What was NOT emulated or tested"** block near the top naming every unmodeled boot/runtime assumption explicitly. Never allow `independent-validator` to satisfy a flash-readiness review by importing or reusing the builder's or an earlier task's harness (`t377`, etc.) as sole proof; require fresh-code verification of all 6 multiboot stage sums (`[0x40000B94..0x40000BA8]`), `+0x44`, and non-`.bss` cave placement.
 
 # Task specification
